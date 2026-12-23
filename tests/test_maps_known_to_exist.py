@@ -702,11 +702,8 @@ def _changed(data: dict[str, Any], change: str) -> dict[str, Any]:
         ("not a field", "a field that is chosen is not a field here"),
         ("moving list", "a number, and what it is made of, never change in the motion"),
         ("axis list", "a number, and what it is made of, never change in the motion"),
-        (
-            "no field chosen",
-            "numbers the same for all are not said of what takes something for true at every "
-            "point, yet",
-        ),
+        # The proof still gives the field its witness, and the number has no formula.
+        ("no field chosen", "each number needs one formula"),
         (
             "outside",
             "a premise at every point names what is chosen and what is not in its list: what is "

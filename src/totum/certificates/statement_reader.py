@@ -625,13 +625,9 @@ def _read_statement(data: Json) -> Statement:
     statement.chosen = _read_chosen(data.get("chosen"), atoms)
     statement.fields_chosen = _read_chosen_fields(data.get("chosen_fields", []), atoms, statement)
     # The driver checks what holds at every point of a statement that it is given, and not of
-    # one inside it. `_check_same_for_all` checks it of one inside that says there is a field,
-    # as the witness of the field is such a premise there (ADR 121), and only then.
-    _ask(
-        not statement.inner.everywhere or bool(statement.fields_chosen),
-        "numbers the same for all are not said of what takes something for true at every point, "
-        "yet",
-    )
+    # one inside it. `_check_same_for_all` and `_check_open_same_for_all` check it of the one
+    # inside, with numbers alone too (ADR 122); the one around takes nothing at every point, as
+    # its rule is not a motion's.
     _ask("construction" in inner, "a claim is missing its construction")
     statement.inner.bounds |= _read_construction(
         atoms,

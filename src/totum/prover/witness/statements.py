@@ -247,10 +247,10 @@ def _write_same_for_all(book: Book, table: _Table, shown: Shown) -> dict[str, An
     """
     inner = shown.inner
     assert inner is not None
-    if shown.fields_chosen:
-        # Its proofs use what the statement inside takes for true at every point (ADR 121).
+    if inner.everywhere:
+        # Its proofs use what the statement inside takes for true at every point (ADR 121, 122).
         table.premises = inner.everywhere
-    record = book.record(table, inner)
+    record = book.record(table, inner, tuple(claim for _, claim in shown.choice))
     numbers = {table.name(_names[number]) for number, _ in shown.chosen}
     record["witness"] = [pair for pair in record["witness"] if pair[0] not in numbers]
     chosen = [

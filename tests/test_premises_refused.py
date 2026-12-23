@@ -393,18 +393,15 @@ def one_bound():
 """
 
 
-def test_numbers_the_same_for_all_take_no_premise_inside() -> None:
+def test_numbers_the_same_for_all_check_a_premise_inside() -> None:
     """The driver checks the premises of the statement that it is given, and not of one inside
-    it, so a premise there would never be checked: it could be one that no field meets."""
+    it, so `_check_same_for_all` checks them (ADR 122): here a point that is the state."""
     data = _written(SAME)
     [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
     statement["inner"]["everywhere"] = [{"at": [0], "claims": [[">", [["-1", []]]]]}]
     statement["inner"]["examples"] = []
     statement["inner"]["examples_shown"] = [[]]
-    assert _refused(data) == (
-        "one_bound: numbers the same for all are not said of what takes something for true at "
-        "every point, yet"
-    )
+    assert _refused(data) == "one_bound: a point of a premise is in no other part of the statement"
 
 
 def test_a_premise_takes_no_whole_number_yet() -> None:
