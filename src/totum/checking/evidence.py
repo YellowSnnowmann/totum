@@ -147,6 +147,8 @@ class _Claim:
     stated: str = ""
     """Inside `stated`: what is still to be shown. What is said here then is stated, not shown."""
     declarations: list[object] = field(default_factory=list)
+    lets: list[object] = field(default_factory=list)
+    """The formulas that `let` named while this claim ran, in order (ADR 124)."""
 
 
 _open: list[_Claim] = []
@@ -303,6 +305,17 @@ def keep_declaration(value: object) -> None:
     """Record an unknown declared while a theorem runs."""
     if _open:
         _open[-1].declarations.append(value)
+
+
+def keep_let(value: object) -> None:
+    """Record a formula that `let` named, in each claim that runs now (ADR 124)."""
+    for claim in _open:
+        claim.lets.append(value)
+
+
+def lets_here() -> tuple[object, ...]:
+    """The formulas that `let` named so far in the claim that runs now, in order."""
+    return tuple(_open[-1].lets) if _open else ()
 
 
 def declarations_here() -> tuple[object, ...]:

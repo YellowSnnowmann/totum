@@ -47,7 +47,7 @@ where it imports. A folder's `__init__.py` has its own table and a longer accoun
 | --- | --- |
 | `core/state.py` | the names that were made, and what a thread takes for true |
 | `core/arithmetic.py` | polynomials of names: products, powers, squares of roots, the circle |
-| `core/unknowns.py` | `Unknown`, a formula in unknown numbers, and how a formula is read |
+| `core/unknowns.py` | `Unknown`, a formula in unknown numbers, how a formula is read, and `_let`, a name for one in the words |
 | `core/constructors.py` | `unknown`, `unknown_like`, `measured_unknown` |
 | `core/waves.py` | sines, cosines, and the functions that are known by name |
 | `core/cases.py` | single cases that meet what is given, to see that a claim can fail |

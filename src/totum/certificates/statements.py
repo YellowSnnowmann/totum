@@ -1,6 +1,6 @@
 """What a statement is once it is read: its atoms, claims, endings, and the statements it rests on.
 
-These are the dataclasses `Statement`, `Ending`, `Says`, and `Emergence`, and `_Cited`, which
+These are the dataclasses `Statement`, `Ending`, `Says`, `Emergence`, and `Let`, and `_Cited`, which
 notes each earlier statement that a proof reads, so that a theorem knows what it rests on. They
 carry data and check nothing themselves.
 
@@ -85,6 +85,20 @@ class Definition:
     def begins(self, x: int) -> Polynomial:
         """The start of one of the unknowns."""
         return self.start[self.unknowns.index(x)]
+
+
+@dataclass(frozen=True)
+class Let:
+    """A name that the words of a statement print for a formula (ADR 124).
+
+    `expansion` is the formula in atoms alone, with every earlier name put in for its formula. No
+    rule reads a name: each sees the formulas of the statement as they are written, expanded. Only
+    `in_words` prints the name, in a line `name stands for ...` before all others, and wherever a
+    formula of the words is the name's formula times something, or the name's atom.
+    """
+
+    name: str
+    expansion: Polynomial
 
 
 @dataclass
@@ -320,6 +334,10 @@ class Statement:
     follows: list[Definition] = field(default_factory=list)
     """The motions that define the numbers that its claims, or its rates, speak of: for "numbers"
     (ADR 119), and for the rates of lasts, happens, hits, eventually and joined (ADR 120)."""
+    lets: tuple[Let, ...] = ()
+    """The names that its words print for formulas, in order (ADR 124). Nothing but `in_words`
+    reads them, so the statement is the same, to every rule, as the one without them. For
+    "same_for_all" they are here, and not on `inner`, whose words they print too."""
 
 
 @dataclass

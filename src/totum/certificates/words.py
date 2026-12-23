@@ -9,12 +9,14 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections.abc import Container, Iterable, Sequence
 from dataclasses import replace
+from fractions import Fraction
+from heapq import heapify, heappop, heappush
 
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in
-from .core import Claim, Polynomial
+from .core import Claim, Monomial, Polynomial, _ask
 from .formulas import _reachable
-from .polynomials import _add, _atom, _number, _says
-from .statements import Ending, Premise, Says, Statement
+from .polynomials import _add, _atom, _number, _put_atoms, _says, _times
+from .statements import Ending, Let, Premise, Says, Statement
 
 
 def _witness_bound_claims(atom: Atom, term: Polynomial) -> Iterable[Claim]:
@@ -52,72 +54,19 @@ def _shown_name(name: str) -> str:
     return f"({name})" if " " in name else name
 
 
-def _formula_in_words(atoms: Sequence[Atom], a: Polynomial) -> str:
-    """A polynomial as it would be written in a program."""
+def _formula_in_words(atoms: Sequence[Atom], a: Polynomial, naming: _Names | None = None) -> str:
+    """A polynomial as it would be written in a program.
+
+    With `naming`, it is first written with the names of the statement (`_Names.shown`), and an atom
+    that has a name prints as that name. Each name is a number past the last atom, in the order of
+    the names, so the terms are sorted as without them: names after atoms, in their order.
+    """
+    if naming is not None:
+        a = naming.shown(a)
 
     def name(atom: int, power: int) -> str:
-        one = atoms[atom]
-        inside = _formula_in_words(atoms, one.of)
-        if one.kind == "integral" and one.wave and one.by is not None:
-            ends = [
-                _formula_in_words(atoms, f) for f in (*one.at_from.values(), *one.at_to.values())
-            ]
-            parameter = atoms[one.by].name
-            word = (
-                f"integral(({_formula_in_words(atoms, one.factor)}) * |{one.wave}({parameter})|, "
-                f"{parameter}, from {ends[0]} to {ends[1]})"
-            )
-        elif one.kind in ("integral", "open"):
-            assert one.by is not None
-            by = _formula_in_words(atoms, _atom(one.by))
-            start = _formula_in_words(atoms, one.at_from.get(one.by, {}))
-            end = (
-                _formula_in_words(atoms, one.at_to.get(one.by, {}))
-                if one.at_to or one.kind == "open"
-                else "positive infinity"
-            )
-            word = "open_integral" if one.kind == "open" else "integral"
-            word += f"({inside} d{by} from {start} to {end}{_path_in_words(atoms, one)})"
-        elif one.jet is not None:
-            jet = one.jet
-            args = ", ".join(_formula_in_words(atoms, arg) for arg in one.members)
-            word = f"{_shown_name(one.name)}({args})"
-            counts = ", ".join(
-                f"{atoms[axis].name}={count}"
-                for (axis, _), count in zip(jet.coordinates, jet.index, strict=True)
-                if count
-            )
-            if counts:
-                word += f" [jet {counts}]"
-        elif one.follow is not None:
-            args = ", ".join(_formula_in_words(atoms, arg) for arg in one.members)
-            word = f"{one.name}({args})"
-            if one.follow.by is not None:
-                word += f" [jet {one.follow.by_name}=1]"
-        elif one.kind == "box_root":
-            word = _shown_name(one.name)
-        elif one.kind == "least":
-            word = "least(" + ", ".join(_formula_in_words(atoms, m) for m in one.members) + ")"
-        elif one.kind == "pi":
-            word = "pi"
-        elif one.kind == "whole":
-            word = _shown_name(one.name)
-        elif one.kind == "whole_turn":
-            word = f"whole_turn({inside})"
-        elif one.kind in _COMPLEX_GAMMA:
-            args = ", ".join(_formula_in_words(atoms, arg) for arg in one.members)
-            mode = ", abel=True" if one.abel else ""
-            word = f"{one.kind}({args}{mode})"
-        elif one.kind in ("sin", "cos", "exp", "log", *_ANALYTIC):
-            word = f"{one.kind}({inside})"
-        else:
-            word = {
-                "unknown": _shown_name(one.name),
-                "whole": _shown_name(one.name),
-                "floor": f"floor({inside})",
-                "root": f"sqrt({inside})",
-                "inverse": f"(1 / ({inside}))",
-            }[one.kind]
+        named = naming.word(atom) if naming is not None else None
+        word = named if named is not None else _atom_in_words(atoms, atom, naming)
         return word + (f"**{power}" if power > 1 else "")
 
     text = ""
@@ -131,12 +80,276 @@ def _formula_in_words(atoms: Sequence[Atom], a: Polynomial) -> str:
     return text or "0"
 
 
+def _atom_in_words(atoms: Sequence[Atom], atom: int, naming: _Names | None) -> str:
+    """One atom as a formula shows it, by its role, whether or not it has a name."""
+    one = atoms[atom]
+
+    def formula(of: Polynomial) -> str:
+        return _formula_in_words(atoms, of, naming)
+
+    inside = formula(one.of)
+    if one.kind == "integral" and one.wave and one.by is not None:
+        ends = [formula(f) for f in (*one.at_from.values(), *one.at_to.values())]
+        parameter = atoms[one.by].name
+        return (
+            f"integral(({formula(one.factor)}) * |{one.wave}({parameter})|, "
+            f"{parameter}, from {ends[0]} to {ends[1]})"
+        )
+    if one.kind in ("integral", "open"):
+        assert one.by is not None
+        by = formula(_atom(one.by))
+        start = formula(one.at_from.get(one.by, {}))
+        end = (
+            formula(one.at_to.get(one.by, {}))
+            if one.at_to or one.kind == "open"
+            else "positive infinity"
+        )
+        word = "open_integral" if one.kind == "open" else "integral"
+        return word + f"({inside} d{by} from {start} to {end}{_path_in_words(atoms, one, naming)})"
+    if one.jet is not None:
+        jet = one.jet
+        args = ", ".join(formula(arg) for arg in one.members)
+        word = f"{_shown_name(one.name)}({args})"
+        counts = ", ".join(
+            f"{atoms[axis].name}={count}"
+            for (axis, _), count in zip(jet.coordinates, jet.index, strict=True)
+            if count
+        )
+        return word + (f" [jet {counts}]" if counts else "")
+    if one.follow is not None:
+        args = ", ".join(formula(arg) for arg in one.members)
+        word = f"{one.name}({args})"
+        return word + (f" [jet {one.follow.by_name}=1]" if one.follow.by is not None else "")
+    if one.kind in ("box_root", "whole"):
+        return _shown_name(one.name)
+    if one.kind == "least":
+        return "least(" + ", ".join(formula(m) for m in one.members) + ")"
+    if one.kind == "pi":
+        return "pi"
+    if one.kind == "whole_turn":
+        return f"whole_turn({inside})"
+    if one.kind in _COMPLEX_GAMMA:
+        args = ", ".join(formula(arg) for arg in one.members)
+        mode = ", abel=True" if one.abel else ""
+        return f"{one.kind}({args}{mode})"
+    if one.kind in ("sin", "cos", "exp", "log", *_ANALYTIC):
+        return f"{one.kind}({inside})"
+    return {
+        "unknown": _shown_name(one.name),
+        "floor": f"floor({inside})",
+        "root": f"sqrt({inside})",
+        "inverse": f"(1 / ({inside}))",
+    }[one.kind]
+
+
+_FOLD_STEPS = 16
+"""How many steps more than a formula has terms a division by a name may take (`_divided`)."""
+
+
+def _graded(monomial: Monomial) -> tuple[int, tuple[tuple[int, int], ...]]:
+    """The place of a monomial in the order that divides: by degree, then by the first atom.
+
+    It is an order of monomials that a product keeps (graded lexicographic, atom 0 first), so a
+    division by one polynomial ends, and each of its steps lowers what is left.
+    """
+    return sum(power for _, power in monomial), tuple((-atom, power) for atom, power in monomial)
+
+
+class _Greatest:
+    """A monomial in a heap that gives the greatest first, in the order of `_graded`."""
+
+    __slots__ = ("key", "monomial")
+
+    def __init__(self, monomial: Monomial) -> None:
+        self.key = _graded(monomial)
+        self.monomial = monomial
+
+    def __lt__(self, other: _Greatest) -> bool:
+        return self.key > other.key
+
+
+def _divided(a: Polynomial, by: Polynomial) -> tuple[Polynomial, Polynomial] | None:
+    """A quotient q and a rest r with a = q * by + r, by the division of one polynomial by another.
+
+    The greatest term of what is left is taken out with the greatest term of `by` if that divides
+    it, and is kept in the rest if not. Each step takes the greatest term away and adds only
+    smaller ones, so it ends. If it takes more than `_FOLD_STEPS` steps beyond the terms of `a`,
+    or what is left grows past four times them, it gives `None`: a fold is then not tried.
+    """
+    lead = max(by, key=_graded)
+    lead_powers, lead_number = lead, by[lead]
+    left = dict(a)
+    heap = [_Greatest(monomial) for monomial in left]
+    heapify(heap)
+    quotient: Polynomial = {}
+    rest: Polynomial = {}
+    steps, most = 0, len(a) + _FOLD_STEPS
+    while heap:
+        top = heappop(heap).monomial
+        number = left.pop(top, None)
+        if number is None:
+            continue  # A monomial that cancelled after it went into the heap.
+        powers = dict(top)
+        if any(powers.get(atom, 0) < power for atom, power in lead_powers):
+            rest[top] = number
+            continue
+        steps += 1
+        if steps > most or len(left) > 4 * most:
+            return None
+        for atom, power in lead_powers:
+            powers[atom] -= power
+        over = tuple(sorted((atom, power) for atom, power in powers.items() if power))
+        share = number / lead_number
+        quotient[over] = quotient.get(over, Fraction(0)) + share
+        for monomial, of in by.items():
+            if monomial == lead:
+                continue
+            product = dict(over)
+            for atom, power in monomial:
+                product[atom] = product.get(atom, 0) + power
+            key = tuple(sorted(product.items()))
+            value = left.get(key, Fraction(0)) - share * of
+            if key not in left:
+                heappush(heap, _Greatest(key))
+            if value:
+                left[key] = value
+            else:
+                del left[key]
+    return {m: n for m, n in quotient.items() if n}, rest
+
+
+def _size(a: Polynomial) -> int:
+    """How long a formula prints, roughly: a word for each number and each factor of each term."""
+    return sum(1 + len(monomial) for monomial in a)
+
+
+def _fold(
+    a: Polynomial,
+    names: Sequence[tuple[int, Polynomial]],
+    known: dict[frozenset[tuple[Monomial, Fraction]], Polynomial] | None = None,
+) -> Polynomial:
+    """A formula written with names: each a number past the atoms, with its formula in atoms.
+
+    The names are tried from the one of the most terms to the one of the fewest, and of those
+    with as many, from the last to the first. For each, the formula as it is so far is divided by
+    the name's formula (`_divided`), what it is multiplied by is written with the names in turn,
+    and the name is put in if that makes the formula print shorter (`_size`). That is done again,
+    at most `_FOLD_ROUNDS` times, while it shortens. So `(x**2 + 1)**2 - 1` with `q` for
+    `x**2 + 1` is `q**2 - 1`. The result is the same polynomial when each name is put back for
+    its formula: `_Names.shown` asks that. So it says what `a` says, and depends on nothing but
+    `a` and the names: not on the proof, nor on how the program wrote it.
+    """
+    known = {} if known is None else known
+    key = frozenset(a.items())
+    if key in known:
+        return known[key]
+    shown = a
+    order = sorted(names, key=lambda name: (-len(name[1]), -name[0]))
+    for _ in range(_FOLD_ROUNDS):
+        before = shown
+        for number, formula in order:
+            found = _divided(shown, formula)
+            if found is None or not found[0]:
+                continue
+            quotient, rest = found
+            folded = _add(rest, _times(_fold(quotient, names, known), _atom(number)))
+            if _size(folded) < _size(shown):
+                shown = folded
+        if shown == before:
+            break
+    known[key] = shown
+    return shown
+
+
+_FOLD_ROUNDS = 4
+"""How many times `_fold` goes through the names at most."""
+
+
+def _lone_atom(a: Polynomial) -> int | None:
+    """The atom that a formula is, if it is one atom alone, to the power 1, times 1."""
+    if len(a) == 1:
+        [(monomial, number)] = a.items()
+        if number == 1 and len(monomial) == 1 and monomial[0][1] == 1:
+            return monomial[0][0]
+    return None
+
+
+class _Names:
+    """The names of one statement's words (ADR 124), and which of them the words have used.
+
+    A name of one atom prints wherever that atom would, also inside other atoms. Any other name
+    prints where `_fold` finds its formula in a formula. Name `j` is the number `size + j`, past
+    the atoms. While the line of name `j` is printed, only the names before it are used (`until`).
+    """
+
+    def __init__(self, size: int, lets: Sequence[Let]) -> None:
+        """The names of a statement with `size` atoms."""
+        self.size = size
+        self.lets = lets
+        self.until = len(lets)
+        self.used: set[int] = set()
+        self.atom_of = {
+            j: atom for j, one in enumerate(lets) if (atom := _lone_atom(one.expansion)) is not None
+        }
+        self.of_atom = {atom: j for j, atom in self.atom_of.items()}
+        self.atoms = [frozenset(_atoms_in(one.expansion)) for one in lets]
+        self._shown: dict[tuple[int, frozenset[tuple[Monomial, Fraction]]], Polynomial] = {}
+
+    def shown(self, a: Polynomial) -> Polynomial:
+        """A formula with the names put in that print it shorter. Only a name whose formula has no
+        atom that `a` lacks is tried, so no other atom comes into the words of `a`."""
+        key = (self.until, frozenset(a.items()))
+        if key not in self._shown:
+            here = _atoms_in(a)
+            tried = [
+                (self.size + j, self.lets[j].expansion)
+                for j in range(self.until)
+                if j not in self.atom_of and self.atoms[j] <= here
+            ]
+            shown = _fold(a, tried) if tried else a
+            back = {self.size + j: one.expansion for j, one in enumerate(self.lets)}
+            # Never print a form that is not the formula: the check is exact, as a polynomial.
+            _ask(_put_atoms(shown, back, keep=True) == a, "a name does not stand for its formula")
+            self._shown[key] = shown
+        return self._shown[key]
+
+    def word(self, atom: int) -> str | None:
+        """The name to print for an atom, or for the number of a name, and else `None`."""
+        j = atom - self.size if atom >= self.size else self.of_atom.get(atom)
+        if j is None or j >= self.until:
+            return None
+        self.used.add(j)
+        return self.lets[j].name
+
+    def lines(self, atoms: Sequence[Atom]) -> list[str]:
+        """The line of each name that the words used, or that such a line uses, in their order.
+
+        Each is printed with the names before it alone, so no line uses its own name or a later
+        one, and the lines read from the top down. A name that is used nowhere is not printed.
+        """
+        lines: dict[int, str] = {}
+        for j in reversed(range(len(self.lets))):
+            if j not in self.used:
+                continue
+            self.until = j
+            one = self.lets[j]
+            atom = self.atom_of.get(j)
+            text = (
+                _atom_in_words(atoms, atom, self)
+                if atom is not None
+                else _formula_in_words(atoms, one.expansion, self)
+            )
+            lines[j] = f"{one.name} stands for {text}"
+        self.until = len(self.lets)
+        return [lines[j] for j in sorted(lines)]
+
+
 def _by_parts(one: Atom) -> bool:
     """Whether an integral is by parts: open, or one that closes an open one."""
     return one.kind == "open" or (one.kind == "integral" and one.against is not None)
 
 
-def _path_in_words(atoms: Sequence[Atom], one: Atom) -> str:
+def _path_in_words(atoms: Sequence[Atom], one: Atom, naming: _Names | None = None) -> str:
     """For an integral by parts, how each unknown that changes along it goes, and else nothing.
 
     Its value depends on those ends, and two that differ only there would print the same.
@@ -144,9 +357,9 @@ def _path_in_words(atoms: Sequence[Atom], one: Atom) -> str:
     if not _by_parts(one):
         return ""
     paths = [
-        f"{atoms[atom].name} goes from {_formula_in_words(atoms, one.at_from[atom])} to "
-        f"{_formula_in_words(atoms, one.at_to[atom])} at the rate "
-        f"{_formula_in_words(atoms, rate)}"
+        f"{atoms[atom].name} goes from {_formula_in_words(atoms, one.at_from[atom], naming)} to "
+        f"{_formula_in_words(atoms, one.at_to[atom], naming)} at the rate "
+        f"{_formula_in_words(atoms, rate, naming)}"
         for atom, rate in sorted(one.rates.items())
         if atom != one.by
     ]
@@ -180,14 +393,14 @@ def _free(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
     return found
 
 
-def _tangent_in_words(s: Statement) -> str:
+def _tangent_in_words(s: Statement, naming: _Names | None = None) -> str:
     """What the derivatives in the start are, as `_check_tangent` showed: one line, after the start.
 
     The moment is held, and not moved with the start: "at the same time after the start".
     """
     xs = ", ".join(s.atoms[x].name for x, _, _ in s.tangent)
     vs = ", ".join(s.atoms[v].name for _, v, _ in s.tangent)
-    direction = ", ".join(_formula_in_words(s.atoms, d) for _, _, d in s.tangent)
+    direction = ", ".join(_formula_in_words(s.atoms, d, naming) for _, _, d in s.tangent)
     if len(s.tangent) == 1:
         return (
             f"so, at each moment, {vs} is how {xs} changes with its start along {direction}: the"
@@ -201,7 +414,7 @@ def _tangent_in_words(s: Statement) -> str:
     )
 
 
-def _definitions_in_words(s: Statement) -> list[str]:
+def _definitions_in_words(s: Statement, naming: _Names | None = None) -> list[str]:
     """Each motion that defines numbers, whole, before the claims that speak of them (ADR 119).
 
     Every part of what makes two definitions one is in the words: the name, each unknown with its
@@ -216,18 +429,20 @@ def _definitions_in_words(s: Statement) -> list[str]:
 
     for definition in s.follows:
         rates = ", ".join(
-            f"{atoms[x].name} changes at the rate {_formula_in_words(atoms, rate)}"
+            f"{atoms[x].name} changes at the rate {_formula_in_words(atoms, rate, naming)}"
             + (" (its clock)" if x == definition.clock else "")
             for x, rate in zip(definition.unknowns, definition.rates, strict=True)
         )
         start = " and ".join(
-            f"{_formula_in_words(atoms, _add(_atom(x), at, -1))} == 0"
+            f"{_formula_in_words(atoms, _add(_atom(x), at, -1), naming)} == 0"
             for x, at in zip(definition.unknowns, definition.start, strict=True)
         )
         clock = atoms[definition.clock].name
-        level = _formula_in_words(atoms, definition.until)
+        level = _formula_in_words(atoms, definition.until, naming)
         if definition.timed:
-            time = _formula_in_words(atoms, _add(_atom(definition.clock), definition.until, -1))
+            time = _formula_in_words(
+                atoms, _add(_atom(definition.clock), definition.until, -1), naming
+            )
             end = f"it ends at the moment {clock} is {time}"
             where = f"{time} is above 0, and the motion goes on until that moment"
         else:
@@ -368,11 +583,11 @@ def _premises_split(s: Statement) -> tuple[list[int], list[int]]:
     return claimed, rest
 
 
-def _premise_in_words(atoms: Sequence[Atom], premise: Premise) -> str:
+def _premise_in_words(atoms: Sequence[Atom], premise: Premise, naming: _Names | None = None) -> str:
     """At every point, where it holds: what holds there."""
 
     def claims(found: Sequence[Claim]) -> str:
-        texts = [f"{_formula_in_words(atoms, of)} {kind} 0" for kind, of in found]
+        texts = [f"{_formula_in_words(atoms, of, naming)} {kind} 0" for kind, of in found]
         return " and ".join(dict.fromkeys(texts))
 
     at = ", ".join(atoms[point].name for point in premise.at)
@@ -381,7 +596,7 @@ def _premise_in_words(atoms: Sequence[Atom], premise: Premise) -> str:
     return f"at every point {at}{where}: {claims(premise.claims)}"
 
 
-def _same_for_all_words(s: Statement) -> list[str]:
+def _same_for_all_words(s: Statement, naming: _Names | None = None) -> list[str]:
     """What numbers the same for all say: first what is given of their lists alone, then the
     numbers with what is claimed of them, then all the rest that the statement inside says.
 
@@ -394,7 +609,7 @@ def _same_for_all_words(s: Statement) -> list[str]:
     atoms = inner.atoms
 
     def claims(found: Sequence[Claim]) -> str:
-        texts = [f"{_formula_in_words(atoms, of)} {kind} 0" for kind, of in found]
+        texts = [f"{_formula_in_words(atoms, of, naming)} {kind} 0" for kind, of in found]
         return " and ".join(dict.fromkeys(texts))
 
     def names(found: Iterable[int]) -> str:
@@ -452,11 +667,11 @@ def _same_for_all_words(s: Statement) -> list[str]:
     ]
     held, others = _premises_split(s)
     parts = [claims(said)] if said else []
-    parts += [_premise_in_words(atoms, inner.everywhere[index]) for index in held]
+    parts += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in held]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
     rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
-    return lines + _words(rest_of, {*listed, *numbers}, first, set(s.fields_chosen))
+    return lines + _words(rest_of, {*listed, *numbers}, first, set(s.fields_chosen), naming)
 
 
 def _field_in_words(inner: Statement, name: str, members: Sequence[int]) -> str:
@@ -489,10 +704,18 @@ def _side_in_words(side: Statement, yes: bool, given: bool) -> str:
 
 
 def in_words(s: Statement) -> list[str]:
-    """What a statement says, made from the formulas that were checked and from nothing else."""
+    """What a statement says, made from the formulas that were checked and from nothing else.
+
+    With names (ADR 124), the line of each name that is used comes first, `A stands for ...`.
+    Put each name's formula, in brackets, wherever it is printed, and the lines are those of the
+    statement without names, but for the order of terms: so they say what was checked.
+    """
+    naming = _Names(len(s.atoms), s.lets) if s.lets else None
     if s.inner is not None:
-        return _same_for_all_words(s)
-    return _words(s, set())
+        said = _same_for_all_words(s, naming)
+    else:
+        said = _words(s, set(), naming=naming)
+    return [*naming.lines(s.atoms), *said] if naming is not None else said
 
 
 def _wholes_in_words(atoms: Sequence[Atom]) -> list[str]:
@@ -507,7 +730,11 @@ def _wholes_in_words(atoms: Sequence[Atom]) -> list[str]:
 
 
 def _words(
-    s: Statement, leave: set[int], wholes_said: bool = False, fields: Container[str] = ()
+    s: Statement,
+    leave: set[int],
+    wholes_said: bool = False,
+    fields: Container[str] = (),
+    naming: _Names | None = None,
 ) -> list[str]:
     """What a statement says. Nothing is said here of what never changes in `leave`, nor of its
     bound, nor of the declaration of a field in `fields`: the words around it say that (see
@@ -516,13 +743,14 @@ def _words(
         return s.explicit_words
 
     def claims(found: Sequence[Claim]) -> str:
-        texts = [f"{_formula_in_words(s.atoms, of)} {kind} 0" for kind, of in found]
+        texts = [f"{_formula_in_words(s.atoms, of, naming)} {kind} 0" for kind, of in found]
         return " and ".join(dict.fromkeys(texts))
 
     if s.rule == "there_is_by":
         terms = s.witness_terms
         choices = ", ".join(
-            f"{s.atoms[n].name} = {_formula_in_words(s.atoms, of)}" for n, of in terms.items()
+            f"{s.atoms[n].name} = {_formula_in_words(s.atoms, of, naming)}"
+            for n, of in terms.items()
         )
         assumptions: list[Claim] = []
         requirements: list[Claim] = []
@@ -565,12 +793,12 @@ def _words(
         lines.append(
             f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
         )
-    lines += _definitions_in_words(s)
-    lines += [_premise_in_words(s.atoms, premise) for premise in s.everywhere]
+    lines += _definitions_in_words(s, naming)
+    lines += [_premise_in_words(s.atoms, premise, naming) for premise in s.everywhere]
     if not wholes_said:
         lines += _wholes_in_words(s.atoms)
     lines += [
-        f"{s.atoms[atom].name} changes at the rate {_formula_in_words(s.atoms, rate)}"
+        f"{s.atoms[atom].name} changes at the rate {_formula_in_words(s.atoms, rate, naming)}"
         for atom, rate in sorted(s.rates.items())
     ]
     lines += s.handed
@@ -598,7 +826,9 @@ def _words(
     elif still:
         lines.append(f"{names(still)} never change" + ("s" if len(still) == 1 else ""))
     for atom, of in s.limits.items():
-        lines.append(f"{s.atoms[atom].name} is where {_formula_in_words(s.atoms, of)} settles")
+        lines.append(
+            f"{s.atoms[atom].name} is where {_formula_in_words(s.atoms, of, naming)} settles"
+        )
     if s.grows is not None:
         lines.append(
             f"{names(s.varies - {s.grows})}{', ' if s.varies - {s.grows} else ''}and "
@@ -614,19 +844,19 @@ def _words(
             lines.append(f"{names(members)} are the indexed family values at {length}")
         for kind, total, term in folds:
             lines.append(
-                f"{s.atoms[total].name} is the {kind} of {_formula_in_words(s.atoms, term)}"
+                f"{s.atoms[total].name} is the {kind} of {_formula_in_words(s.atoms, term, naming)}"
                 f" over indices from 0 up to {length} (exclusive)"
             )
     for number, (first, after) in sorted(s.steps.items()):
         lines.append(
-            f"{s.atoms[number].name} starts at {_formula_in_words(s.atoms, first)}, and each step"
-            f" makes it {_formula_in_words(s.atoms, after)}"
+            f"{s.atoms[number].name} starts at {_formula_in_words(s.atoms, first, naming)}, and"
+            f" each step makes it {_formula_in_words(s.atoms, after, naming)}"
         )
     if s.fresh:
         lines.append(f"each step has another {names(s.fresh)}")
     for steps, when in s.events:
         made = [
-            f"{s.atoms[atom].name} becomes {_formula_in_words(s.atoms, of)}"
+            f"{s.atoms[atom].name} becomes {_formula_in_words(s.atoms, of, naming)}"
             for atom, of in sorted(steps.items())
         ]
         if s.must is not None:
@@ -651,7 +881,7 @@ def _words(
     unless = "" if s.sure else ", unless the motion ends first"
     waits = bool(s.goal) and not s.at_once
     if s.rule == "no_closed_orbit" and s.weight is not None:
-        lines.append(f"both rates are weighed by {_formula_in_words(s.atoms, s.weight)}")
+        lines.append(f"both rates are weighed by {_formula_in_words(s.atoms, s.weight, naming)}")
     words = {
         "no_closed_orbit": "so, no path closes in the region, as their divergence, or minus it, is",
         "numbers": "so",
@@ -676,7 +906,8 @@ def _words(
         for atom in sorted(e.series):
             low, high = e.boxes[atom]
             lines.append(
-                f"{s.atoms[atom].name} is {_formula_in_words(s.atoms, e.series[atom])} plus "
+                f"{s.atoms[atom].name} is "
+                f"{_formula_in_words(s.atoms, e.series[atom], naming)} plus "
                 f"{clock}^{e.orders[atom]} times a number from {low} to {high}, "
                 f"for {clock} from 0 to {e.until}"
             )
@@ -694,14 +925,14 @@ def _words(
         tick, until = s.stretch
         goal = (
             f"so, the motion goes on at least until {s.atoms[tick].name} is "
-            f"{_formula_in_words(s.atoms, until)}, and at that moment"
+            f"{_formula_in_words(s.atoms, until, naming)}, and at that moment"
         )
     elif s.rule == "root":
         goal = f"so, there is exactly one number {s.atoms[s.root_at].name} with"
     elif s.rule == "joined" and s.by is not None:
         # The moment may be the one at which the clock is at the deadline. A motion that ends
         # before then, or is cut before then by `throughout`, is not still going on then.
-        clock, deadline = (_formula_in_words(s.atoms, one) for one in s.by)
+        clock, deadline = (_formula_in_words(s.atoms, one, naming) for one in s.by)
         goal = (
             f"so, if the motion is still going on at the moment {clock} is {deadline}, then at a "
             "moment, at the start or later"
@@ -710,8 +941,8 @@ def _words(
         # Nothing shows that the moment comes, so the words say what is so if it does.
         kind, of = s.first
         goal = (
-            f"so, if at some moment, at the start or later, {_formula_in_words(s.atoms, of)} "
-            f"{kind} 0, then at the first such moment"
+            "so, if at some moment, at the start or later, "
+            f"{_formula_in_words(s.atoms, of, naming)} {kind} 0, then at the first such moment"
         )
     elif s.at_once:
         goal = "so, at that moment too"
@@ -755,10 +986,12 @@ def _words(
                 text = " and ".join([*s.given_words, *([claims(above)] if above else [])])
             lines.append(f"{word}: {text}")
         if word == "at first" and s.tangent:
-            lines.append(_tangent_in_words(s))
+            lines.append(_tangent_in_words(s, naming))
     if s.matrix_rank is not None:
         source, rank = s.matrix_rank
-        rows = [", ".join(_formula_in_words(s.atoms, entry) for entry in row) for row in source]
+        rows = [
+            ", ".join(_formula_in_words(s.atoms, entry, naming) for entry in row) for row in source
+        ]
         matrix = ", ".join(f"[{row}]" for row in rows)
         lines.append(f"so, matrix({matrix}) has rank {rank}")
 
@@ -776,7 +1009,7 @@ def _words(
             every = f"for all numbers {each}" if several else f"for each number {each}"
             if part.goal and part.by is not None:
                 # As for a "joined" with `by`: the moment may be the one at the deadline.
-                clock, deadline = (_formula_in_words(s.atoms, one) for one in part.by)
+                clock, deadline = (_formula_in_words(s.atoms, one, naming) for one in part.by)
                 before = f"{every}, " if part.each else ""
                 lines.append(
                     f"{before}if the motion is still going on at the moment {clock} is {deadline}, "
@@ -788,8 +1021,8 @@ def _words(
                 before = f"{every}, " if part.each else ""
                 lines.append(
                     f"{before}if at some moment, at the start or later, "
-                    f"{_formula_in_words(s.atoms, of)} {kind} 0, then at the first such moment: "
-                    f"{claims(part.goal)}"
+                    f"{_formula_in_words(s.atoms, of, naming)} {kind} 0, then at the first such "
+                    f"moment: {claims(part.goal)}"
                 )
             elif part.goal:
                 # The moment is another one for another N, so neither line may say one for all.

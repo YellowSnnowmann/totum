@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
 from totum.certificates.polynomials import _atom
+from totum.certificates.words import _fold, _lone_atom
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
 from totum.prover.core.placement import Usable
@@ -273,7 +274,10 @@ class Book:
         if id(shown) not in self._numbers:
             table = _Table()
             table.premises = shown.everywhere
+            table.saying = True
             statement = self.record(table, shown)
+            if table.lets:
+                statement["let"] = _let_data(table)
             if table.definitions:
                 statement["follows"] = table.follows()
             statement["atoms"] = table.data()
@@ -291,7 +295,13 @@ class Book:
         Numbers the same for all write the statement inside them with this, in their own table.
         """
         of = self.number(shown.refuted) if shown.refuted is not None else None
+        # The names are those of what the statement says, as `number` begins it, and not those of
+        # a statement inside it, which says the witness of a number too, nor those of a proof.
+        saying = table.saying
         _say(table, shown)
+        table.saying = False
+        if saying:
+            table.said_names(shown.lets)
         statement: dict[str, Any]
         if shown.open and shown.rule == "same_for_all":
             statement = {"rule": shown.rule, "open": shown.open}
@@ -357,6 +367,32 @@ class Book:
                 [table.name(_names[n]), _data(table.formula(of))] for n, of in shown.limits.items()
             ]
         return statement
+
+
+def _let_data(table: _Table) -> list[Any]:
+    """The names of a statement as `json` can write them (ADR 124).
+
+    Each formula is written with the names before it, as the checker prints its line, so that it
+    is short: a factor is an atom by its number, or an earlier name by its name.
+    """
+    size = len(table.atoms)
+    written: list[Any] = []
+    for j, (name, formula) in enumerate(table.lets):
+        earlier = [
+            (size + i, of)
+            for i, (_, of) in enumerate(table.lets[:j])
+            if _lone_atom(of) is None and _atoms_in(of) <= _atoms_in(formula)
+        ]
+        folded = _fold(formula, earlier) if earlier else formula
+        terms = [
+            [
+                str(number),
+                [[atom if atom < size else table.lets[atom - size][0], power] for atom, power in m],
+            ]
+            for m, number in sorted(folded.items())
+        ]
+        written.append([name, terms])
+    return written
 
 
 def _fill_places(statement: dict[str, Any], size: int) -> None:

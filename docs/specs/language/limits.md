@@ -441,3 +441,23 @@ every other rule.
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`, and not around `goes`. What is
   claimed of it names nothing outside the lists and its points; a premise that names it and something else is
   refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+
+## Names in the printed words
+
+[`let`](claims.md#names-in-the-printed-words) names a formula for the words alone.
+[ADR 124](../../adr/0124-names-in-the-printed-words.md) says why each of these is so.
+
+- A name is one word of ASCII letters, digits and `_`, that begins with a letter. It is no name of an unknown, a
+  field or a motion of the statement, no word of a formula, such as `sqrt` or `pi`, and no word of the lines, such
+  as `so`, `given`, `stands` or `for`. It stands for more than a number or one unknown, and two names stand for two
+  formulas. A statement has at most 256 names, and the formula of each at most 20,000 terms.
+- A name may not stand for a formula of what the words bind after its line: the parameter of an integral, a number
+  that an ending says there is or is said for each of, a number or field of `same_for_all`, the point of a premise,
+  the root of `root_between`, a value of `there_is` with a witness, what a step has anew, what may be other for each
+  n, a coordinate of a field, or an unknown of a motion that defines numbers. Write such a formula out where it is bound.
+- The rules whose words are made while they are checked, or from data of their own, take no name: `partials`,
+  `handed_over`, and the network, gene, state, spectrum, Hopf and linear-program claims. A statement about a motion
+  followed in boxes (`reaches`) prints without names, and so does a theorem in the words of a law.
+- The checker puts each name in where it prints a formula shorter, one name at a time: it does not find the shortest
+  form. It never hides the formula that was checked: `r * ir` is printed where the prover wrote a formula over its
+  denominator `r`.

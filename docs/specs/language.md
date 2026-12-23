@@ -63,6 +63,9 @@ field U, made of k alone besides (q), with which at every point y: U'(y) == k y,
 witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
 [ADR 121](../adr/0121-fields-known-to-exist.md).
 
+`let(name, formula)` names a formula for the printed words: `r stands for sqrt(x**2 + y**2)`, then `r` wherever that
+root is. See [names in the words](language/claims.md#names-in-the-printed-words).
+
 ## Measurements in proofs
 
 `measured_unknown(name, value)` turns a measured `Quantity` into an unknown whose possible values

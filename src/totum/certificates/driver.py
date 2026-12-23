@@ -18,6 +18,7 @@ from .encloses import _check_encloses
 from .finite_states import _check_finite_statement
 from .gene_reaction import _check_gene_reaction_statement
 from .laws import _check_laws
+from .lets import _ask_names_bind_nothing
 from .linear_programs import _check_linear_statement
 from .lyapunov import _check_hopf_statement
 from .names import _theorem_name
@@ -192,6 +193,8 @@ def check(data: Json) -> Checked:
                     cited = _Cited(statements)
                     _check(statement, one, cited)
                     rest = frozenset().union(*(rests[n] for n in cited.read))
+                # Once it is checked, as some of what its words bind is known only then (ADR 124).
+                _ask_names_bind_nothing(statement)
                 claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
                 if statement.rule == "each_n":
                     claims.update(each=statement.each, large=statement.large)

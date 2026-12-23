@@ -58,6 +58,7 @@ from totum.prover.core.unknowns import (
     _is_ordinary_name,
     _is_plain_zero,
     _is_unknown,
+    _let,
     _names_in,
     _parts_of,
 )
@@ -87,6 +88,26 @@ class Theorem(Usable):
         """Use this theorem as a step of another claim."""
         use_theorem(self.name, self.evidence, sys._getframe(1).f_code)
         return True
+
+
+def let(name: str, formula: object) -> Unknown:
+    """Name a formula, so that the printed words of a theorem that says it are short (ADR 124).
+
+    `r = let("r", sqrt(x**2 + y**2))` is the formula itself: every proof, and the checker, read
+    it as written out. Only the words use the name. A theorem whose claims, rates or start were
+    made with it prints a line `r stands for sqrt(x**2 + y**2)` first, and then `r` wherever that
+    root is, and a name of a sum or a product wherever a formula is that sum or product times
+    something. The name is the program's, so a statement without one prints as before.
+
+    A name is one word of ASCII letters, digits and _, that begins with a letter, and is no name of
+    an unknown or a field of the statement, and no word of the printed text. It stands for more
+    than a number or one unknown. It may not stand for a formula of what the words bind later,
+    such as the parameter of an integral, a number that an ending says there is, or a number of
+    `same_for_all`: a reader could take the name for a number fixed before. The checker refuses
+    each of these with a message, and a rule whose words are made while it is checked
+    (`partials`, `handover`, and the rules that write their own words) takes no name.
+    """
+    return _let(name, formula)
 
 
 def sorry(why: str = "") -> bool:

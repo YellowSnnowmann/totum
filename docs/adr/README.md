@@ -46,3 +46,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 118](0118-either-side-of-a-question.md) adds `whether`, a question about numbers that prints the same words whichever side is shown, with the side in a last line.
 
 [ADR 121](0121-fields-known-to-exist.md) lets `same_for_all` choose a field, with a polynomial witness in the proof file, and `claimed_everywhere` say what is claimed of it at every point.
+
+[ADR 124](0124-names-in-the-printed-words.md) adds `let`, a name for a formula that only the printed words use, with a line `name stands for ...` first, and refuses a name over what the words bind after its line.

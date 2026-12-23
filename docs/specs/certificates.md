@@ -220,6 +220,11 @@ Two statements that mean the same can still print two texts. `a > c` and `a - c 
 `2 * a > 2 * c` do not. Nor do `x > 0, y > 0` and `y > 0, x > 0`. An unknown that only a proof has is named where
 that proof needs its bound. The decision is [ADR 71](../adr/0071-one-statement-prints-one-text.md).
 
+A statement may have `let`, names that the program gave to formulas, each as `[name, formula]` with factors that are
+atoms or earlier names. No rule reads them. The words print `name stands for ...` first, and each name where the
+checker finds its formula, which it works out from the checked formula alone, so names keep one text for one
+statement. See [ADR 124](../adr/0124-names-in-the-printed-words.md) for what is refused.
+
 ## Why there are two
 
 The prover has to be clever, as it searches. The checker does not search. It is one folder,
@@ -297,6 +302,8 @@ What the file says is printed, so the checker reads all of it first. It refuses:
   would take it to have been checked. Each rule reads its own fields, listed in `_FIELDS` in `certificates/statement_reader.py`.
 - a statement that says nothing: each needs a claim, but `encloses`, which says that the motion goes on.
 - an unknown named `pi` in a file that has the angle `pi`, as the two print the same.
+- a name (`let`) that could read as something else, that stands for a number or one unknown, or whose formula
+  reaches an unknown that the words bind after its line ([ADR 124](../adr/0124-names-in-the-printed-words.md)).
 
 ## Arithmetic construction records
 

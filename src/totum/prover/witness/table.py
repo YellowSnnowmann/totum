@@ -83,6 +83,13 @@ class _Table:
         self.definitions: list[Any] = []
         """The motions that define the numbers of the statement, as `follow` made them."""
         self._follows: list[dict[str, Any]] = []
+        self.saying = False
+        """Whether what is written now is what the statement says, before any proof (`_say`)."""
+        self._named: dict[int, Unknown] = {}
+        self._walked: set[int] = set()
+        self.lets: list[tuple[str, Polynomial]] = []
+        """The names that `let` gave to formulas that the statement says, each with its formula,
+        in the order in which they were given (ADR 124). `Book.number` writes them down."""
 
     def _place(self, name: _Name) -> _Place:
         """Where a name goes among others: unknowns as they were made, then what is made of them.
@@ -437,11 +444,62 @@ class _Table:
 
     def formula(self, one: Unknown) -> Polynomial:
         """A formula as a polynomial: what it is divided by becomes a product of atoms."""
+        if self.saying:
+            self._note_names(one)
         total = self.polynomial(one.top)
         self._bases(one.below)
         for key, power in one.below.items():
             total = _times(total, _power(_alone(self.inverse(key.base)), power))
         return total
+
+    def _note_names(self, one: Unknown) -> None:
+        """Note each formula with a name that `one` was made of, as the program wrote it.
+
+        A name is taken only from what the statement says, and never from a proof: so a statement
+        prints one text, whatever proves it, and whether or not anything does (ADR 71).
+        """
+        waiting: list[object] = [one]
+        while waiting:
+            item = waiting.pop()
+            if isinstance(item, tuple | list):
+                waiting.extend(item)
+            elif isinstance(item, Unknown) and id(item) not in self._walked:
+                self._walked.add(id(item))
+                if item.named is not None:
+                    self._named[id(item)] = item
+                waiting += [item.shape, item._construction, item.made_of]
+
+    def _known(self, one: Unknown) -> bool:
+        """Whether a formula is made of atoms that the table has already, so it adds none."""
+        numbered = {name.number for name in self.made_of if isinstance(name, _Name)}
+        return all(name.number in numbered for name in _names_in(one.top)) and all(
+            _key(key.base) in self._inverses for key in one.below
+        )
+
+    def said_names(self, made: Iterable[Unknown]) -> None:
+        """Write down each name of the statement, once all that it says is written.
+
+        Those are the names of what it says, and the names that the code of its claim `made`
+        before it, as a root that a law of the library writes, of formulas made of its atoms
+        alone: any other would print nowhere, and would only add atoms. Two formulas with one name
+        are refused, and one formula that is named twice alike, as a helper that names it may be
+        called twice, is written once. That no two names stand for one formula, and the rest, is
+        for `certificates/` to ask, which it does.
+        """
+        for one in made:
+            if one.named is not None:
+                self._named.setdefault(id(one), one)
+        known = [one for one in self._named.values() if self._known(one)]
+        formulas: dict[str, Polynomial] = {}
+        for one in sorted(known, key=lambda named: named.named or (0, "")):
+            assert one.named is not None
+            name = one.named[1]
+            formula = self.formula(one)
+            if formulas.setdefault(name, formula) != formula:
+                raise ChemError(
+                    f"two formulas of one statement are named {name!r}; give each a name of its own"
+                )
+        self.lets = list(formulas.items())
 
     def sum(self, one: Unknown) -> Polynomial:
         """A formula as the sum that it was written as, which has smaller terms than one fraction.

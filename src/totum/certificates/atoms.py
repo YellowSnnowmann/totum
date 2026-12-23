@@ -119,8 +119,9 @@ _FUNCTION_WORDS = frozenset(
 """The words that `_formula_in_words` and the partial rows print for an operation or function.
 
 A field is printed as its name and its arguments, `F(x)`. If its name were one of these words, its
-application would read as that operation, so a field may not have one. A test reads the strings of
-those two functions and holds this set to every word that they print before a bracket.
+application would read as that operation, so a field may not have one, nor a name for a formula
+(ADR 124). A test reads the strings of those functions, and of `_atom_in_words`, which prints each
+atom for them, and holds this set to every word that they print before a bracket.
 """
 
 
