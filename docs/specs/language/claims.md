@@ -343,8 +343,9 @@ so: m * speed >= 0
   A statement about a motion says so in a line above its names: "each name stands for its formula at each moment".
 - A name is one word of ASCII letters, digits and `_`, that begins with a letter. It is no word of the name of an
   unknown, a field or a motion of the statement, no word of a formula, such as `sqrt` or `pi`, no word that the lines
-  print, such as `so`, `given`, `n`, `each`, `stands` or `for`, and no `d` before the parameter of an integral. It
-  stands for more than a number or one unknown, and two names stand for two formulas.
+  print, such as `so`, `given`, `n`, `each`, `stands` or `for`, or that the lines planned next will print, such as
+  `comes`, `none` or `greatest`, and no `d` before the parameter of an integral. It stands for more than a number or
+  one unknown, and two names stand for two formulas.
 - A statement has at most 256 names. A formula is weighed in its terms and their factors, one for each term and
   one for each factor of it. The formula of each name weighs at most 20,000 while it is worked out, a name is a
   factor of one of its terms at most 64 times, and the formulas of all the names weigh 50,000 together. Printing
