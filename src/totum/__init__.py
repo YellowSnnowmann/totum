@@ -102,6 +102,7 @@ from totum.language.programs import Main, main
 from totum.language.theorems import (
     Theorem,
     claimed_everywhere,
+    let,
     same_for_all,
     sorry,
     stated,
@@ -395,6 +396,7 @@ __all__ = [
     "law",
     "least",
     "left_kernel",
+    "let",
     "lift_angle",
     "linear_motion",
     "log",

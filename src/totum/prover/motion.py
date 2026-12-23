@@ -32,6 +32,14 @@ def _everywhere_now() -> tuple[Premise, ...]:
     return tuple(_now.everywhere)
 
 
+def _lets_now() -> tuple[Unknown, ...]:
+    """The formulas that `let` named so far in the claim that runs now (ADR 124)."""
+    from totum.checking.evidence import lets_here
+    from totum.prover.core.unknowns import Unknown
+
+    return tuple(one for one in lets_here() if isinstance(one, Unknown))
+
+
 def _given_witness() -> _Case | None:
     """Capture the checked assignment of the active premise block."""
     from totum.prover.core.state import _now
@@ -208,6 +216,10 @@ class Shown:
     side: str = ""
     """For "whether": "yes" or "no", the side of the question that the one statement in `parts`
     shows. Empty for a question that is stated and open."""
+    lets: tuple[Unknown, ...] = field(default_factory=_lets_now, compare=False, kw_only=True)
+    """The formulas that `let` named in the code of the claim that made this, before it was made
+    (ADR 124). Its words may print those names, beside the names of what it says. No proof reads
+    them."""
 
     def __post_init__(self) -> None:
         """Refuse a premise about partial derivatives under a rule that cannot write it down.

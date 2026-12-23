@@ -73,7 +73,7 @@ These names are available to every program:
 
 `handed_over`, `hits`, `hopf_at`, `increases`, `integer`, `integral`, `integral_substitution`, `ion`, `joined`, `kept`, `lasts`, `lasts_for`.
 
-`law`, `least`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
+`law`, `least`, `let`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
 
 `measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `partial`, `phase`, `pulled_back`.
 

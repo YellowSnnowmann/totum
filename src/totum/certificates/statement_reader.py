@@ -41,6 +41,7 @@ from .formulas import (
     _waves_added,
 )
 from .intervals import _fraction
+from .lets import _read_lets
 from .polynomials import (
     _add,
     _ask_fixed,
@@ -60,7 +61,9 @@ from .words import _said
 _CLAIM_FIELDS = ("given", "always", "start", "throughout", "goal")
 
 
-_CLAIMS = frozenset(("rule", "atoms", "witness", "construction", *_CLAIM_FIELDS))
+_CLAIMS = frozenset(("rule", "atoms", "witness", "construction", "let", *_CLAIM_FIELDS))
+"""The fields that every rule reads. `let` is the names that the words print (ADR 124), which no
+rule reads, and which `_read_statement` reads last, of the statement as a whole."""
 
 
 _WHOLE_IN_MOTION = (
@@ -612,7 +615,19 @@ def _determinant_construction(matrix: list[list[Polynomial]]) -> Polynomial:
 
 
 def _read_statement(data: Json) -> Statement:
-    """Read one statement of a file, and for "same_for_all" the statement inside it too."""
+    """Read one statement of a file, and for "same_for_all" the statement inside it too.
+
+    The names that its words print (`let`, ADR 124) are read last, of the statement that was read
+    without them: so what every rule reads is the same with them or without.
+    """
+    statement = _read_parts(data)
+    if "let" in data:
+        statement.lets = _read_lets(data["let"], statement, _EXPLICIT_WORDS)
+    return statement
+
+
+def _read_parts(data: Json) -> Statement:
+    """Read all of a statement but its names."""
     _read_fields(data)
     atoms = _read_atoms(data["atoms"])
     if data["rule"] != "same_for_all":
@@ -620,6 +635,10 @@ def _read_statement(data: Json) -> Statement:
     inner = data.get("inner")
     _ask(isinstance(inner, dict), "numbers the same for all are said of one statement, in `inner`")
     _ask("atoms" not in inner, "the statement inside has the atoms of the one around it")
+    _ask(
+        "let" not in inner,
+        "names are given to the statement around the one inside, whose words they print",
+    )
     _read_fields(inner)
     _ask(
         inner["rule"] in _SAME_FOR_ALL,

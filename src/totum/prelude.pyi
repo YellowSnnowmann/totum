@@ -315,6 +315,7 @@ from totum import lasts_for as lasts_for
 from totum import law as law
 from totum import least as least
 from totum import left_kernel as left_kernel
+from totum import let as let
 from totum import lift_angle as lift_angle
 from totum import linear_motion as linear_motion
 from totum import log as log

@@ -65,6 +65,9 @@ witness put in. See [the claims page](language/claims.md#fields-that-are-known-t
 "there is C, made of k alone, such that for every push F with |F| <= eps ...", if no premise names a number
 ([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
 
+`let(name, formula)` names a formula for the printed words: `r stands for sqrt(x**2 + y**2)`, then `r` wherever that
+root is. See [names in the words](language/claims.md#names-in-the-printed-words).
+
 ## Measurements in proofs
 
 `measured_unknown(name, value)` turns a measured `Quantity` into an unknown whose possible values

@@ -11,7 +11,16 @@ from typing import TYPE_CHECKING, Any
 
 from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
-from totum.certificates.polynomials import _atom
+from totum.certificates.core import Refused
+from totum.certificates.lets import (
+    _ALL_SIZE,
+    _ALL_TOO_LARGE,
+    _SIZE,
+    _TOO_LARGE,
+    _ask_stands_for_enough,
+)
+from totum.certificates.polynomials import _atom, _weight
+from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
 from totum.prover.core.claims import Claim
@@ -288,7 +297,10 @@ class Book:
         if id(shown) not in self._numbers:
             table = _Table()
             table.premises = shown.everywhere
+            table.saying = True
             statement = self.record(table, shown)
+            if table.lets:
+                statement["let"] = _let_data(table)
             if table.definitions:
                 # Numbers the same for all read them in the statement inside (ADR 126).
                 inside = statement.get("inner") if shown.rule == "same_for_all" else None
@@ -309,7 +321,13 @@ class Book:
         `without` the formulas of the numbers among what its example proofs take.
         """
         of = self.number(shown.refuted) if shown.refuted is not None else None
+        # The names are those of what the statement says, as `number` begins it, and not those of
+        # a statement inside it, which says the witness of a number too, nor those of a proof.
+        saying = table.saying
         _say(table, shown)
+        table.saying = False
+        if saying:
+            table.said_names(shown.lets)
         statement: dict[str, Any]
         if shown.open and shown.rule == "same_for_all":
             statement = {"rule": shown.rule, "open": shown.open}
@@ -375,6 +393,48 @@ class Book:
                 [table.name(_names[n]), _data(table.formula(of))] for n, of in shown.limits.items()
             ]
         return statement
+
+
+def _let_data(table: _Table) -> list[Any]:
+    """The names of a statement as `json` can write them, each with its formula in atoms (ADR 124).
+
+    A name that the second checker would refuse for what the statement is, or for its formula, is
+    refused here, with the checker's message, rather than written: a word of the name of an atom
+    or of a motion that defines numbers, `d` before the name of the parameter of an integral, an
+    atom whose name has the word "stands", a name of a number or of one unknown, pi or a box root
+    alone, and a formula, or all of them together, past the caps on their weight. That a name
+    reaches nothing that the words bind is for the checker alone to ask, once it has checked.
+    """
+    for atom in table.atoms:
+        if "stands" in atom.name.split():
+            raise ChemError(
+                "with names, an atom's name has no word 'stands', as a line of a name opens with it"
+            )
+    taken = {word for atom in table.atoms for word in atom.name.split()}
+    taken |= {definition.name for definition in table.definitions}
+    differentials = {
+        "d" + table.atoms[atom.by].name
+        for atom in table.atoms
+        if atom.kind in ("integral", "open") and atom.by is not None
+    }
+    weight = 0
+    for name, formula in table.lets:
+        if name in taken:
+            raise ChemError(f"the name {name!r} is taken by an atom, a field or a motion")
+        if name in differentials:
+            raise ChemError(
+                f"the name {name!r} reads as the differential of an integral; choose another"
+            )
+        try:
+            _ask_stands_for_enough(table.atoms, name, formula)
+        except Refused as error:
+            raise ChemError(str(error)) from error
+        if _weight(formula) > _SIZE:
+            raise ChemError(_TOO_LARGE)
+        weight += _weight(formula)
+    if weight > _ALL_SIZE:
+        raise ChemError(_ALL_TOO_LARGE)
+    return [[name, _data(formula)] for name, formula in table.lets]
 
 
 def _fill_places(statement: dict[str, Any], size: int) -> None:

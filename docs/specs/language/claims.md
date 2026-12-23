@@ -294,6 +294,49 @@ such a power. See [ADR 123](../../adr/0123-whole-numbers-in-premises.md).
 
 See [the limits](limits.md#numbers-the-same-for-all) and [ADR 121](../../adr/0121-fields-known-to-exist.md).
 
+## Names in the printed words
+
+`let(name, formula)` gives a formula a name that the printed words use. It is the formula itself: every proof, and
+the second checker, read it written out. Only the words print the name, with a line for it first:
+
+```python totum
+m, vx, vy, vz = unknown("m", above=0), unknown("vx"), unknown("vy"), unknown("vz")
+v2 = let("v2", vx**2 + vy**2 + vz**2)
+speed = let("speed", sqrt(v2))
+
+
+@theorem
+def the_energy_and_the_momentum_are_never_below_zero():
+    return show(m * v2 / 2 >= 0) and show(m * speed >= 0)
+```
+
+With `--proofs`, the second checker prints:
+
+```text
+v2 stands for vx**2 + vy**2 + vz**2
+given: m > 0
+so: (1/2) * m * v2 >= 0
+
+v2 stands for vx**2 + vy**2 + vz**2
+speed stands for sqrt(v2)
+given: m > 0
+so: m * speed >= 0
+```
+
+- A name stands for its formula wherever it is printed, so a name of what moves moves with it, as the unknowns in
+  it do. A statement about a motion says so above its names: "each name stands for its formula at each moment".
+- A statement has the names of sums and products that it was built with, and names of one atom that the code of its
+  theorem made before it, of its own atoms. So a root that a law of the library writes takes a name too, and a hint
+  or another part adds no name of a sum or a product. A hint, a helper or an earlier part that names a root does
+  name it in the statement's words.
+- A name of one atom, such as a root, prints wherever that atom is. Any other name prints where the checker finds
+  its formula, times something, in a formula, and that prints it shorter. It does that from the checked formula
+  alone. Put each name's formula back, in brackets, and the words are those without names, but for the order of the
+  terms. To compare two statements, compare them without names: `in_words(replace(statement, lets=()))`.
+- Only names that the words use are printed, each with the names before it.
+
+See [the limits](limits.md#names-in-the-printed-words) and [ADR 124](../../adr/0124-names-in-the-printed-words.md).
+
 ## Questions
 
 A question is posed before anyone knows its answer. `whether(claim, ...)` asks whether a claim holds

@@ -59,7 +59,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `names.py` | 105 | Plain names for theorems and unknowns; refuses hidden and mixed-alphabet text |
 | `stream.py` | 221 | Reading plain or gzip JSON as a stream, spooling motion steps; `read` |
 | `atoms.py` | 140 | `Atom` and `Jet`: what an atom is, as data |
-| `polynomials.py` | 148 | Exact arithmetic on polynomials in atoms |
+| `polynomials.py` | 165 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors |
 | `intervals.py` | 166 | Exact interval arithmetic, and bounds on `exp` and `log` |
 | `rational.py` | 98 | Exact rational lists and matrices for the standalone certificates |
 
@@ -71,14 +71,15 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
-| `statements.py` | 415 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, and `_Cited` (what a proof reads) |
-| `tangents.py` | 550 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
+| `statements.py` | 438 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
+| `tangents.py` | 554 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `words.py` | 926 | What a statement says, in words, from the checked data |
-| `statement_reader.py` | 1,166 | Reads a statement: its fields, claims, and construction |
+| `words.py` | 1,380 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
+| `lets.py` | 256 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
+| `statement_reader.py` | 1,250 | Reads a statement: its fields, claims, construction, and names |
 | `witnesses.py` | 222 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
@@ -124,7 +125,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 238 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
+| `driver.py` | 251 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
 | `files.py` | 177 | `check_file`: the bytes of a file, the on-disk cache of verdicts |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |

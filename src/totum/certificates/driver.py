@@ -49,7 +49,7 @@ from .statements import Statement, _Cited, _pi_twice
 from .stretches import _check_lasts_for
 from .tubes import _check_periodic_orbit, _check_reaches
 from .witnesses import _check_open, _check_witness
-from .words import in_words
+from .words import _ask_names_bind_nothing, in_words
 
 
 def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -113,6 +113,17 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
         or statement.inner is not None,
         "it says nothing",
     )
+
+
+def _printed(theorem: str, statement: Statement) -> list[str]:
+    """The words of a statement that a theorem shows, or why they cannot be printed, with its name.
+
+    Printing may refuse a statement whose names ask too much work (ADR 124).
+    """
+    try:
+        return in_words(statement)
+    except Refused as error:
+        raise Refused(f"{theorem}: {error}") from error
 
 
 @dataclass
@@ -192,6 +203,8 @@ def check(data: Json) -> Checked:
                     cited = _Cited(statements)
                     _check(statement, one, cited)
                     rest = frozenset().union(*(rests[n] for n in cited.read))
+                # Once it is checked, as some of what its words bind is known only then (ADR 124).
+                _ask_names_bind_nothing(statement)
                 claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
                 if statement.rule == "each_n":
                     claims.update(each=statement.each, large=statement.large)
@@ -217,12 +230,12 @@ def check(data: Json) -> Checked:
             known = all(type(n) is int and 0 <= n < len(statements) for n in one["shows"])
             _ask(known and bool(one["shows"]), f"{one['name']} shows nothing")
             if not problems:
-                shown = [in_words(statements[n]) for n in one["shows"]]
+                shown = [_printed(one["name"], statements[n]) for n in one["shows"]]
                 rest = frozenset().union(*(rests[n] for n in one["shows"]))
                 checked.rests.append(bool(rest))
                 if rest:
                     opened = [
-                        (names.get(n, ""), statements[n].open, in_words(statements[n]))
+                        (names.get(n, ""), statements[n].open, _printed(one["name"], statements[n]))
                         for n in sorted(rest)
                     ]
                     checked.resting.append((one["name"], shown, opened))

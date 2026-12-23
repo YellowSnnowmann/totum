@@ -468,3 +468,38 @@ every other rule.
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
   that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+
+## Names in the printed words
+
+[`let`](claims.md#names-in-the-printed-words) names a formula for the words alone.
+[ADR 124](../../adr/0124-names-in-the-printed-words.md) says why each of these is so.
+
+- A name stands for its formula wherever it is printed, so a name of what moves moves with it, as the unknowns do.
+  A statement about a motion says so in a line above its names: "each name stands for its formula at each moment".
+- A name is one word of ASCII letters, digits and `_`, that begins with a letter. It is no word of the name of an
+  unknown, a field or a motion of the statement, no word of a formula, such as `sqrt` or `pi`, no word that the lines
+  print, such as `so`, `given`, `n`, `each`, `stands` or `for`, and no `d` before the parameter of an integral. It
+  stands for more than a number or one unknown, and two names stand for two formulas.
+- A statement has at most 256 names. A formula is weighed in its terms and their factors, one for each term and
+  one for each factor of it. The formula of each name weighs at most 20,000 while it is worked out, a name is a
+  factor of one of its terms at most 64 times, and the formulas of all the names weigh 50,000 together. Printing
+  the words with names may take two million in work, weighed the same way; a file that asks for more is refused.
+- A name may not stand for a formula of what a part of the words binds inside it: the parameter of an integral, a
+  number that an ending says there is or is said for each of, a number or field of `same_for_all`, the point of a
+  premise, the root of `root_between`, a value of `there_is` with a witness, what a step has anew, what may be other
+  for each n, a coordinate of a field, an unknown of a motion that defines numbers, the position or a family value
+  of a sum over indices, or the clock of `emerges`. Write such a formula out where it is bound.
+- A name of a sum or a product comes only from how the statement was built. A name of one atom, such as a root that
+  a law writes, may come from the code of the theorem before it. So a hint, a helper run before the statement, or an
+  earlier part that names a root of the statement adds that name to its words. In
+  `show(let("r", sqrt(x**2 + y**2)) > 0) and show(sqrt(x**2 + y**2) + x**2 > 0)` the second part prints
+  `x**2 + r`, and in the other order `x**2 + sqrt(x**2 + y**2)`. That changes what is shown, not what is said: to
+  compare two statements, compare them without names.
+- The rules whose words are made while they are checked, or from data of their own, take no name: `partials`,
+  `handed_over`, and the network, gene, state, spectrum, Hopf and linear-program claims. A statement about a motion
+  followed in boxes (`reaches`) prints without names, and so does a theorem in the words of a law.
+- The checker puts each name in where it prints a formula shorter, one name at a time: it does not find the shortest
+  form. It never hides the formula that was checked: `r * ir` is printed where the prover wrote a formula over its
+  denominator `r`.
+- Names hold the atom numbers of their file. A program that reads a statement and numbers its atoms again numbers
+  the names too, or prints without them: `in_words(replace(statement, lets=()))`.

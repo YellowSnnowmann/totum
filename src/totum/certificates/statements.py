@@ -1,8 +1,8 @@
 """What a statement is once it is read: its atoms, claims, endings, and the statements it rests on.
 
-These are the dataclasses `Statement`, `Ending`, `Says`, `Emergence`, `Move` and `InStart`, and
-`_Cited`, which notes each earlier statement that a proof reads, so that a theorem knows what it
-rests on. They carry data and check nothing themselves.
+These are the dataclasses `Statement`, `Ending`, `Says`, `Emergence`, `Move`, `InStart` and
+`Let`, and `_Cited`, which notes each earlier statement that a proof reads, so that a theorem
+knows what it rests on. They carry data and check nothing themselves.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -128,6 +128,23 @@ class InStart:
     def order(self) -> int:
         """The largest order of a block: how many times it is differentiated in all."""
         return max(sum(index) for index, _ in self.blocks)
+
+
+@dataclass(frozen=True)
+class Let:
+    """A name that the words of a statement print for a formula (ADR 124).
+
+    `expansion` is the formula in atoms alone, with every earlier name put in for its formula. No
+    rule reads a name: each sees the formulas of the statement as they are written, expanded. Only
+    `in_words` prints the name, in a line `name stands for ...` before all others, and wherever a
+    formula of the words is the name's formula times something, or the name's atom.
+
+    `expansion` holds the atom numbers of the file. A caller that numbers the atoms of a statement
+    again must number them here too, or leave the names out, with `replace(s, lets=())`.
+    """
+
+    name: str
+    expansion: Polynomial
 
 
 @dataclass
@@ -363,6 +380,12 @@ class Statement:
     follows: list[Definition] = field(default_factory=list)
     """The motions that define the numbers that its claims, or its rates, speak of: for "numbers"
     (ADR 119), and for the rates of lasts, happens, hits, eventually and joined (ADR 120)."""
+    lets: tuple[Let, ...] = ()
+    """The names that its words print for formulas, in order (ADR 124). Nothing but `in_words`
+    reads them, so the statement is the same, to every rule, as the one without them. For
+    "same_for_all" they are here, and not on `inner`, whose words they print too. They hold the
+    atom numbers of the file: `replace(s, lets=())` is the statement without them, whose words are
+    the words of the file with `let` deleted."""
 
 
 @dataclass
