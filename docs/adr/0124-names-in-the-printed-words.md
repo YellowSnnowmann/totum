@@ -144,8 +144,9 @@ its roots, the ones over them, and its repeated sums and products. The programs 
 
 The site prints two copies of an open goal, so c-824deb764b76 comes to 19,876 B, under the 24,576 B cap. The names
 there could not include `|rA - r A_inf|^2`, as `A_inf` is a number that a way of `goes` says there is (B-1); the
-claim is folded through `rA1`, `rA2`, `rA3`, `M` and `m` instead. Printing these three statements with names takes
-the checker under 0.1 s more.
+claim is folded through `rA1`, `rA2`, `rA3`, `M` and `m` instead. With names, the second checker takes 0.06 s to
+0.32 s more on each of these files, to check it and print its words (0.17 s to 0.60 s in all; the best of three runs
+on a loaded machine).
 
 ## What was decided against
 
