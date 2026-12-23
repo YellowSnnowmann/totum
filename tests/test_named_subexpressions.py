@@ -968,6 +968,32 @@ def test_a_fold_is_a_function_of_the_formula_and_the_names_alone() -> None:
     assert _fold(a, [(2, s)]) == {((1, 1), (2, 1)): Fraction(3), (): Fraction(1)}
 
 
+def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_printed(
+    kepler: Data, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The words hold each form with names to be the formula exactly, as a polynomial. r**2 is
+    x**2 + y**2 only where the root has a value, and could print another claim elsewhere."""
+    from totum.certificates import words
+    from totum.certificates.core import Polynomial
+    from totum.certificates.polynomials import _add
+
+    statement = kepler["statements"][0]
+    x, y = atom(statement, "x"), atom(statement, "y")
+    [root] = [n for n, one in enumerate(statement["atoms"]) if "root" in one]
+    # r**2 - x**2 - y**2 is 0 wherever r has a value, and has none elsewhere.
+    nothing: Polynomial = {
+        ((root, 2),): Fraction(1),
+        ((x, 2),): Fraction(-1),
+        ((y, 2),): Fraction(-1),
+    }
+
+    def loose(a: Any, names: Any, known: Any = None) -> Any:
+        return _add(a, nothing)
+
+    monkeypatch.setattr(words, "_fold", loose)
+    assert certificates.check(kepler).problems == ["a name does not stand for its formula"]
+
+
 # --- No other line reads as the line of a name (the review's M-1). ---
 
 
