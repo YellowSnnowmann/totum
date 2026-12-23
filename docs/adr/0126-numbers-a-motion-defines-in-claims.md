@@ -48,6 +48,26 @@ rate. Three more rules ride with the table:
    `log(C - 2)` at C = 0, which ADR 110 took too (code review J1). A claim that is shown may read one. A moving
    unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0), or a polynomial that a choice
    makes false, is not caught: that is ADR 110's known limit for any formula.
+
+   **A root written as a square** (re-check R1). `abs(q)` is written as the root of `q**2`, which has a value
+   wherever q has one, for every choice: the window "until the moment of C", `max(1 - g, t - C) >= 0`, is written
+   with it. So `_has_a_value` takes the root of what is written, exactly, as the square of a polynomial in atoms
+   (`polynomials._square_root`: each term of q from the first term of what is left, as a root of a number is
+   worked out digit by digit; no factoring and no search), wherever the atoms of q have a value. This is in
+   `_has_a_value`, and not only in this check, as each of its callers means "has a value whatever is true" and
+   asks for what a derivative needs apart: the J1 check; `either`'s claim and the strict claims of `lasts`, which
+   need a value at every moment; the level of an event that has to happen, whose change asks for one over the root
+   apart; `_check_motion`, `_check_tangents` and ADR 116's `_check_tangent`, which ask the same of one over the root,
+   which has no value where q is 0; `lasts_for`'s box, which asks a root to be of what is above zero apart; and the
+   prover's writer, which mirrors those. None of them reads it as "the root is smooth". A root of what is a square
+   only otherwise, such as `sqrt(1 + C^2)`, or `1 / (1 + C^2)`, has a value for every C too, and is still refused:
+   that is a limit (`docs/specs/language/limits.md`); later, such an atom could have a `value` proof from what is
+   given of the lists alone.
+
+   **The prover asks the same.** It writes what it takes for true of the motion into a table, as the file will be
+   written, and asks the second checker's own predicate (`same_for_all._losing_a_value`) of it, with the atoms of the
+   numbers and the names of the fields that it chose. So the two refuse the same atoms of every kind: an integral,
+   a complex Gamma, a root, one over something or a log of a chosen number in a rate (re-check r1).
 3. **What has no motion at hand holds none, by name.** A method works out exact fractions, and its proofs take what
    they read whole (`rules_methods._Method.about`, a step's `fits`, `same_for_all._about_the_lists`, the proof of
    `either_fixed`). None of these runs has the definitions, but that alone would be an accident (review M3): each
@@ -97,6 +117,9 @@ wherever the time has a value, and is made of nothing else: the prover writes a 
 `k1 / (1 + k1^2)` or `erf(k1) + 2` (which is `2/sqrt(pi)` times erf's integral), as one fraction, so the clock comes
 times `(1 + k1^2) / (1 + k1^2)`. The time is then the rest of `until`, less, and its words print it as written; the
 rate of `until` along the motion is that factor, which is 1 at the arguments (`values`), so the moment is a crossing.
+The time is printed as it is written: with erf, `2 * erf_integral(k1) * (1 / (sqrt(pi))) + 2 * sqrt(pi) * (1 /
+(sqrt(pi)))`. It is not tidied, as the words say what is written, and a tidier text could be one of two keys
+(re-check r2).
 The time, and that factor, are made of the arguments alone, which are fixed along the motion. At A, `values` makes
 each root and log they are made of strict, and each one over something not zero; then each atom that a derivative
 of the time asks for (one over a root or over what a log is of, one over 1 + p^2, e to the -p^2, the other wave)
@@ -152,7 +175,9 @@ value wherever F does. A follow atom is read across statements only by its key, 
   review, and waits for a prover path.
 - In the prover: a root of an argument with no sign at module level needs `where=`, for a start or a time (not
   for a rate); the strict claims of `lasts` with such a number have no `ends` in their search yet (a written proof
-  checks); `either` with such a claim has no prover path, so it is tested only by its refusal; `go_on`,
+  checks); the prover's mirror of ADR 116's tangent check still refuses a root written as a square in a tangent
+  rate that the motion's rates lack, which the second checker now takes (the safe side); `either` with such a
+  claim has no prover path, so it is tested only by its refusal; `go_on`,
   `move_on` and a cited `stays` or `arrives` are refused by name with no test of their own, as forging a method
   that moves on is not cheap.
 
