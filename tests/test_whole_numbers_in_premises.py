@@ -447,6 +447,44 @@ def test_refuses_e_to_a_power_in_where_a_premise_holds(power: dict[str, Any]) ->
     )
 
 
+# A constant atom in the argument of a jet, in a claim: at a point the argument is rebuilt with the
+# point's formula in, and the constant left as it is (Minor 2 of the design review).
+IN_AN_ARGUMENT = """
+x, y, p = (unknown(n) for n in ("x", "y", "p"))
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+
+
+@theorem
+def decays():
+    with given(p > 0):
+        with everywhere([F(p**N * y) ** 2 <= 1], at=[y], example=[(F, 0)]):
+            return lasts([(x, -x)], [4 - x**2 > 0])
+"""
+
+
+def test_a_power_of_fixed_numbers_in_the_argument_of_a_jet_is_taken() -> None:
+    """The jet has a value where its argument has one, so its proof of a value shows the power's."""
+    data = written(IN_AN_ARGUMENT)
+    assert said(data)["decays"] == [
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: -F(y * exp(N * log(p)))**2 + 1 >= 0",
+        "N is a whole number",
+        "x changes at the rate -x",
+        "p, N never change",
+        "given: p > 0",
+        "at first: -x**2 + 4 > 0",
+        "so, from then on: -x**2 + 4 > 0",
+    ]
+    statement = data["statements"][0]
+    assert [step[0] for step in statement["everywhere_defined"][0]][-2:] == ["exists", "exp"]
+    statement["everywhere_defined"] = [[]]
+    assert why(data) == (
+        "decays: a premise at every point may have no value where it holds: show that each of "
+        "its parts has one, from what is given and where it holds"
+    )
+
+
 # --- That a premise has a value wherever it holds: `everywhere_defined` (check 2). ---
 
 
@@ -562,6 +600,41 @@ def test_a_premise_whose_where_gives_its_power_a_value_is_taken() -> None:
     assert said(data)["holds_where_it_is_above_zero"][1] == (
         "at every point y with F(y) > 0 and p - F(y) > 0: F(y) * exp(N * log(p)) >= 0"
     )
+
+
+# A method still to be found, with a power in its premise: its shape and the proof that it has a
+# value are checked as for a shown one, by the driver's path for open statements.
+STATED_METHOD = """
+x, y, a = (unknown(n) for n in ("x", "y", "a"))
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+small = ending("it stays small", says(always=[4 * p ** (2 * N) - x**2 > 0]))
+
+
+@theorem
+def decays():
+    with stated("a push below p^N"):
+        with everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)]):
+            return tells([(x, -x + F(x))], [x == a], [small])
+"""
+
+
+def test_an_open_method_with_a_power_in_its_premise_shows_that_it_has_a_value() -> None:
+    data = written(STATED_METHOD)
+    assert said(data)["decays"][1] == "at every point y: exp(2 * N * log(p)) - F(y)**2 >= 0"
+    no_value = (
+        "decays: a premise at every point may have no value where it holds: show that each of its "
+        "parts has one, from what is given and where it holds"
+    )
+    emptied = copy.deepcopy(data)
+    emptied["statements"][0]["everywhere_defined"] = [[]]
+    assert why(emptied) == no_value
+    # Without the bound of p, nothing shows p > 0, so no proof could give log(p) a value.
+    unbounded = copy.deepcopy(emptied)
+    statement = unbounded["statements"][0]
+    del statement["atoms"][atom(statement, "name", "p")]["above"]
+    assert why(unbounded) == no_value
 
 
 # --- A whole number of a premise in a method that goes by another, and in a link (F13). ---
@@ -718,6 +791,49 @@ def test_refuses_an_event_that_moves_a_whole_number_of_a_premise() -> None:
     [event] = statement["events"]
     event["steps"].append([n, [["1", [[n, 1]]], ["1", []]]])
     assert why(data) == "decays: only an unknown changes or is fixed by itself"
+
+
+# --- Outside premises: the prover leaves e to a power alone when nothing it is made of moves. ---
+
+# An event halves x. The claim has e to a power of fixed numbers, which the event does not change,
+# so the claim after the event is the same formula with x / 2 in for x. Before this change the
+# prover refused it, as it refused every e to a power in what an event puts formulas in.
+HALVED = """
+x, p = unknown("x"), unknown("p")
+N = integer("N")
+
+
+@theorem
+def halved():
+    with given(p > 0):
+        return lasts(
+            [(x, -x)],
+            [4 * p ** (2 * N) - x**2 > 0],
+            events=[event(when=[x**2 >= 1], steps=[(x, x / 2)])],
+        )
+"""
+
+
+def test_an_event_keeps_a_power_of_fixed_numbers_as_it_is() -> None:
+    """It is proven, with no premise at all, and the second checker accepts it again."""
+    assert said(written(HALVED))["halved"] == [
+        "N is a whole number",
+        "x changes at the rate -x",
+        "p, N never change",
+        "at each event, if x**2 - 1 >= 0 just before it: x becomes (1/2) * x",
+        "given: p > 0",
+        "at first: -x**2 + 4 * exp(2 * N * log(p)) > 0",
+        "so, from then on: -x**2 + 4 * exp(2 * N * log(p)) > 0",
+    ]
+
+
+def test_the_prover_refuses_an_event_that_moves_what_a_power_is_made_of() -> None:
+    """e to the power x is made of x, which the event halves: it is not left as it is."""
+    program = HALVED.replace("[4 * p ** (2 * N) - x**2 > 0]", "[exp(x) > 0]")
+    assert refused(program) == (
+        "'exp(x) > 0' may have no value after the event 'x -> 1/2 x': e to a power, or a log, "
+        "cannot be put in for another name yet. Say in `always` or `throughout` why it does"
+    )
 
 
 # --- Part C: a whole number in the list of a chosen field, and powers of exact numbers. ---

@@ -155,6 +155,13 @@ premise there, put in, is then one here.
    else. For a premise claimed in `same_for_all` it may take for true only what is given of the lists, and their
    bounds, with `where`, as what is claimed is shown from that alone. Each atom of each claim then has a value.
    `exp` and `exists` give an atom a value only once what it is made of has one, so that is enough.
+   - The `where` of a claimed premise is taken as it is, with its jets, and not with the witness put in, as
+     ADR 121's proofs of what is claimed have it. That asks more, as it has to hold for every field, and it is the
+     only choice for an open statement, which has no witness.
+   - For a premise that is not claimed, in the statement inside `same_for_all`, "what is given" is all that the
+     statement inside is given: the formulas of the numbers and what is claimed of them too. Its example proof
+     takes the same. For a shown statement each of those is shown with the formulas; for an open one it rests on
+     what is stated, as all else there does.
 3. **Examples.** Each example reaches only the field's coordinates and what is fixed, plain or whole; the example
    of a chosen field, which is its witness, may have the powers of C.3. The example proofs are as ADR 113 has them.
 4. **A chosen field's list and witness** (`_read_chosen_fields`, `_check_field_choice`). A list holds plain
@@ -232,7 +239,15 @@ changed by hand, with its message.
   `goes_by`; `statement_reader.py` reads `everywhere_defined` and whole numbers in field lists.
 - The prover takes whole numbers and constant atoms in `everywhere` and `claimed_everywhere`, whole numbers in a
   field's list and powers of exact numbers in its witness, writes `everywhere_defined`, and gives each constant
-  atom of an instance a value before `at_point`. A substitution leaves alone an `exp` or `log` that is made of
-  none of the names put in.
+  atom of an instance a value before `at_point`.
+- A substitution of the prover (`_replaced`) without `with_e` now leaves alone an `exp` or `log` that is made of
+  none of the names put in for, and is not put in for itself, where it refused every one before. That reaches
+  each of its callers, and not only premises: events, the keeps and steps of a method, `repeats`, the `each` of an
+  ending, limits, discovery, centres, series, the residuals of a system, and integrals. So a `lasts` with an
+  event that halves x now shows a claim with `p ** (2 * N)` in it, as the tests do, where it was refused. Such an
+  atom is the same number after the substitution, and the second checker takes nothing from it on trust: it
+  puts an event's step into its claims, as it puts in a link or a method, with `Placed`, which asks of each `exp`
+  that it is e to the power put in. An event that moves what an `exp` is made of, as x in `exp(x)`, is still
+  refused by the prover.
 - Every statement without these prints as before. Files of proofs written before have no `everywhere_defined`, and
   are written again.

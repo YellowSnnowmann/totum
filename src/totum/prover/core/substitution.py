@@ -36,7 +36,10 @@ def _replaced(
     With `with_e`, e to a power and a log are made again too, and a log needs what it is the log
     of to be shown above zero where it is asked for. `intervals.py` asks for it, to write a
     formula at an end of an interval or along a segment, and so do `where` and `joined`. The second
-    checker takes that by ADR 72. `repeats` and an event do not ask for it, so they still refuse.
+    checker takes that by ADR 72. Without it, as for `repeats` and an event, one is refused only
+    if it is made of a name that is put in for, or is put in for itself. One made of none of them,
+    as `exp(2 N log(p))` when only x is put in for, is the same number after, and stays as it is
+    (ADR 123).
     """
     formula._without_partial("substitute into")
     if not _mentions(formula, by):
