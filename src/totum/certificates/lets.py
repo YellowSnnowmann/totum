@@ -107,6 +107,11 @@ _TOO_MANY = f"a statement has at most {_MOST} names"
 _STANDS = "with names, an atom's name has no word 'stands', as a line of a name opens with it"
 
 
+_TAKEN = "the name {!r} is taken by an atom, a field or a motion"
+"""What is said of a name that is a word of the name of an atom, or the name of a motion that
+defines numbers, with the name put in. The prover says it too."""
+
+
 _A_NUMBER = "the name {!r} stands for a number; write the number"
 """What is said of a name of a number, with the name put in. The prover says it too."""
 
@@ -146,7 +151,10 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
     _ask(s.rule not in _NO_NAMES, f"the rule {s.rule!r} takes no name: {_NO_NAMES.get(s.rule)}")
     atoms = s.atoms
     taken = {word for atom in atoms for word in atom.name.split()}
-    taken |= {one.name for one in s.follows}
+    # The motions that define numbers print in the same text: those of the statement, and those
+    # of the one inside "same_for_all", whose names are on the statement around (ADR 126).
+    inside = s.inner.follows if s.inner is not None else []
+    taken |= {one.name for one in (*s.follows, *inside)}
     for atom in atoms:
         _ask("stands" not in atom.name.split(), _STANDS)
     differentials = {
@@ -172,7 +180,7 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
             name not in _FUNCTION_WORDS and name not in _LINE_WORDS,
             f"the name {name!r} is a word of the printed text; choose another",
         )
-        _ask(name not in taken, f"the name {name!r} is taken by an atom, a field or a motion")
+        _ask(name not in taken, _TAKEN.format(name))
         _ask(
             name not in differentials,
             f"the name {name!r} reads as the differential of an integral; choose another",

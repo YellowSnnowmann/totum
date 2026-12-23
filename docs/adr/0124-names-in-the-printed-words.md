@@ -109,19 +109,20 @@ exactly, as a polynomial (`_ask` in `_Names.shown`): never only where its atoms 
 Each with its message, in `certificates/lets.py` and `certificates/words.py`:
 
 - **A name that could read as something else.** One word, `[A-Za-z][A-Za-z0-9_]*`. No word of the name of an atom
-  (an unknown named `x at index` takes `x`, `at` and `index`), of a field or of a motion that defines numbers. No
-  word that a formula prints for a function (`sin`, `sqrt`, `pi`). No word that the lines print (`_LINE_WORDS`):
-  every word of every string of `words.py`, which a test holds, so `n`, which "for each n" binds, `each`, `so`,
-  `stands` and `for` are refused, and a new word in a template fails that test until it is reserved. No `d` before
-  the name of the parameter of an integral, as `integral(du du from 0 to 3)` would not say which du is the name. In
-  a statement with names, no name of an atom may have the word `stands`. The prover refuses the same names, in
-  `let` or when it writes the statement, with the checker's own words, rather than write a file that its checker
-  refuses. It also prints each statement with names once, as the checker reads it (`_constructed_bounds`), with
-  the checker's own `in_words`: so the budget of printing, and every refusal made while printing, are asked before
-  the file is written. What only the check of a rule adds to the words, such as bounds that its steps show, what
-  each step of `repeats` has anew, or the answer of a question, the checker alone prints and asks. So the prover
-  prints no formula that the checker does not, and refuses nothing that the checker takes. That print takes 0.01 s
-  to 0.04 s of CPU for each statement measured below, of the 3 s to 6 s that the prover takes for its program.
+  (an unknown named `x at index` takes `x`, `at` and `index`), of a field or of a motion that defines numbers, also
+  one of the statement inside `same_for_all`, whose motions print in the same text. No word that a formula prints
+  for a function (`sin`, `sqrt`, `pi`). No word that the lines print (`_LINE_WORDS`): every word of every string of
+  `words.py`, which a test holds, so `n`, which "for each n" binds, `each`, `so`, `stands` and `for` are refused,
+  and a new word in a template fails that test until it is reserved. No `d` before the name of the parameter of an
+  integral, as `integral(du du from 0 to 3)` would not say which du is the name. In a statement with names, no name
+  of an atom may have the word `stands`. The prover refuses the same names, in `let` or when it writes the
+  statement, with the checker's own words, rather than write a file that its checker refuses. It also prints each
+  statement with names once, as the checker reads it (`_constructed_bounds`), with the checker's own `in_words`: so
+  the budget of printing, and every refusal made while printing, are asked before the file is written. What only the
+  check of a rule adds to the words, such as bounds that its steps show, what each step of `repeats` has anew, or
+  the answer of a question, the checker alone prints and asks. So the prover prints no formula that the checker does
+  not, and refuses nothing that the checker takes. That print takes 0.01 s to 0.04 s of CPU for each statement
+  measured below, of the 3 s to 6 s that the prover takes for its program.
 - **A name of too little.** A number, one unknown, a whole number, pi, or a box root alone: each prints as one word
   already. Two names of one formula: then one formula would print two ways in one text.
 - **A name that refers to a later one,** or to what is no atom.

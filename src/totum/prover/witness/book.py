@@ -19,6 +19,7 @@ from totum.certificates.lets import (
     _MOST,
     _SIZE,
     _STANDS,
+    _TAKEN,
     _TOO_LARGE,
     _TOO_MANY,
     _ask_stands_for_enough,
@@ -431,7 +432,7 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     frees = _Frees(table.atoms)
     for name, formula in table.lets:
         if name in taken:
-            raise ChemError(f"the name {name!r} is taken by an atom, a field or a motion")
+            raise ChemError(_TAKEN.format(name))
         if reached := _free(table.atoms, formula, frees=frees) & moved:
             raise ChemError(_bound_name(name, (table.atoms[n].name for n in sorted(reached))))
         if name in differentials:

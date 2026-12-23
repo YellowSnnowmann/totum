@@ -2040,6 +2040,85 @@ def test_the_letters_of_the_moves_are_no_name_of_the_statement() -> None:
     assert "these are derivatives at h1 = h2 = 0 of q, w " in "\n".join(said(plain)["mixed_second"])
 
 
+TOP = """
+y, v, s = unknown("y"), unknown("v"), unknown("s")
+y1, v1 = unknown("y1"), unknown("v1")
+top = follow(
+    "top", [(y, v), (v, -1), (s, 1)], of=[y1, v1], start=[(y, y1), (v, v1), (s, 0)], clock=s,
+    until=-v >= 0,
+)
+kept = [
+    s >= 0,
+    v - v1 + s >= 0,
+    v1 - s - v >= 0,
+    y - y1 - v1 * s + s**2 / 2 >= 0,
+    y1 + v1 * s - s**2 / 2 - y >= 0,
+]
+
+@theorem
+def it_keeps_its_speed_and_height():
+    return lasts(top.motion, always=[], never_falls=kept)
+
+@theorem
+def where_it_turns():
+    with given(v1 > 0):
+        return joined(
+            [it_keeps_its_speed_and_height],
+            top.motion,
+            once=[v == 0, s - v1 == 0, y - y1 - v1**2 / 2 == 0],
+            start=top.starts(),
+            first=-v >= 0,
+        )
+
+@theorem
+def it_turns_in_time():
+    late = v1 + 1
+    with given(v1 > 0):
+        return lasts_for(
+            late,
+            top.motion,
+            clock=s,
+            box=[(y, y1 - late**2, y1 + v1 * late), (v, v1 - late, v1)],
+            always=[],
+            never_falls=kept,
+            at_end=[-v >= 0],
+        )
+
+p, w, C = unknown("p"), unknown("w"), unknown("C")
+ends_here = ends(top, at=[p, w], first=where_it_turns, goes=it_turns_in_time)
+
+@theorem
+def one_number():
+    with given(w > 0):
+        T = let("NAME", top.end(s)(p, w))
+        return same_for_all([(C, 1)], of=[], show=lambda: show(C * w - T >= 0, using=[ends_here]))
+"""
+"""A motion that defines numbers, `top`, whose time to the top is at most C w for one C the same
+for all: the definition is in the statement inside "same_for_all", and the names are on the
+statement around (ADR 126)."""
+
+
+def test_a_name_may_not_be_a_motion_of_the_statement_inside_same_for_all() -> None:
+    """The words print "motion top of (y1, v1)" beside the lines of the names: a name top would
+    be a motion and a number in one text. The prover refuses it, and so does the checker, which
+    reads the motions of the statement inside too, with the same words."""
+    with pytest.raises(ChemError) as refusal:
+        written(TOP.replace("NAME", "top"))
+    message = "the name 'top' is taken by an atom, a field or a motion"
+    assert str(refusal.value) == message
+    data = written(TOP.replace("NAME", "T"))
+    [same] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
+    assert [one["name"] for one in same["inner"]["follows"]] == ["top"]
+    assert said(data)["one_number"][:2] == [
+        "T stands for top.s(p, w)",
+        "motion top of (y1, v1): y changes at the rate v, v changes at the rate -1, s changes at "
+        "the rate 1 (its clock); at first: y - y1 == 0 and v - v1 == 0 and s == 0; it ends at the "
+        "first moment at which -v >= 0",
+    ]
+    same["let"][0][0] = "top"
+    assert why(data) == message
+
+
 def test_a_name_over_a_number_that_the_start_moves_is_refused_by_the_prover() -> None:
     """ "with L moved by h, in the rates and in that start": read by scope, a name of g / L would
     stay as it was while L moves. The prover refuses to write it, with the checker's words, as
