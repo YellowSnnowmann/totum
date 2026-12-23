@@ -91,8 +91,9 @@ def _check_premises(
     121): in a shown one each is shown with the witness put in, from what is given of the lists
     alone, and in an open one it is what is still to be shown. They have no example proofs here,
     and `about` runs the proof that each has a value, from what is given of the lists alone. All
-    else is asked of them. `taken` is what is given that the example proofs may take for true,
-    if not all of it: in "same_for_all" it leaves out the formulas of the numbers (ADR 122).
+    else is asked of them. `taken` is what is given that the example proofs and the proofs of a
+    value may take for true, if not all of it: in "same_for_all" it leaves out the formulas of the
+    numbers (ADR 122), so that a stated goal and its proof pass one check.
     `witnessed` are the fields whose example is the witness of a chosen field, which
     `_check_field_choice` asked to be of its shape.
     """
@@ -157,10 +158,9 @@ def _check_premises(
         all(atoms[n].jet is None for n in _reachable(atoms, *(of for _, of in s.given))),
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
-    _check_defined(s, data, before, open_ones, about)
-    _check_examples(
-        s, data, before, points, open_ones, s.given if taken is None else taken, witnessed
-    )
+    given = s.given if taken is None else taken
+    _check_defined(s, data, before, open_ones, about, given)
+    _check_examples(s, data, before, points, open_ones, given, witnessed)
 
 
 _CONSTANT = ("unknown", "whole", "exp", "log")
@@ -222,17 +222,19 @@ def _check_defined(
     before: Sequence[Statement],
     open_ones: Container[int],
     about: Callable[[Json, Sequence[Claim]], Run] | None,
+    taken: Sequence[Claim],
 ) -> None:
     """2 of `_check_premises`: each premise has a value wherever it is said to hold.
 
     `everywhere_defined` has a proof for each premise, in order, the witnesses and the claimed
     ones too. It is a proof with the points as free numbers and the jets as they are, with no
-    example put in, and with no other premise at hand: it may take for true what is given and the
-    premise's `where`, and nothing else, and nothing moves. For a premise that is claimed of what
-    `same_for_all` chooses, `about` runs it, from what is given of the lists alone (ADR 121). It
-    ends with every atom of each claim among those that have a value. So "at every point of
-    `where`, the claim" means what it says, for every field: `F(y)^2 <= exp(2 N log(p))` with
-    nothing given of p would else hold of no field at p <= 0, and say nothing there.
+    example put in, and with no other premise at hand: it may take for true `taken` of what is
+    given, as the example proofs do (ADR 122), and the premise's `where`, and nothing else, and
+    nothing moves. For a premise that is claimed of what `same_for_all` chooses, `about` runs
+    it, from what is given of the lists alone (ADR 121). It ends with every atom of each claim
+    among those that have a value. So "at every point of `where`, the claim" means what it says,
+    for every field: `F(y)^2 <= exp(2 N log(p))` with nothing given of p would else hold of no
+    field at p <= 0, and say nothing there.
     """
     proofs = data.get("everywhere_defined")
     _ask(
@@ -247,7 +249,7 @@ def _check_defined(
         else:
             run = Run(s.atoms, before)
             run.go(steps)
-            _allow(run, [*s.given, *premise.where])
+            _allow(run, [*taken, *premise.where])
             s.bounds |= run.bounds
         _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
         run._waves_follow()

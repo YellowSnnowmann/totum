@@ -197,10 +197,10 @@ premises `{"at": [atom, ...], "where": [claim, ...], "claims": [claim, ...]}`. E
 atoms made of fixed unknowns, fixed whole numbers and exact numbers alone, with no point or jet under them. The other
 unknowns and whole numbers are fixed. With it come `examples`, a list `[name, P]` with a polynomial P for each field
 of the statement, in its coordinates and in fixed unknowns and whole numbers, `examples_shown`: for each premise, a
-proof of each of its claims with the jets of the examples put in, which may take `given` and `where` for true (inside
-`same_for_all`, `given` but the formulas of the numbers), and `everywhere_defined`: for each premise, a proof, with no
-premise at hand and nothing moving, after which every atom of its claims has a value, which may take `given` and
-`where` for true, with the jets as they are. What is given is about no field. See
+proof of each of its claims with the jets of the examples put in, which may take `given` and `where` for true, and
+`everywhere_defined`: for each premise, a proof, with no premise at hand and nothing moving, after which every atom
+of its claims has a value, which may take `given` and `where` for true, with the jets as they are. Inside
+`same_for_all` both take `given` but the formulas of the numbers. What is given is about no field. See
 [ADR 113](../../adr/0113-what-holds-at-every-point.md) and [ADR 123](../../adr/0123-whole-numbers-in-premises.md).
 
 ## Point witnesses

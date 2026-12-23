@@ -158,10 +158,11 @@ premise there, put in, is then one here.
    - The `where` of a claimed premise is taken as it is, with its jets, and not with the witness put in, as
      ADR 121's proofs of what is claimed have it. That asks more, as it has to hold for every field, and it is the
      only choice for an open statement, which has no witness.
-   - For a premise that is not claimed, in the statement inside `same_for_all`, "what is given" is all that the
-     statement inside is given: the formulas of the numbers and what is claimed of them too. Its example proof
-     takes the same. For a shown statement each of those is shown with the formulas; for an open one it rests on
-     what is stated, as all else there does.
+   - For a premise that is not claimed, in the statement inside `same_for_all`, "what is given" is what the
+     statement inside is given but the formulas of the numbers, as for its example proofs
+     ([ADR 122](0122-premises-around-numbers-and-in-goes.md)): what is given of the lists, what is claimed of the
+     numbers, and the rest. So a stated goal and its proof pass one check. For a shown statement what is claimed
+     is shown with the formulas; for an open one it rests on what is stated, as all else there does.
 3. **Examples.** Each example reaches only the field's coordinates and what is fixed, plain or whole; the example
    of a chosen field, which is its witness, may have the powers of C.3. The example proofs are as ADR 113 has them.
 4. **A chosen field's list and witness** (`_read_chosen_fields`, `_check_field_choice`). A list holds plain

@@ -235,8 +235,8 @@ class Book:
         """What holds at every point, the example fields, and that they meet it (ADR 113).
 
         A field that no premise speaks of meets each of them as 0 does, as well as any other. The
-        example proofs take what is given but `without`: in the statement inside `same_for_all`,
-        the formulas of its numbers (ADR 122).
+        example proofs, and the proofs that a premise has a value, take what is given but
+        `without`: in the statement inside `same_for_all`, the formulas of its numbers (ADR 122).
         """
         given = [claim for claim in shown.given if not any(claim is one for one in without)]
         premises = [
@@ -259,11 +259,11 @@ class Book:
             where, proofs = next(proved)
             whole = _one_of([*given, *where])
             shown_by.append([_Writer(self, table, whole).end(proof) for proof in proofs])
-        # That each premise has a value wherever it holds, from what is given and its `where`
-        # (ADR 123). One claimed of what `same_for_all` chooses has it from what is given of the
-        # lists alone, which `_write_same_for_all` writes.
+        # That each premise has a value wherever it holds, from what is given but `without`, as
+        # the example proofs, and its `where` (ADR 122, 123). One claimed of what `same_for_all`
+        # chooses has it from what is given of the lists alone, which `_write_same_for_all` writes.
         defined = [
-            [] if premise.claimed else _defined(self, table, premise, shown.given)
+            [] if premise.claimed else _defined(self, table, premise, given)
             for premise in shown.everywhere
         ]
         examples = _examples_of(shown.everywhere)

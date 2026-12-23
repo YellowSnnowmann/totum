@@ -402,7 +402,8 @@ that the premises of `inner` are met by their examples, as for any statement wit
 
 With numbers alone, `inner` may have `everywhere` too ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)),
 and the statement around has none. No premise of `inner` names a chosen number, and the checker asks that its
-premises are met by their examples, which with or without a field take what `inner` is given but the formulas.
+premises are met by their examples and have a value where they hold, by proofs that, with or without a field, take
+what `inner` is given but the formulas.
 
 An open one has no `choice`, `defined`, or `claimed`, and the statement inside is open too: the checks that are not
 about a proof are made. No rule reads a statement of `same_for_all`: each that reads another names the rules that it

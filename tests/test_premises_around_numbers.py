@@ -396,6 +396,24 @@ def test_an_example_proof_does_not_take_the_formula(small: dict[str, Any], name:
     assert why(forged) == f"{name}: a proof assumes what it may not"
 
 
+@pytest.mark.parametrize("name", ["one_band_for_every_small_push", "a_stated_band"])
+def test_a_proof_of_a_value_takes_the_formula_neither_shown_nor_stated(
+    small: dict[str, Any], name: str
+) -> None:
+    """The proof that a premise has a value takes what is given but the formulas too (ADR 122 and
+    123), as the example proofs do. So a goal and its proof pass one check: C - k**2 == 0, the
+    formula of the shown statement, is refused in the proof of each, and the stated one has no
+    formula to take."""
+    forged = copy.deepcopy(small)
+    statement = statement_of(forged, name)
+    inner = statement["inner"]
+    c, k = atom(statement, "C"), atom(statement, "k")
+    formula = [term("1", (c, 1)), term("-1", (k, 2))]
+    assert ("choice" in statement) == (name == "one_band_for_every_small_push")
+    inner["everywhere_defined"][0].append(["given", "==", formula, False])
+    assert why(forged) == f"{name}: a proof assumes what it may not"
+
+
 # --- Where premises may be (A9, A10, A11). ---
 
 
