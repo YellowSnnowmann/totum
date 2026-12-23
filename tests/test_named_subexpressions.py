@@ -1749,6 +1749,43 @@ def test_names_that_take_too_much_work_to_print_are_refused(
     ]
 
 
+# --- Names beside derivatives in the start (ADR 125). ---
+
+
+# The swing of a pendulum, differentiated in its start along two directions, and then mixed.
+TWO_MOVES = """
+q, w, a, b, c, e, f, g = (unknown(n) for n in ["q", "w", "a", "b", "c", "e", "f", "g"])
+inner = tangent([(q, w), (w, -sin(q))], along=[(q, a), (w, b)], direction=[1, 0])
+mixed = tangent(inner, along=[(q, c), (w, e), (a, f), (b, g)], direction=[0, 1, 0, 0])
+
+
+@theorem
+def mixed_second():
+    return joined([], mixed, always=[f**2 + g**2 >= 0])
+"""
+
+
+def test_the_letters_of_the_moves_are_no_name_of_the_statement() -> None:
+    """With two moves the line binds h1 and h2: a name h1 would print beside "derivatives at h1 =
+    h2 = 0", and read as one of them. So the line takes letters that no name has, and the text
+    without names is the text of the program without the name."""
+    named = written(
+        TWO_MOVES.replace(
+            "    return joined([], mixed, always=[f**2 + g**2 >= 0])",
+            '    h1 = let("h1", f**2 + g**2)\n    return joined([], mixed, always=[h1 >= 0])',
+        )
+    )
+    words = said(named)["mixed_second"]
+    assert words[1] == "h1 stands for f**2 + g**2"
+    [line] = [one for one in words if "these are derivatives at" in one]
+    assert line.startswith("so, at each moment, these are derivatives at hh1 = hh2 = 0 of q, w ")
+    assert line.endswith("f, g once in hh1 and once in hh2")
+    plain = copy.deepcopy(named)
+    del plain["statements"][0]["let"]
+    assert said(plain) == said(written(TWO_MOVES))
+    assert "these are derivatives at h1 = h2 = 0 of q, w " in "\n".join(said(plain)["mixed_second"])
+
+
 # --- The pages show what the checker prints. ---
 
 
