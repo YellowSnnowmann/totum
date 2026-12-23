@@ -2175,6 +2175,27 @@ def test_rule_two_asks_each_root_of_a_dag_once() -> None:
     assert time.perf_counter() - start < 2
 
 
+def test_which_atoms_have_a_value_is_a_record_and_no_part_of_what_a_statement_says(
+    ball: Data,
+) -> None:
+    """`Statement.values` keeps what `_has_a_value` found of each atom, for the rules that ask
+    next, and reading the definitions fills it. Two statements that differ only in it are equal
+    and print the same words, and checking a file leaves the file as it was."""
+    from dataclasses import replace
+
+    from totum.certificates.statement_reader import _read_statement
+    from totum.certificates.words import in_words
+
+    one = _read_statement(ball["statements"][number_of(ball, GOES)])
+    assert one.values
+    other = replace(one, values={})
+    assert one == other
+    assert in_words(one) == in_words(other)
+    before = json.dumps(ball, sort_keys=True)
+    assert not certificates.check(ball).problems
+    assert json.dumps(ball, sort_keys=True) == before
+
+
 IN_A_DIRECTION = """
 q, u, a, b, t = unknown("q"), unknown("u"), unknown("a"), unknown("b"), unknown("t")
 swing = tangent([(q, u), (u, -q), (t, 1)], along=[(q, a), (u, b)], direction=[top.end(y)(0, 1), 0])
