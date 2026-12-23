@@ -887,7 +887,7 @@ def with_a_tangent():
     )
     assert refused(program) == (
         "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-        "logs, atan, erf, and Gamma"
+        "logs, atan, erf, Gamma of what never changes, and whole numbers"
     )
 
 
