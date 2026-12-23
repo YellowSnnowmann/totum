@@ -150,10 +150,14 @@ A nilpotent matrix uses rate zero by default.
 [`two_state_relaxation`](../markov.md#two-state-relaxation) needs nonnegative rates whose sum is
 provably positive. Rates share a unit and are unitless or in inverse time.
 
-[`follow`](../every-case/numbers-a-motion-defines.md) defines numbers for claims of `show` and the rates of
-`lasts`, `happens`, `hits`, `eventually` and `joined`, so far: not in what is given, not in what a motion says, not
-as a derivative in a rate, and not where something holds at every point. Only `lasts` takes `ends` in its `using`. Its
-start and its `at_time` are sums of products of the arguments and pi, its rates and `until` are smooth, and only
+[`follow`](../every-case/numbers-a-motion-defines.md) defines numbers for claims of `show`, the rates of `lasts`,
+`happens`, `hits`, `eventually` and `joined`, the parts of what a motion says that
+[ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md) lists for each rule, what a way of `goes` and an
+ending of `tells` say, and the statement inside `same_for_all`, so far: not in what is given, not as a derivative
+in a rate, not in the direction of a derivative in the start, not where something holds at every point, and not
+in `first`, `by`, an event, `when`, `either_fixed` or the formula of a number. `lasts`, `joined` and `answers`
+take `ends` in their `using`. Its start and its `at_time` are made of the arguments and pi, with roots, one over,
+waves and logs of them, built with `where=` where they have a value; its rates and `until` are smooth, and only
 first derivatives in an argument are given. `ends` takes a `lasts_for` as what shows that the motion goes on, and
 not `reaches` or a `joined` with `by`. A motion that starts on its level (`leaving`) is not taken.
 

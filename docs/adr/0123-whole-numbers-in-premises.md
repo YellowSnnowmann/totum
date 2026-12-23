@@ -230,6 +230,7 @@ changed by hand, with its message.
 - b^N in a number's formula (ADR 110): `tells` would have to work it out exactly, with ADR 98's size cap.
 - Witnesses of growing degree, sums of N terms, and fields built by recursion or induction over N.
 - Fields and premises in `goes` (unchanged), and premises around a `same_for_all` of numbers alone.
+  [ADR 122](0122-premises-around-numbers-and-in-goes.md) takes them.
 - `p**N` in the printed words: a power prints as `exp(N * log(p))`.
 
 ## Consequences

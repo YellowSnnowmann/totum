@@ -325,7 +325,8 @@ refused (ADR 121).
   would need `field_claimed` without a field. It is refused with a message that says to put it in `given`.
 - **A premise that names a chosen field and something outside its list,** and one that names a chosen number and a
   field: refused, as in ADR 121.
-- **A whole power or a whole number in a premise,** as |R| <= C p^N.
+- **A whole power or a whole number in a premise,** as |R| <= C p^N. [ADR
+  123](0123-whole-numbers-in-premises.md) takes them.
 - **A premise about a way's or an assumption's number,** which differs from motion to motion.
 - **`lasts`, `happens`, `hits`, `joined` cannot be stated** (`stated` takes `show`, `tells`, `goes`), so a goal of this
   form is a `tells` or a `goes`.

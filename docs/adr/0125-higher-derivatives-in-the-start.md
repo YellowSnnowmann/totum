@@ -146,9 +146,13 @@ xi(h) = S(p + h_P) + sum h_i d_i, with the rates at p + h_P, is C^K in h near 0 
 motion, and d/dt commutes with the derivatives in h.
 
 xi is C^K near 0 by step 9. This is safe because `_change` refuses to differentiate what it cannot:
-a floor, a least, a number that a motion defines, an open integral, a window, complex Gamma, an atom
-of an unknown kind (a box root), a jet past its order, and Gamma' itself. Step 5 asks S to be made of
-the atoms that `_change` does differentiate, so a start that is not smooth in P cannot get through.
+a floor, a least, an open integral, a window, complex Gamma, an atom of an unknown kind (a box root),
+a jet past its order, and Gamma' itself. A number that a motion defines it differentiates by the
+chain rule through the derivative atoms of its definition, since
+[ADR 126](0126-numbers-a-motion-defines-in-claims.md), but none reaches this check: steps 3 and 5 take
+only the kinds of atom that `_change` differentiates by themselves, and a direction holds none, as
+the reader asks. Step 5 asks S to be made of the atoms that `_change` does differentiate, so a start
+that is not smooth in P cannot get through.
 
 Let W_a be the derivative of Phi in h with multi-index a, at h = 0, the moves taken lowest first.
 The chain rule along the curve in h, with dPhi/dh_i = W_(e_i), d(W_b)/dh_i = W_(b+e_i) and
@@ -291,8 +295,10 @@ forms of the rates, so as not to spend its time before the check refuses.
 
 ## What is not done
 
-- **Moments that move with the start** (a return, the range of a projectile): their derivatives
-  need `_change` to give a number that a motion defines a rate (ADR 119 refuses it).
+- **Moments that move with the start** (a return, the range of a projectile). Since
+  [ADR 126](0126-numbers-a-motion-defines-in-claims.md) `_change` gives a number that a motion
+  defines a rate, but this check takes none in the rates or in the start, so their derivatives are
+  still to come.
 - **Fields in the rates of derivatives.** They could be taken to the order they are declared through
   less the order asked; that needs its own review.
 - **Over-refusals, not holes.** Step 8 differentiates along O to order K, though O's motion does not
