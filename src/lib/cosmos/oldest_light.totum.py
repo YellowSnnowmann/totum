@@ -6,7 +6,8 @@ program counts its photons, finds when atoms formed with the Saha balance (appro
 about 18% in redshift, because the balance assumes equilibrium that the real gas did not keep, as
 `first_atoms` shows),
 and measures its spots: the sound that travelled before then, and the angle that it fills in the
-sky. It also compares three measurements of the dipole, and what the sky says about flat space.
+sky. It also compares three measurements of the dipole, and what the sky says about flat space,
+and finds the dip that hot gas in clusters of galaxies makes in the glow.
 """
 
 from totum.numbers.units import middle
@@ -754,3 +755,102 @@ def a_closed_universe_would_make_the_spots_6_percent_larger():
         and slight < exact("0.99") * flat  # 1.5% off, where the angle is known to 0.03%
         and not flat_space(exact("-0.044"))
     )
+
+
+# Hot electrons in a cluster of galaxies scatter the glow passing through them up in frequency,
+# taking light from the low frequencies and adding it at the high: the thermal
+# Sunyaev-Zeldovich effect. Up to this electron temperature the series in kT_e/m_e c^2, to second
+# order, is expected to be very accurate (Challinor and Lasenby 1998, abstract and section 5).
+_HOTTEST_FOR_THE_SERIES = quantity("10 keV")
+
+
+def _electron_share(electron_energy):
+    """kT_e/m_e c^2, the share of its energy that a photon gains in one scattering."""
+    if not electron_energy > 0 * _HOTTEST_FOR_THE_SERIES:
+        raise ChemError(f"the electrons' energy must be above zero: it is {electron_energy}")
+    return electron_energy / (_electron * _c**2)
+
+
+def compton_y(electron_energy, optical_depth):
+    """The Compton y of gas at one temperature: its optical depth to Thomson scattering times
+    kT_e/m_e c^2 (Carlstrom, Holder and Reese 2002, eq. 1)."""
+    if not optical_depth > 0:
+        raise ChemError(f"the optical depth must be above zero: it is {optical_depth}")
+    return optical_depth * _electron_share(electron_energy)
+
+
+def sz_shape(x):
+    """How the glow's temperature shifts per unit y at x = h nu/k T, for electrons far below
+    m_e c^2: x (e^x + 1)/(e^x - 1) - 4 (Carlstrom, Holder and Reese 2002, eq. 2; Chluba and Sunyaev
+    2012, eq. 33). It tends to -2 at low frequency and crosses zero near x = 3.83."""
+    if not x > 0:
+        raise ChemError(f"x = h nu/k T must be above zero: it is {x}")
+    return x * (exp(x) + 1) / (exp(x) - 1) - 4
+
+
+def rayleigh_jeans_shift(y, electron_energy):
+    """The share by which the glow's temperature drops at low frequency behind gas of Compton
+    `y` whose electrons have energy kT_e: -2y (1 - 17/10 theta + 123/40 theta^2), theta =
+    kT_e/m_e c^2 (Challinor and Lasenby 1998, eq. 5-2). For cool electrons it is -2y."""
+    theta = _electron_share(electron_energy)
+    return -2 * y * (1 - exact("17/10") * theta + exact("123/40") * theta**2)
+
+
+def _hot_gas_in_a_cluster(shift, y, electron_energy):
+    """The Compton y is above zero, and the electrons are above zero and at most 10 keV, where
+    the series to second order is very accurate."""
+    return y > 0 and 0 * electron_energy < electron_energy <= _HOTTEST_FOR_THE_SERIES
+
+
+@law(
+    when=_hot_gas_in_a_cluster,
+    source=(
+        "Challinor and Lasenby, Relativistic corrections to the Sunyaev-Zel'dovich effect, "
+        "ApJ 499, 1 (1998), eq. 5-2, arXiv:astro-ph/9711161"
+    ),
+)
+def hot_gas_dims_the_low_frequencies(shift, y, electron_energy):
+    """Behind gas of Compton `y`, the glow at low frequency, in the Rayleigh-Jeans region, is
+    cooler by the share `rayleigh_jeans_shift`: -2y, made a little smaller by the electrons' speed.
+
+    Approximate: the series stops at the second order in kT_e/m_e c^2. Challinor and Lasenby
+    found the third order negligible at 10 keV over the whole spectrum. A cluster as hot as
+    1E 0657-56, about 17 keV (Carlstrom, Holder and Reese 2002), lies outside, and the law says
+    nothing about it.
+    """
+    return agrees(shift, rayleigh_jeans_shift(y, electron_energy))
+
+
+@theorem
+def the_thermal_effect_vanishes_near_218_gigahertz():
+    """With the glow at 2.7255 K, the shift is negative at 217 GHz and positive at 219 GHz: the
+    null that Carlstrom, Holder and Reese put at about 218 GHz, where the dip turns to a rise.
+
+    At x = 1/1000 the shape is within a millionth of -2, the Rayleigh-Jeans dip of -2y."""
+
+    def at(gigahertz):
+        frequency = gigahertz * quantity("1e9 s^-1")
+        return sz_shape(_h * frequency / (_k * _background))
+
+    return at(217) < 0 < at(219) and abs(sz_shape(exact("1/1000")) + 2) < exact("1e-6")
+
+
+@theorem
+def an_8_kev_cluster_lowers_the_hubble_constant_by_5_percent():
+    """Challinor and Lasenby: at 8 keV the relativistic correction lowers the Hubble constant
+    from the dip and the X-rays by about 5 percent.
+
+    The distance found from them goes as y squared, so the Hubble constant goes as the square
+    of the series' factor, 0.974 at 8 keV: 0.949, 5.1% lower.
+    """
+    factor = rayleigh_jeans_shift(1, quantity("8 keV")) / -2
+    return exact("0.94") < factor**2 < exact("0.96")
+
+
+@theorem
+def the_series_refuses_a_cluster_as_hot_as_1e_0657():
+    """A cluster at 10 keV is inside the range; 1E 0657-56 at 17 keV is not."""
+    y = exact("1e-4")
+    inside = hot_gas_dims_the_low_frequencies.applies(-2 * y, y, quantity("10 keV"))
+    hot = hot_gas_dims_the_low_frequencies.applies(-2 * y, y, quantity("17 keV"))
+    return inside and not hot

@@ -42,6 +42,7 @@ The [range catalog](../ranges.md) describes how Totum checks these ranges. These
 | `tangential_shear` | `galaxies` | The shear and both convergences are plain numbers, and neither convergence is negative. |
 | `jeans_collapse` | `galaxies` | The sound speed, the density, and the wavelength are above zero, and `grows` is true or false. |
 | `first_peak` | `oldest_light` | The angle is above zero, and the shift is a share from 0 to 1, not counting 1. |
+| `hot_gas_dims_the_low_frequencies` | `oldest_light` | The Compton y is above zero, and the electrons are above zero and at most 10 keV, where the series to second order is very accurate. |
 | `a_point_lens_makes_two_images` | `galaxies` | The ring is above zero, the source's offset is not below zero, the image is not on the lens, and both the image and the offset are under a hundredth of a radian, where an angle and its sine agree. |
 | `oort_constants_set_the_circular_speed` | `galaxies` | The disc turns, so A is above B, and the speed and the radius are above zero. |
 | `toomre_stars_steady_a_disc` | `galaxies` | The disc turns, kappa^2 above zero, its spread and density are positive, and `stable` is true or false. |
