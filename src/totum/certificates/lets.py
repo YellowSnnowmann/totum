@@ -63,6 +63,10 @@ _LINE_WORDS = frozenset(
         *("too", "took", "True", "true", "turn", "unique", "unknown", "unless", "until", "up"),
         *("value", "values", "was", "way", "ways", "weighed", "were", "what", "where"),
         *("wherever", "whether", "which", "whole", "with", "witness", "yes"),
+        # The words of the line of derivatives in the start (ADR 125), and of what a motion that
+        # defines numbers holds (ADR 126).
+        *("arguments", "checker", "h", "line", "make", "moved", "not", "once", "out"),
+        *("something", "tangents", "them", "twice", "works"),
     )
 )
 """Every word that the lines of a statement are made of, which a name may not be, so that a name
