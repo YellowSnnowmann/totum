@@ -7,7 +7,6 @@ of the rule.
 """
 
 from collections.abc import Mapping
-from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
@@ -19,7 +18,6 @@ from totum.prover.core.placement import _itself
 from totum.prover.core.state import _Name, _names
 from totum.prover.core.unknowns import Unknown
 from totum.prover.core.unknowns import _alone as _alone_in
-from totum.prover.core.waves import _analytic_slope
 from totum.prover.motion import Assumption, Jump, Shown
 from totum.prover.motions.eventually import InProportion
 from totum.prover.proofs import ByRates
@@ -83,21 +81,9 @@ def _rate_of(
                     _follow_jets(table, atom, rates)
             else:
                 waiting += _atoms_in(one.of)
-            if one.kind in ("sin", "cos"):
-                # The rate of a wave needs the other wave of its angle, which may not be used
-                # anywhere else in this statement. Put it in the table before the rate is read.
-                made = table.made_of[atom]
-                assert isinstance(made, _Name) and made.partner is not None
-                table.name(_names[made.partner])
-            if one.kind in ("atan", "erf_integral", "gamma"):
-                made = table.made_of[atom]
-                table.formula(_analytic_slope(made))
-            if table.atoms[atom].kind == "root":
-                # What the change of a root is divided by.
-                table.inverse({((table.made_of[atom].number, 1),): Fraction(1)})
-            if one.kind == "log":
-                # What the change of a log is divided by.
-                table.inverse(table.made_of[atom].log)
+            # The other wave of an angle, one over a root, and the like, which may be used
+            # nowhere else in this statement: put in before the rate is read.
+            table.ready_for_change(atom)
     needed: set[int] = set()
     return _change(table.atoms, formula, rates, needed), needed
 

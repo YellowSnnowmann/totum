@@ -415,7 +415,7 @@ def put_together(
     also has only the claims that the answer says, and not all that is known of their moment.
     `tells` gives no `by` and no `first`.
     """
-    before, was_moving = _now.given[:], _now.moving
+    before, was_moving, was_held = _now.given[:], _now.moving, _now.held[:]
     fixed = [claim for claim in before if not _mentions(claim.of, changing)]
     _now.moving = was_moving | changing.keys()
     zero = None if first is None else Claim(first.of, "==")
@@ -486,7 +486,8 @@ def put_together(
             proofs += [told.need_at_first(claim, zero, why) for claim in goal]
             proofs += [sign, value]
     finally:
-        _now.given[:], _now.moving = before, was_moving
+        # What was taken as so here is so of this motion alone (`_take`).
+        _now.given[:], _now.moving, _now.held[:] = before, was_moving, was_held
 
     # What was given is about every moment, and so is each bound that an unknown is `above`.
     seen = [claim.of for claim in (*begun, *nature, *wanted, *at_last, *fixed)]

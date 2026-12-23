@@ -14,10 +14,13 @@ from fractions import Fraction
 from typing import Any
 
 from totum.certificates import Atom, Jet
-from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS
+from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, _atoms_in
 from totum.certificates.atoms import Follow as FollowAtom
-from totum.certificates.formulas import _vanishes
-from totum.certificates.polynomials import _add, _power, _times
+from totum.certificates.core import Refused
+from totum.certificates.follows import _key as _definition_key
+from totum.certificates.formulas import _vanishes, _window_parts
+from totum.certificates.polynomials import _add, _polynomial, _power, _times
+from totum.certificates.statements import Definition
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _Below
 from totum.prover.core.claims import Claim
@@ -30,10 +33,15 @@ from totum.prover.core.unknowns import (
     _is_unknown,
     _key,
     _names_in,
-    _parts_of,
 )
 from totum.prover.core.unknowns import _alone as _alone_in
-from totum.prover.core.waves import _exact_wave, _term_unknown, _wave_atoms, _wave_base
+from totum.prover.core.waves import (
+    _analytic_slope,
+    _exact_wave,
+    _term_unknown,
+    _wave_atoms,
+    _wave_base,
+)
 
 Polynomial = dict[tuple[tuple[int, int], ...], Fraction]
 
@@ -190,11 +198,16 @@ class _Table:
                 return index
         unknowns = [self.name(one) for one in definition.unknowns]
         arguments = [self.name(one) for one in definition.arguments]
+        # The checker differentiates the rates of the motion itself and `until`, the time too,
+        # along each unknown and each argument (`_check_motion`), and with tangents each start
+        # along its argument (`_check_tangents`, ADR 126). Each atom that such a change asks for
+        # is put in, whether or not the definition has tangents.
+        changed = [definition.rates[one.number] for one in definition.base()]
+        changed.append(definition.until)
         if definition.tangents:
-            # The checker differentiates each start in each argument with tangents (ADR 126): one
-            # over each root, and over what each log is of, is what that needs.
-            for one in (*definition.start.values(), *([definition.until] * definition.timed)):
-                self._for_its_change(one)
+            changed += list(definition.start.values())
+        for one in changed:
+            self.for_its_change(self.formula(one))
         record = {
             "name": definition.name,
             "unknowns": unknowns,
@@ -214,14 +227,37 @@ class _Table:
         self._follows.append(record)
         return len(self.definitions) - 1
 
-    def _for_its_change(self, one: Unknown) -> None:
-        """Put in the atoms that the checker's change of a formula asks for: one over each root,
-        and over what each log is of, at any depth."""
-        for name in _all_names_in(*_parts_of(one)):
-            if name.square is not None:
-                self.inverse({((name.number, 1),): Fraction(1)})
-            elif name.log is not None:
-                self.inverse(name.log)
+    def ready_for_change(self, atom: int) -> None:
+        """Put in the atoms that the checker's change of one atom asks for (`_change`), which may
+        be in no other formula of the statement: the other wave of its angle, the derivative of
+        atan, erf and Gamma, and one over a root, or over what a log is of."""
+        one, made = self.atoms[atom], self.made_of[atom]
+        if one.kind in ("sin", "cos"):
+            assert isinstance(made, _Name) and made.partner is not None
+            self.name(_names[made.partner])
+        elif one.kind in ("atan", "erf_integral", "gamma"):
+            self.formula(_analytic_slope(made))
+        elif one.kind == "root":
+            self.inverse({((made.number, 1),): Fraction(1)})
+        elif one.kind == "log":
+            self.inverse(made.log)
+
+    def for_its_change(self, formula: Polynomial) -> None:
+        """Ready each atom of a formula, at any depth, for the checker's change of it."""
+        waiting, seen = list(_atoms_in(formula)), set()
+        while waiting:
+            atom = waiting.pop()
+            if atom in seen:
+                continue
+            seen.add(atom)
+            one = self.atoms[atom]
+            if one.kind == "integral":
+                waiting += [*_atoms_in(one.value), *(_window_parts(one) if one.opaque else [])]
+            elif one.kind in (*_COMPLEX_GAMMA, "jet", "follow"):
+                waiting += [part for arg in one.members for part in _atoms_in(arg)]
+            else:
+                waiting += _atoms_in(one.of)
+            self.ready_for_change(atom)
 
     def follows(self) -> list[dict[str, Any]]:
         """The motions that define numbers, as `json` can write them."""
@@ -235,7 +271,16 @@ class _Table:
                 index = self.definition(applied.definition)
                 args = tuple(self.formula(arg) for arg in applied.arguments)
                 x = applied.definition.unknowns[applied.unknown]
-                place = FollowAtom(index, applied.unknown, applied.by)
+                # The key that the second checker gives it when it reads the statement
+                # (`follows._key`), so that `_change` here reads the same definition there.
+                written = _definition_of(self._follows[index], len(self.atoms))
+                try:
+                    whole: tuple[object, ...] = _definition_key(self.atoms, written)
+                except Refused:
+                    # A kind that a definition does not take: the file is written, and the second
+                    # checker refuses the definition when it reads it, with its own words.
+                    whole = ()
+                place = FollowAtom(index, applied.unknown, applied.by, key=whole)
                 label = f"{applied.definition.name}.{x.text}"
                 self._names[name.number] = self._new(
                     Atom("follow", label, members=args, follow=place), name
@@ -712,3 +757,18 @@ class _Table:
             else:
                 found.append({atom.kind: _data(atom.of)})
         return found
+
+
+def _definition_of(record: Mapping[str, Any], n: int) -> Definition:
+    """A definition as the file writes it, read as the second checker reads it."""
+    return Definition(
+        record["name"],
+        tuple(record["unknowns"]),
+        tuple(record["of"]),
+        tuple(_polynomial(rate, n) for rate in record["rates"]),
+        tuple(_polynomial(at, n) for at in record["start"]),
+        record["clock"],
+        _polynomial(record["until"], n),
+        record.get("timed", False),
+        tuple((x, i, w) for x, i, w in record.get("tangents", [])),
+    )

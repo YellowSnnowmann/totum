@@ -15,7 +15,7 @@ from fractions import Fraction
 from .atoms import _atoms_in
 from .core import _SAME_FOR_ALL, Claim, Json, Polynomial, _ask
 from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _check_field_choice
-from .formulas import _reachable, _unknowns, _vanishes
+from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
 from .polynomials import _add, _atom, _polynomial, _put_atoms
 from .premises import _check_premises
 from .statements import Statement
@@ -98,6 +98,7 @@ def _ask_numbers(s: Statement) -> None:
     assert inner is not None
     if inner.follows:
         _ask_defined_numbers(s)
+    _ask_hypotheses_keep_a_value(s)
     outside = (s.given, s.always, s.start, s.throughout, s.goal, s.rates, s.fixed, s.witness)
     _ask(
         not any(outside) and not s.limits and not s.at_once,
@@ -164,44 +165,64 @@ def _ask_numbers(s: Statement) -> None:
 
 
 def _ask_defined_numbers(s: Statement) -> None:
-    """Numbers that a motion defines in the statement inside (ADR 126).
+    """Numbers that a motion defines in the statement inside are fresh (ADR 126).
 
-    - **Fresh.** No unknown or argument of a definition is a number, or in a list: the definitions
-      are closed, made of their own unknowns and arguments, so they read no number that is chosen.
-    - **No chosen number in a hypothesis's number.** In what is taken for true of the motion, at
-      first or at every moment, or what a "goes" assumes, the arguments of such a number reach no
-      chosen number and no chosen field, at any depth. In `lasts` the claims that last are its
-      start, so this is asked of them too. Else a solver could choose C at which `climb.s(C)` has
-      no value, so that no start meets `x + climb.s(C) > 5`, and the statement says nothing for
-      any claim. A claim that is shown may read one: a proof gives it its value by `ends`.
-
-    A moving unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0) is
-    not caught: that is the known limit of ADR 110 for any formula, as with `start: y - 3 == 0`.
+    No unknown or argument of a definition is a number, or in a list: the definitions are closed,
+    made of their own unknowns and arguments, so they read no number that is chosen.
     """
     inner = s.inner
     assert inner is not None
-    atoms = inner.atoms
     own = {x for d in inner.follows for x in (*d.unknowns, *d.arguments)}
     _ask(
         not own & (s.chosen.keys() | _all_listed(s)),
         "an unknown or an argument of a motion that defines numbers is a number the same for "
         "all, or in a list",
     )
-    taken = [of for _, of in [*inner.start, *inner.throughout]]
+
+
+def _ask_hypotheses_keep_a_value(s: Statement) -> None:
+    """What is taken for true of the motion has a value whatever the numbers are (ADR 126).
+
+    That is its rates, what holds at first and at every moment, and what a "goes" assumes; in
+    `lasts` the claims that last are its start. No atom of them that may have no value, such as a
+    root, one over something, a log, or a number that a motion defines, is made of a number or a
+    field that is chosen, at any depth. A motion obeys its rates only where they have a value, and
+    the motion is cut where what holds at every moment fails, so else a solver could choose C at
+    which `sqrt(C - 2)` in a rate, or `climb.s(C)` in `x + climb.s(C) > 5`, has no value: then no
+    motion is spoken of, and the statement says nothing for any claim. A claim that is shown may
+    read one: its proof gives it its value, as by `ends`.
+
+    A moving unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0),
+    or a polynomial that C makes false, is not caught: that is the known limit of ADR 110 for any
+    formula, as with `start: y - 3 == 0`.
+    """
+    inner = s.inner
+    assert inner is not None
+    atoms = inner.atoms
+    taken = [*inner.rates.values(), *(of for _, of in [*inner.start, *inner.throughout])]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
     for atom in sorted(_reachable(atoms, *taken)):
-        one = atoms[atom]
-        if one.kind != "follow":
+        if _has_a_value(atoms, atom):
             continue
-        inside = _reachable(atoms, *one.members)
+        inside = _reachable(atoms, _atom(atom))
+        chosen = (
+            inside & s.chosen.keys()
+            or {atoms[n].name for n in inside if atoms[n].jet is not None} & s.fields_chosen.keys()
+        )
+        if atoms[atom].kind == "follow":
+            _ask(
+                not chosen,
+                "a number that a motion defines, in what is taken for true of the motion, is at a "
+                "number or a field that is chosen: a bad choice would leave it no value, and the "
+                "statement would say nothing. Say it in what is shown",
+            )
         _ask(
-            not inside & s.chosen.keys()
-            and not {atoms[n].name for n in inside if atoms[n].jet is not None}
-            & s.fields_chosen.keys(),
-            "a number that a motion defines, in what is taken for true of the motion, is at a "
-            "number or a field that is chosen: a bad choice would leave it no value, and the "
-            "statement would say nothing. Say it in what is shown",
+            not chosen,
+            "a root, one over something, a log, or another atom that may have no value, in the "
+            "rates or in what is taken for true of the motion, is of a number or a field that is "
+            "chosen: a bad choice would leave it no value, and the statement would say nothing. "
+            "Say it in what is shown",
         )
 
 

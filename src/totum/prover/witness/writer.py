@@ -16,8 +16,7 @@ from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencie
 from totum.certificates.core import Refused
 from totum.certificates.follows import _VALUE_KINDS, _carried, _values_needed
 from totum.certificates.formulas import _change, _vanishes, _window_parts
-from totum.certificates.polynomials import _add, _made_of, _polynomial, _power, _times
-from totum.certificates.statements import Definition
+from totum.certificates.polynomials import _add, _made_of, _power, _times
 from totum.certificates.steps import _total_integral
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
@@ -50,7 +49,16 @@ from totum.prover.proofs import (
     _Fact,
     _Part,
 )
-from totum.prover.witness.table import _ONE, NotWritten, Polynomial, Step, _alone, _data, _Table
+from totum.prover.witness.table import (
+    _ONE,
+    NotWritten,
+    Polynomial,
+    Step,
+    _alone,
+    _data,
+    _definition_of,
+    _Table,
+)
 
 if TYPE_CHECKING:
     from totum.prover.witness.book import Book
@@ -1096,18 +1104,3 @@ def _proofs(shown: Shown) -> list[Proof]:
     if len(found) != len(shown.proofs):
         raise NotWritten(f"a proof is of a kind that `{shown.rule}` does not have")
     return found
-
-
-def _definition_of(record: Mapping[str, Any], n: int) -> Definition:
-    """A definition as the file writes it, read as the second checker reads it."""
-    return Definition(
-        record["name"],
-        tuple(record["unknowns"]),
-        tuple(record["of"]),
-        tuple(_polynomial(rate, n) for rate in record["rates"]),
-        tuple(_polynomial(at, n) for at in record["start"]),
-        record["clock"],
-        _polynomial(record["until"], n),
-        record.get("timed", False),
-        tuple((x, i, w) for x, i, w in record.get("tangents", [])),
-    )

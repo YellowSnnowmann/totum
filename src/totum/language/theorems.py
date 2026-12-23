@@ -64,6 +64,7 @@ from totum.prover.core.unknowns import (
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
 from totum.prover.motions.follows import meeting
+from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
 
@@ -244,7 +245,7 @@ def same_for_all(
     inner, choice, field_choice = _said_by(
         show, order, formulas, fields, witnesses, field_lists, lists
     )
-    _ask_no_defined_numbers(inner, numbered, listed)
+    _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
     chosen = tuple(
         (one.number, tuple(member.number for member in lists[one.number])) for one in order
@@ -436,13 +437,16 @@ def _ask_witness(chosen: Field, witness: Unknown, members: Sequence[_Name]) -> N
         raise ChemError(f"field {chosen._name} has another unit than its witness '{witness}'")
 
 
-def _ask_no_defined_numbers(inner: Shown, numbered: set[int], listed: set[int]) -> None:
-    """What `certificates/` asks of numbers that a motion defines in the statement inside (ADR 126).
+def _ask_no_defined_numbers(
+    inner: Shown, numbered: set[int], listed: set[int], fields: Sequence[Field]
+) -> None:
+    """What `certificates/` asks of numbers that a motion defines in the statement inside, and of
+    what may have no value in what is taken for true of the motion (ADR 126).
 
-    No unknown or argument of their motion is a number or in a list. And in what is taken for
-    true of the motion, at first or at every moment, or what a "goes" assumes, such a number is
-    at no formula of a chosen number or field: a bad choice would leave it no value, and the
-    statement would say nothing.
+    No unknown or argument of a motion that defines numbers is a number or in a list. And in the
+    rates, what holds at first and at every moment, and what a "goes" assumes, no root, one over
+    something, log, or number that a motion defines is made of a chosen number or field: a bad
+    choice would leave it no value, and the statement would say nothing.
     """
     said = [*inner.given, *inner.always, *inner.start, *inner.throughout, *inner.goal]
     said += [c for one in (*inner.endings, *inner.assuming) for p in one.parts for c in p.claims()]
@@ -459,22 +463,46 @@ def _ask_no_defined_numbers(inner: Shown, numbered: set[int], listed: set[int]) 
             "an unknown or an argument of a motion that defines numbers is a number the same for "
             "all, or in a list"
         )
-    taken = [*inner.start, *inner.throughout]
-    taken += [c for one in inner.assuming for p in one.parts for c in p.claims()]
-    for name in _all_names_in(*(part for claim in taken for part in _parts_of(claim.of))):
-        if name.follow is None:
-            continue
-        inside = _all_names_in(*(part for arg in name.follow.arguments for part in _parts_of(arg)))
-        if any(
-            one.number in numbered
-            or (one.jet is not None and id(one.jet.field) in _now.chosen_fields)
-            for one in inside
-        ):
-            raise ChemError(
-                "a number that a motion defines, in what is taken for true of the motion, is at a "
-                "number or a field that is chosen: a bad choice would leave it no value, and the "
-                "statement would say nothing. Say it in what is shown"
-            )
+
+    # The fields that it chooses, by `id`: `_now.chosen_fields` is empty again once `show` ran.
+    picked = {id(one) for one in fields}
+
+    def chosen(*polynomials: Polynomial) -> bool:
+        return any(
+            one.number in numbered or (one.jet is not None and id(one.jet.field) in picked)
+            for one in _all_names_in(*polynomials)
+        )
+
+    taken = [*(inner.rates or {}).values()]
+    taken += [claim.of for claim in (*inner.start, *inner.throughout)]
+    taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    for formula in taken:
+        if any(chosen(key.base) for key in formula.below):
+            raise ChemError(_CHOSEN_INSIDE)
+        for name in _all_names_in(*_parts_of(formula)):
+            if name.follow is not None:
+                if chosen(*(part for arg in name.follow.arguments for part in _parts_of(arg))):
+                    raise ChemError(
+                        "a number that a motion defines, in what is taken for true of the motion, "
+                        "is at a number or a field that is chosen: a bad choice would leave it no "
+                        "value, and the statement would say nothing. Say it in what is shown"
+                    )
+                continue
+            # Each kind that has a value only somewhere: atan and erf have one wherever what they
+            # are of has, as `certificates/` takes them (`_has_a_value`).
+            inside = [one for one in (name.square, name.inverse, name.log) if one is not None]
+            if name.analytic not in (None, "atan", "erf_integral") and name.analytic_of is not None:
+                inside.append(name.analytic_of)
+            if inside and chosen(*inside):
+                raise ChemError(_CHOSEN_INSIDE)
+
+
+_CHOSEN_INSIDE = (
+    "a root, one over something, a log, or another atom that may have no value, in the rates or in "
+    "what is taken for true of the motion, is of a number or a field that is chosen: a bad choice "
+    "would leave it no value, and the statement would say nothing. Say it in what is shown"
+)
+"""Why `same_for_all` refuses such an atom of a chosen number in a hypothesis (ADR 126)."""
 
 
 def _ask_values(order: Sequence[_Name], formulas: Mapping[int, Unknown], listed: set[int]) -> None:
@@ -1095,7 +1123,7 @@ def theorem(
                     goals = tuple(one.claim for one in statement.proofs if isinstance(one, Proof))
                 elif isinstance(statement, Shown) and statement.rule == "refutes":
                     goals = tuple(goal.opposite() for goal in statement.always)
-                with meeting(_listed(meets, "meets", "theorems"), function.__code__):
+                with meeting(_listed(meets, "meets", "theorems"), None):
                     matches, failure = _instance_counterexample(examples, givens, goals)
                 if not matches:
                     continue

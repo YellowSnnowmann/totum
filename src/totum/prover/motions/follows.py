@@ -212,12 +212,23 @@ def _built_where(where: Sequence[object], arguments: Sequence[_Name]) -> Iterato
         _now.given[:] = before
 
 
+def _own(name: _Name) -> bool:
+    """Whether a name is of a kind that a definition is made of, as the second checker takes it
+    (`follows._OWN`): an unknown, pi, a wave, a root, one over something, e, a log, atan or erf.
+    Gamma has poles, and no number that a motion defines is in another definition."""
+    return (
+        _smooth(name)
+        and name.follow is None
+        and (name.analytic is None or name.analytic in ("atan", "erf_integral"))
+    )
+
+
 def _of_the_arguments(value: Unknown, arguments: Sequence[_Name]) -> bool:
     """Whether a start or a time is made of the arguments alone, by the kinds that the second
     checker takes there (`_OWN`): roots, one over, waves, e, logs, atan and erf (ADR 126)."""
     own = {one.number for one in arguments}
     for one in _all_names_in(*_parts_of(value)):
-        if one.follow is not None or not _smooth(one):
+        if not _own(one):
             return False
         if _is_ordinary_name(one) and one.number not in own:
             return False
@@ -364,7 +375,7 @@ def follow(
     allowed = set(own)
     for formula in (*base.values(), level):
         for one in _all_names_in(*_parts_of(formula)):
-            if not _smooth(one) or one.follow is not None:
+            if not _own(one):
                 raise ChemError(
                     "a motion that defines numbers has rates made of sums, products, roots, one "
                     "over, waves, e, logs, atan and erf"
@@ -472,7 +483,9 @@ def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:
         for claim in shown.start
     ):
         raise ChemError("what `ends` cites starts somewhere else than the motion")
-    if crossing:
+    # With `at_time`, the formula rises at the rate 1 wherever the time has a value, as the
+    # second checker takes it (`follows._clock_part`), so no claim says so.
+    if crossing and not definition.timed:
         rate = definition.until.change(
             {one.number: definition.rates[one.number] for one in definition.base()}
         )
@@ -689,13 +702,15 @@ def _moment_value(d: Follow, at: tuple[Unknown, ...]) -> Unknown:
 
 
 @contextmanager
-def meeting(meets: Sequence[object], caller: CodeType) -> Iterator[None]:
+def meeting(meets: Sequence[object], caller: CodeType | None) -> Iterator[None]:
     """While a motion word asks for a start: what the theorems of `meets` show (ADR 126).
 
     Each is a theorem that shows a claim about numbers, with no given: its claims are at exact
     arguments, so they say that an example's start meets a claim with a number that a motion
     defines, which no case can work out. `_case_for_example` compares them with each such claim
-    with the example's numbers put in, as written.
+    with the example's numbers put in, as written. Inside a theorem (`caller`), it is used by it;
+    the example of `@theorem` is checked once the theorem has run, and so is a stated theorem's,
+    which rests on nothing for it.
     """
     found: list[Claim] = []
     for theorem in _listed(meets, "meets", "theorems"):
@@ -707,7 +722,8 @@ def meeting(meets: Sequence[object], caller: CodeType) -> Iterator[None]:
                 f"theorem '{theorem.name}' in `meets` shows no claim about numbers with nothing "
                 "given, at the example's numbers"
             )
-        use_theorem(theorem.name, theorem.evidence, caller, assumed=False)
+        if caller is not None:
+            use_theorem(theorem.name, theorem.evidence, caller, assumed=False)
         found += [claim for one in shown for claim in one.always]
     before = _now.meets
     _now.meets = [*before, *found]

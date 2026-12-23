@@ -33,8 +33,8 @@ from .formulas import (
     _vanishes,
     _wave_by_laws,
 )
-from .polynomials import _add, _atom, _number, _polynomial, _power, _times
-from .statements import Definition, Statement
+from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times
+from .statements import Definition, Ending, Statement
 from .words import _said
 
 if TYPE_CHECKING:
@@ -222,8 +222,9 @@ _IN_RATES = ("lasts", "happens", "hits", "eventually", "joined")
 """The rules whose rates may hold a number that a motion defines, by its value (ADR 120)."""
 
 
-def _held(s: Statement) -> list[Polynomial]:
-    """The parts of a statement that may hold a number that a motion defines, by its rule (ADR 126).
+def _without_held(s: Statement) -> Statement:
+    """The statement with the parts that may hold a number that a motion defines left empty, by
+    its rule (ADR 126). What `_said` names of the rest holds none.
 
     One row for each rule. A number in the rates is asked of apart (ADR 120).
 
@@ -240,39 +241,47 @@ def _held(s: Statement) -> list[Polynomial]:
       not the moment of a way's `by` or `first`.
     - "tells": what its endings say, but for the moment of `by` or `first`.
 
-    Everything else that the words name (`_said`) holds none. Nothing given ever does.
+    Everything else that the words name holds none. Nothing given ever does. The parts are left
+    out by their fields, and not by which formulas they are, so a formula that two parts share
+    is still asked of in the one that holds none.
     """
-    if s.rule == "numbers":
-        return [of for _, of in [*s.always, *s.goal]]
-    if s.rule == "lasts":
-        return [of for _, of in [*s.start, *s.always, *s.throughout]]
-    if s.rule in ("happens", "hits", "eventually"):
-        return [of for _, of in s.throughout]
-    if s.rule == "joined":
-        return [of for _, of in [*s.start, *s.throughout, *s.always, *s.goal]]
-    said = [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
-    if s.rule == "goes":
-        said += [of for _, of in [*s.start, *s.throughout]]
-        said += [
-            of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]
+
+    def said_less(endings: Sequence[Ending]) -> list[Ending]:
+        """Each ending, with what it says left out, but the moment of its `by` or `first`."""
+        return [
+            replace(one, says=[replace(part, goal=[], always=[]) for part in one.says])
+            for one in endings
         ]
-    return said
+
+    if s.rule == "numbers":
+        return replace(s, always=[], goal=[])
+    if s.rule == "lasts":
+        return replace(s, start=[], always=[], throughout=[])
+    if s.rule in ("happens", "hits", "eventually"):
+        return replace(s, throughout=[])
+    if s.rule == "joined":
+        return replace(s, start=[], throughout=[], always=[], goal=[])
+    if s.rule == "goes":
+        return replace(
+            s, start=[], throughout=[], endings=said_less(s.endings), assumed=said_less(s.assumed)
+        )
+    if s.rule == "tells":
+        return replace(s, endings=said_less(s.endings))
+    return s
 
 
 def _ask_where_they_are(s: Statement) -> None:
-    """Decision 1 of ADR 126: a number that a motion defines is only in the parts of `_held`.
-
-    And in the rates of the five rules of ADR 120, by its value and not as a derivative.
+    """Decision 1 of ADR 126: a number that a motion defines is only in the parts that
+    `_without_held` leaves out, and in the rates of the five rules of ADR 120, by its value and
+    not as a derivative.
     """
     atoms = s.atoms
 
     def defines(*formulas: Polynomial) -> bool:
         return any(atoms[atom].kind == "follow" for atom in _reachable(atoms, *formulas))
 
-    held = _held(s)
-    rest = [of for of in _said(replace(s, rates={})) if not any(of is one for one in held)]
     _ask(
-        not defines(*rest),
+        not defines(*_said(replace(_without_held(s), rates={}))),
         f"a number that a motion defines is not in this part of what the rule {s.rule} says, so "
         "far",
     )
@@ -349,7 +358,16 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
         "waves, e, logs, atan and erf of its arguments",
     )
     if d.timed:
-        time = _time(d)
+        time, clock = _time(d), _clock_part(d)
+        _ask(
+            set(_by_power(d.until, d.clock)) <= {0, 1}
+            and d.clock not in _reachable(atoms, clock)
+            and _vanishes(atoms, _add(clock, _number(1), -1))
+            and _reachable(atoms, clock) <= _reachable(atoms, time),
+            "with `timed`, the formula at which a motion that defines numbers ends is its clock "
+            "less the time, as written: the clock is times 1, or times what is 1 wherever the "
+            "time has a value",
+        )
         _ask(
             _unknowns(atoms, time) <= arguments
             and all(atoms[atom].kind in _OWN for atom in _reachable(atoms, time)),
@@ -365,9 +383,16 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
     for formula in (*(d.rate(x) for x in base), d.until):
         for y in (*base, *d.arguments):
             _change(atoms, formula, {y: _number(1)}, needed)
-    # With `timed`, what the time is made of, and what its derivatives need, is of the arguments
-    # alone: it has a value where `values` of `ends` shows it, at the arguments (ADR 126), and a
-    # root, a log or one over something there is then smooth nearby, with its derivatives.
+    # With `timed`, the time, and what the clock is times, are made of the arguments alone, which
+    # are fixed along the motion. At the arguments A of `ends`, `values` shows that each root and
+    # log that they are made of is of what is above zero, and each one over something of what is
+    # not zero (ADR 126). Then each atom that a derivative of the time asks for has a value at A
+    # too: one over a root, or over what a log is of, is one over what is not zero; one over
+    # 1 + p^2, e to the -p^2, and the other wave of an angle have one wherever p has. All of them
+    # are strict and continuous, so the time is smooth near A, the moment t*(A) = time(A) is C^1,
+    # and each of these atoms has a value at every moment of the motion from A: also where the
+    # derivative of a rate asks for one, as `sqrt(k1) * x` does with the time `sqrt(k1)`. So
+    # they are taken as if they were in the rates.
     if d.timed:
         held: set[int] = set()
         for a in d.arguments:
@@ -387,8 +412,19 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
 
 
 def _time(d: Definition) -> Polynomial:
-    """With `timed`, the time at which a definition ends: `until` is the clock less it."""
-    return _add(_atom(d.clock), d.until, -1)
+    """With `timed`, the time at which a definition ends: `until` is the clock less it.
+
+    As the prover writes a time with a division, the clock may be times what is 1 wherever the
+    time has a value, such as `s * sqrt(pi) / sqrt(pi)` beside `2 erf(k1) / sqrt(pi)`. So the time
+    is all of `until` but the clock's part, less (`_check_motion` asks for the rest).
+    """
+    return _add({}, _by_power(d.until, d.clock).get(0, {}), -1)
+
+
+def _clock_part(d: Definition) -> Polynomial:
+    """With `timed`, what the clock is times in `until`: 1, or what is 1 where the time has a
+    value (`_check_motion`)."""
+    return _by_power(d.until, d.clock).get(1, {})
 
 
 _VALUE_KINDS = {"root": (">",), "inverse": (">", "!="), "log": (">",)}
@@ -874,7 +910,10 @@ def _ends(run: Run, step: Sequence[Json]) -> None:
     _ask_first(run, d, other, named)
     _ask_given(run, other, which, at_args, given)
     rate = _change(run.atoms, d.until, {x: d.rate(x) for x in d.base()}, set())
-    if not (set(rate) == {()} and rate[()] > 0):
+    # With `timed`, the rate of `until` is what the clock is times, which is 1 wherever the time
+    # has a value (`_check_motion`), and `values` shows that it has one at `at`.
+    steady = d.timed and _vanishes(run.atoms, _add(rate, _number(1), -1))
+    if not (set(rate) == {()} and rate[()] > 0) and not steady:
         mine = {theirs: _atom(own) for own, theirs in which.items()}
         crossing = [
             of

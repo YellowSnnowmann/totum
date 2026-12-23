@@ -227,8 +227,8 @@ class Shown:
         """Refuse a number that a motion defines where `certificates/` refuses it (ADRs 119-126).
 
         It is in the claims of `show`; in the rates of the five rules of ADR 120, by its value; and
-        in what a motion says, rule by rule, as `follows._held` lists it. Never in what is given,
-        and the unknowns and arguments of its motion are in no other part of the statement.
+        in what a motion says, rule by rule, as `follows._without_held` leaves it. Never in what is
+        given, and the unknowns and arguments of its motion are in no other part of the statement.
         """
         from totum.prover.core.claims import Claim
         from totum.prover.core.unknowns import _all_names_in, _parts_of
@@ -274,8 +274,7 @@ class Shown:
                 "what is given speaks of no number that a motion defines, so say it in the claim, "
                 "with `ends` in `using`"
             )
-        held = _held_here(self)
-        rest = [claim for claim in said if not any(claim is one for one in held)]
+        rest = _refused_here(self)
         jumps = [
             one
             for jump in self.events
@@ -357,27 +356,25 @@ FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells")
 """The rules about a motion that take a field in their rates and claims, as `certificates/` does."""
 
 
-def _held_here(shown: Shown) -> list[Claim]:
-    """The claims that may hold a number that a motion defines, by the rule, as `follows._held`."""
-    if shown.rule == "numbers":
-        return list(shown.always)
+def _refused_here(shown: Shown) -> list[Claim]:
+    """The claims that hold no number that a motion defines, by the rule, as `follows._without_held`
+    leaves them: by their fields. What is given, the moments of `by` and `first`, events and `when`
+    are asked apart."""
+    if shown.rule in ("numbers", "joined"):
+        return []
     if shown.rule == "lasts":
-        return [*shown.start, *shown.always, *shown.throughout]
+        return list(shown.goal)
     if shown.rule in ("happens", "hits", "eventually"):
-        return list(shown.throughout)
-    if shown.rule == "joined":
-        return [*shown.start, *shown.throughout, *shown.always, *shown.goal]
-    said = [claim for one in shown.endings for part in one.parts for claim in part.claims()]
+        return [*shown.always, *shown.start, *shown.goal]
     if shown.rule == "goes":
-        said += [*shown.start, *shown.throughout]
-        said += [claim for one in shown.assuming for part in one.parts for claim in part.claims()]
-    return said
+        return [*shown.always, *shown.goal]
+    return [*shown.always, *shown.start, *shown.throughout, *shown.goal]
 
 
 def _refuse_numbers_said(formulas: Iterable[object]) -> None:
     """Refuse a number that a motion defines in a part of what a motion statement says that holds
     none, as `certificates/` refuses it (ADR 126, Decision 1): what counts down, a level, an event,
-    `when`, the moment of `by` or `first`, and every part of a rule that `_held_here` leaves out.
+    `when`, the moment of `by` or `first`, and every part of a rule that `_refused_here` names.
     """
     from totum.prover.core.claims import Claim
     from totum.prover.core.unknowns import _all_names_in, _parts_of

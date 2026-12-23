@@ -209,7 +209,7 @@ def _definitions_in_words(s: Statement) -> list[str]:
     differ print two texts.
     """
     # Imported here: `follows.py` imports this module.
-    from .follows import _values_needed
+    from .follows import _time, _values_needed
 
     lines = []
     atoms = s.atoms
@@ -230,7 +230,7 @@ def _definitions_in_words(s: Statement) -> list[str]:
         clock = atoms[definition.clock].name
         level = _formula_in_words(atoms, definition.until)
         if definition.timed:
-            time = _formula_in_words(atoms, _add(_atom(definition.clock), definition.until, -1))
+            time = _formula_in_words(atoms, _time(definition))
             end = f"it ends at the moment {clock} is {time}"
             where = f"{time} is above 0, and the motion goes on until that moment"
         else:
@@ -242,7 +242,8 @@ def _definitions_in_words(s: Statement) -> list[str]:
         if _values_needed(atoms, definition):
             # Decision 3 of ADR 126: the start, or the time, has a value only somewhere.
             parts = "the start and the time" if definition.timed else "the start"
-            parts += " and their derivatives" if definition.tangents else ""
+            if definition.tangents:
+                parts += ", and in their derivatives in the arguments with tangents,"
             where = (
                 f"each root and log in {parts} is of what is above 0, each one over something "
                 f"there of what is not 0, {where}"

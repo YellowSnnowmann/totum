@@ -336,6 +336,10 @@ def _follow_change(
             "the change of a derivative of a number that a motion defines is a second "
             "derivative, and a definition has order 1, so far",
         )
+        # Its key is the whole definition (`follows._key`): the reader gives it one before any
+        # claim is differentiated, and the prover's writer gives it the same one.
+        _ask(bool(follow.key), "a number that a motion defines has no definition yet")
+        tangents: tuple[tuple[int, int, int], ...] = follow.key[-1]  # type: ignore[assignment]
         jet = next(
             (
                 n
@@ -352,7 +356,6 @@ def _follow_change(
             # The reader asks that a jet is of the motion itself, and has its tangents
             # (`follows._check_definitions`), so a jet that is there is the derivative. Without
             # one, this says why.
-            tangents: tuple[tuple[int, int, int], ...] = follow.key[-1] if follow.key else ()  # type: ignore[assignment]
             _ask(
                 all(w != follow.unknown for _, _, w in tangents),
                 "a number of a derivative of a motion that defines numbers changes by a second "
