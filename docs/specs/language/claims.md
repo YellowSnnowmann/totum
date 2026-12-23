@@ -225,12 +225,15 @@ given: m > 0
 so: m * speed >= 0
 ```
 
-- A statement has the names that what it says was made with, and those that the code of its theorem made before it,
-  of formulas made of its atoms alone. So a root that a law of the library writes takes a name too.
+- A name stands for its formula wherever it is printed, so a name of what moves moves with it, as the unknowns in
+  it do. A statement about a motion says so above its names: "each name stands for its formula at each moment".
+- A statement has the names of sums and products that it was built with, and names of one atom that the code of its
+  theorem made before it, of its own atoms. So a root that a law of the library writes takes a name too, and a hint
+  or another part adds no name of a sum or a product.
 - A name of one atom, such as a root, prints wherever that atom is. Any other name prints where the checker finds
   its formula, times something, in a formula, and that prints it shorter. It does that from the checked formula
-  alone, so an open goal and its proof print one text. Put each name's formula back, in brackets, and the words are
-  those without names, but for the order of the terms.
+  alone. Put each name's formula back, in brackets, and the words are those without names, but for the order of the
+  terms. To compare two statements, compare them without names: `in_words(replace(statement, lets=()))`.
 - Only names that the words use are printed, each with the names before it.
 
 See [the limits](limits.md#names-in-the-printed-words) and [ADR 124](../../adr/0124-names-in-the-printed-words.md).

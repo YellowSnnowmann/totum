@@ -71,14 +71,14 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
-| `statements.py` | 390 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Let`, and `_Cited` (what a proof reads) |
+| `statements.py` | 395 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 134 | Derivatives in the start: that each tangent of a `joined` is the derivative of its unknown in the start |
 | `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `words.py` | 1,078 | What a statement says, in words, from the checked data, with the names that it has (`_fold`) |
-| `lets.py` | 232 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
+| `words.py` | 1,273 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and B-1 |
+| `lets.py` | 241 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
 | `statement_reader.py` | 1,220 | Reads a statement: its fields, claims, construction, and names |
 | `witnesses.py` | 222 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
@@ -125,7 +125,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 241 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
+| `driver.py` | 240 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
 | `files.py` | 177 | `check_file`: the bytes of a file, the on-disk cache of verdicts |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |

@@ -222,8 +222,9 @@ that proof needs its bound. The decision is [ADR 71](../adr/0071-one-statement-p
 
 A statement may have `let`, names that the program gave to formulas, each as `[name, formula]` with factors that are
 atoms or earlier names. No rule reads them. The words print `name stands for ...` first, and each name where the
-checker finds its formula, which it works out from the checked formula alone, so names keep one text for one
-statement. See [ADR 124](../adr/0124-names-in-the-printed-words.md) for what is refused.
+checker finds its formula, which it works out from the checked formula alone. Names hold the atom numbers of the
+file. To compare two statements, compare their words without names, `in_words(replace(statement, lets=()))`, which
+are the words of today. See [ADR 124](../adr/0124-names-in-the-printed-words.md) for what is refused.
 
 ## Why there are two
 

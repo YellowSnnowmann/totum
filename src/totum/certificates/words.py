@@ -15,7 +15,7 @@ from heapq import heapify, heappop, heappush
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Monomial, Polynomial, _ask
 from .formulas import _reachable
-from .polynomials import _add, _atom, _number, _put_atoms, _says, _times
+from .polynomials import _add, _atom, _number, _says, _times
 from .statements import Ending, Let, Premise, Says, Statement
 
 
@@ -146,6 +146,41 @@ _FOLD_STEPS = 16
 """How many steps more than a formula has terms a division by a name may take (`_divided`)."""
 
 
+_FOLD_ROUNDS = 4
+"""How many times `_fold` goes through the names at most."""
+
+
+_FOLD_DEPTH = 8
+"""How many times over `_fold` writes what a name is multiplied by with the names in turn."""
+
+
+_WORK = 500_000
+"""The most work that the names of one statement may take to print, counted in terms: each term
+that a division by a name looks through or takes out, and each product of two terms in the check
+that a form is its formula. A file that asks for more is refused, so that no file can make its
+words slow to print: half a million took 1.6 s where it was measured. The goals measured for
+ADR 124 take at most 8,000."""
+
+
+class _Work:
+    """What is left of the work that the names of one statement may take to print (`_WORK`)."""
+
+    __slots__ = ("left",)
+
+    def __init__(self, most: int) -> None:
+        """Begin with `most` products of terms."""
+        self.left = most
+
+    def spend(self, amount: int) -> None:
+        """Take `amount` products of terms, or refuse the file if there is not as much left."""
+        self.left -= amount
+        _ask(
+            self.left >= 0,
+            "the names of this statement take too much work to print; name fewer or smaller "
+            "formulas",
+        )
+
+
 def _graded(monomial: Monomial) -> tuple[int, tuple[tuple[int, int], ...]]:
     """The place of a monomial in the order that divides: by degree, then by the first atom.
 
@@ -168,16 +203,45 @@ class _Greatest:
         return self.key > other.key
 
 
-def _divided(a: Polynomial, by: Polynomial) -> tuple[Polynomial, Polynomial] | None:
+_Named = tuple[int, Polynomial, Monomial]
+"""A name as `_fold` takes it: its number past the atoms, its formula in atoms, and the greatest
+term of that formula in the order of `_graded`, which `_divided` divides by."""
+
+
+def _named(number: int, formula: Polynomial) -> _Named:
+    """A name as `_fold` takes it, with the greatest term of its formula found once."""
+    return number, formula, max(formula, key=_graded)
+
+
+def _divides(lead: Monomial, term: Monomial) -> bool:
+    """Whether one monomial divides another: each atom of `lead` is in `term`, to a power as high.
+
+    Both are sorted by atom, so one pass over `term` does.
+    """
+    at = 0
+    for atom, power in lead:
+        while at < len(term) and term[at][0] < atom:
+            at += 1
+        if at == len(term) or term[at][0] != atom or term[at][1] < power:
+            return False
+    return True
+
+
+def _divided(
+    a: Polynomial, by: Polynomial, lead: Monomial, work: _Work
+) -> tuple[Polynomial, Polynomial] | None:
     """A quotient q and a rest r with a = q * by + r, by the division of one polynomial by another.
 
-    The greatest term of what is left is taken out with the greatest term of `by` if that divides
-    it, and is kept in the rest if not. Each step takes the greatest term away and adds only
-    smaller ones, so it ends. If it takes more than `_FOLD_STEPS` steps beyond the terms of `a`,
-    or what is left grows past four times them, it gives `None`: a fold is then not tried.
+    `lead` is the greatest term of `by`. The greatest term of what is left is taken out with it if
+    it divides it, and is kept in the rest if not. Each step takes the greatest term away and adds
+    only smaller ones, so it ends. If it takes more than `_FOLD_STEPS` steps beyond the terms of
+    `a`, or what is left grows past four times them, it gives `None`: a fold is then not tried.
+    Looking through `a` spends its terms from `work`, and each step the terms of `by`.
     """
-    lead = max(by, key=_graded)
-    lead_powers, lead_number = lead, by[lead]
+    work.spend(len(a))
+    if not any(_divides(lead, term) for term in a):
+        return {}, a  # The name's greatest term divides no term: nothing to take out.
+    lead_number = by[lead]
     left = dict(a)
     heap = [_Greatest(monomial) for monomial in left]
     heapify(heap)
@@ -189,14 +253,15 @@ def _divided(a: Polynomial, by: Polynomial) -> tuple[Polynomial, Polynomial] | N
         number = left.pop(top, None)
         if number is None:
             continue  # A monomial that cancelled after it went into the heap.
-        powers = dict(top)
-        if any(powers.get(atom, 0) < power for atom, power in lead_powers):
+        if not _divides(lead, top):
             rest[top] = number
             continue
+        powers = dict(top)
         steps += 1
         if steps > most or len(left) > 4 * most:
             return None
-        for atom, power in lead_powers:
+        work.spend(len(by))
+        for atom, power in lead:
             powers[atom] -= power
         over = tuple(sorted((atom, power) for atom, power in powers.items() if power))
         share = number / lead_number
@@ -225,34 +290,38 @@ def _size(a: Polynomial) -> int:
 
 def _fold(
     a: Polynomial,
-    names: Sequence[tuple[int, Polynomial]],
+    names: Sequence[_Named],
+    work: _Work,
     known: dict[frozenset[tuple[Monomial, Fraction]], Polynomial] | None = None,
+    depth: int = 0,
 ) -> Polynomial:
     """A formula written with names: each a number past the atoms, with its formula in atoms.
 
-    The names are tried from the one of the most terms to the one of the fewest, and of those
-    with as many, from the last to the first. For each, the formula as it is so far is divided by
-    the name's formula (`_divided`), what it is multiplied by is written with the names in turn,
-    and the name is put in if that makes the formula print shorter (`_size`). That is done again,
-    at most `_FOLD_ROUNDS` times, while it shortens. So `(x**2 + 1)**2 - 1` with `q` for
-    `x**2 + 1` is `q**2 - 1`. The result is the same polynomial when each name is put back for
-    its formula: `_Names.shown` asks that. So it says what `a` says, and depends on nothing but
-    `a` and the names: not on the proof, nor on how the program wrote it.
+    The names are tried in their order (`_Names` gives them from the one of the most terms to the
+    one of the fewest, and of those with as many, from the last to the first). For each, the
+    formula as it is so far is divided by the name's formula (`_divided`), what the name is
+    multiplied by is written with the names in turn, at most `_FOLD_DEPTH` times over, and the
+    name is put in if that makes the formula print shorter (`_size`). That is done again, at most
+    `_FOLD_ROUNDS` times, while it shortens. So `(x**2 + 1)**2 - 1` with `q` for `x**2 + 1` is
+    `q**2 - 1`. The result is the same polynomial when each name is put back for its formula:
+    `_Names.shown` asks that. So it says what `a` says, and depends on nothing but `a` and the
+    names: not on the proof, nor on how the program wrote it.
     """
     known = {} if known is None else known
     key = frozenset(a.items())
     if key in known:
         return known[key]
     shown = a
-    order = sorted(names, key=lambda name: (-len(name[1]), -name[0]))
     for _ in range(_FOLD_ROUNDS):
         before = shown
-        for number, formula in order:
-            found = _divided(shown, formula)
+        for number, formula, lead in names:
+            found = _divided(shown, formula, lead, work)
             if found is None or not found[0]:
                 continue
             quotient, rest = found
-            folded = _add(rest, _times(_fold(quotient, names, known), _atom(number)))
+            if depth < _FOLD_DEPTH:
+                quotient = _fold(quotient, names, work, known, depth + 1)
+            folded = _add(rest, _times(quotient, _atom(number)))
             if _size(folded) < _size(shown):
                 shown = folded
         if shown == before:
@@ -261,8 +330,22 @@ def _fold(
     return shown
 
 
-_FOLD_ROUNDS = 4
-"""How many times `_fold` goes through the names at most."""
+def _put_names(a: Polynomial, back: dict[int, Polynomial], work: _Work) -> Polynomial:
+    """A formula with each name put back for its formula, in `back`, and each atom as it is.
+
+    Only the names are multiplied out, each product spending from `work`, so an atom to a large
+    power costs nothing more here than it does in the formula.
+    """
+    total: Polynomial = {}
+    for monomial, number in a.items():
+        part: Polynomial = {tuple(pair for pair in monomial if pair[0] not in back): number}
+        for index, power in monomial:
+            for _ in range(power if index in back else 0):
+                work.spend(len(part) * len(back[index]))
+                part = _times(part, back[index])
+        for term, of in part.items():
+            total[term] = total.get(term, Fraction(0)) + of
+    return {term: of for term, of in total.items() if of}
 
 
 def _lone_atom(a: Polynomial) -> int | None:
@@ -280,6 +363,8 @@ class _Names:
     A name of one atom prints wherever that atom would, also inside other atoms. Any other name
     prints where `_fold` finds its formula in a formula. Name `j` is the number `size + j`, past
     the atoms. While the line of name `j` is printed, only the names before it are used (`until`).
+    All that its folds and checks do is spent from one `_Work`, so the words of one statement take
+    at most `_WORK` to print.
     """
 
     def __init__(self, size: int, lets: Sequence[Let]) -> None:
@@ -293,6 +378,16 @@ class _Names:
         }
         self.of_atom = {atom: j for j, atom in self.atom_of.items()}
         self.atoms = [frozenset(_atoms_in(one.expansion)) for one in lets]
+        self.back = {size + j: one.expansion for j, one in enumerate(lets)}
+        self.order = sorted(
+            (
+                _named(size + j, one.expansion)
+                for j, one in enumerate(lets)
+                if j not in self.atom_of
+            ),
+            key=lambda name: (-len(name[1]), -name[0]),
+        )
+        self.work = _Work(_WORK)
         self._shown: dict[tuple[int, frozenset[tuple[Monomial, Fraction]]], Polynomial] = {}
 
     def shown(self, a: Polynomial) -> Polynomial:
@@ -302,14 +397,16 @@ class _Names:
         if key not in self._shown:
             here = _atoms_in(a)
             tried = [
-                (self.size + j, self.lets[j].expansion)
-                for j in range(self.until)
-                if j not in self.atom_of and self.atoms[j] <= here
+                name
+                for name in self.order
+                if name[0] - self.size < self.until and self.atoms[name[0] - self.size] <= here
             ]
-            shown = _fold(a, tried) if tried else a
-            back = {self.size + j: one.expansion for j, one in enumerate(self.lets)}
+            shown = _fold(a, tried, self.work) if tried else a
             # Never print a form that is not the formula: the check is exact, as a polynomial.
-            _ask(_put_atoms(shown, back, keep=True) == a, "a name does not stand for its formula")
+            _ask(
+                shown is a or _put_names(shown, self.back, self.work) == a,
+                "a name does not stand for its formula",
+            )
             self._shown[key] = shown
         return self._shown[key]
 
@@ -706,16 +803,114 @@ def _side_in_words(side: Statement, yes: bool, given: bool) -> str:
 def in_words(s: Statement) -> list[str]:
     """What a statement says, made from the formulas that were checked and from nothing else.
 
-    With names (ADR 124), the line of each name that is used comes first, `A stands for ...`.
-    Put each name's formula, in brackets, wherever it is printed, and the lines are those of the
-    statement without names, but for the order of terms: so they say what was checked.
+    With names (ADR 124), the line of each name that is used comes first, `A stands for ...`,
+    and above them, in a statement about a motion, about steps, or a question, one line that says
+    that a name stands for its formula at each moment, at each step, or in every case. Put each
+    name's formula, in brackets, wherever it is printed, and the lines are those of the statement
+    without names, but for the order of terms: so they say what was checked. A name over what the
+    words bind after its line is refused here, whoever prints them (`_ask_names_bind_nothing`).
+    The names hold the atom numbers of the file: a caller that numbers the atoms again numbers
+    them too, or prints without them, as `in_words(replace(s, lets=()))`.
     """
-    naming = _Names(len(s.atoms), s.lets) if s.lets else None
+    if not s.lets:
+        return _same_for_all_words(s) if s.inner is not None else _words(s, set())
+    _ask_names_bind_nothing(s)
+    naming = _Names(len(s.atoms), s.lets)
     if s.inner is not None:
         said = _same_for_all_words(s, naming)
     else:
         said = _words(s, set(), naming=naming)
-    return [*naming.lines(s.atoms), *said] if naming is not None else said
+    lines = naming.lines(s.atoms)
+    return [*_names_header(s), *lines, *said] if lines else said
+
+
+def _names_header(s: Statement) -> list[str]:
+    """The line above the lines of the names, where the words speak of what changes.
+
+    A name stands for its formula wherever it is printed, so a name of what moves moves with it,
+    as the unknowns in it do. Without this line, a reader who took a name for one number fixed
+    where its line is would read "at every moment: room > 0" as a claim about one number.
+    """
+    about = s.inner if s.inner is not None else s
+    if about.rates:
+        return ["each name stands for its formula at each moment"]
+    if about.steps:
+        return ["each name stands for its formula at each step"]
+    if s.rule == "whether":
+        return ["each name stands for its formula in every case"]
+    return []
+
+
+def _bound(s: Statement) -> set[int]:
+    """Every unknown that some part of the words binds, after the lines of the names (B-1).
+
+    Each is a number that the words speak of inside a part that binds it: the parameter of an
+    integral, and what changes along one by parts; the numbers that an ending says there are, and
+    those it is said for each of; the numbers of "same_for_all"; the points of a premise; the
+    coordinates of a field; the root of "root"; the values of "there_is_by"; what each step has
+    anew; what may be other for each n; the unknowns and arguments of a motion that defines
+    numbers; the position and the family values of a sum over indices; and the clock of
+    "emerges", which its lines run "from 0 to" an end. For "same_for_all" it is what the
+    statement inside binds, and its numbers too.
+    """
+    found: set[int] = set()
+    for one in (s, *([s.inner] if s.inner is not None else [])):
+        for ending in (*one.endings, *one.assumed):
+            found |= ending.some
+            for part in ending.says:
+                found |= part.each
+        found |= one.chosen.keys()
+        for premise in one.everywhere:
+            found |= set(premise.at)
+        if one.root_at >= 0:
+            found.add(one.root_at)
+        found |= one.witness_terms.keys()
+        found |= one.fresh | one.varies | ({one.grows} if one.grows is not None else set())
+        for definition in one.follows:
+            found |= {*definition.unknowns, *definition.arguments}
+        if one.indexed is not None:
+            position, members, _ = one.indexed
+            found |= {position, *members}
+        if one.emergence is not None:
+            found.add(one.emergence.clock)
+    for atom in s.atoms:
+        if atom.jet is not None:
+            found |= {axis for axis, _ in atom.jet.coordinates}
+        if atom.kind in ("integral", "open"):
+            assert atom.by is not None
+            found.add(atom.by)
+            if atom.kind == "open" or atom.against is not None:
+                found |= atom.rates.keys() | {n for r in atom.rates.values() for n in _atoms_in(r)}
+    return found
+
+
+def _ask_names_bind_nothing(s: Statement) -> None:
+    """Refuse a name whose formula reaches an unknown that a part of the words binds (B-1).
+
+    The lines of the names come first. A reader who reads `A stands for ...` as a number fixed
+    there, and then meets a part that binds an unknown of it, would read another claim. It is
+    asked of what the statement holds when it is printed, so of every binder that its words print:
+    the driver asks it once the statement is checked, as some of them, such as what each step of
+    "repeats" has anew, are known only then, and `in_words` asks it again for every caller.
+    """
+    if not s.lets:
+        return
+    bound = _bound(s)
+    for one in s.lets:
+        reached = _free(s.atoms, one.expansion) & bound
+        _ask(
+            not reached,
+            f"the name {one.name!r} stands for a formula of "
+            + ", ".join(s.atoms[n].name for n in sorted(reached))
+            + ", which the words bind after its line; write it out where it is bound",
+        )
+        fields = _fields_named(s.atoms, one.expansion) & s.fields_chosen.keys()
+        _ask(
+            not fields,
+            f"the name {one.name!r} stands for a formula of the field "
+            + ", ".join(sorted(fields))
+            + ", which the words say there is after its line",
+        )
 
 
 def _wholes_in_words(atoms: Sequence[Atom]) -> list[str]:

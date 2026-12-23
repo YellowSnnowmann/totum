@@ -95,17 +95,22 @@ def let(name: str, formula: object) -> Unknown:
 
     `r = let("r", sqrt(x**2 + y**2))` is the formula itself: every proof, and the checker, read
     it as written out. Only the words use the name. A theorem whose claims, rates or start were
-    made with it prints a line `r stands for sqrt(x**2 + y**2)` first, and then `r` wherever that
+    built with it prints a line `r stands for sqrt(x**2 + y**2)` first, and then `r` wherever that
     root is, and a name of a sum or a product wherever a formula is that sum or product times
-    something. The name is the program's, so a statement without one prints as before.
+    something. A name of one atom, such as a root that a law writes, also names that atom in a
+    statement made after it in the theorem's code. A name stands for its formula wherever it is
+    printed: a statement about a motion says, above its names, that each stands for its formula at
+    each moment. The name is the program's, so a statement without one prints as before.
 
-    A name is one word of ASCII letters, digits and _, that begins with a letter, and is no name of
-    an unknown or a field of the statement, and no word of the printed text. It stands for more
-    than a number or one unknown. It may not stand for a formula of what the words bind later,
-    such as the parameter of an integral, a number that an ending says there is, or a number of
-    `same_for_all`: a reader could take the name for a number fixed before. The checker refuses
-    each of these with a message, and a rule whose words are made while it is checked
-    (`partials`, `handover`, and the rules that write their own words) takes no name.
+    A name is one word of ASCII letters, digits and _, that begins with a letter. It is no word of
+    the name of an unknown or a field of the statement, no word that the printed lines are made of,
+    such as `n` or `so`, and no `d` before the parameter of an integral. It stands for more than a
+    number or one unknown. It may not stand for a formula of what a part of the words binds, such as
+    the parameter of an integral, a number that an ending says there is, the position of a sum over
+    indices, or a number of `same_for_all`: a reader could take the name for a number fixed before.
+    Where one formula has two names, the first that was given is kept. The checker refuses each of
+    these with a message, and a rule whose words are made while it is checked (`partials`,
+    `handover`, and the rules that write their own words) takes no name.
     """
     return _let(name, formula)
 

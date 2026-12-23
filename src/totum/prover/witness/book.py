@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
 from totum.certificates.polynomials import _atom
-from totum.certificates.words import _fold, _lone_atom
+from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
 from totum.prover.core.placement import Usable
@@ -370,29 +370,27 @@ class Book:
 
 
 def _let_data(table: _Table) -> list[Any]:
-    """The names of a statement as `json` can write them (ADR 124).
+    """The names of a statement as `json` can write them, each with its formula in atoms (ADR 124).
 
-    Each formula is written with the names before it, as the checker prints its line, so that it
-    is short: a factor is an atom by its number, or an earlier name by its name.
+    A name that the second checker would refuse for what the statement's atoms are named is
+    refused here, with its message, rather than written: a word of the name of an atom or of a
+    motion that defines numbers, and `d` before the name of the parameter of an integral.
     """
-    size = len(table.atoms)
-    written: list[Any] = []
-    for j, (name, formula) in enumerate(table.lets):
-        earlier = [
-            (size + i, of)
-            for i, (_, of) in enumerate(table.lets[:j])
-            if _lone_atom(of) is None and _atoms_in(of) <= _atoms_in(formula)
-        ]
-        folded = _fold(formula, earlier) if earlier else formula
-        terms = [
-            [
-                str(number),
-                [[atom if atom < size else table.lets[atom - size][0], power] for atom, power in m],
-            ]
-            for m, number in sorted(folded.items())
-        ]
-        written.append([name, terms])
-    return written
+    taken = {word for atom in table.atoms for word in atom.name.split()}
+    taken |= {definition.name for definition in table.definitions}
+    differentials = {
+        "d" + table.atoms[atom.by].name
+        for atom in table.atoms
+        if atom.kind in ("integral", "open") and atom.by is not None
+    }
+    for name, _ in table.lets:
+        if name in taken:
+            raise ChemError(f"the name {name!r} is taken by an atom, a field or a motion")
+        if name in differentials:
+            raise ChemError(
+                f"the name {name!r} reads as the differential of an integral; choose another"
+            )
+    return [[name, _data(formula)] for name, formula in table.lets]
 
 
 def _fill_places(statement: dict[str, Any], size: int) -> None:

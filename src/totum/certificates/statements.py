@@ -95,6 +95,9 @@ class Let:
     rule reads a name: each sees the formulas of the statement as they are written, expanded. Only
     `in_words` prints the name, in a line `name stands for ...` before all others, and wherever a
     formula of the words is the name's formula times something, or the name's atom.
+
+    `expansion` holds the atom numbers of the file. A caller that numbers the atoms of a statement
+    again must number them here too, or leave the names out, with `replace(s, lets=())`.
     """
 
     name: str
@@ -337,7 +340,9 @@ class Statement:
     lets: tuple[Let, ...] = ()
     """The names that its words print for formulas, in order (ADR 124). Nothing but `in_words`
     reads them, so the statement is the same, to every rule, as the one without them. For
-    "same_for_all" they are here, and not on `inner`, whose words they print too."""
+    "same_for_all" they are here, and not on `inner`, whose words they print too. They hold the
+    atom numbers of the file: `replace(s, lets=())` is the statement without them, whose words are
+    the words of the file with `let` deleted."""
 
 
 @dataclass

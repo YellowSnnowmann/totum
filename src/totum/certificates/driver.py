@@ -18,7 +18,6 @@ from .encloses import _check_encloses
 from .finite_states import _check_finite_statement
 from .gene_reaction import _check_gene_reaction_statement
 from .laws import _check_laws
-from .lets import _ask_names_bind_nothing
 from .linear_programs import _check_linear_statement
 from .lyapunov import _check_hopf_statement
 from .names import _theorem_name
@@ -50,7 +49,7 @@ from .statements import Statement, _Cited, _pi_twice
 from .stretches import _check_lasts_for
 from .tubes import _check_periodic_orbit, _check_reaches
 from .witnesses import _check_open, _check_witness
-from .words import in_words
+from .words import _ask_names_bind_nothing, in_words
 
 
 def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> None:

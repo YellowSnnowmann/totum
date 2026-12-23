@@ -896,13 +896,20 @@ def _let(name: object, value: object) -> Unknown:
 
     It is a copy: the formula itself is not changed, and a proof reads the copy as it reads the
     formula, as nothing but `_Table` looks at the name. A plain number, or one unknown alone, is
-    refused, as each prints as one word already.
+    refused, as each prints as one word already, and so is a word that the printed lines are made
+    of, such as `n` or `so`.
     """
     if type(name) is not str or _LET_NAME.fullmatch(name) is None:
         raise ChemError(
             f"a name for a formula is one word of ASCII letters, digits and _, that begins with a "
             f"letter, not {name!r}"
         )
+    # Imported here: `certificates/` reads the names again, and refuses the same words.
+    from totum.certificates.atoms import _FUNCTION_WORDS
+    from totum.certificates.lets import _LINE_WORDS
+
+    if name in _FUNCTION_WORDS or name in _LINE_WORDS:
+        raise ChemError(f"the name {name!r} is a word of the printed text; choose another")
     formula = _formula(value)
     if formula is None:
         raise ChemError(f"a name stands for a formula of unknowns, not {value!r}")
