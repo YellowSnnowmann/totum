@@ -254,7 +254,7 @@ class Shown:
                 one
                 for ending in self.endings
                 for part in ending.parts
-                for one in (*(part.by or ()), *([part.first] if part.first else []))
+                for one in (*(part.by or ()), *([part.first] if part.first is not None else []))
             ),
         ]
         said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
