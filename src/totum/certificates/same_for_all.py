@@ -96,6 +96,8 @@ def _ask_numbers(s: Statement) -> None:
     """
     inner = s.inner
     assert inner is not None
+    if inner.follows:
+        _ask_defined_numbers(s)
     outside = (s.given, s.always, s.start, s.throughout, s.goal, s.rates, s.fixed, s.witness)
     _ask(
         not any(outside) and not s.limits and not s.at_once,
@@ -158,6 +160,48 @@ def _ask_numbers(s: Statement) -> None:
             ),
             "what is claimed of the numbers has one inside a root, a division, or another atom, "
             "so far: write each as a plain factor",
+        )
+
+
+def _ask_defined_numbers(s: Statement) -> None:
+    """Numbers that a motion defines in the statement inside (ADR 126).
+
+    - **Fresh.** No unknown or argument of a definition is a number, or in a list: the definitions
+      are closed, made of their own unknowns and arguments, so they read no number that is chosen.
+    - **No chosen number in a hypothesis's number.** In what is taken for true of the motion, at
+      first or at every moment, or what a "goes" assumes, the arguments of such a number reach no
+      chosen number and no chosen field, at any depth. In `lasts` the claims that last are its
+      start, so this is asked of them too. Else a solver could choose C at which `climb.s(C)` has
+      no value, so that no start meets `x + climb.s(C) > 5`, and the statement says nothing for
+      any claim. A claim that is shown may read one: a proof gives it its value by `ends`.
+
+    A moving unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0) is
+    not caught: that is the known limit of ADR 110 for any formula, as with `start: y - 3 == 0`.
+    """
+    inner = s.inner
+    assert inner is not None
+    atoms = inner.atoms
+    own = {x for d in inner.follows for x in (*d.unknowns, *d.arguments)}
+    _ask(
+        not own & (s.chosen.keys() | _all_listed(s)),
+        "an unknown or an argument of a motion that defines numbers is a number the same for "
+        "all, or in a list",
+    )
+    taken = [of for _, of in [*inner.start, *inner.throughout]]
+    taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
+    taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
+    for atom in sorted(_reachable(atoms, *taken)):
+        one = atoms[atom]
+        if one.kind != "follow":
+            continue
+        inside = _reachable(atoms, *one.members)
+        _ask(
+            not inside & s.chosen.keys()
+            and not {atoms[n].name for n in inside if atoms[n].jet is not None}
+            & s.fields_chosen.keys(),
+            "a number that a motion defines, in what is taken for true of the motion, is at a "
+            "number or a field that is chosen: a bad choice would leave it no value, and the "
+            "statement would say nothing. Say it in what is shown",
         )
 
 

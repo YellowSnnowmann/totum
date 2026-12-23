@@ -13,8 +13,11 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
-from totum.certificates.formulas import _change, _window_parts
-from totum.certificates.polynomials import _made_of, _power, _times
+from totum.certificates.core import Refused
+from totum.certificates.follows import _VALUE_KINDS, _carried, _values_needed
+from totum.certificates.formulas import _change, _vanishes, _window_parts
+from totum.certificates.polynomials import _add, _made_of, _polynomial, _power, _times
+from totum.certificates.statements import Definition
 from totum.certificates.steps import _total_integral
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
@@ -425,6 +428,7 @@ class _Writer:
             goes_given = [self.proof(one) for one in step.goes_given]
             begins = [self.proof(one) for one in step.begins]
             below = self.proof(step.below)
+            values = self.start_values(step, index, at)
         # Every number at the end is an atom here, and so is each atom of what is said of them.
         for k in range(len(d.unknowns)):
             self.table.formula(d._entry(k, None, step.at))
@@ -436,6 +440,7 @@ class _Writer:
                 [
                     *("ends", index, data, first, first_names, first_given),
                     *(goes, goes_names, goes_given, begins, below),
+                    *([values] if values else []),
                 ]
             )
         else:
@@ -447,6 +452,43 @@ class _Writer:
         for claim in step.facts:
             self.exist |= self._closed(_atoms_in(self.table.formula(claim.of)))
         return start
+
+    def start_values(self, step: Any, index: int, at: Sequence[Polynomial]) -> list[int]:
+        """`values` of `ends`: a fact for each atom that the second checker lists (ADR 126).
+
+        The list is the checker's own (`_values_needed`), of the definition as it is written here.
+        Each fact is one that the prover showed (`EndsStep.values`), about what the atom is of, with
+        the arguments put in.
+        """
+        record = self.table.follows()[index]
+        n = len(self.table.atoms)
+        written = _definition_of(record, n)
+        needed = _values_needed(self.table.atoms, written)
+        if not needed:
+            return []
+        put = dict(zip(written.arguments, at, strict=True))
+        shown = [(claim, self.table.formula(claim.of)) for claim, _ in step.values]
+        facts = []
+        for atom in needed:
+            one = self.table.atoms[atom]
+            try:
+                wanted = _carried(self.table.atoms, self.table.atoms, one.of, put)
+            except Refused as error:
+                raise NotWritten(f"the start has no value at these arguments: {error}") from error
+            kinds = _VALUE_KINDS[one.kind]
+            found = next(
+                (
+                    k
+                    for k, (claim, formula) in enumerate(shown)
+                    if claim.kind in kinds
+                    and _vanishes(self.table.atoms, _add(formula, wanted, -1))
+                ),
+                None,
+            )
+            if found is None:
+                raise NotWritten("no proof was found that the start has a value at these arguments")
+            facts.append(self.proof(step.values[found][1]))
+        return facts
 
     def at_point(self, at: AtPoint, given: Sequence[Claim]) -> int:
         """A premise at every point, at one point: with formulas for its points, all at once."""
@@ -1054,3 +1096,18 @@ def _proofs(shown: Shown) -> list[Proof]:
     if len(found) != len(shown.proofs):
         raise NotWritten(f"a proof is of a kind that `{shown.rule}` does not have")
     return found
+
+
+def _definition_of(record: Mapping[str, Any], n: int) -> Definition:
+    """A definition as the file writes it, read as the second checker reads it."""
+    return Definition(
+        record["name"],
+        tuple(record["unknowns"]),
+        tuple(record["of"]),
+        tuple(_polynomial(rate, n) for rate in record["rates"]),
+        tuple(_polynomial(at, n) for at in record["start"]),
+        record["clock"],
+        _polynomial(record["until"], n),
+        record.get("timed", False),
+        tuple((x, i, w) for x, i, w in record.get("tangents", [])),
+    )

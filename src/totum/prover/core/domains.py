@@ -98,6 +98,11 @@ def _ended(name: _Name) -> bool:
             )
             for claim in _now.given
         )
+        or any(
+            any(claim is one for one in _now.given)
+            and name.number in {one.number for one in _all_names_in(*_parts_of(claim.of))}
+            for claim in _now.held
+        )
     )
 
 

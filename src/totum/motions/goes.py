@@ -48,7 +48,9 @@ from totum.prover import (
     _said_of_fixed,
     _unknowns_in,
 )
+from totum.prover.core.placement import Help
 from totum.prover.core.unknowns import _wholes_in
+from totum.prover.motions.follows import meeting
 from totum.prover.motions.tangents import _in_the_start
 
 # --- How the motions are split. ---
@@ -202,6 +204,7 @@ class _Ways(_Going):
         what: str,
         some: frozenset[int],
         start: Sequence[Claim],
+        helps: Sequence[Help] = (),
     ) -> Shown:
         """Show one thing that a way says, from theorems, and from what is assumed.
 
@@ -234,6 +237,8 @@ class _Ways(_Going):
                     [],
                     by=_by_the_deadline(part.by, self.changing),
                     first=part.first,
+                    helps=helps,
+                    caller=self.caller,
                 )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
@@ -316,6 +321,7 @@ def goes(
     by: object = None,
     exact: bool = False,
     example: Sequence[object] = (),
+    meets: Sequence[object] = (),
 ) -> bool:
     """Show that each motion from a start goes one of some ways, for the rest of its life.
 
@@ -351,6 +357,12 @@ def goes(
     the same of fewer motions, as a text often does.
 
     Inside `stated` it has no `by`: it says only what is so, and shows nothing.
+
+    **Numbers that a motion defines** (ADR 126) may be in `start`, `throughout`, and what the ways
+    and assumptions say, not in a way's `by` or `first`, nor in a number of `some` or `for_each`.
+    The ways are shown by `joined`, so `answers(..., using=[ends(...)])` gives each of their
+    proofs what `ends` says at the state. `example` names the start, and `meets` the theorems
+    that show its claims there, as for `lasts`.
     """
     caller = sys._getframe(1).f_code
     open_why = stating()
@@ -379,9 +391,10 @@ def goes(
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
     still = _fixed_numbers(changing, [*begun, *nature], [*endings, *assumed], fixed, not_exact)
     what = "all claims of `start` and `throughout`"
-    _ask_for_a_start(
-        [*begun, *nature], _as_claims(example, "example"), not_exact, what, checked_later=False
-    )
+    with meeting(meets, caller):
+        _ask_for_a_start(
+            [*begun, *nature], _as_claims(example, "example"), not_exact, what, checked_later=False
+        )
     names = [_names[number] for number in sorted(still)]
     here = _Here(
         changing, tuple(fixed), tuple(begun), tuple(nature), endings, assumed, exact, tangent

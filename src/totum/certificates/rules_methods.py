@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from .atoms import Atom, _atoms_in
 from .core import _KINDS, _OPPOSITE, Claim, Json, Polynomial, _ask, _only
+from .follows import _WORKED_OUT, _ask_none_defined
 from .formulas import _reachable, _unknowns, _unknowns_and_wholes, _vanishes
 from .points import _premise_formulas
 from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial
@@ -120,6 +121,7 @@ class _Method:
             kind, of = node["ask"]
             _ask(kind in _KINDS, "a claim is of no known kind")
             claim = (kind, _polynomial(of, len(self.s.atoms)))
+            _ask_none_defined(self.s.atoms, _WORKED_OUT, claim[1])
             self.computes(self.known, claim[1])
             self.have_values(node["value"], here, claim[1])
             self.go(node["yes"], [*path, claim])
@@ -136,6 +138,7 @@ class _Method:
     def steps_on(self, node: Json, facts: list[Claim], to: Mapping[int, Polynomial]) -> None:
         """What every step that makes new numbers asks: values, `keeps`, and the count."""
         here = [*facts, *self.place]
+        _ask_none_defined(self.s.atoms, _WORKED_OUT, *to.values())
         self.computes(self.known, *to.values())
         self.have_values(node["value"], here, *to.values())
         self.keeps_all(node["keeps"], here, to)
@@ -258,6 +261,16 @@ class _Method:
         )
         chosen = {atom: _polynomial(of, len(s.atoms)) for atom, of, _ in node["some"]}
         _ask(len(chosen) == len(node["some"]), "a number of an ending is chosen twice")
+        _ask_none_defined(
+            s.atoms,
+            "a number of an ending, or of a way, is a formula of exact numbers, and not of a "
+            "number that a motion defines, so far",
+            *chosen.values(),
+            *(_polynomial(less, len(s.atoms)) for _, _, less in node["some"]),
+        )
+        # From later, the joined takes the place whole at its start, and the place holds none
+        # (`_where_it_is`): else it would give such a number a value where it has none (A1).
+        _ask_none_defined(s.atoms, _WORKED_OUT, *(of for _, of in self.place) if later else ())
         _ask(chosen.keys() == ending.some, "an ending needs a number that is not chosen")
         _ask(
             _unknowns_and_wholes(s.atoms, *chosen.values()) <= self.known,
@@ -312,6 +325,9 @@ class _Method:
                 first=part.first,
                 everywhere=s.everywhere,
                 examples=s.examples,
+                # Its proofs may give the numbers that a motion defines a value by `ends`, at a
+                # moment, as any joined (ADR 126). Those of the method itself do not.
+                follows=s.follows,
             )
             _check_joined(one, proof, self.before)
             s.bounds |= one.bounds
@@ -339,6 +355,7 @@ def _where_it_is(one: _Method, method: Json) -> None:
         )
         found = [(kind, _polynomial(of, n)) for kind, of in written]
         _ask(all(kind in _KINDS for kind, _ in found), "a claim is of no known kind")
+        _ask_none_defined(s.atoms, _WORKED_OUT, *(of for _, of in found))
         # A whole number too: one that the method does not have may be any number at each moment.
         inside = _unknowns_and_wholes(s.atoms, *(of for _, of in found))
         _ask(inside <= one.known | s.rates.keys(), "where a method is, is made of what it has")
@@ -379,6 +396,7 @@ def _move_on(one: _Method, node: Json, facts: list[Claim]) -> None:
     to = {atom: _polynomial(of, n) for atom, of in node["move_on"]}
     places, sofar = one.changes(node, to, "move_on")
     by = _polynomial(node["by"], n)
+    _ask_none_defined(s.atoms, _WORKED_OUT, by)
     one.computes(one.known, by)
     # The time is one of the new numbers, so `value` shows that `by` has a value too: what the
     # step takes for true at its end, that the clock is `by`, is then about a number.
@@ -448,6 +466,11 @@ def _step(
     other = one.before[number]
     why = "a step that moves on stays by a lasts" if rule == "lasts" else "it arrives by lasts_for"
     _ask(other.rule == rule, why)
+    # Its claims are put in here and taken whole for `so_far` and the new place (ADR 126).
+    _ask(
+        not other.follows,
+        "a step that moves on cites no statement with numbers that a motion defines, so far",
+    )
     # Its premises would have to be asked here, and its fields to be argued for: neither is, yet.
     _ask(
         not other.everywhere
@@ -651,6 +674,7 @@ def _check_tells(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     known = s.fixed | starts.keys()
     keeps = [(kind, _polynomial(of, n)) for kind, of in method["keeps"]]
     _ask(all(kind in _KINDS for kind, _ in keeps), "a claim is of no known kind")
+    _ask_none_defined(s.atoms, _WORKED_OUT, *starts.values(), *(of for _, of in keeps))
     _ask(_unknowns(s.atoms, *(of for _, of in keeps)) <= known, "a method keeps what it has not")
     one = _Method(s, before, known, keeps, starts)
     one.computes(s.fixed, *starts.values())
@@ -659,6 +683,7 @@ def _check_tells(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     one.keeps_all(method["first"], s.given, starts)
     if method["count"] is not None:
         count, least = (_polynomial(of, n) for of in method["count"])
+        _ask_none_defined(s.atoms, _WORKED_OUT, count, least)
         _ask(_unknowns(s.atoms, count) <= known, "a count is made of what the method has not")
         _ask(_unknowns(s.atoms, least) <= s.fixed, "how much a count falls has to be fixed")
         _shows(one.about(method["sure"], s.given), ">", least)

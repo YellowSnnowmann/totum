@@ -97,6 +97,14 @@ smoothly on an open set, so rates with it are C^1 where they have a value. The o
 argued for yet, and `tells` works its numbers out exactly, which these are not."""
 
 
+_DEFINED_IN = ("numbers", *_IN_RATES, "goes", "tells")
+"""The rules whose statements may speak of numbers that a motion defines (ADRs 119, 120, 126).
+
+"goes" and "tells" show what their ways and endings say by a `joined` from the start, so they may
+say what a `joined` may (`follows._check_definitions` asks which part may hold one). Numbers the
+same for all may say there are numbers for a statement of one of these, by its rule."""
+
+
 _EVERYWHERE = frozenset(("everywhere", "examples", "examples_shown"))
 """What holds at every point, and the example fields that meet it (ADR 113)."""
 
@@ -165,8 +173,8 @@ _FIELDS = {
     "emerges": {*_MOTION, "clock", "until", "series", "errors", "remainders"},
     "comes_back": {*_MOTION, "back"},
     "handover": {"links"},
-    "tells": {*_MOTION, "endings", "method", "tangent"},
-    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent"},
+    "tells": {*_MOTION, "endings", "method", "tangent", "follows"},
+    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent", "follows"},
     "no_closed_orbit": {*_MOTION, "weight", "proofs"},
     "there_is": {"witness"},
     "there_is_by": {"terms", "proofs"},
@@ -728,15 +736,18 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         "fixed number of a motion by these rules: " + ", ".join(_WHOLE_IN_MOTION),
     )
 
+    # The rule the atoms fit: inside "same_for_all", that of the statement inside, which holds the
+    # definitions. The one around it reads them there, as the atoms are one list (ADR 126).
     _ask(
-        data["rule"] in ("numbers", *_IN_RATES) or all(atom.kind != "follow" for atom in atoms),
-        "a number that a motion defines is only for a claim about numbers, and the rates of "
+        about in _DEFINED_IN or all(atom.kind != "follow" for atom in atoms),
+        "a number that a motion defines is only for a claim about numbers, the rates of "
         + ", ".join(_IN_RATES)
-        + ", so far",
+        + ", and what a motion, a way of goes or an ending of tells says, so far",
     )
+    around = data["rule"] == "same_for_all"
     follows = _read_definitions(data["follows"], atoms) if "follows" in data else []
     _ask(
-        bool(follows) or all(atom.kind != "follow" for atom in atoms),
+        around or bool(follows) or all(atom.kind != "follow" for atom in atoms),
         "a number is defined by no motion of the statement",
     )
 
@@ -863,6 +874,14 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         _ask_wholes_fixed(statement)
     if "tangent" in data:
         statement.tangent = _read_tangent(data["tangent"], atoms)
+        _ask(
+            all(
+                atoms[atom].kind != "follow"
+                for atom in _reachable(atoms, *(d for _, _, d in statement.tangent))
+            ),
+            "a number that a motion defines is not in the direction of a derivative in the start, "
+            "so far",
+        )
         _check_tangent(statement)
     if statement.rule == "tells":
         _ask_what_it_tells(statement)

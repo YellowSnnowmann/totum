@@ -15,7 +15,7 @@ from collections.abc import Container, Iterable, Mapping, Sequence
 from fractions import Fraction
 from functools import lru_cache
 from math import ceil, floor, isqrt
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from totum.checking.evidence import UnknownEvidence, note
 from totum.errors import ChemError
@@ -549,17 +549,7 @@ class Unknown(OwnArithmetic):
                 if _is_plain_zero(rate) and not rate.needs:
                     continue
             elif name.follow is not None:
-                # A number that a motion defines is a function of its arguments, and how it
-                # changes as they move is not worked out yet (ADR 119).
-                if any(
-                    arg.change(rates, formal=formal, _field_partial=_field_partial).top
-                    for arg in name.follow.arguments
-                ):
-                    raise ChemError(
-                        f"{name.text} is a number that a motion defines, and has no rate yet, so "
-                        "what it is at may not move"
-                    )
-                rate = None
+                rate = _follow_change(name, rates, formal, _field_partial)
             elif name.trig is not None:
                 rate = _wave_change(name, rates, formal=formal, field_partial=_field_partial)
             elif name.square is not None:
@@ -757,6 +747,46 @@ def _slope(a: Polynomial, name: _Name) -> Polynomial:
         if power:
             rest = take_out(monomial, ((name.number, 1),))
             total = add(total, {rest: number * power})
+    return total
+
+
+def _follow_change(
+    name: _Name, rates: Mapping[int, Unknown], formal: bool, field_partial: bool
+) -> Unknown | None:
+    """The chain rule for a number that a motion defines, as `certificates/` has it (ADR 126).
+
+    The sum, over each argument whose formula moves, of the derivative of the number in that
+    argument, with the moment at which it ends moving too, times the change of the formula. Each
+    derivative is a name of its own, which `ends` gives a value with its fact at the state.
+    """
+    applied = name.follow
+    assert applied is not None
+    d: Any = applied.definition
+    total: Unknown | None = None
+    for slot, arg in enumerate(applied.arguments):
+        slope = arg.change(rates, formal=formal, _field_partial=field_partial)
+        if not slope.top:
+            continue
+        if applied.by is not None:
+            raise ChemError(
+                f"{name.text} is a derivative of a number that a motion defines, and its change "
+                "is a second derivative: a definition has order 1, so far"
+            )
+        x = d.unknowns[applied.unknown]
+        if x not in d.base():
+            raise ChemError(
+                f"{name.text} is a number of a derivative of the motion {d.name}, and its change "
+                "is a second derivative: a definition has order 1, so far"
+            )
+        axis = d.arguments[slot]
+        if not any(i == slot for _, i, _ in d.tangents):
+            raise ChemError(
+                f"{name.text} changes as {axis.text} does here, and that needs its derivative in "
+                f"{axis.text}: give {d.name} its derivatives along it, as "
+                f"along=[({axis.text}, [(x, dx), ...])]"
+            )
+        term = d._entry(applied.unknown, slot, applied.arguments) * slope
+        total = term if total is None else total + term
     return total
 
 

@@ -69,9 +69,10 @@ from totum.prover import (
     _use_if_defined,
     _written_out,
 )
-from totum.prover.core.placement import _builds_on_none
+from totum.prover.core.placement import Help, _builds_on_none
 from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _all_names_in, _parts_of
+from totum.prover.motions.follows import meeting
 from totum.prover.motions.lasting import _refuse_moving_integrals
 
 
@@ -123,9 +124,14 @@ class _Told:
     given: list[Claim] = field(default_factory=list)
     """What is given, about what does not move: a deadline is shown from that alone."""
 
+    helps: Sequence[Help] = ()
+    """Steps such as `ends` (ADR 126), which give facts at the state at a moment."""
+    caller: CodeType | None = None
+
     def need(self, claim: Claim, by: Placed, why: str, moment: bool = False) -> Proof:
         """Show what a theorem rests on, put in terms of this motion."""
         with self.at(moment):
+            self._helped()
             return _need(_put_into(claim, by.by), why, self.helpers)
 
     def need_at_first(self, claim: Claim, zero: Claim, why: str) -> Proof:
@@ -135,7 +141,18 @@ class _Told:
         """
         with self.at(False):
             _now.given.append(zero)
+            self._helped()
             return _need(claim, why, self.helpers)
+
+    def _helped(self) -> None:
+        """What `ends` and the like say at the state, from what is known at this moment. One
+        that does not fit there gives nothing: the claim may not need it."""
+        assert self.caller is not None or not self.helps
+        for one in self.helps:
+            try:
+                _now.given.extend(one.facts(self.caller))  # type: ignore[arg-type]
+            except ChemError:
+                continue
 
 
 def joined(
@@ -149,6 +166,7 @@ def joined(
     example: Sequence[object] = (),
     by: object = None,
     first: object = None,
+    meets: Sequence[object] = (),
 ) -> bool:
     """Put theorems together to one about a motion, and check that each builds on those before it.
 
@@ -214,6 +232,12 @@ def joined(
     and what the rates lean on without a rate of its own is fixed. The statement then says that at
     each moment the tangents are how the state at the same time after the start changes as the start
     moves along the direction, which the second checker shows again by differentiating the rates.
+
+    **Numbers that a motion defines** (ADR 126) may be in `start`, `throughout`, `always` and
+    `once`, not in `by` or `first`. `using` may hold `ends(...)` and `at_end(...)` at the state,
+    which give each claim's proof what they say at that moment. No case can work such a number
+    out, so `example` names the start and `meets` the theorems that show its claims there, as for
+    `lasts`.
     """
     return _joined(
         sys._getframe(1).f_code,
@@ -227,6 +251,7 @@ def joined(
         example,
         by=by,
         first=first,
+        meets=meets,
     )
 
 
@@ -243,6 +268,7 @@ def _joined(
     *,
     by: object = None,
     first: object = None,
+    meets: Sequence[object] = (),
 ) -> bool:
     """Join a chain for the caller of either public proof word."""
     changing = _rates(rates)
@@ -275,20 +301,25 @@ def _joined(
     for one in placed:
         use_theorem(one.of.name, one.of.evidence, caller, assumed=False)
     what = "all claims of `start` and `throughout`"
-    _ask_for_a_start([*begun, *nature], _as_claims(example, "example"), changing, what)
-    shown, said = put_together(
-        placed,
-        changing,
-        begun,
-        nature,
-        wanted,
-        at_last,
-        _as_claims(using, "using"),
-        _as_claims(example, "example"),
-        by=deadline,
-        first=moment,
-        held=turned.held() if turned is not None else (),
-    )
+    listed = _listed(using, "using", "claims")
+    helps = [one for one in listed if isinstance(one, Help)]
+    with meeting(meets, caller):
+        _ask_for_a_start([*begun, *nature], _as_claims(example, "example"), changing, what)
+        shown, said = put_together(
+            placed,
+            changing,
+            begun,
+            nature,
+            wanted,
+            at_last,
+            _as_claims([one for one in listed if not isinstance(one, Help)], "using"),
+            _as_claims(example, "example"),
+            by=deadline,
+            first=moment,
+            held=turned.held() if turned is not None else (),
+            helps=helps,
+            caller=caller,
+        )
     if turned is not None:
         pairs = tuple(
             (_alone_number(x), _alone_number(v), d)
@@ -373,6 +404,8 @@ def put_together(
     by: tuple[Unknown, Unknown] | None = None,
     first: Claim | None = None,
     held: Sequence[Unknown] = (),
+    helps: Sequence[Help] = (),
+    caller: CodeType | None = None,
 ) -> tuple[Shown, list[str]]:
     """What `joined` does once it has read what it was told: what is shown, and what that assumes.
 
@@ -402,6 +435,7 @@ def put_together(
         told = _Told(
             changing, ever, _now.given[len(ever) :], helpers, by=by, first=first, given=fixed
         )
+        told.helps, told.caller = helps, caller
         # What has no rate in these has to be fixed: a deadline, and what may not jump.
         if by is not None:
             told.followed.append(by[1])
@@ -721,7 +755,18 @@ def _placed(one: object) -> Placed:
 
 
 def _take(claims: Sequence[Claim], word: str) -> None:
-    """Take claims as given, each of which may divide by what another says is not zero."""
+    """Take claims as given, each of which may divide by what another says is not zero.
+
+    Each is so at the moments that it speaks of, so a number that a motion defines in it has a
+    value then (ADR 126), as the second checker takes such a claim whole.
+    """
+    held = [
+        claim
+        for claim in claims
+        if any(name.follow is not None for name in _all_names_in(*_parts_of(claim.of)))
+    ]
+    _now.held.extend(held)
+    _now.given.extend(claim for claim in held if not any(claim is one for one in _now.given))
     for _ in claims:
         _use_if_defined(claims)
     for claim in claims:
@@ -1101,6 +1146,8 @@ def _known_from_then_on(told: _Told, placed: Placed, claims: Sequence[Claim]) ->
     found: list[Claim] = []
     waiting = list(claims)
     with told.at(False):
+        # A number that a motion defines in them has a value by what `ends` says (ADR 126).
+        told._helped()
         while waiting:
             left, why = [], None
             for claim in waiting:

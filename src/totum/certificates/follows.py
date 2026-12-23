@@ -197,22 +197,7 @@ def _check_definitions(s: Statement) -> None:
         all(atoms[atom].kind != "follow" for atom in _reachable(atoms, *(of for _, of in s.given))),
         "what is given speaks of no number that a motion defines: say it in the claim",
     )
-    if s.rule != "numbers":
-        # In a motion, only in its rates, by its value (ADR 120).
-        said = _said(replace(s, rates={}))
-        _ask(
-            all(atoms[atom].kind != "follow" for atom in _reachable(atoms, *said)),
-            "a number that a motion defines is in the rates of a motion, and not in what is said "
-            "of it, so far",
-        )
-        _ask(
-            all(
-                atoms[atom].follow is None or atoms[atom].follow.by is None  # type: ignore[union-attr]
-                for atom in _reachable(atoms, *s.rates.values())
-            ),
-            "a derivative of a number that a motion defines is in no rate: it needs a motion of "
-            "order 2, so far",
-        )
+    _ask_where_they_are(s)
     for number, atom in enumerate(atoms):
         if atom.follow is not None:
             # Read across statements as the whole definition (`steps._atom_key`), as in `Placed`.
@@ -233,13 +218,106 @@ def _check_definitions(s: Statement) -> None:
         )
 
 
+_IN_RATES = ("lasts", "happens", "hits", "eventually", "joined")
+"""The rules whose rates may hold a number that a motion defines, by its value (ADR 120)."""
+
+
+def _held(s: Statement) -> list[Polynomial]:
+    """The parts of a statement that may hold a number that a motion defines, by its rule (ADR 126).
+
+    One row for each rule. A number in the rates is asked of apart (ADR 120).
+
+    - "numbers": its claims.
+    - "lasts": what lasts (`start`, which is also the first of `always`), what follows from it,
+      and what holds at every moment; with no event, as an event's exact witness meets the start
+      and what holds at every moment, and cannot work such a number out.
+    - "happens", "hits", "eventually": what holds at every moment. What counts down, the goal of
+      "eventually", the level and rise of "hits" (its start and goal), and the goal of "happens"
+      are read beside the rates, or have no argument yet.
+    - "joined": its start, what holds at every moment, and what it shows (`always`, `once`); not
+      the moment of `by` or `first`, nor a limit.
+    - "goes": its start, what holds at every moment, and what its ways and what it assumes say;
+      not the moment of a way's `by` or `first`.
+    - "tells": what its endings say, but for the moment of `by` or `first`.
+
+    Everything else that the words name (`_said`) holds none. Nothing given ever does.
+    """
+    if s.rule == "numbers":
+        return [of for _, of in [*s.always, *s.goal]]
+    if s.rule == "lasts":
+        return [of for _, of in [*s.start, *s.always, *s.throughout]]
+    if s.rule in ("happens", "hits", "eventually"):
+        return [of for _, of in s.throughout]
+    if s.rule == "joined":
+        return [of for _, of in [*s.start, *s.throughout, *s.always, *s.goal]]
+    said = [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
+    if s.rule == "goes":
+        said += [of for _, of in [*s.start, *s.throughout]]
+        said += [
+            of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]
+        ]
+    return said
+
+
+def _ask_where_they_are(s: Statement) -> None:
+    """Decision 1 of ADR 126: a number that a motion defines is only in the parts of `_held`.
+
+    And in the rates of the five rules of ADR 120, by its value and not as a derivative.
+    """
+    atoms = s.atoms
+
+    def defines(*formulas: Polynomial) -> bool:
+        return any(atoms[atom].kind == "follow" for atom in _reachable(atoms, *formulas))
+
+    held = _held(s)
+    rest = [of for of in _said(replace(s, rates={})) if not any(of is one for one in held)]
+    _ask(
+        not defines(*rest),
+        f"a number that a motion defines is not in this part of what the rule {s.rule} says, so "
+        "far",
+    )
+    _ask(
+        s.rule in _IN_RATES or not defines(*s.rates.values()),
+        "a number that a motion defines is in the rates of "
+        + ", ".join(_IN_RATES)
+        + " alone, so far",
+    )
+    _ask(
+        all(
+            atoms[atom].follow is None or atoms[atom].follow.by is None  # type: ignore[union-attr]
+            for atom in _reachable(atoms, *s.rates.values())
+        ),
+        "a derivative of a number that a motion defines is in no rate: it needs a motion of "
+        "order 2, so far",
+    )
+
+
 def _ask_in_rates_alone(atoms: Sequence[Atom], *formulas: Polynomial) -> None:
     """A number that a motion defines is in no formula that a rule of a motion reads beside its
-    rates, such as what counts down, a share, or the level of an event (ADR 120)."""
+    rates and claims, such as what counts down, a share, the level of an event, or `when`
+    (ADRs 120, 126)."""
     _ask(
         all(atoms[atom].kind != "follow" for atom in _reachable(atoms, *formulas)),
-        "a number that a motion defines is in the rates of a motion alone, so far",
+        "a number that a motion defines is not in what a rule reads beside its rates and claims, "
+        "such as what counts down, a share, the level of an event or when, so far",
     )
+
+
+_WORKED_OUT = (
+    "a method works out exact fractions, and a number that a motion defines is none: it is not in "
+    "what a method keeps, asks, works out, counts, or where it is, so far"
+)
+"""Why a method, the `some` of an ending, and a split on fixed numbers hold no such number.
+
+Their proofs are about exact numbers, with no motion at hand (`rules_methods._Method.about`), and
+take what they read for true whole. A claim with such a number, taken whole, would give it a
+value at arguments where it has none, and with `at_end` any claim would follow (ADR 126, A1).
+They are refused by name, and not only because those proofs have no definitions."""
+
+
+def _ask_none_defined(atoms: Sequence[Atom], why: str, *formulas: Polynomial) -> None:
+    """No formula here has a number that a motion defines in it, at any depth."""
+    _ask(all(atoms[atom].kind != "follow" for atom in _reachable(atoms, *formulas)), why)
 
 
 def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
@@ -266,16 +344,17 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
         "e, logs, atan and erf",
     )
     _ask(
-        all(atoms[atom].kind in ("unknown", "pi") for atom in _reachable(atoms, *d.start)),
-        "the start of a motion that defines numbers is a sum of products of its arguments, so far",
+        all(atoms[atom].kind in _OWN for atom in _reachable(atoms, *d.start)),
+        "the start of a motion that defines numbers is made of sums, products, roots, one over, "
+        "waves, e, logs, atan and erf of its arguments",
     )
     if d.timed:
-        time = _add(_atom(d.clock), d.until, -1)
+        time = _time(d)
         _ask(
             _unknowns(atoms, time) <= arguments
-            and all(atoms[atom].kind in ("unknown", "pi") for atom in _reachable(atoms, time)),
-            "the time at which a motion that defines numbers ends is a sum of products of its "
-            "arguments",
+            and all(atoms[atom].kind in _OWN for atom in _reachable(atoms, time)),
+            "the time at which a motion that defines numbers ends is made of sums, products, "
+            "roots, one over, waves, e, logs, atan and erf of its arguments",
         )
     _ask(
         not _unknowns(atoms, *(d.rate(x) for x in base), d.until) & tangents,
@@ -286,15 +365,55 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
     for formula in (*(d.rate(x) for x in base), d.until):
         for y in (*base, *d.arguments):
             _change(atoms, formula, {y: _number(1)}, needed)
+    # With `timed`, what the time is made of, and what its derivatives need, is of the arguments
+    # alone: it has a value where `values` of `ends` shows it, at the arguments (ADR 126), and a
+    # root, a log or one over something there is then smooth nearby, with its derivatives.
+    if d.timed:
+        held: set[int] = set()
+        for a in d.arguments:
+            _change(atoms, _time(d), {a: _number(1)}, held)
+        timed = _reachable(atoms, _time(d), *(_atom(atom) for atom in held))
+    else:
+        timed = set()
     _ask(
         all(
-            atom in there or _has_a_value(atoms, atom)
+            atom in there or atom in timed or _has_a_value(atoms, atom)
             for atom in needed | _reachable(atoms, d.until)
         ),
         "the rates, or the formula at which it ends, may have no derivative where the motion "
         "goes: what that needs is not in the rates of the motion itself",
     )
     _check_tangents(atoms, d, there)
+
+
+def _time(d: Definition) -> Polynomial:
+    """With `timed`, the time at which a definition ends: `until` is the clock less it."""
+    return _add(_atom(d.clock), d.until, -1)
+
+
+_VALUE_KINDS = {"root": (">",), "inverse": (">", "!="), "log": (">",)}
+"""The atoms of a start or a time that have a value only somewhere, with the facts that give one
+at the arguments: a root of what is above zero, one over what is not zero, a log of what is above
+zero. A root of zero has a value and no derivative, so a fact `>=` does not do (ADR 126)."""
+
+
+def _values_needed(atoms: Sequence[Atom], d: Definition) -> list[int]:
+    """The atoms of Decision 3 of ADR 126, inner ones first: what `values` of `ends` speaks of.
+
+    Each root, one over something, and log of what is written, at any depth: the start of each
+    unknown, tangents too, and the time with `timed`; and of what their derivatives in each
+    argument with tangents need (`_change`), the base's start and the time. Read from what is
+    written, and not from the derivatives alone: a tangent may start at `(a - 1) / (a - 1)`,
+    which is the derivative 1 wherever it has a value, and has none at a = 1.
+    """
+    written = [*d.start, *([_time(d)] if d.timed else [])]
+    found = _reachable(atoms, *written)
+    for i in {i for _, i, _ in d.tangents}:
+        for formula in [*(d.begins(x) for x in d.base()), *([_time(d)] if d.timed else [])]:
+            needed: set[int] = set()
+            _change(atoms, formula, {d.arguments[i]: _number(1)}, needed)
+            found |= _reachable(atoms, *(_atom(atom) for atom in needed))
+    return sorted(atom for atom in found if atoms[atom].kind in _VALUE_KINDS)
 
 
 def _check_tangents(atoms: Sequence[Atom], d: Definition, there: set[int]) -> None:
@@ -745,11 +864,12 @@ def _ends(run: Run, step: Sequence[Json]) -> None:
     refuses others), so with the numbers put in it says of them what it said of the motion at t*.
     Each atom of such a claim has a value at t*, as it has one in its proof there.
     """
-    _ask(len(step) == 11, "the step `ends` has ten parts")
-    _, number, at, first, names, given, goes, goes_names, goes_given, begins, below = step
+    _ask(len(step) in (11, 12), "the step `ends` has ten parts, or eleven with `values`")
+    _, number, at, first, names, given, goes, goes_names, goes_given, begins, below = step[:11]
     index, d = _definition(run, number)
     values = _arguments(run, d, at)
     at_args = dict(zip(d.arguments, values, strict=True))
+    _ask_start_has_values(run, d, at_args, step[11] if len(step) == 12 else None)
     other, which, named = _cited(run, d, first, names, "ends")
     _ask_first(run, d, other, named)
     _ask_given(run, other, which, at_args, given)
@@ -820,6 +940,42 @@ def _ends(run: Run, step: Sequence[Json]) -> None:
     run.facts.append((">", _atom(end)))
     run.facts.append((">=", _add(deadline, _atom(end), -1)))
     _put_claims(run, other, which, _at_the_end(run, index, d, values))
+
+
+def _ask_start_has_values(
+    run: Run, d: Definition, at: Mapping[int, Polynomial], facts: Json | None
+) -> None:
+    """`values` of `ends`: at the arguments, each atom of `_values_needed` has a value (ADR 126).
+
+    One fact for each, in their order: of what a root or a log is of, that it is above zero; of
+    what one over something is of, that it is above zero or not zero. Each is compared with what
+    the atom is of, with the arguments put in, as it is written: a root of an exact 0 is still
+    asked for `0 > 0`, which no proof shows. A file whose start and time have none has no
+    `values`, as before.
+
+    **Why.** These are strict and continuous, so they hold near the arguments, and there the start
+    and the time, and their derivatives, are smooth: so the set where the numbers have a value is
+    open, and the numbers are C^1 on it, as ADR 119 argues for a start that is a polynomial.
+    """
+    wanted = _values_needed(run.atoms, d)
+    if not wanted:
+        _ask(facts is None, "a start and a time without roots, one over or logs need no `values`")
+        return
+    _ask(
+        isinstance(facts, list) and len(facts) == len(wanted),
+        "`values` has one fact for each root, one over something and log of the start and the "
+        "time, in their order",
+    )
+    assert isinstance(facts, list)
+    for atom, number in zip(wanted, facts, strict=True):
+        one = run.atoms[atom]
+        known, shown = run.fact(number)
+        _ask(
+            known in _VALUE_KINDS[one.kind]
+            and run.same(shown, _carried(run.atoms, run.atoms, one.of, at)),
+            "the start or the time may have no value at these arguments: show that each root and "
+            "log there is of what is above zero, and each one over something of what is not zero",
+        )
 
 
 def _put_claims(

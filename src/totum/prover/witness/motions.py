@@ -75,10 +75,12 @@ def _rate_of(
             one = table.atoms[atom]
             if one.kind == "integral":
                 waiting += [*_atoms_in(one.value), *(_window_parts(one) if one.opaque else [])]
-            elif one.kind in (*_COMPLEX_GAMMA, "jet"):
+            elif one.kind in (*_COMPLEX_GAMMA, "jet", "follow"):
                 waiting += [part for arg in one.members for part in _atoms_in(arg)]
                 if one.jet is not None:
                     _next_jets(table, atom, rates)
+                if one.follow is not None:
+                    _follow_jets(table, atom, rates)
             else:
                 waiting += _atoms_in(one.of)
             if one.kind in ("sin", "cos"):
@@ -118,6 +120,26 @@ def _next_jets(table: _Table, atom: int, rates: dict[int, Polynomial]) -> None:
             higher = _alone_in(jet.field._entry(jet.arguments, index))
             assert higher is not None
             table.name(higher)
+
+
+def _follow_jets(table: _Table, atom: int, rates: dict[int, Polynomial]) -> None:
+    """Put in the table the derivatives that the chain rule needs for a number that a motion
+    defines at arguments that move (`_follow_change`, ADR 126): one in each such argument, at the
+    same arguments. One that the definition has no tangents for is left out, and the checker
+    refuses the change, as it has to."""
+    made = table.made_of[atom]
+    assert isinstance(made, _Name) and made.follow is not None
+    applied = made.follow
+    if applied.by is not None:
+        return
+    d = applied.definition
+    for slot, argument in enumerate(table.atoms[atom].members):
+        if not _reachable(table.atoms, argument) & rates.keys():
+            continue
+        if any(i == slot for _, i, _ in d.tangents) and d.unknowns[applied.unknown] in d.base():
+            jet = _alone_in(d._entry(applied.unknown, slot, applied.arguments))
+            assert jet is not None
+            table.name(jet)
 
 
 def _asked(shown: Shown, rates: dict[int, Polynomial], table: _Table) -> set[int]:

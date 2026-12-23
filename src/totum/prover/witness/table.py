@@ -24,7 +24,14 @@ from totum.prover.core.claims import Claim
 from totum.prover.core.fields import Field
 from totum.prover.core.state import _PLAIN, _Name, _names
 from totum.prover.core.substitution import _replaced
-from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _key, _names_in
+from totum.prover.core.unknowns import (
+    Unknown,
+    _all_names_in,
+    _is_unknown,
+    _key,
+    _names_in,
+    _parts_of,
+)
 from totum.prover.core.unknowns import _alone as _alone_in
 from totum.prover.core.waves import _exact_wave, _term_unknown, _wave_atoms, _wave_base
 
@@ -183,6 +190,11 @@ class _Table:
                 return index
         unknowns = [self.name(one) for one in definition.unknowns]
         arguments = [self.name(one) for one in definition.arguments]
+        if definition.tangents:
+            # The checker differentiates each start in each argument with tangents (ADR 126): one
+            # over each root, and over what each log is of, is what that needs.
+            for one in (*definition.start.values(), *([definition.until] * definition.timed)):
+                self._for_its_change(one)
         record = {
             "name": definition.name,
             "unknowns": unknowns,
@@ -201,6 +213,15 @@ class _Table:
         self.definitions.append(definition)
         self._follows.append(record)
         return len(self.definitions) - 1
+
+    def _for_its_change(self, one: Unknown) -> None:
+        """Put in the atoms that the checker's change of a formula asks for: one over each root,
+        and over what each log is of, at any depth."""
+        for name in _all_names_in(*_parts_of(one)):
+            if name.square is not None:
+                self.inverse({((name.number, 1),): Fraction(1)})
+            elif name.log is not None:
+                self.inverse(name.log)
 
     def follows(self) -> list[dict[str, Any]]:
         """The motions that define numbers, as `json` can write them."""

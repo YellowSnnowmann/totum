@@ -1,0 +1,1100 @@
+"""Numbers that a motion defines in what a motion says, and in `goes`, `tells`, `same_for_all`.
+
+`top` is the free flight of a ball thrown up, with no air, from (y1, v1) until it stops rising:
+`top.y(y1, v1)` is how high it gets. With air, a ball at (p, w) going up never gets higher than
+the top that a free ball from there would reach, so `H - top.y(p, w) >= 0` lasts (ADR 126,
+Decision 2b: the chain rule with the moving end). `drift` ends at the time `sqrt(k1)`, a root of
+its argument (Decision 3). Each hole that the design review names is a refusal of the second
+checker here, on a file that was written and then changed, with its exact message.
+"""
+
+import copy
+import json
+from collections.abc import Callable
+from textwrap import dedent
+from typing import Any
+
+import pytest
+
+from totum import certificates
+from totum.certificates import rules_methods, witnesses
+from totum.certificates.steps import Run
+from totum.checking.checker import Result, check
+from totum.prover.witness.book import Book
+
+# The programs are proved once, in one process, for all the tests that change what they wrote.
+pytestmark = pytest.mark.xdist_group("defined_numbers_in_claims")
+
+Data = dict[str, Any]
+
+
+def ran(program: str) -> Result:
+    return check("from totum import *\n" + dedent(program), "top.totum.py")
+
+
+def problem(program: str) -> str:
+    result = ran(program)
+    assert result.problems, "it was accepted"
+    return result.problems[0].message
+
+
+def written(program: str) -> Data:
+    """The proofs of a program, as another program would read them from a file."""
+    result = ran(program)
+    assert result.ok, result.problems
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    found: Data = json.loads(json.dumps(book.data()))
+    return found
+
+
+def said(data: Data) -> dict[str, list[str]]:
+    """What the second checker prints for each theorem, which shows one statement."""
+    checked = certificates.check(data)
+    assert not checked.problems, checked.problems
+    return {name: lines for name, [lines] in checked.theorems}
+
+
+def words_of(data: Data, name: str) -> list[str]:
+    """What the second checker prints for one theorem, which it takes."""
+    checked = certificates.check(data)
+    assert not [one for one in checked.problems if one.startswith(f"{name}: ")], checked.problems
+    [lines] = [lines for theirs, [lines] in checked.theorems if theirs == name]
+    return lines
+
+
+def number_of(data: Data, name: str) -> int:
+    [theorem] = [one for one in data["theorems"] if one["name"] == name]
+    [number] = theorem["shows"]
+    found: int = number
+    return found
+
+
+def forged(data: Data, name: str, change: Callable[[Data, Data], None]) -> str:
+    """What the second checker says of one theorem in a copy of the file whose statement changed."""
+    data = copy.deepcopy(data)
+    change(data["statements"][number_of(data, name)], data)
+    problems = certificates.check(data).problems
+    found = [one.removeprefix(f"{name}: ") for one in problems if one.startswith(f"{name}: ")]
+    assert found, f"it was accepted: {problems}"
+    return found[0]
+
+
+def atom(statement: Data, name: str) -> int:
+    """An unknown of a statement, by its name."""
+    [found] = [n for n, one in enumerate(statement["atoms"]) if one.get("name") == name]
+    return found
+
+
+def follow(statement: Data, unknown: int, by: int | None, *arguments: str) -> int:
+    """The number of a definition's unknown at plain unknowns, or its derivative in one argument."""
+    at = [[["1", [[atom(statement, one), 1]]]] for one in arguments]
+    [found] = [
+        n for n, one in enumerate(statement["atoms"]) if one.get("follow") == [0, unknown, at, by]
+    ]
+    return found
+
+
+def alone(number: int) -> list[Any]:
+    """An atom by itself, as the file writes a formula."""
+    return [["1", [[number, 1]]]]
+
+
+def less(first: int, second: int) -> list[Any]:
+    """One atom less another, as the file writes a formula."""
+    return [["1", [[first, 1]]], ["-1", [[second, 1]]]]
+
+
+def trivially(statement: Data) -> None:
+    """Every proof shows `0 >= 0`, so that the checker's own change of a claim is what is asked."""
+    statement["proofs"] = [[["sum", ">=", [], []]] for _ in statement["proofs"]]
+
+
+TOP = """
+y, v, s = unknown("y"), unknown("v"), unknown("s")
+a1, b1, a2, b2 = unknown("a1"), unknown("b1"), unknown("a2"), unknown("b2")
+y1, v1 = unknown("y1"), unknown("v1")
+top = follow(
+    "top",
+    [(y, v), (v, -1), (s, 1)],
+    of=[y1, v1],
+    start=[(y, y1), (v, v1), (s, 0)],
+    clock=s,
+    until=-v >= 0,
+    along=[(y1, [(y, a1), (v, b1)]), (v1, [(y, a2), (v, b2)])],
+)
+kept = [
+    s >= 0,
+    v - v1 + s >= 0,
+    v1 - s - v >= 0,
+    y - y1 - v1 * s + s**2 / 2 >= 0,
+    y1 + v1 * s - s**2 / 2 - y >= 0,
+]
+
+
+@theorem
+def it_keeps_its_speed_and_height():
+    return lasts(top.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_turns():
+    \"\"\"If it gets to the top, it is this high then, and still: -v crosses zero.\"\"\"
+    with given(v1 > 0):
+        return joined(
+            [it_keeps_its_speed_and_height],
+            top.motion,
+            once=[v == 0, s - v1 == 0, y - y1 - v1**2 / 2 == 0],
+            start=top.starts(),
+            first=-v >= 0,
+        )
+
+
+@theorem
+def it_turns_in_time():
+    late = v1 + 1
+    with given(v1 > 0):
+        return lasts_for(
+            late,
+            top.motion,
+            clock=s,
+            box=[(y, y1 - late**2, y1 + v1 * late), (v, v1 - late, v1)],
+            always=[],
+            never_falls=kept,
+            at_end=[-v >= 0],
+        )
+
+
+@theorem
+def how_it_moves_with_the_start():
+    return lasts(
+        top.moving,
+        always=[],
+        never_falls=[
+            *kept,
+            b1 >= 0, -b1 >= 0, a1 - 1 >= 0, 1 - a1 >= 0,
+            b2 - 1 >= 0, 1 - b2 >= 0, a2 - s >= 0, s - a2 >= 0,
+        ],
+    )
+
+
+@theorem
+def where_it_turns_with_the_start():
+    with given(v1 > 0):
+        return joined(
+            [how_it_moves_with_the_start],
+            top.moving,
+            once=[a1 - 1 == 0, b1 == 0, a2 - s == 0, b2 - 1 == 0, y - y1 - v1**2 / 2 == 0],
+            start=top.starts(tangents=True),
+            first=-v >= 0,
+        )
+
+
+p, w, c, H = unknown("p"), unknown("w"), unknown("c"), unknown("H")
+ends_here = ends(top, at=[p, w], first=where_it_turns, goes=it_turns_in_time)
+
+
+@theorem
+def a_free_ball_from_here_goes_that_high():
+    \"\"\"The top of a free ball from 0 at the speed 1 is 1/2, so 1 - top.y(0, 1) >= 0.\"\"\"
+    return show(
+        1 - top.end(y)(0, 1) >= 0,
+        using=[ends(top, at=[0, 1], first=where_it_turns, goes=it_turns_in_time)],
+    )
+
+
+@theorem
+def the_top_with_no_air_never_rises():
+    \"\"\"With air, the top that the ball would reach with no air from here never rises.\"\"\"
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[],
+            never_falls=[H - top.end(y)(p, w) >= 0],
+            throughout=[w > 0],
+            using=[ends_here, at_end(top, at=[p, w], first=where_it_turns_with_the_start)],
+            example=[p == 0, w == 1, c == 0, H == 1],
+            meets=[a_free_ball_from_here_goes_that_high],
+        )
+
+
+stays_low = ending("stays low", says(always=[H - top.end(y)(p, w) >= 0]))
+
+
+@theorem
+def a_ball_with_air_stays_below_its_no_air_top():
+    with given(c >= 0):
+        return goes(
+            [(p, w), (w, -c * w**2 - 1)],
+            start=[H - top.end(y)(p, w) >= 0],
+            throughout=[w > 0],
+            ways=[stays_low],
+            by=answers(stays_low, [the_top_with_no_air_never_rises], using=[ends_here]),
+            example=[p == 0, w == 1, c == 0, H == 1],
+            meets=[a_free_ball_from_here_goes_that_high],
+        )
+
+
+p0, w0 = unknown("p0"), unknown("w0")
+at_once = ending("at once", says(once=[top.end(s)(p, w) - w0 == 0]))
+
+
+@theorem
+def the_time_to_the_top_is_told():
+    \"\"\"The time that a free ball from the start takes to its top is its speed then.\"\"\"
+    with given(w0 > 0):
+        return tells(
+            [(p, w), (w, -c * w**2 - 1)],
+            start=[p == p0, w == w0],
+            endings=[at_once],
+            method=answers(at_once, [], using=[ends_here]),
+            example=[p0 == 0, w0 == 1, c == 0, p == 0, w == 1],
+        )
+
+
+C = unknown("C")
+
+
+@theorem
+def one_number_for_the_time_to_the_top():
+    \"\"\"There is a number C, the same for all, with which the time to the top is at most C w.
+    \"\"\"
+    with given(w > 0):
+        return same_for_all(
+            [(C, 1)],
+            of=[],
+            show=lambda: show(C * w - top.end(s)(p, w) >= 0, using=[ends_here]),
+        )
+"""
+
+
+DRIFT = """
+x, s, dx = unknown("x"), unknown("s"), unknown("dx")
+k1, k = unknown("k1"), unknown("k")
+drift = follow(
+    "drift",
+    [(x, 1), (s, 1)],
+    of=[k1],
+    start=[(x, 0), (s, 0)],
+    clock=s,
+    at_time=lambda: sqrt(k1),
+    along=[(k1, [(x, dx)])],
+    where=[k1 > 0],
+)
+kept = [s >= 0, x - s >= 0, s - x >= 0]
+
+
+@theorem
+def it_drifts():
+    return lasts(drift.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_stops():
+    with given(k1 > 0):
+        return joined(
+            [it_drifts], drift.motion, once=[x - sqrt(k1) == 0, s - sqrt(k1) == 0],
+            start=drift.starts(),
+            first=s - sqrt(k1) >= 0,
+        )
+
+
+@theorem
+def it_stops_in_time():
+    with given(k1 > 0):
+        return lasts_for(
+            k1 + 1, drift.motion, clock=s, box=[(x, 0, k1 + 1)], always=[], never_falls=kept,
+            at_end=[s - sqrt(k1) >= 0],
+        )
+
+
+@theorem
+def how_it_drifts_with_k():
+    return lasts(drift.moving, always=[], never_falls=[*kept, dx >= 0, -dx >= 0])
+
+
+@theorem
+def where_it_stops_with_k():
+    with given(k1 > 0):
+        return joined(
+            [how_it_drifts_with_k], drift.moving, once=[x - sqrt(k1) == 0, dx == 0],
+            start=drift.starts(tangents=True), first=s - sqrt(k1) >= 0,
+        )
+
+
+@theorem
+def its_mean_rate_is_one():
+    with given(k > 0):
+        return show(
+            drift.end(x)(k) - drift.end(s)(k) == 0,
+            using=[ends(drift, at=[k], first=where_it_stops, goes=it_stops_in_time)],
+        )
+
+
+@theorem
+def how_far_it_goes_changes_with_k():
+    with given(k > 0):
+        return show(
+            2 * drift.end(x, by=k1)(k) * sqrt(k) - 1 == 0,
+            using=[
+                ends(drift, at=[k], first=where_it_stops, goes=it_stops_in_time),
+                at_end(drift, at=[k], first=where_it_stops_with_k),
+            ],
+        )
+"""
+
+
+@pytest.fixture(scope="module")
+def ball() -> Data:
+    return written(TOP)
+
+
+@pytest.fixture(scope="module")
+def drifting() -> Data:
+    return written(DRIFT)
+
+
+LASTS = "the_top_with_no_air_never_rises"
+GOES = "a_ball_with_air_stays_below_its_no_air_top"
+TELLS = "the_time_to_the_top_is_told"
+SAME = "one_number_for_the_time_to_the_top"
+DRIFTS = "how_far_it_goes_changes_with_k"
+DEFINITION = [
+    "motion top of (y1, v1): y changes at the rate v, v changes at the rate -1, s changes at the "
+    "rate 1 (its clock), a1 changes at the rate b1, b1 changes at the rate 0, a2 changes at the "
+    "rate b2, b2 changes at the rate 0; at first: y - y1 == 0 and v - v1 == 0 and s == 0 and "
+    "a1 - 1 == 0 and b1 == 0 and a2 == 0 and b2 - 1 == 0; it ends at the first moment at which "
+    "-v >= 0",
+    "a1, b1 are how y, v change with y1: the derivatives of y, v, at the same time after the "
+    "start, as y1 moves from where it is, with all else as it was",
+    "a2, b2 are how y, v change with v1: the derivatives of y, v, at the same time after the "
+    "start, as v1 moves from where it is, with all else as it was",
+    "top.y, top.v, top.s, top.a1, top.b1, top.a2, top.b2 of (y1, v1) are y, v, s, a1, b1, a2, b2 "
+    "at that moment; each has a value only where -v is below 0 at the start, the motion goes on "
+    "until that moment, and the rate of -v is above 0 then",
+]
+JETS = [
+    "[jet y1=1] after a number of top is its derivative in its argument y1, with the moment at "
+    "which the motion ends moving too, and it has a value wherever the number does",
+    "[jet v1=1] after a number of top is its derivative in its argument v1, with the moment at "
+    "which the motion ends moving too, and it has a value wherever the number does",
+]
+WITH_AIR = ["p changes at the rate w", "w changes at the rate -w**2 * c - 1"]
+MOVED = "the change of a number that a motion defines needs its derivative in each argument"
+
+
+# --- 1. The chain rule, from the prover through the second checker. ---
+
+
+def test_the_top_with_no_air_never_rises_along_a_flight_with_air(ball: Data) -> None:
+    assert said(ball)[LASTS] == [
+        *DEFINITION,
+        *JETS,
+        *WITH_AIR,
+        "c, H never change",
+        "given: c >= 0",
+        "at every moment: w > 0",
+        "at first: H - top.y(p, w) >= 0",
+        "so, from then on: H - top.y(p, w) >= 0",
+    ]
+    statement = ball["statements"][number_of(ball, LASTS)]
+    [steps] = statement["proofs"]
+    words = [step[0] for step in steps]
+    assert words.count("ends") == 1 and words.count("at_end") == 1 and words.count("jet") == 4
+    # An `ends` with a start that is a polynomial has ten parts, as before ADR 126.
+    assert all(len(step) == 11 for step in steps if step[0] == "ends")
+
+
+# --- 2. What the chain rule refuses. ---
+
+
+def test_refuses_a_derivative_at_arguments_that_are_the_same_only_where_they_have_a_value(
+    ball: Data,
+) -> None:
+    """A5: the derivative in y1 at p (p - 1) / (p - 1), and not at p, is not taken."""
+
+    def change(statement: Data, data: Data) -> None:
+        atoms = statement["atoms"]
+        p, at = atom(statement, "p"), follow(statement, 0, 0, "p", "w")
+        atoms.append({"inverse": [["1", [[p, 1]]], ["-1", []]]})
+        over = len(atoms) - 1
+        member = [["1", [[p, 2], [over, 1]]], ["-1", [[p, 1], [over, 1]]]]
+        atoms.append({"follow": [0, 0, [member, alone(atom(statement, "w"))], 0]})
+        atoms[at]["follow"][3] = 1
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        f"{MOVED} that moves, at the same arguments, among the atoms"
+    )
+
+
+@pytest.mark.parametrize(
+    ("place", "value"), [(1, 2), (3, 1)], ids=["another unknown", "another argument"]
+)
+def test_refuses_a_change_without_its_own_derivative(ball: Data, place: int, value: int) -> None:
+    """The derivative of top.y in y1 at (p, w) is another number, or there is none."""
+
+    def change(statement: Data, data: Data) -> None:
+        statement["atoms"][follow(statement, 0, 0, "p", "w")]["follow"][place] = value
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        f"{MOVED} that moves, at the same arguments, among the atoms"
+    )
+
+
+def test_refuses_the_derivative_of_another_definition_with_the_same_unknown(ball: Data) -> None:
+    """A copy of the definition, `climb`, with its own unknowns: its derivative is not top's."""
+
+    def change(statement: Data, data: Data) -> None:
+        atoms = statement["atoms"]
+        [top] = statement["follows"]
+        own = [*top["unknowns"], *top["of"]]
+        new = {}
+        for one in own:
+            atoms.append({"name": atoms[one]["name"] + "_2"})
+            new[one] = len(atoms) - 1
+
+        def moved(formula: list[Any]) -> list[Any]:
+            return [[n, [[new.get(a, a), k] for a, k in powers]] for n, powers in formula]
+
+        climb = {
+            "name": "climb",
+            "unknowns": [new[one] for one in top["unknowns"]],
+            "of": [new[one] for one in top["of"]],
+            "rates": [moved(one) for one in top["rates"]],
+            "start": [moved(one) for one in top["start"]],
+            "clock": new[top["clock"]],
+            "until": moved(top["until"]),
+            "tangents": [[new[x], i, new[d]] for x, i, d in top["tangents"]],
+        }
+        statement["follows"].append(climb)
+        statement["atoms"][follow(statement, 0, 0, "p", "w")]["follow"][0] = 1
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        f"{MOVED} that moves, at the same arguments, among the atoms"
+    )
+
+
+def test_refuses_a_number_of_a_derivative_of_the_motion_at_arguments_that_move(
+    ball: Data,
+) -> None:
+    def change(statement: Data, data: Data) -> None:
+        a1 = follow(statement, 3, None, "p", "w")
+        number = follow(statement, 0, None, "p", "w")
+        for word in ("start", "always"):
+            [[kind, _]] = statement[word]
+            statement[word] = [[kind, less(atom(statement, "H"), a1)]]
+        assert number != a1
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        "a number of a derivative of a motion that defines numbers changes by a second "
+        "derivative, and a definition has order 1, so far"
+    )
+
+
+def test_refuses_a_derivative_in_a_claim_whose_arguments_move(ball: Data) -> None:
+    """A7: its change would be a second derivative."""
+
+    def change(statement: Data, data: Data) -> None:
+        jet = follow(statement, 0, 0, "p", "w")
+        for word in ("start", "always"):
+            [[kind, _]] = statement[word]
+            statement[word] = [[kind, less(atom(statement, "H"), jet)]]
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        "the change of a derivative of a number that a motion defines is a second derivative, "
+        "and a definition has order 1, so far"
+    )
+
+
+def test_refuses_the_number_of_the_motion_s_own_future_without_derivatives(ball: Data) -> None:
+    """Rule 2a of the design is not built: along the free flight itself, top.y(p, w) does not
+    change, but nothing here argues that, so it needs its derivatives like any other."""
+
+    def change(statement: Data, data: Data) -> None:
+        [top] = statement["follows"]
+        del top["tangents"]
+        for one in statement["atoms"]:
+            if "follow" in one:
+                one["follow"][3] = None
+        statement["rates"][1][1] = [["-1", []]]
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == (
+        f"{MOVED} that moves: give the definition its derivatives along it"
+    )
+
+
+# --- 3. Each number that a change needs has a value. ---
+
+
+def test_refuses_a_claim_whose_proof_gives_the_number_no_value(ball: Data) -> None:
+    """At (c, H) nothing moves, so the change is 0, but the number still needs a value."""
+
+    def change(statement: Data, data: Data) -> None:
+        number = follow(statement, 0, None, "p", "w")
+        fixed = [alone(atom(statement, "c")), alone(atom(statement, "H"))]
+        statement["atoms"][number]["follow"][2] = fixed
+        trivially(statement)
+
+    assert forged(ball, LASTS, change) == "a formula may have no value"
+
+
+def test_refuses_a_link_whose_unknown_is_such_a_number_with_no_value(ball: Data) -> None:
+    """The way's link moves its p as top.y(p, w) here: nothing in `fits` gives that a value."""
+
+    def change(statement: Data, data: Data) -> None:
+        [link] = statement["by"]["says"][0]["links"]
+        link["into"][atom(statement, "p")] = alone(follow(statement, 0, None, "p", "w"))
+
+    assert forged(ball, GOES, change) == "it uses what may have no value"
+
+
+def strictly(statement: Data, values: bool) -> None:
+    """`top.s(p, w) > 0` lasts: at the state, `ends` says the clock at the end is above 0."""
+    number = follow(statement, 2, None, "p", "w")
+    for word in ("start", "always"):
+        statement[word] = [[">", alone(number)]]
+    [steps] = statement["proofs"]
+    known = next(n for n, step in enumerate(steps) if step[0] == "ends")
+    statement["proofs"] = [[*steps[: known + 1], ["sum", ">", alone(number), [["1", [known], []]]]]]
+    statement["construction"] = [
+        one for one in statement["construction"] if one[0] not in ("start", "always")
+    ]
+    statement["construction"] += [
+        [word, 0, [["normalized", alone(number)]]] for word in ("always", "start")
+    ]
+    if values:
+        statement["values"] = [steps[: known + 1]]
+
+
+def test_a_claim_above_zero_with_such_a_number_needs_values(ball: Data) -> None:
+    assert forged(ball, LASTS, lambda statement, _: strictly(statement, False)) == (
+        "`values` does not show that a claim with > has a value at every moment"
+    )
+    data = copy.deepcopy(ball)
+    strictly(data["statements"][number_of(data, LASTS)], True)
+    # The way of `goes` that builds on it no longer fits: only what is before it is kept.
+    data["theorems"] = data["theorems"][
+        : data["theorems"].index(next(one for one in data["theorems"] if one["name"] == LASTS)) + 1
+    ]
+    data["statements"] = data["statements"][: number_of(data, LASTS) + 1]
+    assert said(data)[LASTS][-2:] == [
+        "at first: top.s(p, w) > 0",
+        "so, from then on: top.s(p, w) > 0",
+    ]
+
+
+# --- 4. A start and a time with roots, one over and logs (Decision 3). ---
+
+
+VALUES = (
+    "the start or the time may have no value at these arguments: show that each root and log "
+    "there is of what is above zero, and each one over something of what is not zero"
+)
+COUNT = (
+    "`values` has one fact for each root, one over something and log of the start and the time, "
+    "in their order"
+)
+
+
+def ending_step(statement: Data) -> list[Any]:
+    [steps] = statement["proofs"]
+    [found] = [step for step in steps if step[0] == "ends"]
+    step: list[Any] = found
+    return step
+
+
+def test_a_time_with_a_root_is_shown_to_have_a_value_where_it_ends(drifting: Data) -> None:
+    lines = said(drifting)[DRIFTS]
+    assert lines[2] == (
+        "drift.x, drift.s, drift.dx of (k1) are x, s, dx at that moment; each has a value only "
+        "where each root and log in the start and the time and their derivatives is of what is "
+        "above 0, each one over something there of what is not 0, sqrt(k1) is above 0, and the "
+        "motion goes on until that moment"
+    )
+    assert lines[-1] == "so: 2 * drift.x(k) [jet k1=1] * sqrt(k) - 1 == 0"
+    statement = drifting["statements"][number_of(drifting, DRIFTS)]
+    # The root sqrt(k1), and one over it for the derivative of the time: two facts.
+    assert len(ending_step(statement)) == 12 and len(ending_step(statement)[11]) == 2
+
+
+def test_refuses_a_root_of_what_is_only_not_below_zero(drifting: Data) -> None:
+    """A12: a root of what may be 0 has a value and no derivative there, so `>=` does not do."""
+
+    def change(statement: Data, data: Data) -> None:
+        [steps] = statement["proofs"]
+        k = alone(atom(statement, "k"))
+        steps.insert(0, ["given", ">=", k, False])
+        for step in steps[1:]:
+            _shift_facts(step)
+        ending_step(statement)[11][0] = 0
+
+    assert forged(drifting, DRIFTS, change) == VALUES
+
+
+def _shift_facts(step: list[Any]) -> None:
+    """A step after one more fact at the start: each fact that it names is one later."""
+    word = step[0]
+    if word in ("sum", "absurd"):
+        step[3] = [
+            [n, [one + 1 if one >= 0 else one for one in facts], *rest]
+            for n, facts, *rest in step[3]
+        ]
+    elif word == "exists":
+        step[2] += 1
+    elif word == "equal":
+        step[2] += 1
+        step[3] += 1
+    elif word == "ends":
+        for place in (5, 8):
+            step[place] = [one + 1 for one in step[place]]
+        step[9] = [one + 1 for one in step[9]]
+        step[10] += 1
+        step[11] = [one + 1 for one in step[11]]
+    elif word == "at_end":
+        step[5] = [one + 1 for one in step[5]]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [lambda found: found[:1], lambda found: found[::-1], None],
+    ids=["one short", "out of order", "none"],
+)
+def test_refuses_values_that_are_not_one_fact_for_each_in_order(
+    drifting: Data, values: Callable[[list[int]], list[int]] | None
+) -> None:
+    """One short: one over the root, which the derivative of the time needs for the clock's jet."""
+
+    def change(statement: Data, data: Data) -> None:
+        step = ending_step(statement)
+        if values is None:
+            del step[11]
+        else:
+            step[11] = values(step[11])
+
+    assert forged(drifting, DRIFTS, change) == (
+        VALUES if values and len(values([1, 2])) == 2 else COUNT
+    )
+
+
+def test_refuses_a_root_of_the_exact_number_zero(drifting: Data) -> None:
+    """At k1 = 0 the root folds to 0, and what it is of is 0: no fact `0 > 0` is there."""
+
+    def change(statement: Data, data: Data) -> None:
+        ending_step(statement)[2] = [[]]
+
+    assert forged(drifting, DRIFTS, change) == VALUES
+
+
+def test_refuses_a_tangent_that_starts_at_what_is_one_only_where_it_has_a_value(
+    drifting: Data,
+) -> None:
+    """dx starts at (k1 - 1) / (k1 - 1) - 1, which is 0 where it has a value, and has none at
+    k1 = 1: what is written is listed, and not the derivative alone (review M1)."""
+
+    def change(statement: Data, data: Data) -> None:
+        atoms = statement["atoms"]
+        k1 = atom(statement, "k1")
+        atoms.append({"inverse": [["1", [[k1, 1]]], ["-1", []]]})
+        over = len(atoms) - 1
+        [drift] = statement["follows"]
+        drift["start"][2] = [["1", [[k1, 1], [over, 1]]], ["-1", [[over, 1]]], ["-1", []]]
+
+    assert forged(drifting, DRIFTS, change) == COUNT
+
+
+# --- 5. A number stands only for one of the same definition, in every new reader. ---
+
+
+def test_a_way_takes_a_number_only_of_the_same_definition(ball: Data) -> None:
+    """A8: the way's joined puts the lasts in, whose `top` falls at the rate 1, not 2."""
+
+    def change(statement: Data, data: Data) -> None:
+        statement["follows"][0]["rates"][1] = [["-2", []]]
+
+    assert forged(ball, GOES, change) == (
+        "a number that a motion defines may stand only for the same number of the same motion, "
+        "as written"
+    )
+
+
+# --- 6. Numbers the same for all. ---
+
+
+def test_numbers_the_same_for_all_print_the_definition_first(ball: Data) -> None:
+    assert said(ball)[SAME] == [
+        *DEFINITION,
+        "there is a number C, the same for all of this, with which all that follows is so",
+        "given: w > 0",
+        "so: w * C - top.s(p, w) >= 0",
+    ]
+
+
+def around(statement: Data, *, listed: list[int] | None = None) -> Data:
+    """The lasts of Example 1 inside numbers the same for all, with C, the formula 1/2, given."""
+    inner = {key: value for key, value in copy.deepcopy(statement).items() if key != "atoms"}
+    atoms = copy.deepcopy(statement["atoms"])
+    atoms.append({"name": "C"})
+    chosen = len(atoms) - 1
+    inner["given"].append(["==", [["1", [[chosen, 1]]], ["-1/2", []]]])
+    inner["construction"].append(
+        ["given", len(inner["given"]) - 1, [["normalized", inner["given"][-1][1]]]]
+    )
+    inner["fixed"].append(chosen)
+    return {
+        "rule": "same_for_all",
+        "atoms": atoms,
+        "inner": inner,
+        "chosen": [[chosen, listed or []]],
+        "choice": [[[["1/2", []]], len(inner["given"]) - 1]],
+        "defined": [[]],
+        "claimed": [],
+    }
+
+
+def test_refuses_a_chosen_number_in_a_number_that_a_hypothesis_holds(ball: Data) -> None:
+    """A9: with `H - top.y(p + C, w) >= 0` taken at first, C could be chosen to leave it no value,
+    and then no motion meets it, whatever the claim."""
+
+    def change(statement: Data, data: Data) -> None:
+        wrapped = around(statement)
+        atoms, chosen = wrapped["atoms"], wrapped["chosen"][0][0]
+        p, w = atom(statement, "p"), atom(statement, "w")
+        atoms.append({"follow": [0, 0, [[["1", [[p, 1]]], ["1", [[chosen, 1]]]], alone(w)], None]})
+        moved = len(atoms) - 1
+        claim = less(atom(statement, "H"), moved)
+        inner = wrapped["inner"]
+        for word in ("start", "always"):
+            inner[word] = [[">=", claim]]
+        inner["construction"] = [
+            one if one[0] not in ("start", "always") else [one[0], 0, [["normalized", claim]]]
+            for one in inner["construction"]
+        ]
+        statement.clear()
+        statement.update(wrapped)
+
+    assert forged(ball, LASTS, change) == (
+        "a number that a motion defines, in what is taken for true of the motion, is at a number "
+        "or a field that is chosen: a bad choice would leave it no value, and the statement would "
+        "say nothing. Say it in what is shown"
+    )
+
+
+def test_refuses_an_argument_of_a_definition_in_a_list(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        wrapped = around(statement, listed=[atom(statement, "v1")])
+        statement.clear()
+        statement.update(wrapped)
+
+    assert forged(ball, LASTS, change) == (
+        "an unknown or an argument of a motion that defines numbers is a number the same for all, "
+        "or in a list"
+    )
+
+
+def test_refuses_such_a_number_in_the_formula_of_a_number(ball: Data) -> None:
+    """A10: a formula is made of its list by sums, products and divisions alone."""
+
+    def change(statement: Data, data: Data) -> None:
+        wrapped = around(statement, listed=[atom(statement, "p"), atom(statement, "w")])
+        wrapped["choice"][0][0] = alone(follow(statement, 2, None, "p", "w"))
+        statement.clear()
+        statement.update(wrapped)
+
+    assert forged(ball, LASTS, change) == (
+        "a number is made of sums, products, and divisions of its list alone, so far: not of a "
+        "root, pi, e to a power, a log, a wave, a field, a floor, a least, or an integral"
+    )
+
+
+# --- 7. A method, and the proofs that have no motion at hand. ---
+
+
+WORKED_OUT = (
+    "a method works out exact fractions, and a number that a motion defines is none: it is not in "
+    "what a method keeps, asks, works out, counts, or where it is, so far"
+)
+
+
+def number_at_the_state(statement: Data) -> list[Any]:
+    return alone(follow(statement, 2, None, "p", "w"))
+
+
+@pytest.mark.parametrize("word", ["keeps", "place", "so_far", "count", "ask", "starts"])
+def test_a_method_works_out_no_such_number(ball: Data, word: str) -> None:
+    """A1: such a number in a method's start or place, taken whole by a proof about its numbers
+    or by an answer from later, would have a value where it has none."""
+
+    def change(statement: Data, data: Data) -> None:
+        method, number = statement["method"], number_at_the_state(statement)
+        if word == "count":
+            method["count"] = [number, [["1", []]]]
+        elif word == "ask":
+            method["tree"] = {
+                "ask": [">", number],
+                "value": [],
+                "yes": method["tree"],
+                "no": method["tree"],
+            }
+        elif word == "starts":
+            method["starts"] = [[atom(statement, "y"), number]]
+        else:
+            method[word] = [[">=", number]]
+
+    assert forged(ball, TELLS, change) == WORKED_OUT
+
+
+def test_a_split_on_fixed_numbers_is_about_no_such_number(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        statement["by"] = {
+            "either_fixed": [">", alone(follow(statement, 2, None, "p", "w"))],
+            "value": [],
+            "sides": [0, 0],
+        }
+
+    assert forged(ball, GOES, change) == (
+        "a split on fixed numbers is about no number that a motion defines, so far"
+    )
+
+
+def test_the_proofs_about_a_method_s_numbers_have_no_definitions(
+    ball: Data, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They are safe only so: pinned, so that a later change that gives them definitions breaks
+    this test, and not the checker. The joined of each answer has them, so that `ends` runs."""
+    seen: dict[str, list[bool]] = {"method": [], "joined": []}
+
+    class Method(Run):
+        def go(self, steps: Any) -> Run:
+            seen["method"].append(bool(self.definitions))
+            return super().go(steps)
+
+    class Joined(Run):
+        def go(self, steps: Any) -> Run:
+            seen["joined"].append(bool(self.definitions))
+            return super().go(steps)
+
+    monkeypatch.setattr(rules_methods, "Run", Method)
+    monkeypatch.setattr(witnesses, "Run", Joined)
+    said(ball)
+    assert seen["method"] and not any(seen["method"])
+    assert any(seen["joined"])
+
+
+# --- 8. Where each rule takes such a number, part by part (Decision 1). ---
+
+
+def other_part(rule: str) -> str:
+    return (
+        f"a number that a motion defines is not in this part of what the rule {rule} says, so far"
+    )
+
+
+def as_rule(rule: str, **parts: Any) -> Callable[[Data, Data], None]:
+    """The lasts of Example 1 as another rule, with such a number in one part."""
+
+    def change(statement: Data, data: Data) -> None:
+        claim = statement["start"][0]
+        for word in ("events", "values"):
+            statement.pop(word, None)
+        statement.update({"rule": rule, "start": [], "always": [], "goal": []})
+        for word, where in parts.items():
+            statement[word] = [claim] if where == "claim" else where(statement, claim)
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("rule", "parts"),
+    [
+        ("happens", {"goal": "claim"}),
+        ("eventually", {"goal": "claim"}),
+        ("hits", {"start": "claim"}),
+        ("joined", {"always": "claim", "first": lambda s, c: c}),
+        ("joined", {"always": "claim", "by": lambda s, c: [alone(atom(s, "p")), c[1]]}),
+    ],
+    ids=["the goal of happens", "the goal of eventually", "the start of hits", "first", "by"],
+)
+def test_refuses_such_a_number_in_a_part_that_its_rule_does_not_take(
+    ball: Data, rule: str, parts: dict[str, Any]
+) -> None:
+    why = forged(ball, LASTS, as_rule(rule, **parts))
+    assert why == other_part(rule)
+
+
+def test_refuses_such_a_number_in_the_moment_of_a_way(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        [part] = statement["ways"][0]["says"]
+        part.update(
+            {
+                "goal": part.pop("always"),
+                "always": [],
+                "first": [">=", number_at_the_state(statement)],
+            }
+        )
+
+    assert forged(ball, GOES, change) == other_part("goes")
+
+
+def test_refuses_such_a_number_in_the_rates_of_goes(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        statement["rates"][0][1] = number_at_the_state(statement)
+
+    assert forged(ball, GOES, change) == (
+        "a number that a motion defines is in the rates of lasts, happens, hits, eventually, "
+        "joined alone, so far"
+    )
+
+
+def test_refuses_such_a_number_in_the_direction_of_a_derivative(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        p, w = atom(statement, "p"), atom(statement, "w")
+        statement["tangent"] = [[p, w, number_at_the_state(statement)]]
+
+    assert forged(ball, GOES, change) == (
+        "a number that a motion defines is not in the direction of a derivative in the start, so "
+        "far"
+    )
+
+
+def test_refuses_such_a_number_in_when(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        statement["when"] = [[">=", number_at_the_state(statement)]]
+
+    assert forged(ball, LASTS, change) == (
+        "a number that a motion defines is not in what a rule reads beside its rates and claims, "
+        "such as what counts down, a share, the level of an event or when, so far"
+    )
+
+
+def test_refuses_such_a_number_in_a_motion_with_events(ball: Data) -> None:
+    """A15: an event's exact witness meets the start and what holds at every moment."""
+
+    def change(statement: Data, data: Data) -> None:
+        statement["events"] = [{"steps": [], "when": [], "proofs": []}]
+
+    assert forged(ball, LASTS, change) == (
+        "a number that a motion defines is not in the start, or in what holds at every moment, of "
+        "a motion with events, so far"
+    )
+
+
+# --- 9. A split on the whole life of a claim with such a number. ---
+
+
+def test_a_split_on_a_claim_with_such_a_number_shows_that_it_has_a_value(ball: Data) -> None:
+    def change(statement: Data, data: Data) -> None:
+        statement["by"] = {
+            "either": [">", number_at_the_state(statement)],
+            "form": "always",
+            "number": None,
+            "clock": None,
+            "after": None,
+            "value": [],
+            "sides": [0, 0],
+        }
+
+    assert forged(ball, GOES, change) == "the claim may have no value at some moment"
+
+
+# --- 7, again: the ways of goes and the endings of tells, with `ends` at the state. ---
+
+
+def test_a_way_and_an_ending_say_what_a_motion_defines(ball: Data) -> None:
+    words = said(ball)
+    assert words[GOES][len(DEFINITION) :] == [
+        *WITH_AIR,
+        "c, H never change",
+        "given: c >= 0",
+        "at every moment: w > 0",
+        "at first: H - top.y(p, w) >= 0",
+        "for each motion from such a start, it goes one of these ways, which is then true of it:",
+        "the way 'stays low' says that all of this is so",
+        "from the start on: H - top.y(p, w) >= 0",
+    ]
+    assert words[TELLS][-2:] == [
+        "the answer 'at once' says that all of this is so",
+        "at the start or later, unless the motion ends first: -w0 + top.s(p, w) == 0",
+    ]
+
+
+# --- 10. The new change, at the places that refused it before. ---
+
+
+def test_the_prover_asks_for_derivatives_where_a_number_s_arguments_move() -> None:
+    head, tail = TOP.split("@theorem\ndef how_it_moves_with_the_start")
+    free_ball = "@theorem\ndef a_free_ball" + tail.split("@theorem\ndef a_free_ball")[1]
+    free_ball = free_ball.split("@theorem\ndef the_top_with_no_air")[0]
+    program = (
+        head.replace("    along=[(y1, [(y, a1), (v, b1)]), (v1, [(y, a2), (v, b2)])],\n", "")
+        + 'p, w, H = unknown("p"), unknown("w"), unknown("H")\n'
+        + free_ball
+        + """
+@theorem
+def it_needs_them():
+    return lasts(
+        [(p, w), (w, -1)],
+        always=[],
+        never_falls=[H - top.end(y)(p, w) >= 0],
+        throughout=[w > 0],
+        using=[ends(top, at=[p, w], first=where_it_turns, goes=it_turns_in_time)],
+        example=[p == 0, w == 1, H == 1],
+        meets=[a_free_ball_from_here_goes_that_high],
+    )
+"""
+    )
+    assert problem(program) == (
+        "top.y(p, w) changes as y1 does here, and that needs its derivative in y1: give top its "
+        "derivatives along it, as along=[(y1, [(x, dx), ...])]"
+    )
+
+
+def test_a_partial_derivative_of_such_a_number_is_still_refused() -> None:
+    """The chain rule is for a motion's change; `partial` still takes smooth formulas alone."""
+    program = TOP.split("@theorem\ndef it_keeps_its_speed_and_height")[0] + dedent("""
+        p, w = unknown("p"), unknown("w")
+
+
+        @theorem
+        def a_partial():
+            return show(partial(top.end(y)(p, w), p) == 0)
+        """)
+    assert problem(program) == "partial needs a smooth formula in real unknowns"
+
+
+def test_the_prover_refuses_such_a_number_in_when() -> None:
+    program = (
+        TOP
+        + """
+
+@theorem
+def not_when():
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[],
+            never_falls=[w >= 0],
+            so=[w >= 0],
+            when=[H - top.end(y)(p, w) >= 0],
+        )
+"""
+    )
+    assert problem(program) == (
+        "a number that a motion defines is not in this part of what the rule says, so far"
+    )
+
+
+# --- 11. Means and changes over one turn are formulas of one definition (Decision 4). ---
+
+
+def test_a_mean_over_the_motion_prints_as_the_formula_that_it_is(drifting: Data) -> None:
+    """x gathers its rate 1 over the drift, so its mean rate x / s is 1: said as x - s == 0. The
+    words say what the formula is, and never "mean"."""
+    lines = said(drifting)["its_mean_rate_is_one"]
+    assert lines[-1] == "so: drift.x(k) - drift.s(k) == 0"
+    assert "mean" not in " ".join(lines)

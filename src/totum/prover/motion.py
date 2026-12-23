@@ -224,33 +224,73 @@ class Shown:
                 )
 
     def _ask_defined_numbers(self) -> None:
-        """Refuse a number that a motion defines outside a claim about numbers, or in what is given.
+        """Refuse a number that a motion defines where `certificates/` refuses it (ADRs 119-126).
 
-        `certificates/` asks the same (ADR 119): it is for claims about numbers alone, so far, and
-        the unknowns and arguments of its motion are in no other part of the statement.
+        It is in the claims of `show`; in the rates of the five rules of ADR 120, by its value; and
+        in what a motion says, rule by rule, as `follows._held` lists it. Never in what is given,
+        and the unknowns and arguments of its motion are in no other part of the statement.
         """
+        from totum.prover.core.claims import Claim
         from totum.prover.core.unknowns import _all_names_in, _parts_of
 
-        said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal]
-        formulas = [*(self.rates or {}).values(), *(claim.of for claim in said)]
-        names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+        def names_in(*formulas: object) -> list[_Name]:
+            parts = [
+                part
+                for one in formulas
+                for part in _parts_of(one.of if isinstance(one, Claim) else one)  # type: ignore[arg-type]
+            ]
+            return _all_names_in(*parts)
+
+        parts = [
+            claim
+            for one in (*self.endings, *self.assuming)
+            for part in one.parts
+            for claim in part.claims()
+        ]
+        moments = [
+            *(self.by or ()),
+            *(self.first or ()),
+            *(
+                one
+                for ending in self.endings
+                for part in ending.parts
+                for one in (*(part.by or ()), *([part.first] if part.first else []))
+            ),
+        ]
+        said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
+        rates = list((self.rates or {}).values())
+        names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
         if not defined:
             return
-        if self.rule not in ("numbers", *NUMBERS_IN_RATES):
+        if self.rule not in DEFINED_IN:
             raise ChemError(
                 "a number that a motion defines is only for a claim about numbers, with `show`, "
-                f"and the rates of {', '.join(NUMBERS_IN_RATES)}, so far, and not for the rule "
-                f"'{self.rule}'"
+                f"the rates of {', '.join(NUMBERS_IN_RATES)}, and what a motion, a way of goes or "
+                f"an ending of tells says, so far, and not for the rule '{self.rule}'"
             )
-        if self.rule != "numbers":
-            claims = [claim.of for claim in said] + [
-                one
-                for jump in self.events
-                for one in (*jump.steps.values(), *(c.of for c in jump.when))
-            ]
-            _refuse_numbers_said(claims)
-            if any(name.follow.by is not None for name in defined):  # type: ignore[union-attr]
+        if any(name.follow is not None for name in names_in(*self.given)):
+            raise ChemError(
+                "what is given speaks of no number that a motion defines, so say it in the claim, "
+                "with `ends` in `using`"
+            )
+        held = _held_here(self)
+        rest = [claim for claim in said if not any(claim is one for one in held)]
+        jumps = [
+            one
+            for jump in self.events
+            for one in (*jump.steps.values(), *(c.of for c in jump.when))
+        ]
+        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when)])
+        if self.rule == "lasts" and self.events:
+            _refuse_numbers_said([*self.start, *self.throughout])
+        if rates and any(name.follow is not None for name in names_in(*rates)):
+            if self.rule not in NUMBERS_IN_RATES:
+                raise ChemError(
+                    "a number that a motion defines is in the rates of "
+                    f"{', '.join(NUMBERS_IN_RATES)} alone, so far"
+                )
+            if any(name.follow.by is not None for name in names_in(*rates) if name.follow):
                 raise ChemError(
                     "a derivative of a number that a motion defines is in no rate: it needs a "
                     "motion of order 2, so far"
@@ -317,11 +357,27 @@ FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells")
 """The rules about a motion that take a field in their rates and claims, as `certificates/` does."""
 
 
-def _refuse_numbers_said(formulas: Iterable[object]) -> None:
-    """Refuse a number that a motion defines in what a motion statement says, as `certificates/`.
+def _held_here(shown: Shown) -> list[Claim]:
+    """The claims that may hold a number that a motion defines, by the rule, as `follows._held`."""
+    if shown.rule == "numbers":
+        return list(shown.always)
+    if shown.rule == "lasts":
+        return [*shown.start, *shown.always, *shown.throughout]
+    if shown.rule in ("happens", "hits", "eventually"):
+        return list(shown.throughout)
+    if shown.rule == "joined":
+        return [*shown.start, *shown.throughout, *shown.always, *shown.goal]
+    said = [claim for one in shown.endings for part in one.parts for claim in part.claims()]
+    if shown.rule == "goes":
+        said += [*shown.start, *shown.throughout]
+        said += [claim for one in shown.assuming for part in one.parts for claim in part.claims()]
+    return said
 
-    It may be in the rates (ADR 119, Decision 5), but not in a claim, a start, or an event: no
-    exact start can be worked out at which such a claim holds, and nothing argues for it yet.
+
+def _refuse_numbers_said(formulas: Iterable[object]) -> None:
+    """Refuse a number that a motion defines in a part of what a motion statement says that holds
+    none, as `certificates/` refuses it (ADR 126, Decision 1): what counts down, a level, an event,
+    `when`, the moment of `by` or `first`, and every part of a rule that `_held_here` leaves out.
     """
     from totum.prover.core.claims import Claim
     from totum.prover.core.unknowns import _all_names_in, _parts_of
@@ -333,13 +389,16 @@ def _refuse_numbers_said(formulas: Iterable[object]) -> None:
     ]
     if any(name.follow is not None for name in _all_names_in(*parts)):
         raise ChemError(
-            "a number that a motion defines is in the rates of a motion, and not in what is said "
-            "of it, so far"
+            "a number that a motion defines is not in this part of what the rule says, so far"
         )
 
 
 NUMBERS_IN_RATES = ("lasts", "happens", "hits", "eventually", "joined")
 """The rules whose rates may have numbers that a motion defines, as `certificates/` takes them."""
+
+
+DEFINED_IN = ("numbers", *NUMBERS_IN_RATES, "goes", "tells")
+"""The rules that may speak of numbers that a motion defines at all, as `certificates/` has it."""
 
 
 ABOUT_NUMBERS = ("numbers", "cases")
