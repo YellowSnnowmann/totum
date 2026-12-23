@@ -49,6 +49,7 @@ from totum.prover import (
     _unknowns_in,
 )
 from totum.prover.core.unknowns import _wholes_in
+from totum.prover.motion import InStartShown
 from totum.prover.motions.tangents import _in_the_start
 
 # --- How the motions are split. ---
@@ -357,8 +358,9 @@ def goes(
     changing = _rates(rates)
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
-    begins_along, tangent = _in_the_start(rates)
-    begun = [*begins_along, *_as_claims(start, "start")]
+    given_start = _as_claims(start, "start")
+    begins_along, tangent = _in_the_start(rates, given_start)
+    begun = [*begins_along, *given_start]
     nature = _as_claims(throughout, "throughout")
     found = _listed(ways, "ways", "endings")
     endings = [one for one in found if isinstance(one, Ending)]
@@ -445,7 +447,7 @@ class _Here:
     endings: list[Ending]
     assumed: list[Ending]
     exact: bool
-    tangent: tuple[tuple[int, int, Unknown], ...] = ()
+    tangent: InStartShown | None = None
 
     def shown(self, still: set[int], method: object = None, open: str = "") -> Shown:
         """What is kept of it, with its proof or what is still to be shown."""
@@ -461,7 +463,7 @@ class _Here:
             exact=self.exact,
             method=method,
             open=open,
-            tangent=self.tangent,
+            in_start=self.tangent,
         )
 
 

@@ -227,21 +227,32 @@ def a_spring_is_as_far_from_its_start_as_it_was():
 ```
 
 `joined` starts each `dx` at its part of the direction, takes every unknown of the rates that has
-no rate as fixed, and its words say, after the start:
+no rate as fixed, and its words print one line for the rates of the derivatives, and one after the
+start:
 
 ```text
-so, at each moment, dx, dv are how x, v change with their start along (1, 0): the derivatives of x, v, at the same time after the start, as the start moves along (1, 0) from where it is, with all else as it was
+dx, dv change at the rates that make them the derivatives that the line after the start says (the checker works them out from the rates above)
+so, at each moment, these are derivatives at h = 0 of x, v at the same time after a start moved by h times (1, 0) from where it is, with all else as it was: dx, dv once in h
 so, from then on: -k + k * dx**2 + dv**2 == 0
 ```
+
+The rates themselves are in the proof file, and `totum --evidence` prints them. Give more unknowns
+for higher orders, `along=[(x, dx, ddx), (v, dv, ddv)]`, and `moving=L` in place of `direction` to
+move a number that never changes wherever it is, in the rates and in the start, which `start` then
+says once for each tracked unknown, as `x == S`. A tangent of a tangent moves the start again and
+gives the mixed derivatives: pair each unknown of the inner one, with 0 in the direction for its
+derivatives. Orders go up to 12, and what the checker works out to 20,000 terms in all.
 
 The second checker differentiates the rates again and refuses a rate of `dx` that is not the
 derivative, a `dx` that starts elsewhere, and rates that may have no derivative where the motion
 goes, or that have what the motion's own rates do not: write `(1 + x**2) / sqrt(1 + x**2)` for
-`sqrt(1 + x**2)`, so that one over the root is in the motion. Then the tangents go on exactly as long
-as the motion. An unknown not in `along`, such as a clock, starts where it did: its rate may not lean
-on one that is. Only `joined`, `tells` and `goes` say this; another word takes a tangent as rates. The moment is held, so at
-a return or a first hit, whose time moves with the start, this is not the derivative of the state
-there. See [ADR 116](../../adr/0116-derivatives-in-the-start.md).
+`sqrt(1 + x**2)`, so that one over the root is in the motion. Then the derivatives go on exactly as
+long as the motion. An unknown not in `along`, such as a clock, starts where it did: its rate may
+not lean on one that is, nor on a moved number. Only `joined`, `tells` and `goes` say this; another
+word takes a tangent as rates. The moment is held, so at a return or a first hit, whose time moves
+with the start, this is not the derivative of the state there. See
+[ADR 116](../../adr/0116-derivatives-in-the-start.md) and
+[ADR 125](../../adr/0125-higher-derivatives-in-the-start.md).
 
 ## What each proof contributes
 

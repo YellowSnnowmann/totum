@@ -615,8 +615,9 @@ def tells(
     changing = _rates(rates)
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
-    begins_along, tangent = _in_the_start(rates)
-    begun = [*begins_along, *_as_claims(start, "start")]
+    given_start = _as_claims(start, "start")
+    begins_along, tangent = _in_the_start(rates, given_start)
+    begun = [*begins_along, *given_start]
     ways = [one for one in _listed(endings, "endings", "endings") if isinstance(one, Ending)]
     if not ways or len(ways) != len(list(endings)):
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
@@ -667,7 +668,7 @@ def tells(
                 start=tuple(begun),
                 endings=tuple(ways),
                 open=open_why,
-                tangent=tangent,
+                in_start=tangent,
             )
         )
         return True
@@ -723,7 +724,7 @@ def tells(
             fixed=frozenset(exact),
             start=tuple(begun),
             endings=tuple(ways),
-            tangent=tangent,
+            in_start=tangent,
             method=Method(
                 first,
                 tuple(kept),

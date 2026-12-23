@@ -347,9 +347,8 @@ def test_a_tangent_takes_a_premise_about_a_field_that_its_rates_are_without() ->
         "at every point y: eps**2 - F(y)**2 >= 0",
     ]
     assert lines[-2:] == [
-        "so, at each moment, dx, dv are how x, v change with their start along (1, 0): the "
-        "derivatives of x, v, at the same time after the start, as the start moves along (1, 0) "
-        "from where it is, with all else as it was",
+        "so, at each moment, these are derivatives at h = 0 of x, v at the same time after a start "
+        "moved by h times (1, 0) from where it is, with all else as it was: dx, dv once in h",
         "so, from then on: -k + k * dx**2 + dv**2 >= 0",
     ]
 
@@ -369,7 +368,7 @@ def kept():
     )
     assert _prover_says(program) == (
         "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-        "logs, atan, erf, and Gamma"
+        "logs, atan, erf, Gamma, and whole numbers"
     )
 
 

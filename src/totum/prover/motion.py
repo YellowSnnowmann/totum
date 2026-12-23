@@ -40,6 +40,24 @@ def _given_witness() -> _Case | None:
 
 
 @dataclass(frozen=True)
+class InStartShown:
+    """The derivatives in the start of a statement, by the numbers of its unknowns (ADR 125).
+
+    `tracked` are the unknowns whose start is moved; each move is a direction, a formula for each
+    of them, or the number of an unknown that is moved wherever it is; each block is a multi-index
+    and a derivative of each tracked unknown, in the same order.
+    """
+
+    tracked: tuple[int, ...]
+    moves: tuple[tuple[tuple[Unknown, ...] | None, int | None], ...]
+    blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+
+    def blocks_numbers(self) -> list[int]:
+        """The unknowns of the blocks, block by block."""
+        return [w for _, ws in self.blocks for w in ws]
+
+
+@dataclass(frozen=True)
 class MatrixRank:
     """Formula operands for the two bounds on a matrix rank."""
 
@@ -164,8 +182,8 @@ class Shown:
     """Simultaneous polynomial witnesses for the bound unknowns of an existential claim."""
     refuted: Shown | None = None
     """For a refutation, the earlier statement the point makes false."""
-    tangent: tuple[tuple[int, int, Unknown], ...] = ()
-    """For "joined" of a `tangent`: each unknown, its derivative in the start, and the direction."""
+    in_start: InStartShown | None = None
+    """For "joined", "tells" and "goes" of a `tangent`: the derivatives in the start (ADR 125)."""
     inner: Shown | None = None
     """For `same_for_all`: the statement that its `show` made, with each formula given. Nothing
     builds on it, and its own fields say nothing: what it says is in this one."""

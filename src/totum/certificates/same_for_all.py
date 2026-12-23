@@ -110,6 +110,15 @@ def _ask_numbers(s: Statement) -> None:
     _ask(
         not top & inner.limits.keys(), "a number, or what it is made of, is where something settles"
     )
+    if inner.in_start is not None:
+        # A moved number moves while all else is as it was, so a number made of it would be
+        # held while it moves, and the words would not say so (ADR 125).
+        moved = inner.in_start.parameters()
+        _ask(not moved & numbers, "a number the same for all is not a moved number")
+        _ask(
+            not moved & _all_listed(s),
+            "a moved number is not in the list of a number or a field the same for all",
+        )
     for one in inner.atoms:
         if one.kind in ("integral", "open"):
             _ask(

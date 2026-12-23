@@ -72,7 +72,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
 | `statements.py` | 330 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, and `_Cited` (what a proof reads) |
-| `tangents.py` | 134 | Derivatives in the start: that each tangent of a `joined` is the derivative of its unknown in the start |
+| `tangents.py` | 483 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |

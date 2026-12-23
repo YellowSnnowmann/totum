@@ -48,19 +48,70 @@ def _motion(table: _Table, shown: Shown) -> tuple[dict[int, Polynomial], dict[st
         "rates": [[n, _data(rate)] for n, rate in rates.items()],
         "fixed": fixed,
     }
-    if shown.tangent:
-        tangents = {table.name(_names[v]) for _, v, _ in shown.tangent}
-        moving = [n for n in rates if n not in tangents]
-        # The checker differentiates each rate of the motion along each unknown that moves in it.
-        # The other wave of an angle is put in the table here, as for any rate that is read.
-        for n in moving:
-            for y in moving:
-                _rate_of(table, rates[n], {y: _ONE})
-        data["tangent"] = [
-            [table.name(_names[x]), table.name(_names[v]), _data(table.formula(d))]
-            for x, v, d in shown.tangent
-        ]
+    if shown.in_start is not None:
+        data["in_start"] = _in_start(table, shown, rates)
     return rates, data
+
+
+def _in_start(table: _Table, shown: Shown, rates: dict[int, Polynomial]) -> dict[str, Any]:
+    """The derivatives in the start as the file writes them, with what the checker needs.
+
+    The checker differentiates each atom of the rates of the motion along each unknown that moves
+    in it and each moved number, as many times as the largest order, and each start of a tracked
+    unknown along the moved numbers (`_check_in_start`). The other wave of an angle, and what a
+    root or a log is divided by, are put in the table here, as for any rate that is read.
+    """
+    found = shown.in_start
+    assert found is not None
+    number = {n: table.name(_names[n]) for n in (*found.tracked, *found.blocks_numbers())}
+    derivatives = {number[w] for _, ws in found.blocks for w in ws}
+    moved = [table.name(_names[p]) for _, p in found.moves if p is not None]
+    moving = [n for n in rates if n not in derivatives]
+    order = max(sum(index) for index, _ in found.blocks)
+    _levels_in(table, [rates[n] for n in moving], [*moving, *moved], order)
+    if moved:
+        tracked = {number[x] for x in found.tracked}
+        starts = [
+            table.formula(claim.of)
+            for claim in shown.start
+            if _reachable(table.atoms, table.formula(claim.of)) & tracked
+        ]
+        _levels_in(table, starts, moved, order)
+    moves: list[dict[str, Any]] = []
+    for direction, p in found.moves:
+        if p is not None:
+            moves.append({"unknown": table.name(_names[p])})
+        else:
+            assert direction is not None
+            moves.append(
+                {
+                    "along": [
+                        [number[x], _data(table.formula(d))]
+                        for x, d in zip(found.tracked, direction, strict=True)
+                    ]
+                }
+            )
+    blocks = [
+        [list(index), [[number[x], number[w]] for x, w in zip(found.tracked, ws, strict=True)]]
+        for index, ws in found.blocks
+    ]
+    return {"moves": moves, "blocks": blocks}
+
+
+def _levels_in(table: _Table, formulas: list[Polynomial], along: list[int], order: int) -> None:
+    """Put in the table what the derivatives of the atoms of some formulas need, through `order`."""
+    seen: set[int] = set()
+    frontier = {atom for one in formulas for atom in _atoms_in(one)}
+    for _ in range(order):
+        level: set[int] = set()
+        for atom in sorted(frontier):
+            for y in along:
+                found, needed = _rate_of(table, {((atom, 1),): Fraction(1)}, {y: _ONE})
+                level |= needed | _atoms_in(found)
+        seen |= frontier
+        frontier = level - seen
+        if not frontier:
+            return
 
 
 def _rate_of(

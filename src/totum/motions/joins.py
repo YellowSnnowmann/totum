@@ -210,10 +210,10 @@ def joined(
     at every moment and from `g == 0`, and not from `start`, as the moment may be a later one.
     `always` is not taken with `first`.
 
-    If `rates` is a `tangent`, each derivative in the start begins at its part of the direction,
-    and what the rates lean on without a rate of its own is fixed. The statement then says that at
-    each moment the tangents are how the state at the same time after the start changes as the start
-    moves along the direction, which the second checker shows again by differentiating the rates.
+    If `rates` is a `tangent`, each derivative in the start begins where that derivative of the
+    start is, and what the rates lean on without a rate of its own is fixed. The statement then
+    says that at each moment the derivatives are those of the state at the same time after a start
+    moved so, which the second checker shows again by differentiating the rates (ADR 125).
     """
     return _joined(
         sys._getframe(1).f_code,
@@ -263,7 +263,8 @@ def _joined(
     turned = rates if isinstance(rates, Tangent) else None
     if turned is not None:
         # Each derivative in the start begins at its direction: that is what makes it one.
-        begun = [*turned.starts(), *begun]
+        begun = [*turned.starts(begun), *begun]
+        turned.note()
     _choices_hold("joined", changing, nature)
     assume(
         [
@@ -287,14 +288,10 @@ def _joined(
         _as_claims(example, "example"),
         by=deadline,
         first=moment,
-        held=turned.held() if turned is not None else (),
+        held=turned.held(begun) if turned is not None else (),
     )
     if turned is not None:
-        pairs = tuple(
-            (_alone_number(x), _alone_number(v), d)
-            for (x, v), d in zip(turned.along, turned.direction, strict=True)
-        )
-        shown = replace(shown, tangent=pairs)
+        shown = replace(shown, in_start=turned.record())
     assume(said, caller)
     settle(_as_limits(shown.limits))
     keep_shown(shown)
