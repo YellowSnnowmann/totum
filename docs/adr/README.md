@@ -46,3 +46,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 118](0118-either-side-of-a-question.md) adds `whether`, a question about numbers that prints the same words whichever side is shown, with the side in a last line.
 
 [ADR 121](0121-fields-known-to-exist.md) lets `same_for_all` choose a field, with a polynomial witness in the proof file, and `claimed_everywhere` say what is claimed of it at every point.
+
+[ADR 122](0122-premises-around-numbers-and-in-goes.md) lets premises at every point stand around `same_for_all` with numbers alone, checked in the statement inside, and lets `goes` take fields and premises, with each side of a split taking only premises that are here.

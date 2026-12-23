@@ -178,6 +178,9 @@ It does not guard against a goal that says little through a hypothesis: "there i
   does: `always C <= 0` with a hidden C = 1 would leave no motion. With `exact`, a formula is held as in `tells`. A
   side of `either` or `either_fixed` stays a plain `goes`, with the formula among what it is given: it prints the
   formula, but it is a step on the way.
+- **Premises at every point,** added later ([ADR 122](0122-premises-around-numbers-and-in-goes.md)), stand around
+  the word and are in the statement inside, which checks them with their example. None names a number: a hypothesis
+  about a number at every point is not taken.
 - **No cases are taken inside `show`,** and a comparison that a program asks there says a claim of its own, which
   is refused as a second one. A choice that rests on a formula, as a root written by its sign, is asked again
   without the formulas, and refused if it does not hold then. Take cases, and ask comparisons, around the word.

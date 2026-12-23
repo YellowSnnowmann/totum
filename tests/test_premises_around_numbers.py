@@ -11,6 +11,8 @@ here, with its message.
 
 import copy
 import json
+import re
+from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
@@ -586,3 +588,16 @@ def a_hypothesis_beside_a_field():
         "a premise at every point around `same_for_all` names a field or a number that it "
         "chooses: say what is claimed of them with `claimed_everywhere` inside `show`"
     )
+
+
+def test_the_programs_of_the_decision_print_what_it_shows() -> None:
+    """The first program of ADR 122 prints its first text, and the second the second."""
+    page = (
+        Path(__file__).parent.parent / "docs/adr/0122-premises-around-numbers-and-in-goes.md"
+    ).read_text(encoding="utf-8")
+    programs = re.findall(r"^```python totum\n(.*?)^```", page, re.M | re.S)
+    shown = re.findall(r"^```text\n(.*?)^```", page, re.M | re.S)
+    assert said(written(programs[0]))["one_band_for_every_small_push"] == BAND_WORDS
+    assert shown[0].splitlines() == BAND_WORDS
+    name = "every_pushed_decay_stays_in_the_band_or_starts_far_out"
+    assert said(written(programs[1]))[name] == shown[1].splitlines()

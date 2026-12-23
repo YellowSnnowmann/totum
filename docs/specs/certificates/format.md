@@ -183,19 +183,21 @@ The Python `read()` function and `check(data)` still return and check ordinary i
 
 ## What holds at every point
 
-A jet may be in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`, and `tells`
-([ADR 112](../../adr/0112-fields-in-motions.md)). Each jet in the rates has one order more than its index, so that
+A jet may be in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, and `goes`
+([ADR 112](../../adr/0112-fields-in-motions.md), [ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)). Each jet in the rates has one order more than its index, so that
 there is one motion from each start. Its change along the motion is the chain rule, with the change of each argument.
 Where such a statement is used with formulas put in, a jet stands only for the jet of the same field at the arguments
 with the formulas in.
 
-A statement of `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells` may have `everywhere`: a list of
+A statement of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes` may have `everywhere`, and so
+may the statement inside `same_for_all`, but not the one around it: a list of
 premises `{"at": [atom, ...], "where": [claim, ...], "claims": [claim, ...]}`. Each says that at every point of its
 `at`, which are unknowns with no bound and in no other part of the statement, if all of `where` is true, so is all of
 `claims`. Each formula is a polynomial in unknowns and jets. The other unknowns are fixed. With it come `examples`, a
 list `[name, P]` with a polynomial P for each field of the statement, in its coordinates and in fixed unknowns, and
 `examples_shown`: for each premise, a proof of each of its claims with the jets of the examples put in, which may take
-`given` and `where` for true. What is given is about no field. See
+`given` and `where` for true; inside `same_for_all`, `given` but the formulas of the numbers. What is given is about
+no field. See
 [ADR 113](../../adr/0113-what-holds-at-every-point.md).
 
 ## Point witnesses
