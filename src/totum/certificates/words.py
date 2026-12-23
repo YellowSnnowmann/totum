@@ -1022,7 +1022,7 @@ def in_words(s: Statement) -> list[str]:
     With names (ADR 124), the line of each name that is used comes first, `A stands for ...`,
     and above them, in a statement about a motion, about steps, about places, about a point, or a
     question, one line that says that a name stands for its formula at each moment, at each step,
-    at each place, at that point, or in every case. Put each
+    at each place, at the point below, or in every case. Put each
     name's formula, in brackets, wherever it is printed, and the lines are those of the statement
     without names, but for the order of terms: so they say what was checked. A name over what the
     words bind after its line is refused here, whoever prints them (`_ask_names_bind_nothing`).
@@ -1061,7 +1061,8 @@ def _names_header(s: Statement) -> list[str]:
     if s.rule == "whether":
         return ["each name stands for its formula in every case"]
     if s.rule in ("there_is", "refutes"):
-        return ["each name stands for its formula at that point"]
+        # Before the line that gives the point, which the line of the names comes before.
+        return ["each name stands for its formula at the point below"]
     return []
 
 

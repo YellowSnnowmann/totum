@@ -77,7 +77,8 @@ denominator `r`, and a name never hides that.
 4. **The lines of the names** come first, `A stands for ...`, in the order of the names, each printed with the
    earlier names alone. Only names that a printed line uses, directly or through another line, are printed. Above
    them, a statement about a motion prints `each name stands for its formula at each moment`, one about steps
-   `... at each step`, and a question `... in every case`.
+   `... at each step`, one about places (`no_closed_orbit`) `... at each place`, one about a point (`there_is`,
+   `refutes`) `... at the point below`, and a question `... in every case`.
 5. **The convention.** A name stands for its formula wherever it is printed. So a name of what moves moves with it,
    as the unknowns in it do: "at every moment: room > 0", under `room stands for -x + 1`, says that 1 - x > 0 at every
    moment. This is how physics reads "let E = v^2/2 + U(x); E is conserved", and the line above the names says it.

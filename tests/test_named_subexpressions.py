@@ -1556,7 +1556,7 @@ def test_a_point_says_that_its_names_stand_for_their_formulas_there() -> None:
             return refutes(claim, witness=[(x, 1), (y, -2)])
         """)
     assert said(refuted)["it"] == [
-        "each name stands for its formula at that point",
+        "each name stands for its formula at the point below",
         "P stands for x * y + 1",
         "at the point x = 1, y = -2",
         "P > 0 fails",
@@ -1571,7 +1571,7 @@ def test_a_point_says_that_its_names_stand_for_their_formulas_there() -> None:
                 return there_is(P > 2)
         """)
     assert said(found)["it"][:2] == [
-        "each name stands for its formula at that point",
+        "each name stands for its formula at the point below",
         "P stands for x * y + 1",
     ]
 
