@@ -77,9 +77,9 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `words.py` | 1,380 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
-| `lets.py` | 256 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
-| `statement_reader.py` | 1,250 | Reads a statement: its fields, claims, construction, and names |
+| `lets.py` | 289 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
+| `words.py` | 1,507 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
+| `statement_reader.py` | 1,266 | Reads a statement: its fields, claims, construction, and names |
 | `witnesses.py` | 222 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
@@ -125,7 +125,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 251 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
+| `driver.py` | 242 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
 | `files.py` | 177 | `check_file`: the bytes of a file, the on-disk cache of verdicts |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |

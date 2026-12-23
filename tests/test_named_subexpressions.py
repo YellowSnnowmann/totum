@@ -540,15 +540,16 @@ def test_a_name_over_a_field_that_same_for_all_says_there_is_is_refused(
 def test_a_name_in_a_way_of_goes_over_a_number_it_says_there_is_is_refused_from_the_program() -> (
     None
 ):
-    """The prover writes it, and the second checker refuses it, with the same message."""
-    data = written(
-        SLIDE.replace(
-            'stays = ending("it stays behind a mark", says(always=[x <= R]), some=[R])',
-            'D = let("D", x - R)\nstays = ending("it stays behind a mark", says(always=[D <= 0]),'
-            " some=[R])",
-        )
+    """The prover refuses it, with the second checker's message, as it prints the statement with
+    the checker's words before it writes it; the checker refuses it in a file (`BINDERS`)."""
+    program = SLIDE.replace(
+        'stays = ending("it stays behind a mark", says(always=[x <= R]), some=[R])',
+        'D = let("D", x - R)\nstays = ending("it stays behind a mark", says(always=[D <= 0]),'
+        " some=[R])",
     )
-    assert why(data) == (
+    with pytest.raises(ChemError) as refusal:
+        written(program)
+    assert str(refusal.value) == (
         "the name 'D' stands for a formula of R, which the words bind after its line; write it "
         "out where it is bound"
     )
@@ -867,8 +868,11 @@ def test_a_statement_that_builds_on_one_with_names_reads_its_formulas_and_prints
     ("call", "message"),
     [
         ('let("x\'", x + 1)', "a name for a formula is one word of ASCII letters"),
-        ('let("A", 3)', "the name 'A' would stand for a number; write the number instead"),
-        ('let("A", x)', "the name 'A' would stand for the unknown x alone"),
+        ('let("A", 3)', "the name 'A' stands for a number; write the number"),
+        (
+            'let("A", x)',
+            "the name 'A' stands for one unknown, or pi, which prints as one word already",
+        ),
         ('let("n", x + 1)', "the name 'n' is a word of the printed text; choose another"),
         ('let("so", x + 1)', "the name 'so' is a word of the printed text; choose another"),
         ("let(3, x + 1)", "a name for a formula is one word of ASCII letters"),
@@ -1099,6 +1103,8 @@ def _printed(path: Path) -> list[str]:
             skip.add(id(node.value))
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_ask":
             skip |= {id(sub) for arg in node.args[1:] for sub in ast.walk(arg)}
+        if isinstance(node, ast.Assert) and node.msg is not None:
+            skip |= {id(sub) for sub in ast.walk(node.msg)}
         if isinstance(node, ast.Assign) and any(
             getattr(target, "id", "") == "__slots__" for target in node.targets
         ):
@@ -1550,7 +1556,7 @@ def test_a_point_says_that_its_names_stand_for_their_formulas_there() -> None:
             return refutes(claim, witness=[(x, 1), (y, -2)])
         """)
     assert said(refuted)["it"] == [
-        "each name stands for its formula at that point",
+        "each name stands for its formula at the point below",
         "P stands for x * y + 1",
         "at the point x = 1, y = -2",
         "P > 0 fails",
@@ -1565,7 +1571,7 @@ def test_a_point_says_that_its_names_stand_for_their_formulas_there() -> None:
                 return there_is(P > 2)
         """)
     assert said(found)["it"][:2] == [
-        "each name stands for its formula at that point",
+        "each name stands for its formula at the point below",
         "P stands for x * y + 1",
     ]
 
@@ -1618,6 +1624,241 @@ def test_the_prover_refuses_what_the_checker_would_refuse_for_names() -> None:
             def it():
                 with stated("open"):
                     return show(P + 1 > 0)
+            """)
+
+
+def _free_as_it_was(atoms: Any, *formulas: Any) -> set[int]:
+    """`_free` as it was before it kept what each atom names: walked once for each path."""
+    from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
+    from totum.certificates.words import _by_parts
+
+    found: set[int] = set()
+    for atom in {a for one in formulas for a in _atoms_in(one)}:
+        one = atoms[atom]
+        if one.kind in ("unknown", "whole"):
+            found.add(atom)
+        elif one.kind in ("integral", "open"):
+            inside = [one.of, one.factor]
+            bound = {one.by}
+            if _by_parts(one):
+                inside += one.rates.values()
+                bound |= one.rates.keys() | {a for r in one.rates.values() for a in _atoms_in(r)}
+            found |= _free_as_it_was(atoms, *inside) - bound
+            found |= _free_as_it_was(atoms, *one.at_from.values(), *one.at_to.values())
+        elif one.kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
+            found |= _free_as_it_was(atoms, *one.members)
+        else:
+            found |= _free_as_it_was(atoms, one.of)
+    return found
+
+
+def test_what_each_atom_names_freely_is_what_it_was_on_random_atoms() -> None:
+    """The table that works each atom out once gives what the walk of each path gave, on random
+    lists of unknowns, roots, ones over, logs, leasts, integrals and integrals by parts."""
+    from totum.certificates.atoms import Atom
+    from totum.certificates.words import _free
+
+    rng = random.Random(124)
+
+    def formula(below: int) -> dict[Any, Fraction]:
+        found: dict[Any, Fraction] = {}
+        for _ in range(rng.randint(1, 3)):
+            picked = sorted(rng.sample(range(below), rng.randint(1, min(3, below))))
+            found[tuple((n, rng.randint(1, 2)) for n in picked)] = Fraction(rng.randint(1, 5))
+        return found
+
+    for _ in range(300):
+        atoms: list[Atom] = [Atom("unknown", "x0"), Atom("unknown", "x1")]
+        for n in range(2, rng.randint(4, 30)):
+            kind = rng.choice(["unknown", "whole", "root", "inverse", "log", "least", "integral"])
+            if kind in ("unknown", "whole"):
+                atoms.append(Atom(kind, f"u{n}"))
+            elif kind == "least":
+                atoms.append(Atom("least", members=(formula(n), formula(n))))
+            elif kind == "integral":
+                unknowns = [k for k, one in enumerate(atoms) if one.kind == "unknown"]
+                by = rng.choice(unknowns)
+                rates: dict[int, Polynomial] = {by: {(): Fraction(1)}}
+                if rng.random() < 0.5:
+                    other = rng.choice(unknowns)
+                    rates[other] = formula(n)
+                atoms.append(
+                    Atom(
+                        rng.choice(["integral", "open"]),
+                        of=formula(n),
+                        by=by,
+                        rates=rates,
+                        at_from={by: formula(n)},
+                        at_to={by: formula(n)},
+                        against=None,
+                    )
+                )
+            else:
+                atoms.append(Atom(kind, of=formula(n)))
+        for _ in range(5):
+            asked = formula(len(atoms))
+            assert _free(atoms, asked) == _free_as_it_was(atoms, asked)
+
+
+def _ladder(depth: int, names: int) -> Data:
+    """A file whose atoms are a ladder of roots, each the root of the two before it, and names
+    over its top: each atom is reached on as many paths as a Fibonacci number."""
+    atoms: list[Any] = [{"name": "x"}, {"name": "y"}]
+    for k in range(2, depth + 2):
+        atoms.append({"root": [["1", [[k - 1, 2]]], ["1", [[k - 2, 2]]], ["1", []]]})
+    top = len(atoms) - 1
+    claim = [["1", [[top, 1]]], ["1", []]]
+    statement = {
+        "rule": "numbers",
+        "open": "a ladder",
+        "atoms": atoms,
+        "given": [],
+        "always": [[">", claim]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [[0, "1"], [1, "1"]],
+        "construction": [["always", 0, [["normalized", claim]]]],
+        "let": [[f"A{j}", [["1", [[top, 1], [0, 1]]], [str(j + 1), []]]] for j in range(names)],
+    }
+    return {
+        "format": 2,
+        "theorems": [{"name": "it", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+def test_the_prover_reads_a_statement_for_each_n_as_the_driver_does_before_it_prints_it() -> None:
+    """What holds for each n and for n large enough are claims that the construction of such a
+    statement reads. The prover reads them as the driver does (`_constructed_bounds`) when it
+    prints a statement with the checker's words, so it takes this program, which it refused when
+    it read the construction with the claims of other rules alone."""
+    data = written("""
+        G, c = unknown("G"), unknown("c")
+        N = unknown("n2", above=0)
+        T = let("T", c**2 + c + 1)
+
+        @theorem
+        def it():
+            if G > 0:
+                return for_each_n(N, G <= 0, each=[G * N <= c], large=[G * N - T >= 0])
+            return show(G <= 0)
+        """)
+    checked = certificates.check(data)
+    assert checked.problems == []
+    [(_, [first, _])] = checked.theorems
+    assert first[:2] == [
+        "T stands for c + c**2 + 1",
+        "and n2 may be other numbers for each n, and n2 grows past every number",
+    ]
+
+
+_DEEPEST_BEFORE = 495
+"""The most sines nested in each other that a plain `joined` printed before names, under Python's
+limit of 1,000 nested calls: two calls for each level of atoms. Names took four, and 247."""
+
+
+def _nested_sines(depth: int, names: bool) -> Data:
+    """A `joined` whose rate is sines nested `depth` deep, x' = sin(sin(...sin(x))), written by
+    hand. With `names`, the rate is that and x, named W, and the innermost sine is named S."""
+    atoms: list[Any] = [{"name": "x"}]
+    for inner in range(depth):
+        atoms.append({"sin": [["1", [[inner, 1]]]]})
+    rate = [["1", [[depth, 1]]]] + ([["1", [[0, 1]]]] if names else [])
+    statement: dict[str, Any] = {
+        "rule": "joined",
+        "atoms": atoms,
+        "rates": [[0, rate]],
+        "fixed": [],
+        "at_once": False,
+        "links": [],
+        "proofs": [[["sum", ">=", [], []]]],
+        "given": [],
+        "always": [[">=", []]],
+        "goal": [],
+        "throughout": [],
+        "start": [],
+        "construction": [["always", 0, [["number", "0"]]]],
+        "witness": [],
+    }
+    if names:
+        statement["let"] = [["S", [["1", [[1, 1]]]]], ["W", rate]]
+    return {
+        "format": 2,
+        "theorems": [{"name": "it", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+@pytest.mark.parametrize("names", [False, True])
+def test_atoms_nested_deeper_than_python_nests_calls_still_print(names: bool) -> None:
+    """Printing makes each formula and each atom a step on a list, not a call inside a call, so a
+    file prints however deeply its atoms nest: four times as deep as it printed before names, with
+    names or without, and the words are as they were."""
+    depth = 4 * _DEEPEST_BEFORE
+    checked = certificates.check(_nested_sines(depth, names))
+    assert checked.problems == []
+    [(_, [lines])] = checked.theorems
+    rate = "sin(" * depth + "x" + ")" * depth
+    if names:
+        inner = "sin(" * (depth - 1) + "S" + ")" * (depth - 1)
+        assert lines[:4] == [
+            "each name stands for its formula at each moment",
+            "S stands for sin(x)",
+            f"W stands for x + {inner}",
+            "x changes at the rate W",
+        ]
+    else:
+        assert lines[0] == f"x changes at the rate {rate}"
+
+
+def test_the_check_of_what_names_bind_walks_each_atom_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ladder of 40 roots, with 256 names: each atom is worked out once, though it is reached on
+    millions of paths."""
+    from totum.certificates import words
+
+    made: list[int] = []
+    real = words._Frees._made
+
+    def counted(self: Any, atom: int) -> Any:
+        made.append(atom)
+        return real(self, atom)
+
+    monkeypatch.setattr(words._Frees, "_made", counted)
+    statement = _read_statement(_ladder(40, 256)["statements"][0])
+    words._ask_names_bind_nothing(statement)
+    assert sorted(made) == list(range(42))
+
+
+def test_the_prover_refuses_more_names_than_the_checker_takes() -> None:
+    with pytest.raises(ChemError, match="a statement has at most 256 names"):
+        written("""
+            xs = [unknown(f"x{i}") for i in range(25)]
+            pairs = [(i, j) for i in range(25) for j in range(i + 1, 25)]
+            names = [let(f"N{i}_{j}", xs[i] * xs[j] + 1) for i, j in pairs]
+
+            @theorem(example=[x == 1 for x in xs])
+            def it():
+                with stated("open"):
+                    return show(sum(names[:300]) > 0)
+            """)
+
+
+def test_the_prover_prints_a_statement_with_names_as_the_checker_does_before_it_writes_it() -> None:
+    """Names that ask more work to print than the checker gives are refused by the prover, with
+    the checker's words, as it prints the statement once with the checker's own `in_words`."""
+    with pytest.raises(ChemError, match="the names of this statement take too much work to print"):
+        written("""
+            xs = [unknown(f"x{i}") for i in range(12)]
+            names = [let(f"N{i}", xs[i] + xs[(i + 1) % 12] + xs[(i + 2) % 12]) for i in range(12)]
+            names += [
+                let(f"M{i}", xs[i] * xs[(i + 5) % 12] + xs[(i + 3) % 12] + 1) for i in range(12)
+            ]
+
+            @theorem(example=[x == 1 for x in xs])
+            def it():
+                with stated("open"):
+                    return show(sum(n**2 for n in names) * (sum(xs) + 1)**2 + 1 > 0)
             """)
 
 
@@ -1797,6 +2038,144 @@ def test_the_letters_of_the_moves_are_no_name_of_the_statement() -> None:
     del plain["statements"][0]["let"]
     assert said(plain) == said(written(TWO_MOVES))
     assert "these are derivatives at h1 = h2 = 0 of q, w " in "\n".join(said(plain)["mixed_second"])
+
+
+TOP = """
+y, v, s = unknown("y"), unknown("v"), unknown("s")
+y1, v1 = unknown("y1"), unknown("v1")
+top = follow(
+    "top", [(y, v), (v, -1), (s, 1)], of=[y1, v1], start=[(y, y1), (v, v1), (s, 0)], clock=s,
+    until=-v >= 0,
+)
+kept = [
+    s >= 0,
+    v - v1 + s >= 0,
+    v1 - s - v >= 0,
+    y - y1 - v1 * s + s**2 / 2 >= 0,
+    y1 + v1 * s - s**2 / 2 - y >= 0,
+]
+
+@theorem
+def it_keeps_its_speed_and_height():
+    return lasts(top.motion, always=[], never_falls=kept)
+
+@theorem
+def where_it_turns():
+    with given(v1 > 0):
+        return joined(
+            [it_keeps_its_speed_and_height],
+            top.motion,
+            once=[v == 0, s - v1 == 0, y - y1 - v1**2 / 2 == 0],
+            start=top.starts(),
+            first=-v >= 0,
+        )
+
+@theorem
+def it_turns_in_time():
+    late = v1 + 1
+    with given(v1 > 0):
+        return lasts_for(
+            late,
+            top.motion,
+            clock=s,
+            box=[(y, y1 - late**2, y1 + v1 * late), (v, v1 - late, v1)],
+            always=[],
+            never_falls=kept,
+            at_end=[-v >= 0],
+        )
+
+p, w, C = unknown("p"), unknown("w"), unknown("C")
+ends_here = ends(top, at=[p, w], first=where_it_turns, goes=it_turns_in_time)
+
+@theorem
+def one_number():
+    with given(w > 0):
+        T = let("NAME", top.end(s)(p, w))
+        return same_for_all([(C, 1)], of=[], show=lambda: show(C * w - T >= 0, using=[ends_here]))
+"""
+"""A motion that defines numbers, `top`, whose time to the top is at most C w for one C the same
+for all: the definition is in the statement inside "same_for_all", and the names are on the
+statement around (ADR 126)."""
+
+
+def test_a_name_may_not_be_a_motion_of_the_statement_inside_same_for_all() -> None:
+    """The words print "motion top of (y1, v1)" beside the lines of the names: a name top would
+    be a motion and a number in one text. The prover refuses it, and so does the checker, which
+    reads the motions of the statement inside too, with the same words."""
+    with pytest.raises(ChemError) as refusal:
+        written(TOP.replace("NAME", "top"))
+    message = "the name 'top' is taken by an atom, a field or a motion"
+    assert str(refusal.value) == message
+    data = written(TOP.replace("NAME", "T"))
+    [same] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
+    assert [one["name"] for one in same["inner"]["follows"]] == ["top"]
+    assert said(data)["one_number"][:2] == [
+        "T stands for top.s(p, w)",
+        "motion top of (y1, v1): y changes at the rate v, v changes at the rate -1, s changes at "
+        "the rate 1 (its clock); at first: y - y1 == 0 and v - v1 == 0 and s == 0; it ends at the "
+        "first moment at which -v >= 0",
+    ]
+    same["let"][0][0] = "top"
+    assert why(data) == message
+
+
+def test_the_letter_of_the_moves_is_no_motion_of_the_statement_inside_same_for_all() -> None:
+    """The motions of the statement inside "same_for_all" print first, and then the rest of it:
+    the letter of its derivatives in the start is no name of those motions either. A motion
+    named h, written into the file by hand, makes the letter hh, as it does outside."""
+    data = written("""
+        x, v, dx, dv = unknown("x"), unknown("v"), unknown("dx"), unknown("dv")
+        k, C = unknown("k", above=0), unknown("C")
+        spring = tangent([(x, v), (v, -k * x)], along=[(x, dx), (v, dv)], direction=[1, 0])
+
+        @theorem
+        def kept():
+            return lasts(spring, always=[], never_falls=[k + 1 - k * dx**2 - dv**2 >= 0])
+
+        @theorem
+        def one_bound():
+            return same_for_all(
+                [(C, k + 1)],
+                of=[k],
+                show=lambda: joined([kept], spring, always=[C - k * dx**2 - dv**2 >= 0]),
+            )
+        """)
+
+    def letter(name: str | None) -> tuple[str, list[str]]:
+        changed = copy.deepcopy(data)
+        [same] = [one for one in changed["statements"] if one["rule"] == "same_for_all"]
+        if name is not None:
+            atoms = same["atoms"]
+            y, t = len(atoms), len(atoms) + 1
+            atoms += [{"name": "y"}, {"name": "t"}]
+            same["inner"]["follows"] = [
+                {
+                    "name": name,
+                    "unknowns": [y, t],
+                    "of": [],
+                    "rates": [[["1", []]], [["1", []]]],
+                    "start": [[], []],
+                    "clock": t,
+                    "until": [["1", [[t, 1]]], ["-1", []]],
+                }
+            ]
+        words = said(changed)["one_bound"]
+        [line] = [one for one in words if "these are derivatives at" in one]
+        found = re.search(r"derivatives at (\w+) = 0", line)
+        assert found is not None
+        return found.group(1), [one for one in words if one.startswith("motion ")]
+
+    assert letter(None) == ("h", [])
+    assert letter("h") == ("hh", [_motion_line("h")])
+    assert letter("g") == ("h", [_motion_line("g")])
+
+
+def _motion_line(name: str) -> str:
+    """The line of the motion that `test_the_letter_of_the_moves_is_no_motion_...` writes in."""
+    return (
+        f"motion {name} of (): y changes at the rate 1, t changes at the rate 1 (its clock); at "
+        "first: y == 0 and t == 0; it ends at the first moment at which t - 1 >= 0"
+    )
 
 
 def test_a_name_over_a_number_that_the_start_moves_is_refused_by_the_prover() -> None:

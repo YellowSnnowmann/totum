@@ -433,6 +433,22 @@ def _construction_wave(
     return waves[0 if kind == "sin" else 1]
 
 
+def _constructed_bounds(statement: Statement, data: Json) -> set[int]:
+    """The bounds that a statement's construction gives, read as the driver reads them once the
+    statement is checked: its claims, and for "each_n" what holds for each n and for n large
+    enough. The prover reads them so too, to print a statement with names as the checker does."""
+    claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
+    if statement.rule == "each_n":
+        claims.update(each=statement.each, large=statement.large)
+    _ask("construction" in data, "a claim is missing its construction")
+    return _read_construction(
+        statement.atoms,
+        data["construction"],
+        claims,
+        variable_inverses=statement.rule in ("numbers", "partials"),
+    )
+
+
 def _read_construction(
     atoms: Sequence[Atom], records: Json, claims: dict[str, list[Claim]], *, variable_inverses: bool
 ) -> set[int]:

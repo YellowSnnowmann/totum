@@ -101,6 +101,35 @@ _MOST = 256
 """The most names of one statement, so that a file cannot make the words slow to print."""
 
 
+_TOO_MANY = f"a statement has at most {_MOST} names"
+
+
+_STANDS = "with names, an atom's name has no word 'stands', as a line of a name opens with it"
+
+
+_TAKEN = "the name {!r} is taken by an atom, a field or a motion"
+"""What is said of a name that is a word of the name of an atom, or the name of a motion that
+defines numbers, with the name put in. The prover says it too."""
+
+
+_A_NUMBER = "the name {!r} stands for a number; write the number"
+"""What is said of a name of a number, with the name put in. The prover says it too."""
+
+
+_ONE_WORD = "the name {!r} stands for one unknown, or pi, which prints as one word already"
+"""What is said of a name of one unknown, a whole number, pi or a box root alone."""
+
+
+def _bound_name(name: str, reached: Iterable[str]) -> str:
+    """What is said of a name over what the words bind, with the names of what it reaches. The
+    words say it (`words._ask_names_bind_nothing`), and the prover too, of the numbers that
+    derivatives in the start move."""
+    return (
+        f"the name {name!r} stands for a formula of {', '.join(reached)}, which the words bind "
+        "after its line; write it out where it is bound"
+    )
+
+
 _NO_NAMES = {
     "partials": "its words are made while its residuals are checked",
     "handover": "its words print the rates of each stage in that stage's own atoms",
@@ -117,17 +146,17 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
     the name of the parameter of an integral, which its words print as `du`.
     """
     _ask(isinstance(data, list) and bool(data), "names are a list of at least one name")
-    _ask(len(data) <= _MOST, f"a statement has at most {_MOST} names")
+    _ask(len(data) <= _MOST, _TOO_MANY)
     _ask(s.rule not in explicit, f"the rule {s.rule!r} writes its own words, so it takes no name")
     _ask(s.rule not in _NO_NAMES, f"the rule {s.rule!r} takes no name: {_NO_NAMES.get(s.rule)}")
     atoms = s.atoms
     taken = {word for atom in atoms for word in atom.name.split()}
-    taken |= {one.name for one in s.follows}
+    # The motions that define numbers print in the same text: those of the statement, and those
+    # of the one inside "same_for_all", whose names are on the statement around (ADR 126).
+    inside = s.inner.follows if s.inner is not None else []
+    taken |= {one.name for one in (*s.follows, *inside)}
     for atom in atoms:
-        _ask(
-            "stands" not in atom.name.split(),
-            "with names, an atom's name has no word 'stands', as a line of a name opens with it",
-        )
+        _ask("stands" not in atom.name.split(), _STANDS)
     differentials = {
         "d" + atoms[atom.by].name
         for atom in atoms
@@ -151,7 +180,7 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
             name not in _FUNCTION_WORDS and name not in _LINE_WORDS,
             f"the name {name!r} is a word of the printed text; choose another",
         )
-        _ask(name not in taken, f"the name {name!r} is taken by an atom, a field or a motion")
+        _ask(name not in taken, _TAKEN.format(name))
         _ask(
             name not in differentials,
             f"the name {name!r} reads as the differential of an integral; choose another",
@@ -252,9 +281,9 @@ def _ask_stands_for_enough(atoms: list[Atom], name: str, expansion: Polynomial) 
 
     Each of those already prints as one word, and a name for it would only give it a second.
     """
-    _ask(bool(_atoms_in(expansion)), f"the name {name!r} stands for a number; write the number")
+    _ask(bool(_atoms_in(expansion)), _A_NUMBER.format(name))
     alone = [atom for atom in _atoms_in(expansion) if expansion == _atom(atom)]
     _ask(
         not any(atoms[atom].kind in ("unknown", "whole", "pi", "box_root") for atom in alone),
-        f"the name {name!r} stands for one unknown, or pi, which prints as one word already",
+        _ONE_WORD.format(name),
     )
