@@ -94,7 +94,7 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   [derivatives in the start](docs/specs/language.md#derivatives-in-the-start) of a motion (`tangent`), and
   [numbers that a motion defines](docs/specs/every-case/numbers-a-motion-defines.md) (`follow`), in rates, in what a
   motion says, and in `goes`, `tells` and `same_for_all`
-- [fields in motions](docs/specs/language.md#fields-in-motions), [what holds at every point](docs/specs/language.md#what-holds-at-every-point),
+- [fields in motions](docs/specs/language/claims.md#fields-in-motions), [what holds at every point](docs/specs/language/claims.md#what-holds-at-every-point),
   and [fields that are known to exist](docs/specs/language/claims.md#fields-that-are-known-to-exist), with premises
   around numbers the same for all and in [how a motion goes](docs/specs/goes.md#fields-and-premises)
 - [events that have to happen, and clocks that start again](docs/specs/every-case/lasts.md#events-that-have-to-happen-and-clocks-that-start-again),

@@ -27,7 +27,7 @@ motions. Partial derivatives can be replayed in comparisons of closed-form expre
 including the Gaussian heat equation. [Fields of unknown shape](language.md#fields-of-unknown-shape)
 also let the prover check pointwise identities for arbitrary profiles, such as d'Alembert's
 solutions of the one-dimensional wave equation. A field can be in the rates of a motion, with
-[what holds at every point](language.md#what-holds-at-every-point) taken for true, as the energy
+[what holds at every point](language/claims.md#what-holds-at-every-point) taken for true, as the energy
 kept in a potential of any shape. The library also checks the two-species Turing
 condition.
 Totum checks roots in rational polynomial boxes, explicit Boolean graphs, linear program

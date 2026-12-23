@@ -200,52 +200,10 @@ Applications of the same field at the same evaluated point share every jet entry
 profile slope vanishes on a neighborhood, the theorem applies at every phase in that
 neighborhood. A premise about one point supplies only the jet at that point.
 
-### Fields in motions
-
 A field may be in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`,
-`tells`, and `goes`. The claim is then about every motion, for every field of the declaration. Here the energy
-is kept in a potential `V` of any shape:
-
-```python totum
-@theorem
-def the_energy_in_any_potential_is_kept():
-    x, v, E, q = unknown("x"), unknown("v"), unknown("E"), unknown("q")
-    V = field("V", "1", of=[q], order=2)
-    falls = [(x, v), (v, -partial(V(x), x))]
-    return lasts(falls, [], never_falls=[E - v**2 / 2 - V(x) >= 0])
-```
-
-The proof says "field V of (q) through order 2, defined at every point". A field in a rate needs
-one order more than its derivatives there, so that there is one motion from each start: `V'` in a
-rate needs order 2. See [ADR 112](../adr/0112-fields-in-motions.md).
-
-### What holds at every point
-
-`with everywhere(claims, at=[y], where=[...], example=[(F, polynomial)]):` takes for true that
-the claims hold at every point `y` at which `where` holds, for the fields of the motion claims in
-the block. A decay with any push `F` that is never more than `eps` stays below `2 eps`:
-
-```python totum
-@theorem
-def a_decay_with_any_small_push_stays_small():
-    x, y, eps = unknown("x"), unknown("y"), unknown("eps")
-    F = field("F", "1", of=[y], order=1)
-    with given(eps > 0):
-        with everywhere([F(y) ** 2 <= eps**2], at=[y], example=[(F, 0)]):
-            return lasts([(x, -x + F(x))], [4 * eps**2 - x**2 > 0])
-```
-
-Each claim is a polynomial in unknowns, whole numbers and fields, and may have whole powers of fixed
-numbers, as `p ** (2 * N)` for `integer("N")` inside `given(p > 0)`, which prints as
-`exp(2 * N * log(p))` ([ADR 123](../adr/0123-whole-numbers-in-premises.md)); its proof shows that
-each has a value wherever it holds. The points are unknowns with no bound that the
-motion claim does not speak of; the other unknowns are fixed. The example gives each field a
-polynomial with which every claim holds, as `given` needs an example, so that the premise can be
-met. A proof uses a claim at the arguments of each application of the same field, such as `F(x)`.
-An equation where `where` is `>` or `!=` only is also used differentiated, so `H(a, b) ==
-K(P(a, b))` gives the slopes of `H` from those of `K` and `P`. A theorem that builds on one takes
-its premises too. See [ADR 113](../adr/0113-what-holds-at-every-point.md) and
-[ADR 114](../adr/0114-differentiate-an-identity-on-an-open-set.md).
+`tells`, and `goes`, and `with everywhere(...)` takes for true what holds of it at every point: see
+[fields in motions](language/claims.md#fields-in-motions) and
+[what holds at every point](language/claims.md#what-holds-at-every-point).
 
 ## First-order parts
 
