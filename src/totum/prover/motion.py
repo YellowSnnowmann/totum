@@ -311,8 +311,9 @@ class Shown:
                 raise ChemError("what holds at every point is about what never changes")
             if (inside - points) & numbers:
                 raise ChemError(
-                    "what holds at every point names a number of a way or of an assumption, which "
-                    "may be another for each motion: it is about what never changes"
+                    "what holds at every point names a number of an ending, a way, or an "
+                    "assumption, which may be another for each motion: it is about what never "
+                    "changes"
                 )
 
     def witness_assignments(self) -> list[str]:

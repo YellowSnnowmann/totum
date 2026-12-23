@@ -339,6 +339,27 @@ def only_in_a_premise():
 
 
 @theorem
+def only_behind_when_fast():
+    with given(w > 0), ONLY:
+        return goes([(x, w)], [x == 0], [behind], assuming=[stays_so],
+                    by=answers(behind, [stays_so]))
+
+
+@theorem
+def only_behind_when_slow():
+    with given(w <= 0), ONLY:
+        return goes([(x, w)], [x == 0], [behind], assuming=[stays_so],
+                    by=answers(behind, [stays_so]))
+
+
+@theorem
+def only_in_a_premise_by_fixed_numbers():
+    with ONLY:
+        return goes([(x, w)], [x == 0], [behind], assuming=[stays_so],
+                    by=either_fixed(w > 0, only_behind_when_fast, only_behind_when_slow))
+
+
+@theorem
 def stated_goes():
     with SMALL:
         with stated("it stays under or gets over"):
@@ -475,8 +496,8 @@ def test_an_example_names_no_number_of_a_way(assumed: dict[str, Any]) -> None:
 
 def test_the_prover_refuses_a_premise_about_a_number_of_a_way_or_an_assumption() -> None:
     message = (
-        "what holds at every point names a number of a way or of an assumption, which may be "
-        "another for each motion: it is about what never changes"
+        "what holds at every point names a number of an ending, a way, or an assumption, which "
+        "may be another for each motion: it is about what never changes"
     )
     for number in ("B", "R"):
         program = (
@@ -525,22 +546,38 @@ def test_a_side_with_the_same_premise_or_none_passes(assumed: dict[str, Any]) ->
         assert words[name][1] == "at every point y: -F(y)**2 + 1 >= 0", name
 
 
-def test_a_side_whose_premise_has_another_point_is_refused(assumed: dict[str, Any]) -> None:
-    """Word for word: the same claim at a point of another name is another premise."""
+@pytest.mark.parametrize(
+    ("side", "split"), [("when_held", "it"), ("fast_and_held", "held_either_way")]
+)
+def test_a_side_whose_premise_has_another_point_is_refused(
+    assumed: dict[str, Any], side: str, split: str
+) -> None:
+    """Word for word: the same claim at a point of another name is another premise. For
+    `either` and for `either_fixed`."""
     forged = copy.deepcopy(assumed)
-    statement = statement_of(forged, "when_held")
+    statement = statement_of(forged, side)
     statement["atoms"][atom(statement, "y")]["name"] = "z"
-    assert why(forged) == f"it: {NOT_HERE}"
+    assert certificates.check(forged).problems == [f"{split}: {NOT_HERE}"]
 
 
-def test_a_side_whose_field_has_another_order_is_refused(jets: dict[str, Any]) -> None:
-    """G is only in the premise, so only the premise tells the two apart."""
+@pytest.mark.parametrize(
+    ("side", "split"),
+    [
+        ("only_behind", "only_in_a_premise"),
+        ("only_behind_when_fast", "only_in_a_premise_by_fixed_numbers"),
+    ],
+)
+def test_a_side_whose_field_has_another_order_is_refused(
+    jets: dict[str, Any], side: str, split: str
+) -> None:
+    """G is only in the premise, so only the premise tells the two apart. For `either` and for
+    `either_fixed`."""
     forged = copy.deepcopy(jets)
-    statement = statement_of(forged, "only_behind")
+    statement = statement_of(forged, side)
     for one in statement["atoms"]:
         if "jet" in one and one["jet"]["name"] == "G":
             one["jet"]["order"] = 2
-    assert why(forged) == f"only_in_a_premise: {NOT_HERE}"
+    assert certificates.check(forged).problems == [f"{split}: {NOT_HERE}"]
 
 
 def test_the_prover_refuses_a_side_whose_premise_is_not_taken_here() -> None:
@@ -667,6 +704,88 @@ def test_an_assumption_names_no_chosen_field_alone() -> None:
         "event names a field that is chosen and nothing that moves: say it at every point, where "
         "it is claimed and shown"
     )
+
+
+# A field chosen around a split: each side is a `goes` of its own, in the block that is opened
+# around the word. The prover writes this; it cannot write a side that takes the witness premise,
+# which is made afresh inside `show`.
+SPLIT_AROUND_A_CHOSEN_FIELD = """
+x, w, a, R, B, q, y = (unknown(n) for n in ("x", "w", "a", "R", "B", "q", "y"))
+W = field("W", "1", of=[q], order=1)
+F = field("F", "1", of=[q], order=1)
+SMALL = everywhere([F(y)**2 <= 1], at=[y], example=[(F, 0)])
+behind = ending("it stays behind a mark", says(always=[x <= B]), some=[B])
+held = ending("held", says(always=[x <= R]), some=[R])
+
+
+@theorem
+def yes_side():
+    with given(w > 0, a > 0), SMALL:
+        return goes([(x, W(x) + F(x))], [x == a], [behind], assuming=[held],
+                    by=answers(behind, [held], some=[(B, R)]))
+
+
+@theorem
+def no_side():
+    with given(w > 0, a <= 0), SMALL:
+        return goes([(x, W(x) + F(x))], [x == a], [behind], assuming=[held],
+                    by=answers(behind, [held], some=[(B, R)]))
+
+
+@theorem
+def chosen_and_around():
+    with given(w > 0), SMALL:
+        return same_for_all([(W, w)], of=[w], show=lambda: goes(
+            [(x, W(x) + F(x))], [x == a], [behind], assuming=[held],
+            by=either_fixed(a > 0, yes_side, no_side)))
+"""
+
+
+def test_a_split_around_a_chosen_field_takes_sides_in_the_block_around() -> None:
+    words = said(written(SPLIT_AROUND_A_CHOSEN_FIELD))["chosen_and_around"]
+    assert words[2:6] == [
+        "there is a field W of (q) through order 1, made of w alone besides (q), defined at every "
+        "point, with which all that follows is so",
+        "field F of (q) through order 1, defined at every point",
+        "at every point y: -F(y)**2 + 1 >= 0",
+        "x changes at the rate W(x) + F(x)",
+    ]
+
+
+def _with_the_witness_premise(data: dict[str, Any], side: str, scale: str) -> None:
+    """A side takes, by hand, the premise W(p) - scale w == 0 at a point p of its own, and its
+    example of W is scale w, which meets it."""
+    around = statement_of(data, "chosen_and_around")
+    statement = statement_of(data, side)
+    atoms = statement["atoms"]
+    # The side names its atoms in the order of the word around it, which then has the point of
+    # the witness premise and the field there: the copies keep their places.
+    assert around["atoms"][: len(atoms)] == atoms
+    atoms += copy.deepcopy(around["atoms"][len(atoms) :])
+    point, w = atom(statement, "q #2"), atom(statement, "w")
+    claim = [
+        "==",
+        [term(f"-{scale}", (w, 1)), term("1", (jet_at(statement, "W", alone(point)), 1))],
+    ]
+    statement["everywhere"].append({"at": [point], "where": [], "claims": [claim]})
+    statement["examples"] = [
+        [name, alone(w, scale) if name == "W" else of] for name, of in statement["examples"]
+    ]
+    statement["examples_shown"].append([[["sum", "==", [], []]]])
+
+
+@pytest.mark.parametrize(
+    ("scale", "problems"), [("1", []), ("2", [f"chosen_and_around: {NOT_HERE}"])]
+)
+def test_a_side_that_takes_the_witness_premise_takes_it_word_for_word(
+    scale: str, problems: list[str]
+) -> None:
+    """Written by hand: a side with the witness premise is a `goes` for the one field W = w, which
+    is taken; with another witness, W = 2 w, it would say nothing of W = w, and is refused."""
+    data = written(SPLIT_AROUND_A_CHOSEN_FIELD)
+    for side in ("yes_side", "no_side"):
+        _with_the_witness_premise(data, side, scale)
+    assert certificates.check(data).problems == problems
 
 
 AROUND = """

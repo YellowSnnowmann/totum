@@ -135,8 +135,8 @@ text. Inside `stated`, `numbers` are the numbers alone, as `[C]`, and the stated
 - A `with everywhere(...)` block may stand around it, for every field that meets its premises: "there is a number C,
   made of k alone, with which all that follows is so: field F ..., at every point y: eps**2 - F(y)**2 >= 0, ...".
   Its premises are in the statement inside and are checked with their example, from what is given but the formulas.
-  None names a number: a hypothesis about a number at every point is refused
-  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)).
+  None names a number. The epsilon-delta form is said through one more fixed number d: `F(y)**2 <= d` at every
+  point, with `delta - d >= 0` given ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)).
 - No other theorem can build on it yet: `using`, `where`, `joined`, `goes_by`, `refutes`, and laws refuse it.
 
 See [the limits](limits.md#numbers-the-same-for-all) and [ADR 110](../../adr/0110-numbers-the-same-for-all.md).

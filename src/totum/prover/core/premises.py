@@ -249,18 +249,29 @@ def _met(premise: Premise, examples: dict[int, Unknown]) -> tuple[list[Claim], l
     return where, claims
 
 
-def _ask_met(premise: Premise, given: Sequence[Claim]) -> None:
-    """Refuse a premise that its example does not meet, with what is given now."""
+def _ask_met(premise: Premise, given: Sequence[Claim], without_formulas: bool = False) -> None:
+    """Refuse a premise that its example does not meet, with what is given now.
+
+    With `without_formulas`, what is given is that of the statement inside `same_for_all` but the
+    formulas of its numbers, which the example may not use (ADR 122), and the words say so.
+    """
     where, claims = _met(premise, _examples_of([premise]))
     before = _now.given[:]
     _now.given[:] = [*given, *where]
     try:
         for claim, example in zip(premise.claims, claims, strict=True):
-            if example.proof() is None:
+            if example.proof() is not None:
+                continue
+            if without_formulas:
                 raise ChemError(
-                    f"the example does not meet '{claim}' at every point, or that cannot be shown; "
-                    "give fields with which it does"
+                    f"the example does not meet '{claim}' at every point from what is given but "
+                    "the formulas of the numbers, or that cannot be shown: claim in `given` what "
+                    "it needs of them, or give fields with which it does"
                 )
+            raise ChemError(
+                f"the example does not meet '{claim}' at every point, or that cannot be shown; "
+                "give fields with which it does"
+            )
     finally:
         _now.given[:] = before
 

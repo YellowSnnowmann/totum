@@ -250,7 +250,7 @@ def same_for_all(
     formula_claims = {id(claim) for _, claim in choice}
     given = [claim for claim in inner.given if id(claim) not in formula_claims]
     for premise in taken:
-        _ask_met(premise, given)
+        _ask_met(premise, given, without_formulas=True)
     chosen = tuple(
         (one.number, tuple(member.number for member in lists[one.number])) for one in order
     )

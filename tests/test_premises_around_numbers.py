@@ -12,6 +12,7 @@ here, with its message.
 import copy
 import json
 import re
+from itertools import pairwise
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -309,6 +310,49 @@ def test_with_a_field_chosen_a_premise_about_a_number_and_another_field_is_refus
     )
 
 
+# The epsilon-delta form, through one more fixed number d: "for every eps > 0 there is delta, made
+# of eps alone, such that for every d <= delta and every push with F^2 <= d, ...". The premise names
+# d and no chosen number; `delta - d >= 0` is given of the rest, a hypothesis that names delta, as
+# ADR 110 takes one. p = 4 d - x^2 has p' + p = (x - F)^2 + 4 d - F^2 >= 3 d >= 0 for x' = -x + F.
+EPSILON_DELTA = """
+x, eps, delta, d, y = (unknown(n) for n in ("x", "eps", "delta", "d", "y"))
+F = field("F", "1", of=[y], order=1)
+PUSH = everywhere([F(y)**2 <= d], at=[y], example=[(F, 0)])
+
+
+@theorem
+def epsilon_delta_through_one_more_number():
+    with given(eps > 0, delta > 0, d >= 0, delta - d >= 0), PUSH:
+        return same_for_all([(delta, eps**2 / 4)], of=[eps], show=lambda: lasts(
+            [(x, -x + F(x))], [4 * d - x**2 > 0]))
+"""
+
+
+def test_the_epsilon_delta_form_is_said_through_one_more_fixed_number() -> None:
+    assert said(written(EPSILON_DELTA))["epsilon_delta_through_one_more_number"] == [
+        "eps never changes",
+        "given: eps > 0",
+        "there is a number delta, made of eps alone, with which delta > 0, and all that follows "
+        "is so",
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: d - F(y)**2 >= 0",
+        "x changes at the rate -x + F(x)",
+        "d never changes",
+        "given: d >= 0 and delta - d >= 0",
+        "at first: -x**2 + 4 * d > 0",
+        "so, from then on: -x**2 + 4 * d > 0",
+    ]
+    # With delta in the premise itself, it is refused, as a hypothesis about a chosen number.
+    direct = EPSILON_DELTA.replace(
+        "PUSH = everywhere([F(y)**2 <= d], at=[y], example=[(F, 0)])",
+        "PUSH = everywhere([F(y)**2 <= delta], at=[y], example=[(F, 0)])",
+    )
+    assert refused(direct).startswith(
+        "a premise at every point names a number that `same_for_all` chooses, and no field is "
+        "chosen"
+    )
+
+
 # --- What the proofs about the numbers may use (A7, A8). ---
 
 
@@ -566,8 +610,9 @@ def met_by_the_formula_alone():
 """
     )
     assert refused(program) == (
-        "the example does not meet '- k^2 + F(y) >= 0' at every point, or that cannot be shown; "
-        "give fields with which it does"
+        "the example does not meet '- k^2 + F(y) >= 0' at every point from what is given but the "
+        "formulas of the numbers, or that cannot be shown: claim in `given` what it needs of them, "
+        "or give fields with which it does"
     )
 
 
@@ -591,13 +636,18 @@ def a_hypothesis_beside_a_field():
 
 
 def test_the_programs_of_the_decision_print_what_it_shows() -> None:
-    """The first program of ADR 122 prints its first text, and the second the second."""
+    """Each program of ADR 122 prints, for its last theorem, the text that follows it."""
     page = (
         Path(__file__).parent.parent / "docs/adr/0122-premises-around-numbers-and-in-goes.md"
     ).read_text(encoding="utf-8")
-    programs = re.findall(r"^```python totum\n(.*?)^```", page, re.M | re.S)
-    shown = re.findall(r"^```text\n(.*?)^```", page, re.M | re.S)
-    assert said(written(programs[0]))["one_band_for_every_small_push"] == BAND_WORDS
-    assert shown[0].splitlines() == BAND_WORDS
-    name = "every_pushed_decay_stays_in_the_band_or_starts_far_out"
-    assert said(written(programs[1]))[name] == shown[1].splitlines()
+    blocks = re.findall(r"^```(python totum|text)\n(.*?)^```", page, re.M | re.S)
+    pairs = [
+        (program, shown)
+        for (kind, program), (after, shown) in pairwise(blocks)
+        if kind == "python totum" and after == "text"
+    ]
+    assert len(pairs) == 3
+    for program, shown in pairs:
+        *_, name = re.findall(r"^def (\w+)\(", program, re.M)
+        assert said(written(program))[name] == shown.splitlines(), name
+    assert pairs[0][1].splitlines() == BAND_WORDS

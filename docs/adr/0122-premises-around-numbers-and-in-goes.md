@@ -71,8 +71,9 @@ It is so: for p = 4 eps^2 - C x^2 with C = k^2, p' + k p = k (k x - F)^2 + k (4 
   is claimed; any other is taken for true and needs its example. With numbers alone nothing may be claimed at every
   point: a premise that names a chosen number is refused, with "say what is claimed of the numbers in `given`". So
   is one that names a chosen number and a field, as `F(y)^2 <= C eps^2`, or C only inside an argument, as
-  `F(C y)`: that would be a hypothesis about C, which neither ADR 121 nor this one takes. A premise that names a list
-  member and a field, as `F(y)^2 <= k`, is taken for true: it prints after the "there is" line, and C reads k, not F.
+  `F(C y)`: that would be a premise about C, which neither ADR 121 nor this one takes. The same bound is said through
+  one more fixed number, below. A premise that names a list member and a field, as `F(y)^2 <= k`, is taken for true:
+  it prints after the "there is" line, and C reads k, not F.
 - **The example proofs take what is given but the formulas.** They take what is given of the lists, what is claimed
   of the numbers, and the rest, and the `where` of the premise, and not `C - k^2 == 0`, with numbers alone and with a
   field chosen. So a stated goal and its proof pass one check, and the check says what the words say: the premises
@@ -84,7 +85,48 @@ It is so: for p = 4 eps^2 - C x^2 with C = k^2, p' + k p = k (k x - F)^2 + k (4 
 - **The prover** refuses what the checker refuses: a premise around the word that names a chosen number with numbers
   alone (its own message), and the same of a block opened inside `show`, which it asks of the statement inside after
   `show` ran. It asks each example again from what is given but the formulas, as a block opened inside `show` was
-  checked while the formulas were given, and writes the example proofs without them.
+  checked while the formulas were given, and says so when the example fails there ("... from what is given but the
+  formulas of the numbers ..."). It writes the example proofs without them.
+
+**The epsilon-delta form.** "For every eps > 0 there is delta > 0, made of eps alone, such that every push with
+F^2 <= delta keeps the motion within eps" names delta in a premise, which is refused. It is said through one more
+fixed number d, with the premise `F(y)^2 <= d` and the given `delta - d >= 0`:
+
+```python totum
+x, eps, delta, d, y = (unknown(n) for n in ("x", "eps", "delta", "d", "y"))
+F = field("F", "1", of=[y], order=1)
+PUSH = everywhere([F(y) ** 2 <= d], at=[y], example=[(F, 0)])
+
+
+@theorem
+def epsilon_delta_through_one_more_number():
+    with given(eps > 0, delta > 0, d >= 0, delta - d >= 0), PUSH:
+        return same_for_all(
+            [(delta, eps**2 / 4)],
+            of=[eps],
+            show=lambda: lasts([(x, -x + F(x))], [4 * d - x**2 > 0]),
+        )
+```
+
+```text
+eps never changes
+given: eps > 0
+there is a number delta, made of eps alone, with which delta > 0, and all that follows is so
+field F of (y) through order 1, defined at every point
+at every point y: d - F(y)**2 >= 0
+x changes at the rate -x + F(x)
+d never changes
+given: d >= 0 and delta - d >= 0
+at first: -x**2 + 4 * d > 0
+so, from then on: -x**2 + 4 * d > 0
+```
+
+It reads: for every eps > 0 there is delta, made of eps alone, such that for every d <= delta and every push with
+F^2 <= d, a motion that starts in the band stays there; with d = delta that is the form above. It is sound:
+`delta - d >= 0` names delta and d, which is not in the list, so it is a given of the rest, taken for true and printed
+after the "there is" line, as ADR 110 takes every such hypothesis. The premise names d, a fixed number of the rest;
+its example meets it from `d >= 0`, and the witness meets every given. With x' = -x + F(x) and p = 4 d - x^2,
+p' + p = (x - F)^2 + 4 d - F^2 >= 3 d >= 0.
 
 ### Fields and premises in `goes`
 
@@ -174,10 +216,10 @@ from the start on: x0**2 - 4 * eps**2 >= 0
   holds for `tells` too.
 - **`same_for_all` may choose a field around `goes`.** ADR 121 refused it only as `goes` took no premise. The witness
   premise is one more premise of the `goes`.
-- **The prover** asks what the checker asks: `goes` takes a field; a premise names no number of a way or of an
-  assumption ("what holds at every point names a number of a way or of an assumption ..."), and no point of one is in
-  them; a side's premises are taken here, by the same `everywhere` block, as for `goes_by`; the number of a split is
-  no point; `either_fixed` is not split by a field.
+- **The prover** asks what the checker asks: `goes` takes a field; a premise names no number of an ending, a way, or
+  an assumption ("what holds at every point names a number of an ending, a way, or an assumption ..."), and no point
+  of one is in them; a side's premises are taken here, by the same `everywhere` block, as for `goes_by`; the number
+  of a split is no point; `either_fixed` is not split by a field.
 
 Numbers alone around a `goes` with a premise, stated, in the form of a goal: a damped oscillator under any push of
 size eps, for each motion that stays where x >= -1, keeps its energy under one constant made of k alone.
@@ -205,8 +247,10 @@ from the start on: -x**2 * k - v**2 + k * x0**2 * C + eps**2 * C + C * v0**2 >= 
 
 No new field. The statement inside `same_for_all` may now hold `everywhere`, `examples`, and `examples_shown` with
 no `chosen_fields`; then `field_choice` and `field_claimed` are absent, as before. The statement around holds none of
-them. A `goes` may hold `everywhere`, `examples`, and `examples_shown`, and jets in its atoms. Every file that was
-taken before means what it meant; one that was refused may now be taken.
+them. A `goes` may hold `everywhere`, `examples`, and `examples_shown`, and jets in its atoms. Every file that a
+released version wrote means what it meant, and one that was refused may now be taken. A file of ADR 121 whose example
+proof took the formula of a number is now refused; ADR 121 is in no release yet (it is not in v0.11.0), so no
+released file is, and `FORMAT` stays.
 
 ## What the second checker asks
 
@@ -242,12 +286,14 @@ too many; numbers alone, stated, and with a field chosen); a premise that names 
 inside an argument, on both paths, with `examples_shown: [[]]` given on purpose; a claimed or defined proof with an
 `at_point` step, or that takes the rest of what is given; an example proof that takes the formula; premises on the
 statement around; a list given that names a jet; a list member or a number as a point; what is taken for true of C and
-a jet alone; and a link placed so that its premise names C. In `tests/test_goes_with_fields.py`: a premise point that
-is an assumption's `some` or `for_each`; a premise that names a number of a way or an assumption; an example that names
-a way's number; a side with a stronger premise, a premise at a point of another name, or a field of another order,
-for `either` and `either_fixed`; a split number or `after` that is a point; a split on a jet; a limit that is a point;
-an assumption that names a chosen field and nothing that moves; a field in a rate without its order; a field in the
-rates of a `tangent`; a `goes` as a link or as the method of `goes_by`.
+a jet alone; and a link placed so that its premise names C; the epsilon-delta form through d is taken. In
+`tests/test_goes_with_fields.py`: a premise point that is an assumption's `some` or `for_each`; a premise that names a
+number of a way or an assumption; an example that names a way's number; a side with a stronger premise, a premise at
+a point of another name, or a field of another order, for `either` and `either_fixed`; a split number or `after` that
+is a point; a split on a jet; a limit that is a point; an assumption that names a chosen field and nothing that moves;
+a field in a rate without its order; a field in the rates of a `tangent`; a `goes` as a link or as the method of
+`goes_by`; and sides that take the witness premise of a chosen field by hand, taken with the same witness and refused
+with another.
 
 It does not guard against a goal that says little through a hypothesis, as ADR 110 and 121 do not. Nor against an
 assumption, or a `throughout`, that names a field and nothing that moves, as `F(0) - 2 >= 0` beside `F(y)^2 <= 1`:
@@ -259,9 +305,12 @@ refused (ADR 121).
 
 - **Premises on the statement around, checked by the driver.** The proofs that use them are proofs of the statement
   inside, and ADR 121 already put them there. Two homes would need two rules for which one a proof may read.
-- **Hypotheses that name a chosen number** (the epsilon-delta form: "there is delta, made of eps alone, such that every
-  push with |F| <= delta keeps the motion within eps"). Sound with care, but it would change ADR 121's split, and
-  nothing needs it yet. It is refused with the message above.
+- **A premise that names a chosen number** (the epsilon-delta form written directly: "there is delta, made of eps
+  alone, such that every push with |F| <= delta keeps the motion within eps"). It would change ADR 121's split, by
+  which such a premise is claimed, and it is refused with the message above. The same bound is said through one more
+  fixed number d, as shown under the decision: a given of the rest that names delta is a hypothesis, as ADR 110 has
+  always taken one. Refusing such a given beside a premise would refuse ADR 110's hypotheses too, and soundness does
+  not need it.
 - **Letting a formula read a field.** Then C could stand for F(0), and "there is C, made of k alone, for every F" would
   print what is not so. "For every F there is C" is another claim, with C in a way's `some`, and is already sayable.
 - **Taking the formulas in the example proofs.** Sound, but a stated goal and its proof would pass different checks.
@@ -282,9 +331,11 @@ refused (ADR 121).
   form is a `tells` or a `goes`.
 - **A field in the rates of a `tangent`:** refused, as a tangent needs smooth rates with no field (ADR 116). A `goes`
   with a tangent and a premise, with no field in its rates, is taken.
-- **The prover's side of a chosen field.** A side is matched by the same `everywhere` block, and the witness premise
-  of a chosen field is made afresh inside `show`, so the prover cannot write a split of a `goes` around which a field
-  is chosen. The checker takes such a side, written by hand, word for word: it is a `goes` for the one field W.
+- **A side that takes the witness premise of a chosen field.** The prover writes a split of a `goes` around which a
+  field is chosen when each side takes no premise, or a block that is opened around the word. It cannot write a side
+  that takes the witness premise: that premise is made afresh inside `show`, and a side is matched by the same block.
+  The checker takes such a side written by hand, word for word, as a `goes` for the one field W, and refuses one with
+  another witness.
 - **A stated statement has no witness check,** so a given that cannot be met makes its example proofs vacuous. That is
   so of every stated statement with premises (ADR 113), and a stated goal rests until it is shown, and then gets one.
 - **The site** does not show premises around numbers alone, nor in `goes`, differently from others.
