@@ -141,6 +141,11 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   every caller gets it, and the driver asks it too, once the statement is checked. What each atom names freely is
   worked out once for a statement, from the first atom up (`words._Frees`), as an atom refers only to atoms before
   it: so the check is linear in the atoms, however many paths lead to one, and however many names there are.
+- **Printing, and what names add, refuse nothing for how deeply atoms nest.** Printing makes each formula and
+  each atom a step on a list (`words._run_words`), not a call inside a call, and each walk of the names over the
+  atoms keeps a list of its own: so no file ends there at Python's limit on nested calls. Before names, two calls
+  for each level stopped a plain `joined` at 495 sines nested in each other; now 20,000 print, in 0.6 s of CPU.
+  `_fold` calls itself at most `_FOLD_DEPTH` (8) times, whatever the file.
 - **A rule whose words are not made by `in_words` from the checked formulas:** those that write their own words from
   data (a network, a code), `partials`, whose residuals are printed as text made while they are checked, and
   `handover`, which prints the rates of each stage in that stage's own atoms. Where a theorem's words go into the
@@ -214,8 +219,8 @@ machine):
 | `x**1000000` in a name (49 bytes) | 2.7 s | 0.0 s |
 | a claim with `x**1000000`, with a name beside it | 7.5 s (2.6 s without) | 2.9 s (2.9 s without) |
 | 256 names of 46 terms, each dividing a claim of 496 terms, or of 3,003 terms | | 0.7 s, or 1.1 s |
-| a ladder of 20 roots, each the root of the two before it, with 100 names (1.5 KB of atoms) | 7.35 s (0.43 s without) | 0.40 s (0.33 s without) |
-| a ladder of 22 roots with 256 names | 43.9 s (1.27 s without) | 1.09 s (0.90 s without) |
+| a ladder of 20 roots, each the root of the two before it, with 100 names (1.5 KB of atoms) | 7.35 s (0.43 s without) | 0.60 s (0.49 s without) |
+| a ladder of 22 roots with 256 names | 43.9 s (1.27 s without) | 1.12 s (1.26 s without) |
 
 ## What was decided against
 

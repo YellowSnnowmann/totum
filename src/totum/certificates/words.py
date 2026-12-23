@@ -7,7 +7,7 @@ by its role. The text is made here and not copied from the file.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Container, Iterable, Sequence
+from collections.abc import Container, Generator, Iterable, Sequence
 from dataclasses import replace
 from fractions import Fraction
 from heapq import heapify, heappop, heappush
@@ -61,17 +61,54 @@ def _formula_in_words(atoms: Sequence[Atom], a: Polynomial, naming: _Names | Non
     that has a name prints as that name. Each name is a number past the last atom, in the order of
     the names, so the terms are sorted as without them: names after atoms, in their order.
     """
+    return _run_words(_formula_steps(a, naming), atoms, naming)
+
+
+_Step = Generator[int | Polynomial, str, str]
+"""A step of printing (`_run_words`): it asks for the words of an atom, by its number, or of a
+formula, is given them, and gives its own words at the end."""
+
+
+def _run_words(first: _Step, atoms: Sequence[Atom], naming: _Names | None) -> str:
+    """The words that a step of printing gives, with each step that it asks for made first.
+
+    A formula asks for the words of each atom in it (`_formula_steps`), and an atom for those of
+    each formula it is made of (`_atom_in_words`). Each ask waits on a list here, rather than as a
+    call inside a call, so atoms nested to any depth print at a depth of a few calls: a file that
+    the reader takes prints, however deeply its atoms nest. The words, and the order in which they
+    are made, are those of calls.
+    """
+    waiting: list[_Step] = []
+    step, given = first, None
+    while True:
+        try:
+            asked = next(step) if given is None else step.send(given)
+        except StopIteration as done:
+            words: str = done.value
+            if not waiting:
+                return words
+            step, given = waiting.pop(), words
+            continue
+        waiting.append(step)
+        if isinstance(asked, int):
+            step = _atom_in_words(atoms, asked, naming)
+        else:
+            step = _formula_steps(asked, naming)
+        given = None
+
+
+def _formula_steps(a: Polynomial, naming: _Names | None) -> _Step:
+    """The words of a polynomial, as a step of `_run_words`: it asks for the words of each atom in
+    it that prints as no name."""
     if naming is not None:
         a = naming.shown(a)
-
-    def name(atom: int, power: int) -> str:
-        named = naming.word(atom) if naming is not None else None
-        word = named if named is not None else _atom_in_words(atoms, atom, naming)
-        return word + (f"**{power}" if power > 1 else "")
-
     text = ""
     for monomial, number in sorted(a.items(), key=lambda term: (not term[0], term[0])):
-        parts = [name(atom, power) for atom, power in monomial]
+        parts = []
+        for atom, power in monomial:
+            named = naming.word(atom) if naming is not None else None
+            word = named if named is not None else (yield atom)
+            parts.append(word + (f"**{power}" if power > 1 else ""))
         if abs(number) != 1 or not parts:
             size = abs(number)
             parts.insert(0, f"({size})" if size.denominator > 1 and parts else str(size))
@@ -80,35 +117,46 @@ def _formula_in_words(atoms: Sequence[Atom], a: Polynomial, naming: _Names | Non
     return text or "0"
 
 
-def _atom_in_words(atoms: Sequence[Atom], atom: int, naming: _Names | None) -> str:
-    """One atom as a formula shows it, by its role, whether or not it has a name."""
+def _listed(formulas: Iterable[Polynomial]) -> _Step:
+    """The words of some formulas, asked for in turn, with commas between them."""
+    said = []
+    for one in formulas:
+        said.append((yield one))
+    return ", ".join(said)
+
+
+def _atom_in_words(atoms: Sequence[Atom], atom: int, naming: _Names | None) -> _Step:
+    """One atom as a formula shows it, by its role, whether or not it has a name.
+
+    It is a step of `_run_words`: it asks for the words of each formula that the atom is made of,
+    in turn, and is given them.
+    """
     one = atoms[atom]
-
-    def formula(of: Polynomial) -> str:
-        return _formula_in_words(atoms, of, naming)
-
-    inside = formula(one.of)
+    inside = yield one.of
     if one.kind == "integral" and one.wave and one.by is not None:
-        ends = [formula(f) for f in (*one.at_from.values(), *one.at_to.values())]
+        ends = []
+        for value in (*one.at_from.values(), *one.at_to.values()):
+            ends.append((yield value))
         parameter = atoms[one.by].name
+        factor = yield one.factor
         return (
-            f"integral(({formula(one.factor)}) * |{one.wave}({parameter})|, "
+            f"integral(({factor}) * |{one.wave}({parameter})|, "
             f"{parameter}, from {ends[0]} to {ends[1]})"
         )
     if one.kind in ("integral", "open"):
         assert one.by is not None
-        by = formula(_atom(one.by))
-        start = formula(one.at_from.get(one.by, {}))
-        end = (
-            formula(one.at_to.get(one.by, {}))
-            if one.at_to or one.kind == "open"
-            else "positive infinity"
-        )
+        by = yield _atom(one.by)
+        start = yield one.at_from.get(one.by, {})
+        if one.at_to or one.kind == "open":
+            end = yield one.at_to.get(one.by, {})
+        else:
+            end = "positive infinity"
         word = "open_integral" if one.kind == "open" else "integral"
-        return word + f"({inside} d{by} from {start} to {end}{_path_in_words(atoms, one, naming)})"
+        path = yield from _path_in_words(atoms, one)
+        return word + f"({inside} d{by} from {start} to {end}{path})"
     if one.jet is not None:
         jet = one.jet
-        args = ", ".join(formula(arg) for arg in one.members)
+        args = yield from _listed(one.members)
         word = f"{_shown_name(one.name)}({args})"
         counts = ", ".join(
             f"{atoms[axis].name}={count}"
@@ -117,19 +165,19 @@ def _atom_in_words(atoms: Sequence[Atom], atom: int, naming: _Names | None) -> s
         )
         return word + (f" [jet {counts}]" if counts else "")
     if one.follow is not None:
-        args = ", ".join(formula(arg) for arg in one.members)
+        args = yield from _listed(one.members)
         word = f"{one.name}({args})"
         return word + (f" [jet {one.follow.by_name}=1]" if one.follow.by is not None else "")
     if one.kind in ("box_root", "whole"):
         return _shown_name(one.name)
     if one.kind == "least":
-        return "least(" + ", ".join(formula(m) for m in one.members) + ")"
+        return "least(" + (yield from _listed(one.members)) + ")"
     if one.kind == "pi":
         return "pi"
     if one.kind == "whole_turn":
         return f"whole_turn({inside})"
     if one.kind in _COMPLEX_GAMMA:
-        args = ", ".join(formula(arg) for arg in one.members)
+        args = yield from _listed(one.members)
         mode = ", abel=True" if one.abel else ""
         return f"{one.kind}({args}{mode})"
     if one.kind in ("sin", "cos", "exp", "log", *_ANALYTIC):
@@ -438,7 +486,7 @@ class _Names:
             one = self.lets[j]
             atom = self.atom_of.get(j)
             text = (
-                _atom_in_words(atoms, atom, self)
+                _run_words(_atom_in_words(atoms, atom, self), atoms, self)
                 if atom is not None
                 else _formula_in_words(atoms, one.expansion, self)
             )
@@ -452,20 +500,22 @@ def _by_parts(one: Atom) -> bool:
     return one.kind == "open" or (one.kind == "integral" and one.against is not None)
 
 
-def _path_in_words(atoms: Sequence[Atom], one: Atom, naming: _Names | None = None) -> str:
+def _path_in_words(atoms: Sequence[Atom], one: Atom) -> _Step:
     """For an integral by parts, how each unknown that changes along it goes, and else nothing.
 
-    Its value depends on those ends, and two that differ only there would print the same.
+    Its value depends on those ends, and two that differ only there would print the same. As a
+    part of `_atom_in_words`, it asks for the words of each formula in turn.
     """
     if not _by_parts(one):
         return ""
-    paths = [
-        f"{atoms[atom].name} goes from {_formula_in_words(atoms, one.at_from[atom], naming)} to "
-        f"{_formula_in_words(atoms, one.at_to[atom], naming)} at the rate "
-        f"{_formula_in_words(atoms, rate, naming)}"
-        for atom, rate in sorted(one.rates.items())
-        if atom != one.by
-    ]
+    paths = []
+    for atom, rate in sorted(one.rates.items()):
+        if atom == one.by:
+            continue
+        start = yield one.at_from[atom]
+        end = yield one.at_to[atom]
+        speed = yield rate
+        paths.append(f"{atoms[atom].name} goes from {start} to {end} at the rate {speed}")
     return ", as " + " and ".join(paths) if paths else ""
 
 

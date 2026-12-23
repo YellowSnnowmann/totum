@@ -1724,6 +1724,65 @@ def _ladder(depth: int, names: int) -> Data:
     }
 
 
+_DEEPEST_BEFORE = 495
+"""The most sines nested in each other that a plain `joined` printed before names, under Python's
+limit of 1,000 nested calls: two calls for each level of atoms. Names took four, and 247."""
+
+
+def _nested_sines(depth: int, names: bool) -> Data:
+    """A `joined` whose rate is sines nested `depth` deep, x' = sin(sin(...sin(x))), written by
+    hand. With `names`, the rate is that and x, named W, and the innermost sine is named S."""
+    atoms: list[Any] = [{"name": "x"}]
+    for inner in range(depth):
+        atoms.append({"sin": [["1", [[inner, 1]]]]})
+    rate = [["1", [[depth, 1]]]] + ([["1", [[0, 1]]]] if names else [])
+    statement: dict[str, Any] = {
+        "rule": "joined",
+        "atoms": atoms,
+        "rates": [[0, rate]],
+        "fixed": [],
+        "at_once": False,
+        "links": [],
+        "proofs": [[["sum", ">=", [], []]]],
+        "given": [],
+        "always": [[">=", []]],
+        "goal": [],
+        "throughout": [],
+        "start": [],
+        "construction": [["always", 0, [["number", "0"]]]],
+        "witness": [],
+    }
+    if names:
+        statement["let"] = [["S", [["1", [[1, 1]]]]], ["W", rate]]
+    return {
+        "format": 2,
+        "theorems": [{"name": "it", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+@pytest.mark.parametrize("names", [False, True])
+def test_atoms_nested_deeper_than_python_nests_calls_still_print(names: bool) -> None:
+    """Printing makes each formula and each atom a step on a list, not a call inside a call, so a
+    file prints however deeply its atoms nest: four times as deep as it printed before names, with
+    names or without, and the words are as they were."""
+    depth = 4 * _DEEPEST_BEFORE
+    checked = certificates.check(_nested_sines(depth, names))
+    assert checked.problems == []
+    [(_, [lines])] = checked.theorems
+    rate = "sin(" * depth + "x" + ")" * depth
+    if names:
+        inner = "sin(" * (depth - 1) + "S" + ")" * (depth - 1)
+        assert lines[:4] == [
+            "each name stands for its formula at each moment",
+            "S stands for sin(x)",
+            f"W stands for x + {inner}",
+            "x changes at the rate W",
+        ]
+    else:
+        assert lines[0] == f"x changes at the rate {rate}"
+
+
 def test_the_check_of_what_names_bind_walks_each_atom_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """A ladder of 40 roots, with 256 names: each atom is worked out once, though it is reached on
     millions of paths."""
