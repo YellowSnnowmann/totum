@@ -871,7 +871,7 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
             if "tangent" in data
             else _read_in_start(data["in_start"], atoms)
         )
-        _check_in_start(statement)
+        statement.in_start = _check_in_start(statement)
     if statement.rule in _WHOLE_IN_MOTION:
         _ask_wholes_fixed(statement)
     if statement.rule == "tells":

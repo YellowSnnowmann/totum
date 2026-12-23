@@ -67,17 +67,17 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `formulas.py` | 658 | When two formulas are the same (`_vanishes`), their change along a motion, their value at an end |
+| `formulas.py` | 759 | When two formulas are the same (`_vanishes`), their change along a motion, their value at an end, and `_Budget`, the work that a check may do |
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
-| `statements.py` | 330 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, and `_Cited` (what a proof reads) |
-| `tangents.py` | 483 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
+| `statements.py` | 415 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, and `_Cited` (what a proof reads) |
+| `tangents.py` | 550 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `words.py` | 765 | What a statement says, in words, from the checked data |
+| `words.py` | 926 | What a statement says, in words, from the checked data |
 | `statement_reader.py` | 1,166 | Reads a statement: its fields, claims, and construction |
 | `witnesses.py` | 222 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 

@@ -113,6 +113,9 @@ class InStart:
     tracked: tuple[int, ...]
     moves: tuple[Move, ...]
     blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+    moved_start: tuple[Polynomial, ...] | None = None
+    """When a number is moved: the start S of each tracked unknown, in the order of `tracked`, from
+    its one claim `x - S == 0` at first, as `_check_in_start` found it. The words print it."""
 
     def derivatives(self) -> list[int]:
         """The unknowns of the blocks, block by block, each in the order of `tracked`."""

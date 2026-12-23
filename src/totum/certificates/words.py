@@ -15,7 +15,6 @@ from .core import Claim, Polynomial
 from .formulas import _reachable
 from .polynomials import _add, _atom, _number, _says
 from .statements import Ending, Premise, Says, Statement
-from .tangents import _moved_start
 
 
 def _witness_bound_claims(atom: Atom, term: Polynomial) -> Iterable[Claim]:
@@ -211,9 +210,12 @@ def _in_start_in_words(s: Statement) -> str:
         if move.parameter is not None
     ]
     if numbers:
-        moved = _moved_start(s)
+        # The check kept the start that is moved, so that the words never work it out again.
+        moved = found.moved_start
+        assert moved is not None
         at = ", ".join(
-            f"{atoms[x].name} = {_formula_in_words(atoms, moved[x])}" for x in found.tracked
+            f"{atoms[x].name} = {_formula_in_words(atoms, start)}"
+            for x, start in zip(found.tracked, moved, strict=True)
         )
         start = f"a start {at} with {' and '.join(numbers)}, in the rates and in that start" + (
             f", and then moved {' and '.join(turns)}" if turns else ""

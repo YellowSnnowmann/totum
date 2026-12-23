@@ -200,25 +200,52 @@ shared `_is_smooth`, which other rules read, is unchanged.
 
 **The budget.** A file could ask for a high order of a large motion, or write a rate with a high
 power of a root, and hold the checker for minutes. So `_change` and `_vanishes` take a budget, which
-only this check gives them: before each product of two polynomials they spend the product of their
-sizes, and before each sum the terms that it copies, and a power is made one product at a time. Past
-500,000 the check is refused with "derivatives in the start too large to check". `_vanishes` of the
-written rate less the worked-out one is older than this change (ADR 116 asked it too, unbounded): a
-written rate with r^160, r the root of 21 terms, in a file of under 2 KB, expanded p^80 for over a
-minute. It is bounded now, and refused in about 2 s. Measured on CPython 3.14 with a scratch program
-for three equal masses in the plane (12 unknowns, three roots), along one direction, as a stated
-`goes`:
+only this check gives them. Before each product of two polynomials they spend the product of their
+sizes; before each sum, the terms that it copies; for each pass over a polynomial, its terms; and a
+power is made one product at a time. Reading a claim at first as a start spends the same, for the
+claim and for asking whether its factor is 1. Past 500,000 the check is refused with "derivatives in
+the start too large to check". The budget also holds an index of the statement's atoms, by kind and
+what each is made of, so that a change finds the other wave of an angle and one over a root or a
+log without a pass over all the atoms. Step 8 differentiates each atom only along the unknowns that
+it is made of: along any other it does not change, and asks nothing new. A take-down of a squared
+sine is built in place.
+
+Measured on CPython 3.14 with a scratch program for three equal masses in the plane (12 unknowns,
+three roots), along one direction, as a stated `goes`:
 
 | Order | Work | Checker | Proof file | Words, one copy |
 |---|---|---|---|---|
 | none | | | | 6,171 B |
-| 1 | 13,080 | 0.1 s | 16.6 KB | 6,862 B |
-| 2 | 306,676 | 1.4 to 1.9 s | 92.5 KB | 7,185 B |
-| 3 | 4,575,968 without the budget, 24 s; refused at 500,000, in 1.9 s | | 455 KB | 7,510 B |
+| 1 | 17,399 | 0.04 s | 16.6 KB | 6,862 B |
+| 2 | 386,969 | 0.7 s | 92.5 KB | 7,185 B |
+| 3 | 5,557,495 without the budget, 7.3 s; refused at 500,000, in 0.9 s | | 455 KB | 7,510 B |
 
-The time is about 4 to 6 microseconds for each unit of work, so the budget holds the check to a few
-seconds on CPython; the site runs on Pyodide, which is slower. A pendulum, a planar pull of one body,
-and a spring pass at order 12 in under a second. The order cap of 12 is the design's.
+Files changed by hand, as the code reviews made them, each timed alone on the same machine. The
+first column is commit 662e88d8, which had the budget in `_change` and `_vanishes` but not the rest:
+
+| File | Size | Before | After |
+|---|---|---|---|
+| a claim at first `r^120 u == 0`, r the root of 21 terms | 1.85 KB | 69.6 s, taken | 0.8 s, refused by the budget |
+| the same with `r^160` | 1.85 KB | 161.8 s, taken | 0.9 s, refused by the budget |
+| a chain of 3,000 unknowns, one direction | 144 KB | 13.6 s, taken | 0.09 s, taken |
+| a chain of 4,500 unknowns, one direction | 218 KB | 32.1 s, taken | 0.13 s, taken |
+| 420 nested waves behind 8,000 unknowns that nothing names | 182 KB | 25.9 s, taken | 4.0 s, refused by the budget |
+| 900 nested waves behind 8,000 such unknowns | 217 KB | 37.4 s, refused by the budget | 5.1 s, refused by the budget |
+| a written rate with 6,000 more terms and 10 squared sines | 210 KB | 17.5 s, refused | 0.11 s, refused, as before |
+
+The 420 waves are refused now because each pass over a polynomial is spent: they ask 535,092.
+The chains without derivatives take 0.04 and 0.06 s.
+
+**What the budget does not bound.** It counts terms, not the atoms in each term. A product of two
+terms that hold hundreds of atoms, as the derivatives of waves nested hundreds deep do, takes
+hundreds of steps for one unit: such a file is refused after about 5 s, as above. The reader bounds
+the depth: 2,000 nested waves cannot be read. The walks over what each claim holds, to find the
+unknowns it names, are not counted either. They are linear in the claims times the depth of their
+atoms, as in every rule, and the 512 KB of a file on the site bounds them. Other rules give
+`_change` and `_vanishes` no budget, and still look through the atoms; that is older than this
+change. So the budget holds this check to about a second for what is not nested deep, and to about
+5 s on CPython for what is; the site runs on Pyodide, which is slower. A pendulum, a planar pull of
+one body, and a spring pass at order 12 in under a second. The order cap of 12 is the design's.
 
 **The prover asks what the checker asks.** `joined`, `tells` and `goes` write the statement that
 they make with derivatives in the start, as a file would, read it with the checker's readers, and

@@ -6,7 +6,6 @@ or a moved number, and what the second checker refuses in a file that was change
 
 import copy
 import json
-import time
 from fractions import Fraction
 from pathlib import Path
 from textwrap import dedent
@@ -1037,59 +1036,7 @@ def test_what_is_given_of_the_moved_number_alone_is_taken() -> None:
     assert "given: L - 1/2 == 0 and g > 0 and L > 0" in said(data)["in_its_length"]
 
 
-# --- The checker's time is bounded (M-1), and the prover asks what the checker asks (M-2). --------
-
-TWO = """
-x, y, u, v = unknown("x"), unknown("y"), unknown("u"), unknown("v")
-r = sqrt(1 + x**2 + y**2)
-fly = tangent([(x, r), (y, 1 / r)], along=[(x, u), (y, v)], direction=[1, 0])
-
-@theorem
-def big():
-    return joined([], fly, always=[u**2 + v**2 >= 0])
-"""
-
-
-def terms(found: list[tuple[int, dict[int, int]]]) -> list[Any]:
-    return [[str(c), sorted([[a, n] for a, n in m.items() if n])] for c, m in found]
-
-
-def test_a_rate_with_a_high_power_of_a_root_is_refused_quickly() -> None:
-    """A file of under 2 KB whose written rate holds r^160 with r the root of 21 terms: `_vanishes`
-    would expand p^80, for over a minute. The work it may do is counted, and it stops."""
-    data = written(TWO)
-    statement = last(data)
-    x, y, u = atom(statement, "x"), atom(statement, "y"), atom(statement, "u")
-    root = next(n for n, one in enumerate(statement["atoms"]) if "root" in one)
-    of: list[tuple[int, dict[int, int]]] = [(1, {})] + [
-        (1, {x: 2 * i, y: 2 * j}) for i in range(6) for j in range(6 - i) if i + j
-    ]
-    statement["atoms"][root] = {"root": terms(of)}
-    statement["rates"] = [
-        [n, rate + terms([(1, {root: 160})])] if n == u else [n, rate]
-        for n, rate in statement["rates"]
-    ]
-    assert len(json.dumps(data)) < 2000
-    began = time.perf_counter()
-    assert why(data) == f"big: {TOO_LARGE}"
-    assert time.perf_counter() - began < 5
-
-
-def test_a_rate_whose_one_derivative_is_a_large_product_is_refused_quickly() -> None:
-    """x' = r times 1,891 terms, with r the root of 861 terms: one derivative multiplies them."""
-    data = written(TWO)
-    statement = last(data)
-    x, y = atom(statement, "x"), atom(statement, "y")
-    root = next(n for n, one in enumerate(statement["atoms"]) if "root" in one)
-    of: list[tuple[int, dict[int, int]]] = [(1, {})] + [
-        (1, {x: 2 * i, y: 2 * j}) for i in range(41) for j in range(41 - i) if i + j
-    ]
-    statement["atoms"][root] = {"root": terms(of)}
-    rate = [(1, {x: i, y: j, root: 1}) for i in range(61) for j in range(61 - i)]
-    statement["rates"] = [[n, terms(rate)] if n == x else [n, of_] for n, of_ in statement["rates"]]
-    began = time.perf_counter()
-    assert why(data) == f"big: {TOO_LARGE}"
-    assert time.perf_counter() - began < 5
+# --- The prover asks what the checker asks (M-2); the checker's work is in its own file. -------
 
 
 def test_the_prover_refuses_what_the_checker_would_work_out_too_much_for(
