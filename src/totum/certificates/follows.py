@@ -185,7 +185,7 @@ def _check_definitions(s: Statement) -> None:
             "an unknown or an argument of a motion that defines numbers has no bound: say it in "
             "what is given",
         )
-        _check_motion(atoms, definition)
+        _check_motion(atoms, definition, s.values)
     outside = [*_said(s), *s.rates.values(), *(_atom(x) for x in (*s.rates, *s.fixed))]
     outside += [member for atom in atoms if atom.follow is not None for member in atom.members]
     _ask(
@@ -329,8 +329,9 @@ def _ask_none_defined(atoms: Sequence[Atom], why: str, *formulas: Polynomial) ->
     _ask(all(atoms[atom].kind != "follow" for atom in _reachable(atoms, *formulas)), why)
 
 
-def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
-    """Steps 1 to 4 of `_check_definitions`, for one definition."""
+def _check_motion(atoms: Sequence[Atom], d: Definition, known: dict[int, bool]) -> None:
+    """Steps 1 to 4 of `_check_definitions`, for one definition. `known` is the statement's
+    record of which atoms have a value whatever is true (`_has_a_value`)."""
     base = d.base()
     tangents = {w for _, _, w in d.tangents}
     _ask(d.clock in base, "a motion that defines numbers has a clock among its unknowns")
@@ -402,13 +403,13 @@ def _check_motion(atoms: Sequence[Atom], d: Definition) -> None:
         timed = set()
     _ask(
         all(
-            atom in there or atom in timed or _has_a_value(atoms, atom)
+            atom in there or atom in timed or _has_a_value(atoms, atom, known)
             for atom in needed | _reachable(atoms, d.until)
         ),
         "the rates, or the formula at which it ends, may have no derivative where the motion "
         "goes: what that needs is not in the rates of the motion itself",
     )
-    _check_tangents(atoms, d, there)
+    _check_tangents(atoms, d, there, known)
 
 
 def _time(d: Definition) -> Polynomial:
@@ -452,7 +453,9 @@ def _values_needed(atoms: Sequence[Atom], d: Definition) -> list[int]:
     return sorted(atom for atom in found if atoms[atom].kind in _VALUE_KINDS)
 
 
-def _check_tangents(atoms: Sequence[Atom], d: Definition, there: set[int]) -> None:
+def _check_tangents(
+    atoms: Sequence[Atom], d: Definition, there: set[int], known: dict[int, bool]
+) -> None:
     """Step 4 of `_check_definitions`: each derivative in an argument is the variational one."""
     base = d.base()
     moved = [x for x in base if x != d.clock]
@@ -497,7 +500,7 @@ def _check_tangents(atoms: Sequence[Atom], d: Definition, there: set[int]) -> No
             )
     _ask(
         all(
-            atom in there or _has_a_value(atoms, atom)
+            atom in there or _has_a_value(atoms, atom, known)
             for atom in _reachable(atoms, *(d.rate(w) for _, _, w in d.tangents))
         ),
         "the rate of a derivative in an argument has what the rates of the motion itself do not "

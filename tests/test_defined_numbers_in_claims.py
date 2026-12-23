@@ -1833,3 +1833,317 @@ def test_the_prover_refuses_what_the_second_checker_refuses(
     assert certificates.check(data).problems == [
         f"an_integral_of_a_chosen_number_in_a_rate: {CHOSEN_INSIDE}"
     ]
+
+
+# --- Whether an atom has a value whatever is true, asked once for each atom. --------------------
+
+
+def then_square_root(a: dict[Any, Fraction]) -> dict[Any, Fraction] | None:
+    """`_square_root` as it was when its order put a tuple over every atom of the formula on each
+    term: the one that `_square_root` is held to, step for step."""
+    from heapq import heapify, heappop, heappush
+
+    from totum.certificates.polynomials import _add, _divided, _half, _multiplied, _times
+
+    if not a:
+        return {}
+    variables = sorted({atom for monomial in a for atom, _ in monomial})
+    keys: dict[Any, Any] = {}
+
+    def order(monomial: Any) -> Any:
+        if monomial not in keys:
+            powers = dict(monomial)
+            keys[monomial] = sum(powers.values()), tuple(powers.get(one, 0) for one in variables)
+        return keys[monomial]
+
+    def first_in_a_heap(monomial: Any) -> Any:
+        degree, powers = order(monomial)
+        return (-degree, tuple(-power for power in powers)), monomial
+
+    first, last = max(a, key=order), min(a, key=order)
+    lead, root = _half(first, a[first])
+    lowest, _ = _half(last, a[last])
+    if lead is None or lowest is None or root is None:
+        return None
+    for point in (1, -1, 2):
+        value = sum(
+            (number * point ** sum(power for _, power in one) for one, number in a.items()),
+            Fraction(0),
+        )
+        if value and _half((), value)[1] is None:
+            return None
+    floor = order(lowest)
+    found: dict[Any, Fraction] = {lead: root}
+    left = {monomial: number for monomial, number in a.items() if monomial != first}
+    waiting = [first_in_a_heap(monomial) for monomial in left]
+    heapify(waiting)
+    while left:
+        if len(found) > len(a):
+            return None
+        top = heappop(waiting)[1]
+        if top not in left:
+            continue
+        term = _divided(top, lead)
+        if term is None or order(term) < floor:
+            return None
+        number = left[top] / (2 * root)
+        for monomial, have in [*found.items(), (term, number / 2)]:
+            made = _multiplied(monomial, term)
+            value = left.get(made, Fraction(0)) - 2 * have * number
+            if value:
+                left[made] = value
+                heappush(waiting, first_in_a_heap(made))
+            else:
+                left.pop(made, None)
+        found[term] = number
+    if _add(a, _times(found, found), -1):
+        return None
+    return found
+
+
+def then_has_a_value(atoms: Any, atom: int) -> bool:
+    """`_has_a_value` as it was: each atom asked again for each way down to it."""
+    from totum.certificates.atoms import _atoms_in, _jet_dependencies
+    from totum.certificates.formulas import _VALUED
+
+    one = atoms[atom]
+    if one.kind in ("sin", "cos", "exp", "atan", "erf_integral"):
+        return all(then_has_a_value(atoms, part) for part in _atoms_in(one.of))
+    if one.kind == "root" and then_square_root(one.of) is not None:
+        return all(then_has_a_value(atoms, part) for part in _atoms_in(one.of))
+    if one.kind == "jet":
+        return all(then_has_a_value(atoms, part) for part in _jet_dependencies(one))
+    return one.kind in _VALUED
+
+
+def random_polynomial(numbers: Any, atoms: list[int], terms: int, degree: int) -> Any:
+    """Up to `terms` terms, each a whole number times atoms of the list, of degree `degree` at
+    most."""
+    from totum.certificates.polynomials import _add
+
+    found: dict[Any, Fraction] = {}
+    for _ in range(numbers.randint(1, terms)):
+        powers: dict[int, int] = {}
+        for _ in range(numbers.randint(0, degree)):
+            one = numbers.choice(atoms)
+            powers[one] = powers.get(one, 0) + 1
+        term = {tuple(sorted(powers.items())): Fraction(numbers.choice((-3, -2, -1, 1, 2, 5)))}
+        found = _add(found, term)
+    return found
+
+
+_LEAVES = ("unknown", "pi", "whole", "whole_turn", "open", "box_root", "follow", "floor")
+_MADE = ("sin", "cos", "exp", "atan", "erf_integral", "root", "inverse", "log", "jet")
+
+
+def random_atoms(numbers: Any, size: int) -> list[Any]:
+    """A list of atoms, each made of a few of the ones just before it, so that many share parts:
+    of every kind that `_has_a_value` reads, and roots of what is a square, and of what is not."""
+    from totum.certificates.atoms import Atom
+    from totum.certificates.polynomials import _add, _times
+
+    atoms = [Atom("unknown", name="x0"), Atom("unknown", name="x1")]
+    while len(atoms) < size:
+        near = list(range(max(0, len(atoms) - 4), len(atoms)))
+        kind = numbers.choice(_LEAVES if numbers.random() < 0.15 else _MADE)
+        if kind in _LEAVES:
+            atoms.append(Atom(kind, name=f"a{len(atoms)}"))
+            continue
+        of = random_polynomial(numbers, near, 3, 2)
+        if kind == "root" and numbers.random() < 0.7:
+            of = _times(of, of)
+            if numbers.random() < 0.2:
+                of = _add(of, random_polynomial(numbers, near, 1, 2))
+        if kind == "jet":
+            atoms.append(Atom("jet", name="f", members=(of,)))
+        else:
+            atoms.append(Atom(kind, of=of))
+    return atoms
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_whether_an_atom_has_a_value_is_answered_as_before(seed: int) -> None:
+    """On random lists of atoms that share parts, each atom gets the answer that it got when each
+    was asked again for each way down to it: alone, and with one record for the whole list."""
+    import random
+
+    from totum.certificates.formulas import _has_a_value
+
+    numbers = random.Random(seed)
+    for _ in range(120):
+        atoms = random_atoms(numbers, 16)
+        before = [then_has_a_value(atoms, n) for n in range(len(atoms))]
+        assert [_has_a_value(atoms, n) for n in range(len(atoms))] == before
+        places = list(range(len(atoms)))
+        numbers.shuffle(places)
+        known: dict[int, bool] = {}
+        assert [_has_a_value(atoms, n, known) for n in places] == [before[n] for n in places]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_a_square_root_is_found_as_before(seed: int) -> None:
+    """The order of terms, read from each monomial's own atoms, is the one that the tuple over every
+    atom gave: each square gives the same root, and each other polynomial none, as before."""
+    import random
+
+    from totum.certificates.polynomials import _add, _square_root, _times
+
+    numbers = random.Random(seed)
+    for _ in range(300):
+        atoms = numbers.sample(range(12), numbers.randint(1, 5))
+        p = random_polynomial(numbers, atoms, 6, 3)
+        for a in (
+            _times(p, p),
+            _add(_times(p, p), random_polynomial(numbers, atoms, 1, 3)),
+            random_polynomial(numbers, atoms, 8, 4),
+        ):
+            assert _square_root(a) == then_square_root(a)
+
+
+def roots_of_squares(depth: int) -> list[Any]:
+    """D_k = sqrt((D + E)^2) and E_k = sqrt((D - E)^2) of the two before them, over x and y: each
+    root is read again for each way down to it if nothing is kept, 2^depth times."""
+    from totum.certificates.atoms import Atom
+
+    atoms = [Atom("unknown", name="x"), Atom("unknown", name="y")]
+    left, right = 0, 1
+    for _ in range(depth):
+        n = len(atoms)
+        plus = poly((1, {left: 2}), (2, {left: 1, right: 1}), (1, {right: 2}))
+        minus = poly((1, {left: 2}), (-2, {left: 1, right: 1}), (1, {right: 2}))
+        atoms += [Atom("root", of=plus), Atom("root", of=minus)]
+        left, right = n, n + 1
+    return atoms
+
+
+def test_each_root_of_a_dag_of_roots_of_squares_is_read_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """40 levels: once the root of each square is read, the next level asks for its answer."""
+    from totum.certificates import formulas
+    from totum.certificates.polynomials import _square_root
+
+    atoms = roots_of_squares(40)
+    read = []
+
+    def counted(of: Any, spend: Any = None) -> Any:
+        read.append(of)
+        return _square_root(of, spend)
+
+    monkeypatch.setattr(formulas, "_square_root", counted)
+    assert formulas._has_a_value(atoms, len(atoms) - 1)
+    # The last root reaches every root below it, and not the one beside it.
+    assert len(read) == len(atoms) - 3
+
+
+def test_a_dag_of_waves_has_a_value_at_once() -> None:
+    """sin and cos of the sum of the two before them, 60 levels deep: each wave once, not 2^60."""
+    import time
+
+    from totum.certificates.atoms import Atom
+    from totum.certificates.formulas import _has_a_value
+
+    atoms = [Atom("unknown", name="x"), Atom("unknown", name="y")]
+    for _ in range(60):
+        n = len(atoms)
+        angle = poly((1, {n - 2: 1}), (1, {n - 1: 1}))
+        atoms += [Atom("sin", of=angle), Atom("cos", of=angle)]
+    start = time.perf_counter()
+    assert _has_a_value(atoms, len(atoms) - 1)
+    assert time.perf_counter() - start < 1
+
+
+def test_a_long_chain_of_waves_has_a_value_with_no_call_in_a_call() -> None:
+    """5,000 sines, each of the one before: no answer waits on a call of Python's, so the depth of
+    a chain is not bounded by how deep Python may call."""
+    from totum.certificates.atoms import Atom
+    from totum.certificates.formulas import _has_a_value
+
+    atoms = [Atom("unknown", name="x")]
+    for n in range(5000):
+        atoms.append(Atom("sin", of=poly((1, {n: 1}))))
+    assert _has_a_value(atoms, len(atoms) - 1)
+
+
+def test_the_work_of_reading_a_root_as_a_square_is_spent_from_a_budget() -> None:
+    from totum.certificates.atoms import Atom
+    from totum.certificates.formulas import _Budget, _has_a_value
+
+    atoms = [
+        Atom("unknown", name="x"),
+        Atom("unknown", name="y"),
+        Atom("root", of=squared(poly((1, {X: 1}), (1, {Y: 1})))),
+    ]
+    budget = _Budget(1000, "too much")
+    assert _has_a_value(atoms, 2, budget=budget)
+    assert 0 < 1000 - budget.left < 100
+    with pytest.raises(Refused) as refusal:
+        _has_a_value(atoms, 2, budget=_Budget(10, "too much"))
+    assert str(refusal.value) == "too much"
+
+
+def same_for_all_over_a_dag_of_roots(depth: int) -> Data:
+    """Numbers the same for all around a stated `goes` whose rates hold sin(q + D), D the top of a
+    DAG of roots of squares over two fixed numbers, and q / C with C chosen: rule 2 asks each atom
+    of the rates, the roots too, and refuses one over C."""
+    atoms: list[Any] = [{"name": n} for n in ("q", "w", "c1", "c2", "C")]
+    q, w, c1, c2, c = 0, 1, 2, 3, 4
+    left, right = c1, c2
+    for _ in range(depth):
+        n = len(atoms)
+        atoms.append(
+            {"root": [["1", [[left, 2]]], ["2", [[left, 1], [right, 1]]], ["1", [[right, 2]]]]}
+        )
+        atoms.append(
+            {"root": [["1", [[left, 2]]], ["-2", [[left, 1], [right, 1]]], ["1", [[right, 2]]]]}
+        )
+        left, right = n, n + 1
+    sine, over = len(atoms), len(atoms) + 1
+    atoms += [{"sin": [["1", [[q, 1]]], ["1", [[left, 1]]]]}, {"inverse": [["1", [[c, 1]]]]}]
+    rates = [[q, [["1", [[w, 1]]]]], [w, [["-1", [[sine, 1]]], ["-1", [[q, 1], [over, 1]]]]]]
+    says = [{"each": [], "goal": [], "always": [[">=", [["1", [[q, 2]]]]]]}]
+    inner = {
+        "rule": "goes",
+        "open": "how it moves",
+        "rates": rates,
+        "fixed": [c1, c2, c],
+        "ways": [{"name": "it moves", "some": [], "says": says}],
+        "given": [],
+        "always": [],
+        "throughout": [],
+        "goal": [],
+        "start": [["==", [["1", [[q, 1]]]]]],
+        "construction": [["start", 0, [["atom", q], ["number", "0"], ["+", 0, 1]]]],
+        "witness": [],
+    }
+    statement = {
+        "rule": "same_for_all",
+        "open": "how it moves",
+        "inner": inner,
+        "chosen": [[c, [c1]]],
+        "given": [],
+        "always": [],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [],
+        "witness": [],
+        "atoms": atoms,
+    }
+    return {
+        "format": 2,
+        "theorems": [{"name": "it", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+def test_rule_two_asks_each_root_of_a_dag_once() -> None:
+    """24 levels, 4.5 KB: each root is read once for the statement, and one over C is refused at
+    once. With each root read again for each way down to it, 16 levels took 12 s."""
+    import time
+
+    start = time.perf_counter()
+    assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
+        f"it: {CHOSEN_INSIDE}"
+    ]
+    assert time.perf_counter() - start < 2

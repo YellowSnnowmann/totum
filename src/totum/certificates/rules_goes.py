@@ -121,7 +121,10 @@ def _check_either(s: Statement, by: Json, before: Sequence[Statement]) -> None:
         run = _run(s, by["value"], before)
         _allow(run, [*s.given, *s.throughout])
         _ask(
-            all(atom in run.exist or _has_a_value(s.atoms, atom) for atom in _atoms_in(claim[1])),
+            all(
+                atom in run.exist or _has_a_value(s.atoms, atom, s.values)
+                for atom in _atoms_in(claim[1])
+            ),
             "the claim may have no value at some moment",
         )
     else:

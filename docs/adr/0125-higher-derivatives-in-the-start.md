@@ -210,6 +210,13 @@ log without a pass over all the atoms. Step 8 differentiates each atom only alon
 it is made of: along any other it does not change, and asks nothing new. A take-down of a squared
 sine is built in place.
 
+`_change` works out the change of each atom once in a call, as atoms may share parts. A change of 0
+spends nothing, so a DAG of roots or waves was walked once for each way down to each atom, outside
+the budget. Step 8 asks whether an atom has a value whatever is true once for the statement (ADR
+126), and spends from the budget the work of reading a root as a square. In the rates of
+`q' = w, w' = -sin(q + D)`, with D the top of 18 levels of `sqrt((D + E)^2)` and
+`sqrt((D - E)^2)`, a 3.7 KB file held the check for 25 s; 24 levels now take 0.01 s.
+
 Measured on CPython 3.14 with a scratch program for three equal masses in the plane (12 unknowns,
 three roots), along one direction, as a stated `goes`:
 

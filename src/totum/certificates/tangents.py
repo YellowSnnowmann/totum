@@ -293,7 +293,8 @@ def _check_in_start(s: Statement) -> InStart:
     8. **C^K where the motion goes, and no shorter.** Each atom that the derivatives through K of
        the atoms of the rates of B, along B and P, need, and each that step 7 needed, is in the
        rates of B or has a value whatever is true; so is each atom of the rates of T, whose
-       unknowns are in B, T, or fixed.
+       unknowns are in B, T, or fixed. Each atom is asked that once for the statement, and the
+       work of reading a root as a square is spent from the budget (`_has_a_value`).
     9. **The start is C^K in P.** Each atom that the derivatives through K of S along P need, and
        that step 6 needed, is in the claims at first or has a value whatever is true.
 
@@ -511,10 +512,15 @@ def _check_in_start(s: Statement) -> InStart:
     there = _reachable(atoms, *rates.values())
     _levels(atoms, there, sorted(base | params), order, needed, budget)
     # In the motion's own rates, so that the motion with its derivatives goes on exactly as long.
-    _ask(all(atom in there or _has_a_value(atoms, atom) for atom in needed), _MOTION_ITSELF)
+    # Each atom once for the statement, and the work of a root's square from the budget.
+    known = s.values
+    _ask(
+        all(atom in there or _has_a_value(atoms, atom, known, budget) for atom in needed),
+        _MOTION_ITSELF,
+    )
     _ask(
         all(
-            atom in there or _has_a_value(atoms, atom)
+            atom in there or _has_a_value(atoms, atom, known, budget)
             for atom in _reachable(atoms, *(s.rates[w] for w in derivatives))
         ),
         "the rate of a derivative in the start has what the rates of the motion itself do not have",
@@ -529,7 +535,10 @@ def _check_in_start(s: Statement) -> InStart:
         )
         at_first = _reachable(atoms, *(of for _, of in s.start))
         _ask(
-            all(atom in at_first or _has_a_value(atoms, atom) for atom in needed_start),
+            all(
+                atom in at_first or _has_a_value(atoms, atom, known, budget)
+                for atom in needed_start
+            ),
             "the start may have no derivative in a moved number: what that needs is not in the "
             "claims at first",
         )
