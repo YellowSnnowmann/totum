@@ -58,13 +58,14 @@ denominator `r`, and a name never hides that.
 
 1. **The program chooses the names** (a host decision). A statement without one prints as before, byte for byte.
 2. **Which names a statement has.** Those that what the statement says was made with, through the way each formula
-   was written (`Unknown.shape`), and those that the code of its theorem made before the statement, whose formulas
-   are made of atoms that the statement has: so a root that a law of the library writes, such as the distance in
-   `interacting_bodies`, takes the program's name. A name made in another theorem never comes in.
+   was written (`Unknown.shape`), and those that the code of its theorem made before the statement; of either, those
+   whose formulas are made of atoms that the statement has. So a root that a law of the library writes, such as the
+   distance in `interacting_bodies`, takes the program's name. A name made in another theorem never comes in.
 3. **Where a name prints.** A name of one atom (a root, one over, an exponential, an integral) prints wherever that
    atom would, also inside other atoms and in formulas that the program never wrote, such as computed rates. Any
    other name prints where `_fold` finds its formula in a formula: the formula is divided by the name's formula,
-   from the name of the most terms to that of the fewest, and the name is kept where it prints the formula shorter.
+   from the name of the most terms to that of the fewest, what the name is multiplied by is folded in turn, and the name
+   is kept where it prints the formula shorter.
    That is done a few times over (at most four), so `m * m` can come out. Only a name whose formula has no atom
    that the formula lacks is tried, so no atom comes into a formula's words that is not in it.
 4. **The lines of the names** come first, `A stands for ...`, in the order of the names, each printed with the
@@ -137,9 +138,9 @@ its roots, the ones over them, and its repeated sums and products. The programs 
 
 | Goal | Without names | With names | Names |
 |---|---|---|---|
-| c-824deb764b76 (the periapse settles at a rate C over t) | 63,702 B | 9,938 B | 23: three roots, five ones over, M, m, YV3, DD3, KE0, uu, qu, s2, reps, rA1-3 |
-| c-219d980d387c (zero energy, all part) | 22,116 B | 8,117 B | 21 |
-| c-9c36935fb296 (the trips have a common bound) | 22,338 B | 6,431 B | 19 |
+| c-824deb764b76 (the periapse settles at a rate C over t) | 63,702 B | 9,938 B | 20: three roots, five ones over, M, m, YV3, DD3, KE0, uu, qu, s2, reps, rA1-3 |
+| c-219d980d387c (zero energy, all part) | 22,116 B | 8,117 B | 20: six roots, three ones over, M, T0, YV1-3, DD1-3, sp1-3 |
+| c-9c36935fb296 (the trips have a common bound) | 22,338 B | 6,431 B | 19: six roots, three ones over, M, P, S12, S13, S23, T0, YV1-2, DD1-2 |
 
 The site prints two copies of an open goal, so c-824deb764b76 comes to 19,876 B, under the 24,576 B cap. The names
 there could not include `|rA - r A_inf|^2`, as `A_inf` is a number that a way of `goes` says there is (B-1); the
