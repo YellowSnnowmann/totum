@@ -368,7 +368,7 @@ def kept():
     )
     assert _prover_says(program) == (
         "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-        "logs, atan, erf, Gamma, and whole numbers"
+        "logs, atan, erf, Gamma of what never changes, and whole numbers"
     )
 
 

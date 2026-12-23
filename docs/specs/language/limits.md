@@ -160,15 +160,16 @@ not `reaches` or a `joined` with `by`. A motion that starts on its level (`leavi
 [`tangent`](../every-case/joining.md#derivatives-in-the-start) gives derivatives in the start up to
 order 12, along directions and in numbers that never change and are moved wherever they are, at a
 time held fixed: not the derivative at a return or a hit whose moment moves with the start. Its rates
-are made of sums, products, roots, one over, waves, e, logs, atan, erf, Gamma and whole numbers;
-Gamma of what moves is refused, as the checker knows no derivative of Gamma'. No field is taken in
+are made of sums, products, roots, one over, waves, e, logs, atan, erf, Gamma of what never changes
+and whole numbers; Gamma of what moves is refused, as the checker knows no derivative of Gamma'. No field is taken in
 its rates yet. An unknown that the start does not move may not lean on one that it does, nor on a
 moved number, nor be inside a root, a log, atan or Gamma. What the derivative divides by has to be
 in the motion's own rates: write `(1 + x**2) / sqrt(1 + x**2)` for `sqrt(1 + x**2)`. A direction
-holds no moved number, and a number of `same_for_all` is not moved and is not made of one. Only
+holds no moved number, nothing taken for true ties a moved number to anything else, and a number
+of `same_for_all` is not moved and is not made of one. Only
 `joined`, `tells` and `goes` say what the derivatives are. The second checker works out at most
-20,000 terms of their rates and starts in all: order 2 of 12 unknowns with three roots passes, and
-order 3 does not ([ADR 125](../../adr/0125-higher-derivatives-in-the-start.md)).
+500,000 products of terms for them: order 2 of 12 unknowns with three roots passes, and order 3
+does not ([ADR 125](../../adr/0125-higher-derivatives-in-the-start.md)).
 
 These limits are about what the prover can show for numbers that nobody has chosen. The prover also refuses a
 claim that it cannot show, with a case if it finds one.

@@ -12,6 +12,7 @@ because they were found: `certificates` checks each one again, with code of its 
 | `writer.py` | `_Writer` and `_Inside`: the steps of one proof, each fact before its use |
 | `motions.py` | writers of statements about motions: `lasts`, `eventually`, `settles`, ... |
 | `statements.py` | writers of statements about numbers: products, witnesses, cases, each n |
+| `in_start.py` | `_ask_in_start`: the checker's check of derivatives in the start, as it is made |
 | `paths.py` | writers of statements that follow a motion through boxes: orbits, enclosures |
 | `book.py` | `Book`: the theorems of a program, and the writer for each kind of statement |
 

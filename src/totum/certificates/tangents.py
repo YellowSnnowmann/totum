@@ -15,29 +15,35 @@ from collections.abc import Sequence
 
 from .atoms import Atom
 from .core import Claim, Json, Polynomial, _ask
-from .formulas import _change, _has_a_value, _reachable, _unknowns, _vanishes
-from .polynomials import _add, _atom, _number, _polynomial, _says
+from .formulas import (
+    _Budget,
+    _change,
+    _has_a_value,
+    _reachable,
+    _unknowns,
+    _unknowns_and_wholes,
+    _vanishes,
+)
+from .polynomials import _add, _atom, _by_power, _number, _polynomial
 from .statements import InStart, Move, Statement
 
 _MOST_ORDER = 12
 """The largest order of a block: the sum of its multi-index."""
 
-_MOST_TERMS = 20000
-"""The most terms, in all, of the rates and starts that the checker works out for one statement.
-A file could otherwise ask for a high order of a large motion and hold the checker for minutes.
-Order 2 of the 12 unknowns of three masses in the plane works out 7,764, in about 1 s, and order 3
-69,666, in 9 s (ADR 125)."""
+_MOST_WORK = 500_000
+"""The most products of two terms that the checker may work out for the derivatives in the start
+of one statement, in `_change` and in `_vanishes`, each asked before it is made (ADR 125)."""
 
 _SMOOTH_OR_WHOLE = ("unknown", "pi", "sin", "cos", "root", "inverse", "exp", "log", "whole")
 _ANALYTIC_SMOOTH = ("atan", "erf_integral", "gamma", "gamma_prime")
 
 _NOT_SMOOTH = (
     "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-    "logs, atan, erf, Gamma, and whole numbers"
+    "logs, atan, erf, Gamma of what never changes, and whole numbers"
 )
 _TOO_LARGE = (
-    f"derivatives in the start too large to check: what the checker works out has more than "
-    f"{_MOST_TERMS} terms in all"
+    "derivatives in the start too large to check: the checker would work out more than "
+    f"{_MOST_WORK:,} products of terms"
 )
 _MOTION_ITSELF = (
     "the rates may have no derivative where the motion goes: what that needs is not in the rates "
@@ -149,16 +155,21 @@ def _read_in_start(data: Json, atoms: Sequence[Atom]) -> InStart:
 
 
 def _start_of(atoms: Sequence[Atom], claim: Claim, unknown: int) -> Polynomial | None:
-    """S, if the claim is `u - S == 0` or `S - u == 0` with no u in S, and else `None`."""
+    """S, if the claim is `c u - c S == 0` with c 1 or -1 wherever it has a value and no u in c or
+    S, and else `None`. So `u - S == 0` is one, and so is `L u (1 / L) - (1 / L) == 0`, which the
+    prover writes for `u == 1 / L` over its denominator. The claim holds at the start, so each of
+    its atoms has a value there, c is 1 or -1, and u is S."""
     kind, of = claim
-    plain = ((unknown, 1),)
-    sign = of.get(plain)
-    if kind != "==" or sign not in (1, -1):
+    parts = _by_power(of, unknown)
+    if kind != "==" or not set(parts) <= {0, 1} or 1 not in parts:
         return None
-    rest = _add(of, {plain: sign}, -1)
-    if unknown in _unknowns(atoms, rest):
+    times, rest = parts[1], parts.get(0, {})
+    if unknown in _unknowns(atoms, times, rest):
         return None
-    return _add({}, rest, -sign)
+    for sign in (1, -1):
+        if _vanishes(atoms, _add(times, _number(sign), -1)):
+            return _add({}, rest, -sign)
+    return None
 
 
 def _moved_start(s: Statement) -> dict[int, Polynomial]:
@@ -200,20 +211,13 @@ def _below(index: tuple[int, ...], i: int) -> tuple[int, ...]:
     return tuple(n - (j == i) for j, n in enumerate(index))
 
 
-class _Count:
-    """The terms that the checker has worked out so far, up to `_MOST_TERMS` in all."""
-
-    def __init__(self) -> None:
-        self.terms = 0
-
-    def __call__(self, a: Polynomial) -> Polynomial:
-        self.terms += len(a)
-        _ask(self.terms <= _MOST_TERMS, _TOO_LARGE)
-        return a
-
-
 def _levels(
-    atoms: Sequence[Atom], start: set[int], along: Sequence[int], order: int, needed: set[int]
+    atoms: Sequence[Atom],
+    start: set[int],
+    along: Sequence[int],
+    order: int,
+    needed: set[int],
+    budget: _Budget,
 ) -> None:
     """Add to `needed` what the derivatives of these atoms need, along each of `along`, through
     `order`: level 1 is what `_change` of each atom of `start` needs, and level j + 1 what that of
@@ -223,7 +227,7 @@ def _levels(
         level: set[int] = set()
         for atom in sorted(frontier):
             for y in along:
-                _change(atoms, _atom(atom), {y: _number(1)}, level)
+                _change(atoms, _atom(atom), {y: _number(1)}, level, budget)
         needed |= level
         frontier = level - seen
         seen |= level
@@ -247,18 +251,19 @@ def _check_in_start(s: Statement) -> None:
        value, or of whole numbers, which are fixed (ADR 108) and which `_change` passes over.
     5. No rate of O has an unknown of X or of P in it. A direction is made of fixed unknowns that
        are not limits and not moved. With P, each x of X has one claim at first that names it,
-       `x - S == 0`, with S made of such unknowns, smooth atoms and whole numbers; and a claim at
-       first that names P is one of those, or the start of a block.
+       `x - S == 0`, with S made of such unknowns, smooth atoms and whole numbers; a claim at
+       first that names P is one of those, or the start of a block; and a claim that is taken for
+       true, given, at every moment, assumed or at every point, that names P names nothing else.
     6. **The starts.** A block of the first order along a direction starts at that direction,
-       written as it is (`_says`). A block with two or more units of directions, or one of a
-       direction and one of P, starts at 0, as no direction holds P. A block of P alone starts at
-       a formula V of fixed unknowns, `w - V == 0`, and V less the same derivative of S in P
-       vanishes.
+       written as it is, also over a denominator (`_starting_at`). A block with two or more units
+       of directions, or one of a direction and one of P, starts at 0, as no direction holds P. A
+       block of P alone starts at a formula V of fixed unknowns, `w - V == 0`, and V less the
+       same derivative of S in P vanishes.
     7. **The rates are the derivative.** For each move i, Delta_i is `_change` with the slopes
        w_(e_i) for x, w_(b + e_i) for w_b, and 1 for the moved number. Each block's rate, from
        the lowest order up, is Delta_i of the one below it, worked out from that computed form
        and not from the written rate; the written rate less it vanishes. What is worked out has at
-       most `_MOST_TERMS` terms in all.
+       most `_MOST_WORK` products of terms, each asked before it is made.
     8. **C^K where the motion goes, and no shorter.** Each atom that the derivatives through K of
        the atoms of the rates of B, along B and P, need, and each that step 7 needed, is in the
        rates of B or has a value whatever is true; so is each atom of the rates of T, whose
@@ -360,7 +365,7 @@ def _check_in_start(s: Statement) -> None:
                 "a direction holds no moved number: move the number on its own",
             )
     order = found.order()
-    _capped = _Count()
+    budget = _Budget(_MOST_WORK, _TOO_LARGE)
     used: set[int] = set()
     begins: dict[int, Polynomial] = {}
     needed_start: set[int] = set()
@@ -370,8 +375,8 @@ def _check_in_start(s: Statement) -> None:
             _ask(
                 _unknowns(atoms, at) <= still and _smooth_or_whole(atoms, at),
                 "the start of a tracked unknown, when a number is moved, is made of what never "
-                "changes, with sums, products, roots, one over, waves, e, logs, atan, erf, Gamma, "
-                "and whole numbers",
+                "changes, with sums, products, roots, one over, waves, e, logs, atan, erf, Gamma "
+                "of what never changes, and whole numbers",
             )
             used |= {n for n, claim in enumerate(s.start) if x in _unknowns(atoms, claim[1])}
     # The derivatives of each start in P, through each block of P alone.
@@ -386,28 +391,26 @@ def _check_in_start(s: Statement) -> None:
             direction = moves[i].direction
             assert direction is not None
             for w, d in zip(ws, direction, strict=True):
-                expected = _add(_atom(w), d, -1)
-                _ask(
-                    _says(s.start, "==", expected),
-                    "a derivative in the start does not start at its direction",
-                )
-                used |= _matching(s.start, expected)
+                starting = _starting_at(atoms, s.start, w, d)
+                _ask(bool(starting), "a derivative in the start does not start at its direction")
+                used |= starting
             continue
         if directions:
             for w in ws:
+                starting = _starting_at(atoms, s.start, w, {})
                 _ask(
-                    _says(s.start, "==", _atom(w)),
+                    bool(starting),
                     "a derivative in the start along a direction and another move, or twice "
                     "along a direction, does not start at 0",
                 )
-                used |= _matching(s.start, _atom(w))
+                used |= starting
             continue
         i = max(j for j, n in enumerate(index) if n)
         number = moves[i].parameter
         assert number is not None
         lower = of_p[_below(index, i)]
         of_p[index] = [
-            _capped(_change(atoms, one, {number: _number(1)}, needed_start)) for one in lower
+            _change(atoms, one, {number: _number(1)}, needed_start, budget) for one in lower
         ]
         for w, expected in zip(ws, of_p[index], strict=True):
             starts = [
@@ -415,7 +418,7 @@ def _check_in_start(s: Statement) -> None:
                 for n, claim in enumerate(s.start)
                 if (value := _start_of(atoms, claim, w)) is not None
                 and _unknowns(atoms, value) <= still
-                and _vanishes(atoms, _add(value, expected, -1))
+                and _vanishes(atoms, _add(value, expected, -1), budget)
             ]
             _ask(
                 bool(starts),
@@ -428,6 +431,28 @@ def _check_in_start(s: Statement) -> None:
             "a claim at first that holds a moved number is the start of a tracked unknown or of "
             "a derivative",
         )
+    if params:
+        # What is taken for true is of the motion as it is. If it held a moved number and
+        # anything else, it would tie the two, and could be read as another start, or as
+        # moving what is held: `given: c - L == 0`, or `x - L - c t == 0` at every moment.
+        taken = [
+            *s.given,
+            *s.throughout,
+            *(
+                claim
+                for one in s.assumed
+                for part in one.says
+                for claim in (*part.goal, *part.always)
+            ),
+            *(claim for premise in s.everywhere for claim in (*premise.where, *premise.claims)),
+        ]
+        for _, of in taken:
+            held = _unknowns_and_wholes(atoms, of)
+            _ask(
+                not held & params or held <= params,
+                "when a number is moved, what is taken for true of it names nothing else, as that "
+                "would tie it to what is held",
+            )
     needed: set[int] = set()
     slopes = []
     for i, move in enumerate(moves):
@@ -447,14 +472,14 @@ def _check_in_start(s: Statement) -> None:
             all(_unknowns(atoms, one) & ts <= slopes[i].keys() for one in lower),
             "a derivative in the start is of a block that has no block above it",
         )
-        worked[index] = [_capped(_change(atoms, one, slopes[i], needed)) for one in lower]
+        worked[index] = [_change(atoms, one, slopes[i], needed, budget) for one in lower]
         for w, expected in zip(table[index], worked[index], strict=True):
             _ask(
-                _vanishes(atoms, _add(s.rates[w], expected, -1)),
+                _vanishes(atoms, _add(s.rates[w], expected, -1), budget),
                 "the rate of a derivative in the start is not the derivative of the rates along it",
             )
     there = _reachable(atoms, *rates.values())
-    _levels(atoms, there, sorted(base | params), order, needed)
+    _levels(atoms, there, sorted(base | params), order, needed, budget)
     # In the motion's own rates, so that the motion with its derivatives goes on exactly as long.
     _ask(all(atom in there or _has_a_value(atoms, atom) for atom in needed), _MOTION_ITSELF)
     _ask(
@@ -469,7 +494,9 @@ def _check_in_start(s: Statement) -> None:
         "the rate of a derivative in the start has an unknown that has no rate and is not fixed",
     )
     if params:
-        _levels(atoms, _reachable(atoms, *begins.values()), sorted(params), order, needed_start)
+        _levels(
+            atoms, _reachable(atoms, *begins.values()), sorted(params), order, needed_start, budget
+        )
         at_first = _reachable(atoms, *(of for _, of in s.start))
         _ask(
             all(atom in at_first or _has_a_value(atoms, atom) for atom in needed_start),
@@ -478,7 +505,11 @@ def _check_in_start(s: Statement) -> None:
         )
 
 
-def _matching(claims: Sequence[Claim], of: Polynomial) -> set[int]:
-    """The places of the claims `of == 0`, either way round, as `_says` finds them."""
-    sides = [of, _add({}, of, -1)]
-    return {n for n, (kind, here) in enumerate(claims) if kind == "==" and here in sides}
+def _starting_at(
+    atoms: Sequence[Atom], claims: Sequence[Claim], unknown: int, value: Polynomial
+) -> set[int]:
+    """The places of the claims that start an unknown at exactly this formula: `u - V == 0` as
+    written, with V the formula as a polynomial, also over a denominator (`_start_of`), as the
+    prover writes `u == 1 / a`. V is the formula itself, not one equal to it by `_vanishes`, so
+    the start says what the words print."""
+    return {n for n, claim in enumerate(claims) if _start_of(atoms, claim, unknown) == value}

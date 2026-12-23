@@ -129,8 +129,8 @@ depend solely on the files and toolchain above. Keep those inputs fixed while th
 including live definitions shared with other programs checked in the same command.
 Use `--no-cache` to get a fresh verdict.
 
-`--evidence` lists every claim, its trust label, and gene-rule proof steps, the rates of derivatives in the start, which
-the words of a statement do not print ([ADR 125](../adr/0125-higher-derivatives-in-the-start.md)), and the qualified names of outside modules the
+`--evidence` lists every claim, its trust label, and gene-rule proof steps, the rates of derivatives in the start of the
+program's own run, which the words of a statement do not print ([ADR 125](../adr/0125-higher-derivatives-in-the-start.md)), and the qualified names of outside modules the
 program imports while checking. This includes calls to `__import__` and imports made by a helper
 from a program loaded with `use`. Every claim in a program receives the same outside-import list.
 Imports observed while checking a used program carry over to its callers. Imports made later inside

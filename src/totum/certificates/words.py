@@ -191,7 +191,7 @@ def _in_start_in_words(s: Statement) -> str:
     found = s.in_start
     assert found is not None
     atoms = s.atoms
-    letter = _unused_letter(atoms)
+    letter = _unused_letter(s)
     many = len(found.moves) > 1
     hs = [f"{letter}{i + 1}" if many else letter for i in range(len(found.moves))]
     xs = ", ".join(atoms[x].name for x in found.tracked)
@@ -253,10 +253,11 @@ def _times_in(count: int) -> str:
     return {1: "once", 2: "twice"}.get(count, f"{count} times")
 
 
-def _unused_letter(atoms: Sequence[Atom]) -> str:
-    """The letter of the numbers by which the start is moved: h, unless an atom is named h, or h
-    and digits; then hh, and so on, so that the line names nothing else of the statement."""
-    names = {one.name for one in atoms if one.name}
+def _unused_letter(s: Statement) -> str:
+    """The letter of the numbers by which the start is moved: h, unless an atom, a field or a
+    motion that defines numbers (ADR 119) is named h, or h and digits; then hh, and so on, so that
+    the line names nothing else of the statement."""
+    names = {one.name for one in s.atoms if one.name} | {one.name for one in s.follows}
     letter = "h"
     while any(
         name == letter or (name.startswith(letter) and name[len(letter) :].isdigit())

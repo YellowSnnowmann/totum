@@ -78,8 +78,11 @@ on exactly as long as the motion alone. So the motions that the statement speaks
 rates of the motion and the line after the start, and the written rates add nothing a reader needs:
 a motion obeys the written rates from the start exactly when it is a motion of the unknowns whose
 blocks are the derivatives. The cost is that a reader can no longer audit them in the words. They
-stay in the proof file, and `totum --evidence` prints each, as `derivative in the start: z2 changes
-at the rate u1^2 sin(q) - u2 cos(q)`. Two files whose derivative rates differ by a term that
+stay in the proof file, and `totum --evidence` prints each for the program's own run, as
+`derivative in the start: z2 changes at the rate u1^2 sin(q) - u2 cos(q)`: these are the prover's
+forms of the rates that its proof file holds, which the prover has asked the second checker's
+check of (below). A file that is checked alone, as on the site, prints no evidence; its rates are
+read from it, and nothing prints them. Two files whose derivative rates differ by a term that
 vanishes print one text, as they mean one thing ([ADR 71](0071-one-statement-prints-one-text.md)).
 
 ## How the second checker checks it
@@ -99,9 +102,17 @@ O the rest of B, P the moved numbers, and K the largest order, it asks:
    not limits, and holds no moved number.
 5. With P, each x of X has exactly one claim at first that names it, and it is `x - S == 0`, with S
    made of such unknowns, smooth atoms and whole numbers. A claim at first that holds a moved number
-   is one of those, or the start of a block.
-6. **The starts.** A block of the first order along a direction starts at it, as written
-   (`_says`). One with two or more units of directions, or one of a direction and one of P, starts
+   is one of those, or the start of a block. A claim that is taken for true, in `given`,
+   `throughout`, what `goes` assumes, or at every point, and that holds a moved number, names
+   nothing but moved numbers: `L > 0` and `L - 1/2 == 0` are taken, and `c - L == 0`,
+   `x0 - L == 0` and `x - L - c t == 0` are refused. A start is read as `x - S == 0` also when the
+   prover writes it over a denominator, as `L x (1 / L) - (1 / L) == 0`: the factor of x is 1 wherever
+   it has a value, and it has one at the start, where the claim holds.
+6. **The starts.** A block of the first order along a direction starts at it, as written: the
+   claim is `w - d == 0`, or the same over a denominator, as the prover writes `w == 1 / a`
+   (`L w (1 / L) - (1 / L) == 0`, whose factor of w is 1 wherever it has a value), with d itself and
+   not a formula equal to it. ADR 116 asked the first form only, so the prover wrote a direction
+   `1 / a` that the second checker refused; asking the prover's check (below) showed it. One with two or more units of directions, or one of a direction and one of P, starts
    at 0. A block of P alone starts at a formula V of fixed unknowns, `w - V == 0`, and V less that
    derivative of S in P vanishes.
 7. **The rates.** For each move i, Delta_i is `_change` with the slopes w_(e_i) for each x, w_(b +
@@ -116,7 +127,8 @@ O the rest of B, P the moved numbers, and K the largest order, it asks:
    need, along P, and each that step 6 needed, is in the claims at first or has a value whatever is
    true.
 
-What it works out, the rates and the starts together, may have at most 20,000 terms (below).
+All that it works out, in `_change` and in `_vanishes`, comes from one budget of 500,000 products
+of terms, each asked before it is made (below).
 
 **Why it cannot let a false claim through.** Let U be the states of B, with P near its value, at
 which every atom of the rates of B has a value. As in ADR 116, each atom is smooth on an open set
@@ -156,10 +168,19 @@ shared `_is_smooth`, which other rules read, is unchanged.
 
 **What is held where.**
 
+- What is taken for true may not tie a moved number to anything else. At every moment
+  `x - L - c t == 0` says, at the start, that x starts at L: a second start, which moves with L,
+  beside the start x = x0 that the words print. `given: x0 - L == 0` does the same, and
+  `given: c - L == 0` reads as moving the c of the rates with L, which the derivative holds. A
+  direction (c, 0) with c == L given would read as a direction that moves with L. So with a moved
+  number, every claim of `given`, `throughout`, what `goes` assumes, and the premises at every point
+  that holds one names nothing but moved numbers. Each claim that names a moved number and anything
+  else is then the start of a tracked unknown or of a block, and both are printed outright.
 - A moved number may not be a number of `same_for_all`, nor in the list of one or of a field there
   (`_check_same_for_all`): with c made of L, "L moved, with all else as it was" would hold c fixed,
   and a reader might take c to move with L. The check is there, and not in the reader, because the
-  statement inside is read before its numbers are.
+  statement inside is read before its numbers are. A number whose formula holds the moved number
+  is refused before that, as its formula is given; this check refuses one that is only listed.
 - A direction holds no moved number: with the direction (L, 0) and L moved, a reader could take the
   direction at L as it was, and the mixed block would start at another number. A direction that
   changes with L can be written as a block in L instead.
@@ -172,23 +193,40 @@ shared `_is_smooth`, which other rules read, is unchanged.
   given, always and goal only. Those claims are true of every motion that obeys the rates, with or
   without the meaning, so nothing is passed on and nothing is lost. `use` reads a statement again
   with `_read_statement`, which checks it again. No checker path rebuilds a statement and keeps the
-  field. `lasts` and the other motion rules refuse it (`_FIELDS`).
+  field. `lasts` and the other motion rules refuse it (`_FIELDS`), and `handed_over` takes no
+  `joined`. Each of these is tested: a link and one put in with `.where`, a statement used from
+  another program and changed there, a `comes_back` that prints every rate, and `same_for_all`
+  around `joined`, `tells` and `goes`, with a direction that holds its number.
 
-**The cap.** A file could ask for a high order of a large motion and hold the checker for minutes.
-The checker counts the terms of what it works out and refuses past 20,000 in all, with "derivatives
-in the start too large to check". Measured on CPython 3.14 with a scratch program for three equal
-masses in the plane (12 unknowns, three roots), along one direction, as a stated `goes`:
+**The budget.** A file could ask for a high order of a large motion, or write a rate with a high
+power of a root, and hold the checker for minutes. So `_change` and `_vanishes` take a budget, which
+only this check gives them: before each product of two polynomials they spend the product of their
+sizes, and before each sum the terms that it copies, and a power is made one product at a time. Past
+500,000 the check is refused with "derivatives in the start too large to check". `_vanishes` of the
+written rate less the worked-out one is older than this change (ADR 116 asked it too, unbounded): a
+written rate with r^160, r the root of 21 terms, in a file of under 2 KB, expanded p^80 for over a
+minute. It is bounded now, and refused in about 2 s. Measured on CPython 3.14 with a scratch program
+for three equal masses in the plane (12 unknowns, three roots), along one direction, as a stated
+`goes`:
 
-| Order | Terms worked out | Checker | Proof file | Words, one copy |
+| Order | Work | Checker | Proof file | Words, one copy |
 |---|---|---|---|---|
 | none | | | | 6,171 B |
-| 1 | 582 | 0.05 s | 16.6 KB | 6,862 B |
-| 2 | 7,764 | 0.6 to 1.0 s | 92.5 KB | 7,185 B |
-| 3 | 69,666 (refused) | 9 to 11.5 s | 455 KB | 7,510 B |
+| 1 | 13,080 | 0.1 s | 16.6 KB | 6,862 B |
+| 2 | 306,676 | 1.4 to 1.9 s | 92.5 KB | 7,185 B |
+| 3 | 4,575,968 without the budget, 24 s; refused at 500,000, in 1.9 s | | 455 KB | 7,510 B |
 
-Most of the time goes into `_vanishes`, as the prover writes its rates over common denominators and
-the checker works out simpler forms. A pendulum, a planar pull of one body, and a spring pass at order
-12 in under a second. The order cap of 12 is the design's; the term cap is what bounds the time.
+The time is about 4 to 6 microseconds for each unit of work, so the budget holds the check to a few
+seconds on CPython; the site runs on Pyodide, which is slower. A pendulum, a planar pull of one body,
+and a spring pass at order 12 in under a second. The order cap of 12 is the design's.
+
+**The prover asks what the checker asks.** `joined`, `tells` and `goes` write the statement that
+they make with derivatives in the start, as a file would, read it with the checker's readers, and
+run `_check_in_start` on it (`prover/witness/in_start.py`), and `same_for_all` asks the prover's
+side of `_check_same_for_all`. So a program never checks locally and is then refused by the second
+checker for its derivatives: not for a start or a premise that ties a moved number to what is held,
+and not for more work than the checker may do. The prover also stops at 20,000 terms of its own
+forms of the rates, so as not to spend its time before the check refuses.
 
 ## Decided against
 
@@ -199,8 +237,9 @@ the checker works out simpler forms. A pendulum, a planar pull of one body, and 
 - **Printing the derivatives' rates.** They are most of the size of a large goal, and add nothing a
   reader needs, as argued above.
 - **A fixpoint in place of K levels in step 8.** It would refuse what is fine to the order asked.
-- **Comparing the start of a block of the first order by `_vanishes`.** It is compared as written,
-  as in ADR 116; only a start that the checker works out is compared by `_vanishes`.
+- **Comparing the start of a block of the first order by `_vanishes`.** The direction in it is
+  compared as written, as in ADR 116; only a start that the checker works out is compared by
+  `_vanishes`.
 
 ## What is not done
 
@@ -211,11 +250,9 @@ the checker works out simpler forms. A pendulum, a planar pull of one body, and 
 - **Over-refusals, not holes.** Step 8 differentiates along O to order K, though O's motion does not
   move with h. An atom of P alone, such as one over sqrt(L), has to be in the rates of B, though one
   in `given` would do. Gamma of what moves is refused at any order: its derivative needs Gamma' in
-  the rates, and Gamma' has no known derivative.
-- **The prover counts its own forms** against the same cap, and they are smaller than the checker's,
-  so a statement that the prover takes may be refused by the second checker as too large (order 3 of
-  the masses above is). One step of `_change` from what is under the cap may still work out much
-  more before the count is asked.
+  the rates, and Gamma' has no known derivative. So the messages say "Gamma of what never changes".
+- **Evidence from a file.** `--evidence` prints the rates of the program's own run; nothing prints
+  the rates of a file that is checked alone.
 - **A cheaper check for high orders**, such as unknowns for the jets of each atom. **`encloses`**
   (a derivative at one time by boxes) and **`lasts`** (no exact start) keep refusing the field.
 - **A tangent of a tangent that pairs only some unknowns**, which ADR 116 took, is refused by the

@@ -236,12 +236,15 @@ so, at each moment, these are derivatives at h = 0 of x, v at the same time afte
 so, from then on: -k + k * dx**2 + dv**2 == 0
 ```
 
-The rates themselves are in the proof file, and `totum --evidence` prints them. Give more unknowns
+The rates themselves are in the proof file, and `totum --evidence` prints them for the program's
+own run. Give more unknowns
 for higher orders, `along=[(x, dx, ddx), (v, dv, ddv)]`, and `moving=L` in place of `direction` to
 move a number that never changes wherever it is, in the rates and in the start, which `start` then
 says once for each tracked unknown, as `x == S`. A tangent of a tangent moves the start again and
 gives the mixed derivatives: pair each unknown of the inner one, with 0 in the direction for its
-derivatives. Orders go up to 12, and what the checker works out to 20,000 terms in all.
+derivatives. Orders go up to 12, and what the checker works out to 500,000 products of terms.
+With a moved number, nothing taken for true may tie it to anything else: `given(L > 0)` is taken,
+and `throughout=[x - L - c * t == 0]` is refused.
 
 The second checker differentiates the rates again and refuses a rate of `dx` that is not the
 derivative, a `dx` that starts elsewhere, and rates that may have no derivative where the motion

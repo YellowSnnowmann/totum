@@ -396,7 +396,7 @@ def test_a_tangent_rate_with_an_integral_that_holds_a_missing_derivative_is_refu
     data = by_hand(atoms, rates, [a, b], [[x, v, p((1, {}))]], start)
     assert why(data) == (
         "it: a derivative in the start needs rates made of sums, products, roots, one over, "
-        "waves, e, logs, atan, erf, Gamma, and whole numbers"
+        "waves, e, logs, atan, erf, Gamma of what never changes, and whole numbers"
     )
     # With a fixed unknown for the integral, its derivative is missing, and it is refused so.
     rates[2] = [v, p((1, {a: 1, r: 2}), (-1, {a: 1, o: 1}))]
@@ -651,7 +651,7 @@ PAIR_EACH = (
         (
             "tangent([(x, least(x, 1))], along=[(x, dx)], direction=[1])",
             "a derivative in the start needs rates made of sums, products, roots, one over, "
-            "waves, e, logs, atan, erf, Gamma, and whole numbers",
+            "waves, e, logs, atan, erf, Gamma of what never changes, and whole numbers",
         ),
         (
             "tangent([(x, v), (v, -x), (t, x)], along=[(x, dx), (v, dv)], direction=[1, 0])",

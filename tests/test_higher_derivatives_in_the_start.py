@@ -6,6 +6,9 @@ or a moved number, and what the second checker refuses in a file that was change
 
 import copy
 import json
+import time
+from fractions import Fraction
+from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
@@ -13,7 +16,8 @@ import pytest
 
 from totum import certificates
 from totum.certificates import tangents
-from totum.checking.checker import check
+from totum.checking.checker import check, check_file
+from totum.language import theorems
 from totum.prover.witness.book import Book
 
 
@@ -89,6 +93,15 @@ def start_of(statement: dict[str, Any], name: str) -> int:
         if any(a == number for _, m in of for a, _ in m)
     )
 
+
+TOO_LARGE = (
+    "derivatives in the start too large to check: the checker would work out more than 500,000 "
+    "products of terms"
+)
+TIED = (
+    "when a number is moved, what is taken for true of it names nothing else, as that would tie "
+    "it to what is held"
+)
 
 RATES = (
     "change at the rates that make them the derivatives that the line after the start says (the "
@@ -785,33 +798,39 @@ def test_derivatives_in_the_start_on_lasts_are_refused(projectile: dict[str, Any
 def test_what_the_checker_works_out_over_the_term_cap_is_refused(
     curve: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The cap is 20,000 terms in all, which order 3 of three masses in the plane passes (ADR
-    125). Here it is lowered, so that a small motion meets it, and the same refusal is asked."""
-    monkeypatch.setattr(tangents, "_MOST_TERMS", 3)
-    assert why(curve) == (
-        "the_curve_of_the_angle_in_its_start: derivatives in the start too large to check: what "
-        "the checker works out has more than 20000 terms in all"
+    """The cap is 500,000 products of terms, which order 2 of three masses in the plane is under
+    and order 3 is over (ADR 125). Here it is lowered, so that a small motion meets it."""
+    monkeypatch.setattr(tangents, "_MOST_WORK", 30)
+    assert why(curve) == f"the_curve_of_the_angle_in_its_start: {TOO_LARGE}"
+
+
+MOVED_IN_A_LIST = """
+x, v, a, b = unknown("x"), unknown("v"), unknown("a"), unknown("b")
+k, C, x0 = unknown("k", above=0), unknown("C"), unknown("x0")
+spring = tangent([(x, v), (v, -k * x)], along=[(x, a), (v, b)], moving=k)
+
+@theorem
+def one_bound():
+    return same_for_all(
+        [(C, FORMULA)], of=[k],
+        show=lambda: joined([], spring, always=[C * (a**2 + b**2) >= 0], start=[x == x0, v == 0]),
     )
+"""
 
 
-def test_a_number_the_same_for_all_that_is_moved_is_refused() -> None:
-    data = written(
-        """
-        x, v, a, b = unknown("x"), unknown("v"), unknown("a"), unknown("b")
-        k, C, x0 = unknown("k", above=0), unknown("C"), unknown("x0")
-        spring = tangent([(x, v), (v, -k * x)], along=[(x, a), (v, b)], moving=k)
-
-        @theorem
-        def one_bound():
-            return same_for_all(
-                [(C, k + 1)], of=[k],
-                show=lambda: joined(
-                    [], spring, always=[C * (a**2 + b**2) >= 0], start=[x == x0, v == 0]
-                ),
-            )
-        """
-    )
-    assert why(data) == (
+def test_a_number_the_same_for_all_made_of_a_moved_number_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C = k + 1 ties C to k in what is given, as the formula is taken for true; C = 2, with k
+    in its list, says that C is made of k. Both are refused, by the prover and the checker."""
+    assert refused(MOVED_IN_A_LIST.replace("FORMULA", "k + 1")) == [TIED]
+    lone = MOVED_IN_A_LIST.replace("FORMULA", "2")
+    assert refused(lone) == [
+        "a moved number is not in the list of a number or a field the same for all"
+    ]
+    # Written as a prover that did not ask would write it, the second checker refuses it too.
+    monkeypatch.setattr(theorems, "_ask_said", lambda *_: None)
+    assert why(written(lone)) == (
         "one_bound: a moved number is not in the list of a number or a field the same for all"
     )
 
@@ -827,7 +846,7 @@ def test_a_number_the_same_for_all_may_not_be_the_moved_number() -> None:
         @theorem
         def one_bound():
             return same_for_all(
-                [(C, k + 1)], of=[k],
+                [(C, 2)], of=[k],
                 show=lambda: joined(
                     [], spring, always=[C * (a**2 + b**2) >= 0], start=[x == x0, v == 0]
                 ),
@@ -931,3 +950,347 @@ def the_same_claim_of_the_rates_alone():
     assert any(line.startswith("z2 changes at the rate ") for line in lines)
     assert not any("derivatives at h = 0" in line for line in lines)
     assert "in_start" not in last(data)
+
+
+# --- A moved number in what is taken for true (B-1 of the code review). ---------------------------
+
+DRIFT = """
+x, a, t = unknown("x"), unknown("a"), unknown("t")
+c, L, x0 = unknown("c"), unknown("L"), unknown("x0")
+fly = tangent([(x, c), (t, 1)], along=[(x, a)], moving=L)
+
+@theorem
+def kept():
+    return lasts(fly, always=[], never_falls=[a >= 0, -a >= 0])
+
+@theorem
+def no_change_in_L():
+    return joined([kept], fly, always=[a == 0], start=[x == x0, t == 0]EXTRA)
+"""
+
+
+def test_the_prover_refuses_a_moved_number_tied_to_what_is_held() -> None:
+    """At every moment x = L + c t says, at the start, that x starts at L: a second start that
+    moves with L, while the words print the start x = x0. In the start, c == L ties a held number
+    to the moved one. Both are refused by the prover, with the second checker's words."""
+    assert refused(DRIFT.replace("EXTRA", ", throughout=[x - L - c * t == 0]")) == [TIED]
+    assert refused(DRIFT.replace("start=[", "start=[c == L, ").replace("EXTRA", "")) == [
+        "a claim at first that holds a moved number is the start of a tracked unknown or of a "
+        "derivative"
+    ]
+
+
+def taken_for_true(statement: dict[str, Any], word: str, claim: list[Any]) -> None:
+    """Add a claim to `given` or `throughout`, with its construction, and a witness for `given`."""
+    statement[word].append(claim)
+    statement["construction"].append([word, len(statement[word]) - 1, [["normalized", claim[1]]]])
+
+
+def test_a_moved_number_tied_to_a_tracked_unknown_at_every_moment_is_refused() -> None:
+    data = written(DRIFT.replace("EXTRA", ""))
+    statement = last(data)
+    x, big, c, t = (atom(statement, n) for n in ("x", "L", "c", "t"))
+    taken_for_true(
+        statement, "throughout", ["==", p((1, {x: 1}), (-1, {big: 1}), (-1, {c: 1, t: 1}))]
+    )
+    assert why(data) == f"no_change_in_L: {TIED}"
+
+
+def test_a_moved_number_tied_to_a_held_start_or_rate_by_what_is_given_is_refused() -> None:
+    """`given: x0 - L == 0` names a second start that moves with L; `given: c - L == 0` reads as
+    moving the c of the rates with L, which the derivative holds."""
+    for name in ("x0", "c"):
+        data = written(DRIFT.replace("EXTRA", ""))
+        statement = last(data)
+        held, big = atom(statement, name), atom(statement, "L")
+        taken_for_true(statement, "given", ["==", p((1, {held: 1}), (-1, {big: 1}))])
+        statement["witness"] = [[held, "1"], [big, "1"]]
+        assert why(data) == f"no_change_in_L: {TIED}"
+
+
+def test_a_direction_tied_to_a_moved_number_by_what_is_given_is_refused() -> None:
+    """The direction (c, 0) with c == L given would read as a direction that moves with L."""
+    data = written(
+        """
+        L, c = unknown("L", above=0), unknown("c")
+        q, w, a, b, e, f, g, k = (unknown(n) for n in ["q", "w", "a", "b", "e", "f", "g", "k"])
+        inner = tangent([(q, w), (w, -sin(q) / L)], along=[(q, a), (w, b)], direction=[c, 0])
+        both = tangent(inner, along=[(q, e), (w, f), (a, g), (b, k)], moving=L)
+
+        @theorem
+        def it():
+            return joined([], both, always=[g**2 >= 0], start=[q == 1, w == 0])
+        """
+    )
+    statement = last(data)
+    c, big = atom(statement, "c"), atom(statement, "L")
+    taken_for_true(statement, "given", ["==", p((1, {c: 1}), (-1, {big: 1}))])
+    statement["witness"] = [[c, "1"], [big, "1"]]
+    assert why(data) == f"it: {TIED}"
+
+
+def test_what_is_given_of_the_moved_number_alone_is_taken() -> None:
+    """L > 0, and L == 1/2, say only which number is moved: they tie it to nothing held."""
+    data = written(
+        LENGTH.replace("return joined(", "with given(L == exact('1/2')):\n        return joined(")
+    )
+    assert "given: L - 1/2 == 0 and g > 0 and L > 0" in said(data)["in_its_length"]
+
+
+# --- The checker's time is bounded (M-1), and the prover asks what the checker asks (M-2). --------
+
+TWO = """
+x, y, u, v = unknown("x"), unknown("y"), unknown("u"), unknown("v")
+r = sqrt(1 + x**2 + y**2)
+fly = tangent([(x, r), (y, 1 / r)], along=[(x, u), (y, v)], direction=[1, 0])
+
+@theorem
+def big():
+    return joined([], fly, always=[u**2 + v**2 >= 0])
+"""
+
+
+def terms(found: list[tuple[int, dict[int, int]]]) -> list[Any]:
+    return [[str(c), sorted([[a, n] for a, n in m.items() if n])] for c, m in found]
+
+
+def test_a_rate_with_a_high_power_of_a_root_is_refused_quickly() -> None:
+    """A file of under 2 KB whose written rate holds r^160 with r the root of 21 terms: `_vanishes`
+    would expand p^80, for over a minute. The work it may do is counted, and it stops."""
+    data = written(TWO)
+    statement = last(data)
+    x, y, u = atom(statement, "x"), atom(statement, "y"), atom(statement, "u")
+    root = next(n for n, one in enumerate(statement["atoms"]) if "root" in one)
+    of: list[tuple[int, dict[int, int]]] = [(1, {})] + [
+        (1, {x: 2 * i, y: 2 * j}) for i in range(6) for j in range(6 - i) if i + j
+    ]
+    statement["atoms"][root] = {"root": terms(of)}
+    statement["rates"] = [
+        [n, rate + terms([(1, {root: 160})])] if n == u else [n, rate]
+        for n, rate in statement["rates"]
+    ]
+    assert len(json.dumps(data)) < 2000
+    began = time.perf_counter()
+    assert why(data) == f"big: {TOO_LARGE}"
+    assert time.perf_counter() - began < 5
+
+
+def test_a_rate_whose_one_derivative_is_a_large_product_is_refused_quickly() -> None:
+    """x' = r times 1,891 terms, with r the root of 861 terms: one derivative multiplies them."""
+    data = written(TWO)
+    statement = last(data)
+    x, y = atom(statement, "x"), atom(statement, "y")
+    root = next(n for n, one in enumerate(statement["atoms"]) if "root" in one)
+    of: list[tuple[int, dict[int, int]]] = [(1, {})] + [
+        (1, {x: 2 * i, y: 2 * j}) for i in range(41) for j in range(41 - i) if i + j
+    ]
+    statement["atoms"][root] = {"root": terms(of)}
+    rate = [(1, {x: i, y: j, root: 1}) for i in range(61) for j in range(61 - i)]
+    statement["rates"] = [[n, terms(rate)] if n == x else [n, of_] for n, of_ in statement["rates"]]
+    began = time.perf_counter()
+    assert why(data) == f"big: {TOO_LARGE}"
+    assert time.perf_counter() - began < 5
+
+
+def test_the_prover_refuses_what_the_checker_would_work_out_too_much_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tangents, "_MOST_WORK", 30)
+    assert refused(CURVE) == [TOO_LARGE]
+
+
+# --- Readers, and the letter of the moves. ---------------------------------------------------
+
+
+def test_a_link_put_in_with_where_passes_on_its_claims() -> None:
+    data = written(
+        LENGTH
+        + """
+@theorem
+def from_one():
+    return joined(
+        [in_its_length.where([(q0, 1)])], swing, always=[a**2 + b**2 >= 0],
+        start=[q == 1, w == 0, t == 0],
+    )
+"""
+    )
+    lines = said(data)["from_one"]
+    assert lines[-2].startswith("so, at each moment, these are derivatives at h = 0 of q, w at")
+    assert "a start q = 1, w = 0 with L moved by h" in lines[-2]
+
+
+SAME_AROUND = """
+x, v, a, b = unknown("x"), unknown("v"), unknown("a"), unknown("b")
+k, C, x0 = unknown("k", above=0), unknown("C"), unknown("x0")
+spring = tangent([(x, v), (v, -k * x)], along=[(x, a), (v, b)], direction=DIRECTION)
+way = ending("it moves", says(always=[C * (a**2 + b**2) >= 0]))
+
+@theorem
+def it():
+    with stated("how it moves"):
+        return same_for_all([C], of=[k], show=lambda: WORD(spring, [x == x0, v == 0], [way]))
+"""
+
+
+@pytest.mark.parametrize("word", ["goes", "tells"])
+@pytest.mark.parametrize("direction", ["[1, 0]", "[C, 0]"])
+def test_numbers_the_same_for_all_around_goes_and_tells_with_derivatives(
+    word: str, direction: str
+) -> None:
+    """A direction may hold a number the same for all: it is one number, as the words say."""
+    data = written(SAME_AROUND.replace("WORD", word).replace("DIRECTION", direction))
+    lines = said(data)["it"]
+    assert "there is a number C, made of k alone, with which all that follows is so" in lines
+    moved = "(1, 0)" if direction == "[1, 0]" else "(C, 0)"
+    assert any(f"moved by h times {moved} from where it is" in line for line in lines)
+
+
+def test_the_letter_of_the_moves_names_no_motion_that_defines_numbers() -> None:
+    """A motion that defines numbers named h prints `h.x`: the moves are then hh."""
+    from totum.certificates.statements import Definition, Statement
+    from totum.certificates.words import _unused_letter
+
+    plain = Statement("joined", [], [], [], [], [], [], {}, set())
+    assert _unused_letter(plain) == "h"
+    named = Statement(
+        "joined",
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        {},
+        set(),
+        follows=[Definition("h", (), (), (), (), 0, {})],
+    )
+    assert _unused_letter(named) == "hh"
+
+
+def test_a_statement_with_derivatives_used_from_another_program_is_checked_again(
+    tmp_path: Path,
+) -> None:
+    """`use` brings the statement in the proof file, where the checker reads it again: a rate of
+    a derivative changed there is refused, as in the program that wrote it."""
+    (tmp_path / "swinging.totum.py").write_text(
+        '"""A pendulum, in its length."""\nfrom totum import *\n' + dedent(LENGTH), encoding="utf-8"
+    )
+    caller = tmp_path / "caller.totum.py"
+    caller.write_text(
+        dedent(
+            '''
+            """It uses the pendulum."""
+            from totum import *
+
+            swinging = use("swinging")
+            q, w, a, b, t = swinging.q, swinging.w, swinging.a, swinging.b, swinging.t
+
+
+            @theorem
+            def again():
+                """Again."""
+                return joined(
+                    [swinging.in_its_length], swinging.swing, always=[a**2 + b**2 >= 0],
+                    start=[q == swinging.q0, w == 0, t == 0],
+                )
+            '''
+        ),
+        encoding="utf-8",
+    )
+    result = check_file(caller)
+    assert result.ok, result.problems
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    data: dict[str, Any] = json.loads(json.dumps(book.data()))
+    assert said(data)["again"][-2].endswith("with all else as it was: a, b once in h")
+    used = data["statements"][0]
+    for coefficient in rate(used, atom(used, "b")):
+        coefficient[0] = str(-Fraction(coefficient[0]))
+    assert why(data) == (
+        "a step: the rate of a derivative in the start is not the derivative of the rates along it"
+    )
+
+
+def test_a_hand_over_takes_no_statement_with_derivatives_in_the_start() -> None:
+    assert refused(
+        LENGTH
+        + """
+@theorem
+def handed():
+    return handed_over(in_its_length, in_its_length)
+"""
+    ) == [
+        "theorem 'in_its_length' shows joined, and `handed_over` takes `reaches` or `emerges` there"
+    ]
+
+
+def test_a_motion_that_comes_back_takes_the_claims_of_a_joined_and_not_its_meaning() -> None:
+    """`comes_back` reads the rates, the start and the claims of the joined that it builds on, and
+    has no field for derivatives in the start: its words print every rate, and say nothing of
+    what the derivatives are."""
+    data = written(
+        """
+        x, dx, t = unknown("x"), unknown("dx"), unknown("t")
+        rates = tangent([(x, x**2), (t, 1)], along=[(x, dx)], direction=[1])
+
+        @theorem
+        def there_is_time_left():
+            return lasts(
+                rates, always=[x > 0, x * (2 - t) - 1 > 0], never_falls=[], so=[2 - t >= 0]
+            )
+
+        @theorem
+        def it_gets_to_one_at_five():
+            return happens(
+                (x - 1)**2 + (dx - 1)**2 + (t - 5)**2 <= 0, rates, counts_down=2 - t, by=1,
+                throughout=[2 - t >= 0],
+            )
+
+        @theorem
+        def it_is_back():
+            return joined(
+                [there_is_time_left, it_gets_to_one_at_five], rates,
+                once=[x == 1, dx == 1, t > 0], start=[x == 1, t == 0],
+            )
+
+        @theorem
+        def it_goes_round():
+            return comes_back(it_is_back, rates, clock=t)
+        """
+    )
+    lines = said(data)
+    assert any(line.endswith("dx once in h") for line in lines["it_is_back"])
+    assert "dx changes at the rate 2 * x * dx" in lines["it_goes_round"]
+    assert not any("derivatives at h = 0" in line for line in lines["it_goes_round"])
+    assert "in_start" not in last(data)
+
+
+ONE_OVER = """
+x, dx = unknown("x"), unknown("dx")
+a = unknown("a", above=0)
+decay = tangent([(x, -x)], along=[(x, dx)], direction=[1 / a])
+
+@theorem
+def it():
+    return joined([], decay, always=[dx**2 >= 0])
+"""
+
+
+def test_a_direction_with_a_denominator_starts_as_the_prover_writes_it() -> None:
+    """The prover writes dx == 1 / a over its denominator, as dx a (1 / a) - (1 / a) == 0. ADR 116
+    asked `dx - 1 / a == 0` only, so the second checker refused what the prover took. The start is
+    still the direction itself: one that is equal to it only by `_vanishes` is refused."""
+    data = written(ONE_OVER)
+    lines = said(data)["it"]
+    assert "at first: dx * a * (1 / (a)) - (1 / (a)) == 0" in lines
+    assert "after a start moved by h times (1 / (a)) from where it is" in lines[-2]
+    statement = last(data)
+    dx, a = atom(statement, "dx"), atom(statement, "a")
+    over = next(n for n, one in enumerate(statement["atoms"]) if "inverse" in one)
+    n = start_of(statement, "dx")
+    for value in ([(2, {over: 1})], [(1, {a: 1, over: 2})]):
+        tampered = copy.deepcopy(data)
+        set_start(
+            last(tampered), n, ["==", p((1, {dx: 1, a: 1, over: 1}), *((-c, m) for c, m in value))]
+        )
+        assert why(tampered) == "it: a derivative in the start does not start at its direction"

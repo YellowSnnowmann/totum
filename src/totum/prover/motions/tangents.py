@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from totum.certificates.tangents import _MOST_ORDER, _MOST_TERMS, _TOO_LARGE
+from totum.certificates.tangents import _MOST_ORDER, _TOO_LARGE
 from totum.checking.evidence import note_derivatives
 from totum.errors import ChemError
 from totum.prover.core.claims import Claim
@@ -29,7 +29,7 @@ from totum.prover.core.unknowns import (
     _parts_of,
     _unknowns_in,
 )
-from totum.prover.motion import InStartShown
+from totum.prover.motion import InStartShown, Shown
 from totum.prover.motions.system import Motion, _rates, motion
 
 
@@ -163,15 +163,29 @@ def _in_the_start(rates: object, start: Sequence[Claim]) -> tuple[list[Claim], I
     return rates.starts(start), rates.record()
 
 
+def _as_checked(shown: Shown) -> Shown:
+    """A statement about a motion, if the second checker takes its derivatives in the start: the
+    prover asks what the checker asks of what it writes (`witness/in_start.py`)."""
+    # Imported here: the writers import the words about motion, which import this module.
+    from totum.prover.witness.in_start import _ask_in_start
+
+    return _ask_in_start(shown)
+
+
 def _number_of(one: Unknown) -> int:
     name = _alone(one)
     assert name is not None
     return name.number
 
 
+_MOST_PROVER_TERMS = 20000
+"""The most terms that the prover works out for the rates of derivatives in the start, in its own
+forms, before it stops: the second checker, which the prover asks of what it writes, works out far
+more from these (ADR 125)."""
+
 _NOT_SMOOTH = (
     "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-    "logs, atan, erf, Gamma, and whole numbers"
+    "logs, atan, erf, Gamma of what never changes, and whole numbers"
 )
 
 
@@ -269,9 +283,9 @@ def tangent(
     An unknown of the motion that is not in `along`, such as a clock, starts where it did. Its rate
     may not lean on one that is in `along`, nor on a moved number, and it may not be inside a root,
     a log, atan or Gamma. The rates have to be made of sums, products, roots, one over, waves, e,
-    logs, atan, erf, Gamma and whole numbers, so that they have derivatives wherever they have a
-    value and what those need is in the rates. The moment is held: this is the state at a time,
-    not at a moment that moves with the start, such as a return.
+    logs, atan, erf, Gamma of what never changes and whole numbers, so that they have derivatives
+    wherever they have a value and what those need is in the rates. The moment is held: this is
+    the state at a time, not at a moment that moves with the start, such as a return.
     """
     if (direction is None) == (moving is None):
         raise ChemError("give a direction, or a number that is moved, as moving=L: one of the two")
@@ -367,14 +381,14 @@ def tangent(
     rates_of = list(base.rates)
     rate_of = {_number_of(state): rate for state, rate in base.rates}
     added: list[Unknown] = []
-    # The terms in all, as the second checker counts what it works out (`_MOST_TERMS`), here of
-    # the prover's own forms, which are about as large.
+    # The terms in all of the prover's own forms: past this the second checker would refuse what
+    # it works out from them, and the prover would only spend its time first.
     terms = sum(len(rate_of[n].top) for n in inner_derivatives)
     for pair in tuples:
         for lower, upper in pairwise(pair):
             rate = rate_of[_number_of(lower)].change(chain)
             terms += len(rate.top)
-            if terms > _MOST_TERMS:
+            if terms > _MOST_PROVER_TERMS:
                 raise ChemError(_TOO_LARGE)
             rate_of[_number_of(upper)] = rate
             rates_of.append((upper, rate))

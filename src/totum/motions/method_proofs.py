@@ -66,7 +66,7 @@ from totum.prover import (
 )
 from totum.prover.core.placement import _builds_on_none
 from totum.prover.core.premises import _taken_here
-from totum.prover.motions.tangents import _in_the_start
+from totum.prover.motions.tangents import _as_checked, _in_the_start
 
 
 @dataclass
@@ -660,15 +660,17 @@ def tells(
     if open_why:
         assume(_said_of_fixed([_names[number] for number in sorted(exact)]), caller)
         keep_shown(
-            Shown(
-                "tells",
-                given=tuple(fixed),
-                rates=dict(changing),
-                fixed=frozenset(exact),
-                start=tuple(begun),
-                endings=tuple(ways),
-                open=open_why,
-                in_start=tangent,
+            _as_checked(
+                Shown(
+                    "tells",
+                    given=tuple(fixed),
+                    rates=dict(changing),
+                    fixed=frozenset(exact),
+                    start=tuple(begun),
+                    endings=tuple(ways),
+                    open=open_why,
+                    in_start=tangent,
+                )
             )
         )
         return True
@@ -717,27 +719,29 @@ def tells(
     names = [_names[number] for number in sorted(exact)]
     assume([*_said_of_fixed(names), *dict.fromkeys(going.waits)], caller)
     keep_shown(
-        Shown(
-            "tells",
-            given=tuple(fixed),
-            rates=dict(changing),
-            fixed=frozenset(exact),
-            start=tuple(begun),
-            endings=tuple(ways),
-            in_start=tangent,
-            method=Method(
-                first,
-                tuple(kept),
-                tuple(begin),
-                count,
-                sure,
-                tree,
-                tuple(going.place),
-                tuple(going.so_far),
-                going.tau,
-                tuple(placed),
-                tuple(placed_known),
-            ),
+        _as_checked(
+            Shown(
+                "tells",
+                given=tuple(fixed),
+                rates=dict(changing),
+                fixed=frozenset(exact),
+                start=tuple(begun),
+                endings=tuple(ways),
+                in_start=tangent,
+                method=Method(
+                    first,
+                    tuple(kept),
+                    tuple(begin),
+                    count,
+                    sure,
+                    tree,
+                    tuple(going.place),
+                    tuple(going.so_far),
+                    going.tau,
+                    tuple(placed),
+                    tuple(placed_known),
+                ),
+            )
         )
     )
     return True

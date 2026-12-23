@@ -50,7 +50,7 @@ from totum.prover import (
 )
 from totum.prover.core.unknowns import _wholes_in
 from totum.prover.motion import InStartShown
-from totum.prover.motions.tangents import _in_the_start
+from totum.prover.motions.tangents import _as_checked, _in_the_start
 
 # --- How the motions are split. ---
 
@@ -392,7 +392,7 @@ def goes(
         if by is not None:
             raise ChemError("a stated `goes` has no `by`: say only how it goes, and show it later")
         assume(_said_of_fixed(names), caller)
-        keep_shown(here.shown(still, open=open_why))
+        keep_shown(_as_checked(here.shown(still, open=open_why)))
         return True
     waits: list[str] = []
     was_moving = _now.moving
@@ -432,7 +432,7 @@ def goes(
     finally:
         _now.moving = was_moving
     assume([*_said_of_fixed(names), *dict.fromkeys(waits)], caller)
-    keep_shown(here.shown(still, method=record))
+    keep_shown(_as_checked(here.shown(still, method=record)))
     return True
 
 

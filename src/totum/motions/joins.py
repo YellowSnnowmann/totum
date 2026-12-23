@@ -73,6 +73,7 @@ from totum.prover.core.placement import _builds_on_none
 from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _all_names_in, _parts_of
 from totum.prover.motions.lasting import _refuse_moving_integrals
+from totum.prover.motions.tangents import _as_checked
 
 
 @dataclass
@@ -291,7 +292,7 @@ def _joined(
         held=turned.held(begun) if turned is not None else (),
     )
     if turned is not None:
-        shown = replace(shown, in_start=turned.record())
+        shown = _as_checked(replace(shown, in_start=turned.record()))
     assume(said, caller)
     settle(_as_limits(shown.limits))
     keep_shown(shown)
