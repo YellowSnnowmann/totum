@@ -167,7 +167,7 @@ def inner_of(data: dict[str, Any], name: str) -> dict[str, Any]:
     return found
 
 
-# --- What it says (A1, A2, A8). ---
+# --- What it says. ---
 
 
 def test_one_band_for_every_small_push_is_said_line_by_line(small: dict[str, Any]) -> None:
@@ -208,7 +208,7 @@ def test_an_example_may_name_a_number_shown_from_what_is_claimed(small: dict[str
     ]
 
 
-# --- A premise that no field meets, inside (A3). ---
+# --- A premise that no field meets, inside. ---
 
 
 def _unmet(statement: dict[str, Any]) -> list[Any]:
@@ -250,7 +250,7 @@ def test_a_premise_inside_that_no_field_meets_is_refused(
     assert why(forged) == f"{name}: {message}"
 
 
-# --- A premise that names a chosen number (A4, A5, A6). ---
+# --- A premise that names a chosen number. ---
 
 ALONE = (
     "with numbers alone, a premise at every point names a number that is chosen: say what is "
@@ -353,7 +353,7 @@ def test_the_epsilon_delta_form_is_said_through_one_more_fixed_number() -> None:
     )
 
 
-# --- What the proofs about the numbers may use (A7, A8). ---
+# --- What the proofs about the numbers may use. ---
 
 
 def _at_point(statement: dict[str, Any]) -> list[Any]:
@@ -414,7 +414,7 @@ def test_a_proof_of_a_value_takes_the_formula_neither_shown_nor_stated(
     assert why(forged) == f"{name}: a proof assumes what it may not"
 
 
-# --- Where premises may be (A9, A10, A11). ---
+# --- Where premises may be. ---
 
 
 def test_the_statement_around_takes_nothing_at_every_point(small: dict[str, Any]) -> None:
@@ -456,7 +456,7 @@ def test_a_point_of_a_premise_is_not_a_number_or_in_a_list(
 
 
 def test_the_prover_refuses_what_is_taken_for_true_of_a_number_and_a_field_alone() -> None:
-    """C - F(0) > 0 throughout names a number and nothing that moves (A11)."""
+    """C - F(0) > 0 throughout names a number and nothing that moves."""
     program = (
         SMALL
         + """
@@ -491,7 +491,7 @@ def test_the_checker_refuses_what_is_taken_for_true_of_a_number_and_a_field_alon
     )
 
 
-# --- What the statement inside reads (A12). ---
+# --- What the statement inside reads. ---
 
 LINKS = """
 x, w, a, R, B, c, y = (unknown(n) for n in ("x", "w", "a", "R", "B", "c", "y"))
@@ -562,7 +562,7 @@ def test_a_link_brings_in_no_premise_about_a_number() -> None:
     assert why(data) == f"one_link: {ALONE}"
 
 
-# --- The prover (A13). ---
+# --- What the prover refuses, as the second checker does. ---
 
 
 @pytest.mark.parametrize(

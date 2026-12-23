@@ -119,7 +119,7 @@ in a proof from what is given of the lists alone, which takes no given of C and 
 holds for every C. The check keeps such a proof from showing something other than what the words mean, and will be
 needed when a number's formula may hold b^N.
 
-### F13: whole numbers of a motion are fixed
+### Whole numbers of a motion are fixed
 
 ADR 108's rule holds, and this leans on it. An event of `lasts` and a step of a method leave a whole number where
 it is, so a statement cannot "take a better push at each event" by N -> N + 1. A point is never a whole number.

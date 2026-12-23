@@ -3,7 +3,7 @@
 `top` is the free flight of a ball thrown up, with no air, from (y1, v1) until it stops rising:
 `top.y(y1, v1)` is how high it gets. With air, a ball at (p, w) going up never gets higher than
 the top that a free ball from there would reach, so `H - top.y(p, w) >= 0` lasts (ADR 126,
-Decision 2b: the chain rule with the moving end). `drift` ends at the time `sqrt(k1)`, a root of
+Decision 2: the chain rule with the moving end). `drift` ends at the time `sqrt(k1)`, a root of
 its argument (Decision 3). Each way to break it that was found is a refusal of the second
 checker here, on a file that was written and then changed, with its exact message.
 """
@@ -413,7 +413,7 @@ def test_the_top_with_no_air_never_rises_along_a_flight_with_air(ball: Data) -> 
 def test_refuses_a_derivative_at_arguments_that_are_the_same_only_where_they_have_a_value(
     ball: Data,
 ) -> None:
-    """A5: the derivative in y1 at p (p - 1) / (p - 1), and not at p, is not taken."""
+    """The derivative in y1 at p (p - 1) / (p - 1), and not at p, is not taken."""
 
     def change(statement: Data, data: Data) -> None:
         atoms = statement["atoms"]
@@ -498,7 +498,7 @@ def test_refuses_a_number_of_a_derivative_of_the_motion_at_arguments_that_move(
 
 
 def test_refuses_a_derivative_in_a_claim_whose_arguments_move(ball: Data) -> None:
-    """A7: its change would be a second derivative."""
+    """Its change would be a second derivative."""
 
     def change(statement: Data, data: Data) -> None:
         jet = follow(statement, 0, 0, "p", "w")
@@ -626,7 +626,7 @@ def test_a_time_with_a_root_is_shown_to_have_a_value_where_it_ends(drifting: Dat
 
 
 def test_refuses_a_root_of_what_is_only_not_below_zero(drifting: Data) -> None:
-    """A12: a root of what may be 0 has a value and no derivative there, so `>=` does not do."""
+    """A root of what may be 0 has a value and no derivative there, so `>=` does not do."""
 
     def change(statement: Data, data: Data) -> None:
         [steps] = statement["proofs"]
@@ -714,7 +714,7 @@ def test_refuses_a_tangent_that_starts_at_what_is_one_only_where_it_has_a_value(
 
 
 def test_a_way_takes_a_number_only_of_the_same_definition(ball: Data) -> None:
-    """A8: the way's joined puts the lasts in, whose `top` falls at the rate 1, not 2."""
+    """The way's joined puts the lasts in, whose `top` falls at the rate 1, not 2."""
 
     def change(statement: Data, data: Data) -> None:
         statement["follows"][0]["rates"][1] = [["-2", []]]
@@ -761,7 +761,7 @@ def around(statement: Data, *, listed: list[int] | None = None) -> Data:
 
 
 def test_refuses_a_chosen_number_in_a_number_that_a_hypothesis_holds(ball: Data) -> None:
-    """A9: with `H - top.y(p + C, w) >= 0` taken at first, C could be chosen to leave it no value,
+    """With `H - top.y(p + C, w) >= 0` taken at first, C could be chosen to leave it no value,
     and then no motion meets it, whatever the claim."""
 
     def change(statement: Data, data: Data) -> None:
@@ -801,7 +801,7 @@ def test_refuses_an_argument_of_a_definition_in_a_list(ball: Data) -> None:
 
 
 def test_refuses_such_a_number_in_the_formula_of_a_number(ball: Data) -> None:
-    """A10: a formula is made of its list by sums, products and divisions alone."""
+    """A formula is made of its list by sums, products and divisions alone."""
 
     def change(statement: Data, data: Data) -> None:
         wrapped = around(statement, listed=[atom(statement, "p"), atom(statement, "w")])
@@ -830,8 +830,8 @@ def number_at_the_state(statement: Data) -> list[Any]:
 
 @pytest.mark.parametrize("word", ["keeps", "place", "so_far", "count", "ask", "starts"])
 def test_a_method_works_out_no_such_number(ball: Data, word: str) -> None:
-    """A1: such a number in a method's start or place, taken whole by a proof about its numbers
-    or by an answer from later, would have a value where it has none."""
+    """Such a number in a method's start or place, taken whole by a proof about its numbers or by
+    an answer from later, would have a value where it has none."""
 
     def change(statement: Data, data: Data) -> None:
         method, number = statement["method"], number_at_the_state(statement)
@@ -1002,7 +1002,7 @@ def test_refuses_such_a_number_in_when(ball: Data) -> None:
 
 
 def test_refuses_such_a_number_in_a_motion_with_events(ball: Data) -> None:
-    """A15: an event's exact witness meets the start and what holds at every moment."""
+    """An event's exact witness meets the start and what holds at every moment."""
 
     def change(statement: Data, data: Data) -> None:
         statement["events"] = [{"steps": [], "when": [], "proofs": []}]
@@ -1259,7 +1259,7 @@ def test_refuses_a_chosen_field_in_a_number_that_a_motion_defines(
     assert problems == [f"a_chosen_field_in_a_rate: {CHOSEN_NUMBER}"]
 
 
-# --- J2: what the writer puts in for a time, and a time with a division. ---
+# --- What the writer puts in for a time, and a time with a division. ---
 
 
 NO_TANGENTS = (
@@ -1506,7 +1506,7 @@ def test_a_number_of_an_assumption_is_no_such_number(ball: Data) -> None:
 
 
 def test_a_method_goes_by_another_only_of_the_same_definition(ball: Data) -> None:
-    """`goes_by` compares the endings by the whole definition, as written (K1)."""
+    """`goes_by` compares the endings by the whole definition, as written."""
 
     def by_another(data: Data, rename: str | None) -> list[str]:
         data = copy.deepcopy(data)
@@ -1849,7 +1849,7 @@ def test_the_prover_refuses_what_the_second_checker_refuses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An integral of a chosen number in a rate has no value that `_has_a_value` takes: the prover
-    asks the second checker's own question of its table, so the two refuse it alike (r1)."""
+    asks the second checker's own question of its table, so the two refuse it alike."""
     assert problem(INTEGRAL) == CHOSEN_INSIDE
     from totum.language import theorems
 

@@ -271,7 +271,7 @@ class _Method:
             *(_polynomial(less, len(s.atoms)) for _, _, less in node["some"]),
         )
         # From later, the joined takes the place whole at its start, and the place holds none
-        # (`_where_it_is`): else it would give such a number a value where it has none (A1).
+        # (`_where_it_is`): else it would give such a number a value where it has none.
         _ask_none_defined(s.atoms, _WORKED_OUT, *(of for _, of in self.place) if later else ())
         _ask(chosen.keys() == ending.some, "an ending needs a number that is not chosen")
         _ask(

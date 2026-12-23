@@ -320,7 +320,7 @@ _WORKED_OUT = (
 
 Their proofs are about exact numbers, with no motion at hand (`rules_methods._Method.about`), and
 take what they read for true whole. A claim with such a number, taken whole, would give it a
-value at arguments where it has none, and with `at_end` any claim would follow (ADR 126, A1).
+value at arguments where it has none, and with `at_end` any claim would follow (ADR 126).
 They are refused by name, and not only because those proofs have no definitions."""
 
 

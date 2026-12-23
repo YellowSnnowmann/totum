@@ -385,7 +385,7 @@ def jets() -> dict[str, Any]:
     return written(JETS)
 
 
-# --- What it says (B1, B5, B6). ---
+# --- What it says. ---
 
 
 def test_every_pushed_decay_goes_one_of_two_ways(pushed: dict[str, Any]) -> None:
@@ -395,7 +395,7 @@ def test_every_pushed_decay_goes_one_of_two_ways(pushed: dict[str, Any]) -> None
 
 
 def test_a_way_reads_a_premise_at_the_state(pushed: dict[str, Any]) -> None:
-    """B11: the prover writes the way's `at_point` instance, and the checker reads it."""
+    """The prover writes the way's `at_point` instance, and the checker reads it."""
     by = json.dumps(statement_of(pushed, "pushed_from_inside")["by"])
     assert '"at_point"' in by
 
@@ -447,7 +447,7 @@ def test_a_stated_goes_checks_its_premise_with_its_example(jets: dict[str, Any])
     assert why(forged) == "stated_goes: each premise needs proofs that the example meets it"
 
 
-# --- Rule 1: the numbers of a way and of an assumption (B2). ---
+# --- Rule 1: the numbers of a way and of an assumption. ---
 
 FIXED = "a premise at every point is about what never changes"
 ELSEWHERE = "a point of a premise is in no other part of the statement"
@@ -514,7 +514,7 @@ def about_the_number():
         assert refused(program) == message
 
 
-# --- Rule 2: a side takes no premise that is not here (B3). ---
+# --- Rule 2: a side takes no premise that is not here. ---
 
 NOT_HERE = "a side takes for true at every point what is not taken here"
 
@@ -598,7 +598,7 @@ def under_another_premise():
     )
 
 
-# --- Rule 3: the numbers of a split are not points (B4); a split on fixed numbers (B5). ---
+# --- Rule 3: the numbers of a split are not points; a split on fixed numbers. ---
 
 
 @pytest.mark.parametrize(("name", "word"), [("it", "number"), ("it_drifts", "after")])
@@ -648,7 +648,7 @@ def split_by_a_field():
     )
 
 
-# --- A limit of a way's proof is not a point (m7). ---
+# --- A limit of a way's proof is not a point. ---
 
 
 def test_a_limit_of_a_way_is_not_a_point(pushed: dict[str, Any]) -> None:
@@ -659,7 +659,7 @@ def test_a_limit_of_a_way_is_not_a_point(pushed: dict[str, Any]) -> None:
     assert why(forged) == "from_inside: a limit is not any number"
 
 
-# --- Numbers the same for all around `goes` (B7, B8). ---
+# --- Numbers the same for all around `goes`. ---
 
 CHOSEN = """
 x, w, a, R, B, q = (unknown(n) for n in ("x", "w", "a", "R", "B", "q"))
@@ -867,7 +867,7 @@ def test_numbers_alone_around_goes_with_a_premise() -> None:
     ]
 
 
-# --- What reads a `goes` with premises (B9, B10). ---
+# --- What reads a `goes` with premises. ---
 
 
 def test_a_tangent_with_a_field_in_the_rates_is_refused() -> None:

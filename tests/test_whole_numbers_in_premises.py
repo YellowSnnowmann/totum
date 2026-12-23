@@ -295,7 +295,7 @@ def test_the_prover_refuses_a_power_of_a_point_of_a_field_or_in_where(
     assert refused(program) == message
 
 
-# B1: a point under e to a power is left as it is at every instance, and so is one free number.
+# A point under e to a power is left as it is at every instance, and so is one free number.
 # With `F(y) <= exp(y)` and `exp(y) - 1 <= F(y)` where y < 0, at two points x1 and x2 it would give
 # F(x1) - F(x2) <= 1, and the file below prints that z, with z' = 1 - F(x1) + F(x2), never falls.
 # That is false: F(y) = e^y - phi(y), with a smooth phi that is 1 far to the left and 0 near 0,
@@ -638,7 +638,7 @@ def test_an_open_method_with_a_power_in_its_premise_shows_that_it_has_a_value() 
     assert why(unbounded) == no_value
 
 
-# --- A whole number of a premise in a method that goes by another, and in a link (F13). ---
+# --- A whole number of a premise in a method that goes by another, and in a link. ---
 
 RISE = """
 x, a, y, R = unknown("x"), unknown("a"), unknown("y"), unknown("R")
