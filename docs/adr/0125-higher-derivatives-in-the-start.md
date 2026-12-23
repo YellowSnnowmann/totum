@@ -244,8 +244,26 @@ unknowns it names, are not counted either. They are linear in the claims times t
 atoms, as in every rule, and the 512 KB of a file on the site bounds them. Other rules give
 `_change` and `_vanishes` no budget, and still look through the atoms; that is older than this
 change. So the budget holds this check to about a second for what is not nested deep, and to about
-5 s on CPython for what is; the site runs on Pyodide, which is slower. A pendulum, a planar pull of
-one body, and a spring pass at order 12 in under a second. The order cap of 12 is the design's.
+5 s on CPython for what is; the site runs on Pyodide, which is slower. A pendulum and a spring pass
+at order 12 in under a second; the planar pull of one body by the inverse square passes at order 9
+and is refused from order 10 (below). The order cap of 12 is the design's.
+
+**The margins of honest work.** Measured by the code review on commit 930edbb6, as the share of the
+cap that the prover's check and the second checker spend:
+
+| Probe | Share of the cap |
+|---|---|
+| 3D three-body, order 2, one direction | 86.5% (72.1% before the passes were spent) |
+| 3D three-body, order 2, moving the mass m2 | 89.7% |
+| 3D three-body, mixed (a direction, then m2) | refused as too large, by the prover and the checker in the same words |
+| Planar pull by the inverse square, order 9 | 66.7% |
+| Planar pull by the inverse square, orders 10 to 12 | refused |
+| Pendulum and spring, order 12 | 0% to 1.6% |
+
+So the mixed second derivatives of a full three-body flow are out of reach at this cap. Raising the
+cap would only let more files through: it changes the meaning of nothing that is taken. Its cost is
+the time of the worst file, as waves nested deep take about 5 s on CPython at 500,000, and Pyodide
+is slower. The cap is kept at 500,000; the choice is the maintainer's.
 
 **The prover asks what the checker asks.** `joined`, `tells` and `goes` write the statement that
 they make with derivatives in the start, as a file would, read it with the checker's readers, and

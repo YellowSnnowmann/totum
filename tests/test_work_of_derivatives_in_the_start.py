@@ -297,11 +297,30 @@ def test_the_index_of_the_atoms_finds_what_a_pass_over_them_finds() -> None:
         Atom("cos", of=_add(x, x)),
     ]
     budget = _Budget(100, "too much", atoms)
+    assert budget.atoms == tuple(atoms)
+    own = budget.atoms
     for kind, of in (("inverse", x), ("sin", x), ("cos", _add(x, x)), ("cos", x), ("exp", x)):
-        assert _first_atom(atoms, kind, of, budget) == _first_atom(atoms, kind, of, None)
-    assert _first_atom(atoms, "inverse", x, budget) == 1
+        assert _first_atom(own, kind, of, budget) == _first_atom(atoms, kind, of, None)
+    assert _first_atom(own, "inverse", x, budget) == 1
     other = [Atom("unknown", "x"), Atom("sin", of=x), Atom("inverse", of=x)]
     assert _first_atom(other, "inverse", x, budget) == 2
+
+
+def test_the_index_is_never_read_for_atoms_that_changed_after_it_was_made() -> None:
+    """The index is of a tuple of the atoms, which nothing can change in place. The list that it
+    was made from may change after; for that list a pass finds the atom, as it finds it now."""
+    x = _atom(0)
+    atoms = [Atom("unknown", "x"), Atom("sin", of=x), Atom("inverse", of=x)]
+    budget = _Budget(100, "too much", atoms)
+    own = budget.atoms
+    assert isinstance(own, tuple)
+    atoms.insert(1, Atom("inverse", of=x))
+    atoms[3] = Atom("cos", of=x)
+    assert _first_atom(atoms, "inverse", x, budget) == 1
+    assert _first_atom(atoms, "cos", x, budget) == 3
+    assert _first_atom(own, "inverse", x, budget) == 2
+    assert _first_atom(own, "cos", x, budget) is None
+    assert own == (Atom("unknown", "x"), Atom("sin", of=x), Atom("inverse", of=x))
 
 
 def taken_down_by_sums(a: Any, sine: int, cosine: int) -> Any:

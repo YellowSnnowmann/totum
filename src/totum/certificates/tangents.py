@@ -315,7 +315,7 @@ def _check_in_start(s: Statement) -> InStart:
     """
     found = s.in_start
     assert found is not None
-    atoms = s.atoms
+    atoms: Sequence[Atom] = s.atoms
     tracked, moves, blocks = found.tracked, found.moves, found.blocks
     derivatives = found.derivatives()
     named = [*tracked, *derivatives]
@@ -392,6 +392,9 @@ def _check_in_start(s: Statement) -> InStart:
             )
     order = found.order()
     budget = _Budget(_MOST_WORK, _TOO_LARGE, atoms)
+    # From here on the atoms are the budget's tuple of them, whose index `_change` reads.
+    assert budget.atoms is not None
+    atoms = budget.atoms
     used: set[int] = set()
     begins: dict[int, Polynomial] = {}
     needed_start: set[int] = set()

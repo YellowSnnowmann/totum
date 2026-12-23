@@ -29,13 +29,17 @@ class _Budget:
     It also holds an index of the statement's atoms, by kind and what each is made of, so that
     `_change` finds the other wave of an angle and one over a root, a log, or what atan, erf and
     Gamma need without a pass over the whole list for each of them: that is work it would not
-    count. The index is of the list that it is given, and is read only for that list.
+    count. The index is of a tuple of the atoms that it is given, which nothing can change in
+    place, and it is read only for that tuple: a check that wants it passes `atoms`, the tuple, to
+    `_change`. For any other list, even the one that the tuple was made from, a pass finds the
+    atom, so the index cannot be read for atoms that are no longer the ones it was made of.
     """
 
     def __init__(self, left: int, why: str, atoms: Sequence[Atom] | None = None) -> None:
-        self.left, self.why, self.atoms = left, why, atoms
+        self.left, self.why = left, why
+        self.atoms: tuple[Atom, ...] | None = None if atoms is None else tuple(atoms)
         self.first: dict[tuple[str, frozenset[tuple[Monomial, Fraction]]], int] = {}
-        for number, one in enumerate(atoms or ()):
+        for number, one in enumerate(self.atoms or ()):
             self.first.setdefault((one.kind, frozenset(one.of.items())), number)
 
     def spend(self, work: int) -> None:
@@ -48,8 +52,8 @@ def _first_atom(
     atoms: Sequence[Atom], kind: str, of: Polynomial, budget: _Budget | None
 ) -> int | None:
     """The first atom of this kind made of exactly this, as a pass over the list finds it: from the
-    index of a budget that was given this list of atoms, and else by that pass."""
-    if budget is not None and budget.atoms is atoms:
+    index of a budget when `atoms` is the budget's own tuple of them, and else by that pass."""
+    if budget is not None and budget.atoms is not None and atoms is budget.atoms:
         return budget.first.get((kind, frozenset(of.items())))
     return next((n for n, b in enumerate(atoms) if b.kind == kind and b.of == of), None)
 

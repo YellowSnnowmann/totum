@@ -169,7 +169,8 @@ holds no moved number, nothing taken for true ties a moved number to anything el
 of `same_for_all` is not moved and is not made of one. Only
 `joined`, `tells` and `goes` say what the derivatives are. The second checker works out at most
 500,000 products of terms for them: order 2 of 12 unknowns with three roots passes, and order 3
-does not ([ADR 125](../../adr/0125-higher-derivatives-in-the-start.md)).
+does not, nor does a mixed second derivative of such a flow
+([ADR 125](../../adr/0125-higher-derivatives-in-the-start.md)).
 
 These limits are about what the prover can show for numbers that nobody has chosen. The prover also refuses a
 claim that it cannot show, with a case if it finds one.
