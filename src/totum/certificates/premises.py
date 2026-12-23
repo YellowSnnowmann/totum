@@ -73,7 +73,8 @@ def _check_premises(
        "at every point" says nothing of where it has a value.
     2. Its points are distinct unknowns without a bound, and in no other part of the statement, nor
        in another premise. So it says something of every number, and nothing else of them.
-    3. Each other unknown in it is fixed, so it is one number for all of the motion.
+    3. Each other unknown in it is fixed, so it is one number for all of the motion: not a number
+       of a way or of what "goes" assumes, which is another for each motion.
     4. An example gives each field of the statement a polynomial in the field's coordinates and in
        what is fixed. With its jets put in, worked out here, each claim of each premise is shown
        for every point at which its `where` is, and with what is given: so there are fields that
@@ -114,12 +115,17 @@ def _check_premises(
         _ask(isinstance(pair, list) and len(pair) == 2, "a claim is of no known kind")
         said.append(_polynomial(pair[1], len(atoms)))
     said += [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
+    # And what "goes" assumes of each motion (ADR 122): a point of a premise is not one of its
+    # unknowns either. An assumption says no moment, as `_read_assumed` asks.
+    said += [of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]]
     # And the moments: of "joined" by a deadline or at the first moment (ADR 109), and of the
     # parts of an ending that say one.
     said += [*(s.by or ()), *([s.first[1]] if s.first is not None else [])]
     said += [of for one in s.endings for part in one.says for of in _moment_of(part)]
     elsewhere = _reachable(atoms, *said) | s.rates.keys() | s.fixed
-    elsewhere |= {n for one in s.endings for part in one.says for n in (*one.some, *part.each)}
+    elsewhere |= {
+        n for one in [*s.endings, *s.assumed] for part in one.says for n in (*one.some, *part.each)
+    }
     points: set[int] = set()
     for premise in s.everywhere:
         _ask(bool(premise.claims), "a premise says nothing")

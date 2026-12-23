@@ -48,6 +48,7 @@ from totum.prover import (
     _said_of_fixed,
     _unknowns_in,
 )
+from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _wholes_in
 from totum.prover.motions.tangents import _in_the_start
 
@@ -580,6 +581,12 @@ def _side(
         raise ChemError(f"theorem '{name}' assumes something else than this side")
     if shown.exact and not here.exact:
         raise ChemError(f"theorem '{name}' speaks only of fractions, so say `exact=True` here too")
+    # A side is true of the fields that meet its premises: each is taken here, as for `goes_by`.
+    if not all(_taken_here(premise) for premise in shown.everywhere):
+        raise ChemError(
+            f"theorem '{name}' takes for true what holds at every point, which is not taken here: "
+            "put this claim in the same `everywhere` block"
+        )
     use_theorem(name, theorem.evidence, caller, assumed=False)
     return shown
 
@@ -607,7 +614,10 @@ def _same_endings(one: list[Ending], other: list[Ending]) -> bool:
 
 def _split_fixed(by: EitherFixed, here: _Here, still: set[int], caller: CodeType) -> SplitFixed:
     claim = by.claim
-    if any(one.number not in still for one in [*_unknowns_in([claim.of]), *_wholes_in([claim.of])]):
+    # A field at fixed numbers, as F(0), is not a fixed number: it would split each field.
+    if claim.of.has_field or any(
+        one.number not in still for one in [*_unknowns_in([claim.of]), *_wholes_in([claim.of])]
+    ):
         raise ChemError(
             f"`either_fixed` splits by '{claim}', which is not about fixed numbers alone"
         )
@@ -623,8 +633,10 @@ def _split_fixed(by: EitherFixed, here: _Here, still: set[int], caller: CodeType
 def _split(by: Either, here: _Here, still: set[int], spoken: set[int], caller: CodeType) -> Split:
     claim = by.claim
     fresh = [n for n in (by.number, by.after) if n is not None]
+    # Nor a point of a premise at every point, which a side would speak of as a number (ADR 122).
+    points = {name.number for premise in _now.everywhere for name in premise.at}
     for number in fresh:
-        if number in spoken or number in still:
+        if number in spoken or number in still or number in points:
             raise ChemError(f"{_names[number].text} is spoken of here, so it cannot be split by")
     _ask_unbounded(fresh)
     if by.after is not None and by.after == by.number:

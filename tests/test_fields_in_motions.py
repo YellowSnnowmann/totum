@@ -382,7 +382,7 @@ def test_every_other_rule_refuses_a_field(rule: str) -> None:
     data = {"format": 2, "theorems": [], "statements": [statement]}
     assert _refused(data) == (
         "a step: a field is only for a claim about numbers or partials that `show` makes, and "
-        "for the motions of lasts, happens, hits, eventually, joined, tells"
+        "for the motions of lasts, happens, hits, eventually, joined, tells, goes"
     )
 
 
@@ -399,5 +399,5 @@ def it_settles():
     )
     assert message == (
         "a field is not taken in a motion under the rule 'settles' yet; only lasts, happens, "
-        "hits, eventually, joined, tells take one"
+        "hits, eventually, joined, tells, goes take one"
     )

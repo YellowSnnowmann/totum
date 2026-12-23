@@ -201,7 +201,7 @@ def bound():
     )
     assert _problem(source).startswith(
         "what holds at every point is for a motion of lasts, happens, hits, eventually, joined, "
-        "tells, and not for the rule 'numbers'"
+        "tells, goes, and not for the rule 'numbers'"
     )
 
 

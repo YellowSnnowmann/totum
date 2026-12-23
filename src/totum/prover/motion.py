@@ -283,10 +283,16 @@ class Shown:
             for jump in self.events
             for one in (*jump.steps.values(), *(c.of for c in jump.when))
         ]
+        # And the ways of `tells` and `goes`, and what `goes` assumes (ADR 122), as
+        # `certificates/` reads them: their numbers are another for each motion.
+        ways = (*self.endings, *self.assuming)
+        formulas += [claim.of for one in ways for part in one.parts for claim in part.claims()]
+        numbers = {n for one in ways for n in one.some}
+        numbers |= {n for one in ways for part in one.parts for n in part.for_each}
         named = {
             name.number for name in _all_names_in(*(p for f in formulas for p in _parts_of(f)))
         }
-        named |= set(self.rates or {})
+        named |= set(self.rates or {}) | numbers
         if any(claim.of.has_field for claim in self.given):
             raise ChemError(
                 "with what holds at every point, what is given is about no field: say it in "
@@ -303,6 +309,11 @@ class Shown:
             }
             if (inside - points) & set(self.rates or {}):
                 raise ChemError("what holds at every point is about what never changes")
+            if (inside - points) & numbers:
+                raise ChemError(
+                    "what holds at every point names a number of a way or of an assumption, which "
+                    "may be another for each motion: it is about what never changes"
+                )
 
     def witness_assignments(self) -> list[str]:
         """Show each choice made by a witness, in the prover's notation."""
@@ -313,7 +324,7 @@ class Shown:
         return [f"{_names[n].text} = {term}" for n, term in self.witness_terms.items()]
 
 
-FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells")
+FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells", "goes")
 """The rules about a motion that take a field in their rates and claims, as `certificates/` does."""
 
 
