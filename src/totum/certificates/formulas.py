@@ -14,7 +14,7 @@ from math import comb, isqrt
 
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in, _jet_dependencies
 from .core import Monomial, Polynomial, Refused, _ask
-from .polynomials import _add, _atom, _by_power, _number, _power, _put_atoms, _times
+from .polynomials import _add, _atom, _by_power, _number, _power, _put_atoms, _square_root, _times
 
 
 def _window_parts(one: Atom) -> list[int]:
@@ -522,9 +522,17 @@ _VALUED = ("unknown", "pi", "whole", "whole_turn", "open", "box_root")
 
 
 def _has_a_value(atoms: Sequence[Atom], atom: int) -> bool:
-    """Whether an atom has a value whatever is true: one of `_VALUED`, or a wave or e of those."""
+    """Whether an atom has a value whatever is true: one of `_VALUED`, or a wave or e of those.
+
+    So has the root of what is written as the square of a polynomial q, |q| as `abs` writes it,
+    wherever the atoms of q have one (`_square_root`, ADR 126). That is all that this says of an
+    atom: each caller that needs its derivative asks for what the derivative needs apart, such as
+    one over the root, which has no value where q is 0.
+    """
     one = atoms[atom]
     if one.kind in ("sin", "cos", "exp", "atan", "erf_integral"):
+        return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
+    if one.kind == "root" and _square_root(one.of) is not None:
         return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
     if one.kind == "jet":
         return all(_has_a_value(atoms, part) for part in _jet_dependencies(one))

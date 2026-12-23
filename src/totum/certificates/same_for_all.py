@@ -8,11 +8,11 @@ names this one.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import replace
 from fractions import Fraction
 
-from .atoms import _atoms_in
+from .atoms import Atom, _atoms_in
 from .core import _SAME_FOR_ALL, Claim, Json, Polynomial, _ask
 from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _check_field_choice
 from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
@@ -180,17 +180,51 @@ def _ask_defined_numbers(s: Statement) -> None:
     )
 
 
+_DEFINED_AT_A_CHOICE = (
+    "a number that a motion defines, in what is taken for true of the motion, is at a number or a "
+    "field that is chosen: a bad choice would leave it no value, and the statement would say "
+    "nothing. Say it in what is shown"
+)
+_CHOSEN_INSIDE = (
+    "a root, one over something, a log, or another atom that may have no value, in the rates or in "
+    "what is taken for true of the motion, is of a number or a field that is chosen: a bad choice "
+    "would leave it no value, and the statement would say nothing. Say it in what is shown"
+)
+
+
+def _losing_a_value(
+    atoms: Sequence[Atom], formulas: Sequence[Polynomial], chosen: Set[int], fields: Set[str]
+) -> str | None:
+    """Why one of these formulas may have no value for some choice, or `None` (ADR 126).
+
+    That is an atom of them, at any depth, that may have no value whatever is true
+    (`_has_a_value`), and that is made of an atom in `chosen` or of a jet of a field named in
+    `fields`. The prover asks it of its own table before it writes the statement down, so the
+    two refuse the same atoms.
+    """
+    for atom in sorted(_reachable(atoms, *formulas)):
+        if _has_a_value(atoms, atom):
+            continue
+        inside = _reachable(atoms, _atom(atom))
+        if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
+            return _DEFINED_AT_A_CHOICE if atoms[atom].kind == "follow" else _CHOSEN_INSIDE
+    return None
+
+
 def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     """What is taken for true of the motion has a value whatever the numbers are (ADR 126).
 
     That is its rates, what holds at first and at every moment, and what a "goes" assumes; in
     `lasts` the claims that last are its start. No atom of them that may have no value, such as a
     root, one over something, a log, or a number that a motion defines, is made of a number or a
-    field that is chosen, at any depth. A motion obeys its rates only where they have a value, and
-    the motion is cut where what holds at every moment fails, so else a solver could choose C at
-    which `sqrt(C - 2)` in a rate, or `climb.s(C)` in `x + climb.s(C) > 5`, has no value: then no
-    motion is spoken of, and the statement says nothing for any claim. A claim that is shown may
-    read one: its proof gives it its value, as by `ends`.
+    field that is chosen, at any depth (`_losing_a_value`). A motion obeys its rates only where
+    they have a value, and the motion is cut where what holds at every moment fails, so else a
+    solver could choose C at which `sqrt(C - 2)` in a rate, or `climb.s(C)` in
+    `x + climb.s(C) > 5`, has no value: then no motion is spoken of, and the statement says nothing
+    for any claim. A claim that is shown may read one: its proof gives it its value, as by `ends`.
+    The root of what is written as a square, as `abs(x - C)` is, has a value wherever what it is
+    the square of has one, so it is taken; `sqrt(1 + C^2)` and `1 / (1 + C^2)` have one for every
+    C too, and are still refused, as only a square is read as written (ADR 126, What is not done).
 
     A moving unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0),
     or a polynomial that C makes false, is not caught: that is the known limit of ADR 110 for any
@@ -198,32 +232,11 @@ def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     """
     inner = s.inner
     assert inner is not None
-    atoms = inner.atoms
     taken = [*inner.rates.values(), *(of for _, of in [*inner.start, *inner.throughout])]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
-    for atom in sorted(_reachable(atoms, *taken)):
-        if _has_a_value(atoms, atom):
-            continue
-        inside = _reachable(atoms, _atom(atom))
-        chosen = (
-            inside & s.chosen.keys()
-            or {atoms[n].name for n in inside if atoms[n].jet is not None} & s.fields_chosen.keys()
-        )
-        if atoms[atom].kind == "follow":
-            _ask(
-                not chosen,
-                "a number that a motion defines, in what is taken for true of the motion, is at a "
-                "number or a field that is chosen: a bad choice would leave it no value, and the "
-                "statement would say nothing. Say it in what is shown",
-            )
-        _ask(
-            not chosen,
-            "a root, one over something, a log, or another atom that may have no value, in the "
-            "rates or in what is taken for true of the motion, is of a number or a field that is "
-            "chosen: a bad choice would leave it no value, and the statement would say nothing. "
-            "Say it in what is shown",
-        )
+    why = _losing_a_value(inner.atoms, taken, s.chosen.keys(), s.fields_chosen.keys())
+    _ask(why is None, why or "")
 
 
 def _moves(s: Statement, of: Polynomial) -> bool:

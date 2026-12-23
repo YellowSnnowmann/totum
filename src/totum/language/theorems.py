@@ -15,6 +15,7 @@ from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from types import CodeType, FunctionType
 from typing import overload
 
+from totum.certificates.same_for_all import _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -64,7 +65,6 @@ from totum.prover.core.unknowns import (
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
 from totum.prover.motions.follows import meeting
-from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
 
@@ -464,45 +464,22 @@ def _ask_no_defined_numbers(
             "all, or in a list"
         )
 
-    # The fields that it chooses, by `id`: `_now.chosen_fields` is empty again once `show` ran.
-    picked = {id(one) for one in fields}
-
-    def chosen(*polynomials: Polynomial) -> bool:
-        return any(
-            one.number in numbered or (one.jet is not None and id(one.jet.field) in picked)
-            for one in _all_names_in(*polynomials)
-        )
+    # Each formula that is taken for true of the motion is written as the file will write it, and
+    # asked what the second checker asks of it (`same_for_all._losing_a_value`): so the two refuse
+    # the same atoms, of every kind. Imported here, as the writer imports the prover.
+    from totum.prover.witness.table import _Table
 
     taken = [*(inner.rates or {}).values()]
     taken += [claim.of for claim in (*inner.start, *inner.throughout)]
     taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
-    for formula in taken:
-        if any(chosen(key.base) for key in formula.below):
-            raise ChemError(_CHOSEN_INSIDE)
-        for name in _all_names_in(*_parts_of(formula)):
-            if name.follow is not None:
-                if chosen(*(part for arg in name.follow.arguments for part in _parts_of(arg))):
-                    raise ChemError(
-                        "a number that a motion defines, in what is taken for true of the motion, "
-                        "is at a number or a field that is chosen: a bad choice would leave it no "
-                        "value, and the statement would say nothing. Say it in what is shown"
-                    )
-                continue
-            # Each kind that has a value only somewhere: atan and erf have one wherever what they
-            # are of has, as `certificates/` takes them (`_has_a_value`).
-            inside = [one for one in (name.square, name.inverse, name.log) if one is not None]
-            if name.analytic not in (None, "atan", "erf_integral") and name.analytic_of is not None:
-                inside.append(name.analytic_of)
-            if inside and chosen(*inside):
-                raise ChemError(_CHOSEN_INSIDE)
-
-
-_CHOSEN_INSIDE = (
-    "a root, one over something, a log, or another atom that may have no value, in the rates or in "
-    "what is taken for true of the motion, is of a number or a field that is chosen: a bad choice "
-    "would leave it no value, and the statement would say nothing. Say it in what is shown"
-)
-"""Why `same_for_all` refuses such an atom of a chosen number in a hypothesis (ADR 126)."""
+    table = _Table()
+    table.premises = inner.everywhere
+    written = [table.formula(one) for one in taken]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
+    why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
 
 
 def _ask_values(order: Sequence[_Name], formulas: Mapping[int, Unknown], listed: set[int]) -> None:

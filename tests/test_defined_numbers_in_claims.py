@@ -1567,3 +1567,139 @@ def test_the_prover_takes_no_gamma_in_a_definition() -> None:
         "a motion that defines numbers has rates made of sums, products, roots, one over, waves, "
         "e, logs, atan and erf"
     )
+
+
+# --- The re-check of the code review: R1, a root that is written as a square, and r1. ---
+
+
+ABS = """
+x, t, g, C = unknown("x"), unknown("t"), unknown("g"), unknown("C")
+
+
+@theorem
+def an_abs_of_a_chosen_number_has_a_value():
+    return same_for_all(
+        [(C, 1)],
+        of=[],
+        show=lambda: lasts(
+            [(x, 1)], always=[], never_falls=[x >= 0], throughout=[abs(x - C) + x >= 0]
+        ),
+    )
+
+
+@theorem
+def until_the_moment_that_is_chosen():
+    \"\"\"max(1 - g, t - C) >= 0, the window of a goal whose end is chosen, as abs writes it.\"\"\"
+    late = t - C
+    return same_for_all(
+        [(C, 1)],
+        of=[],
+        show=lambda: lasts(
+            [(t, 1), (g, 0)],
+            always=[],
+            never_falls=[t >= 0],
+            throughout=[(1 - g) + late + abs((1 - g) - late) >= 0],
+        ),
+    )
+"""
+
+
+@pytest.fixture(scope="module")
+def absolute() -> Data:
+    return written(ABS)
+
+
+def test_a_root_written_as_a_square_keeps_a_value_whatever_is_chosen(absolute: Data) -> None:
+    """|x - C| is the root of (x - C)^2, which has a value wherever x - C has one, for every C
+    (code review re-check, R1): the prover and the second checker take it."""
+    words = said(absolute)
+    assert words["an_abs_of_a_chosen_number_has_a_value"][2] == (
+        "at every moment: x + sqrt(-2 * x * C + x**2 + C**2) >= 0"
+    )
+    assert "until_the_moment_that_is_chosen" in words
+
+
+def root_of(statement: Data) -> int:
+    [found] = [n for n, one in enumerate(statement["atoms"]) if "root" in one]
+    return found
+
+
+@pytest.mark.parametrize(
+    ("kind", "of"),
+    [("root", "x - C"), ("root", "1 + C^2"), ("inverse", "1 + C^2")],
+    ids=["sqrt(x - C)", "sqrt(1 + C^2)", "1 / (1 + C^2)"],
+)
+def test_refuses_what_is_not_written_as_a_square(absolute: Data, kind: str, of: str) -> None:
+    """Only a square as written is read: sqrt(1 + C^2) and 1 / (1 + C^2) have a value for every C
+    too, and are still refused, as a limit (docs/specs/language/limits.md)."""
+
+    def change(statement: Data, data: Data) -> None:
+        x, chosen = atom(statement, "x"), atom(statement, "C")
+        written = {
+            "x - C": [["1", [[x, 1]]], ["-1", [[chosen, 1]]]],
+            "1 + C^2": [["1", []], ["1", [[chosen, 2]]]],
+        }[of]
+        statement["atoms"][root_of(statement)] = {kind: written}
+        inner = statement["inner"]
+        [[_, claim]] = inner["throughout"]
+        inner["construction"] = [
+            one if one[0] != "throughout" else ["throughout", 0, [["normalized", claim]]]
+            for one in inner["construction"]
+        ]
+
+    assert forged(absolute, "an_abs_of_a_chosen_number_has_a_value", change) == CHOSEN_INSIDE
+
+
+@pytest.mark.parametrize("claim", ["sqrt(1 + C**2) + x >= 0", "1 / (1 + C**2) + x >= 0"])
+def test_the_prover_refuses_what_is_not_written_as_a_square(claim: str) -> None:
+    program = ABS.split("@theorem\ndef until_the_moment")[0].replace("abs(x - C) + x >= 0", claim)
+    assert problem(program) == CHOSEN_INSIDE
+
+
+def test_a_square_root_is_read_as_it_is_written() -> None:
+    """The square root of a polynomial in atoms, as written: atoms are names, and nothing is
+    factored or searched for."""
+    from totum.certificates.polynomials import _add, _atom, _number, _square_root, _times
+
+    x, c = _atom(0), _atom(1)
+    gap = _add(x, c, -1)
+    assert _square_root(_times(gap, gap)) == gap
+    third = _add(_times(_number(Fraction(1, 3)), x), c)
+    assert _square_root(_times(third, third)) == third
+    assert _square_root({}) == {}
+    for no in (gap, _add(_number(1), _times(c, c)), _add({}, _times(x, x), -1)):
+        assert _square_root(no) is None
+
+
+INTEGRAL = """
+x, u, C = unknown("x"), unknown("u"), unknown("C")
+
+
+@theorem
+def an_integral_of_a_chosen_number_in_a_rate():
+    return same_for_all(
+        [(C, 1)],
+        of=[],
+        show=lambda: lasts(
+            [(x, integral(C * u**2 / 2, [(u, 1)], by=u, start=0, end=1))],
+            always=[],
+            never_falls=[x >= 0],
+        ),
+    )
+"""
+
+
+def test_the_prover_refuses_what_the_second_checker_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An integral of a chosen number in a rate has no value that `_has_a_value` takes: the prover
+    asks the second checker's own question of its table, so the two refuse it alike (r1)."""
+    assert problem(INTEGRAL) == CHOSEN_INSIDE
+    from totum.language import theorems
+
+    monkeypatch.setattr(theorems, "_ask_no_defined_numbers", lambda *_: None)
+    data = written(INTEGRAL)
+    monkeypatch.undo()
+    assert certificates.check(data).problems == [
+        f"an_integral_of_a_chosen_number_in_a_rate: {CHOSEN_INSIDE}"
+    ]

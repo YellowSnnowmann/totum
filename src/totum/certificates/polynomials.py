@@ -10,6 +10,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
 from itertools import product
+from math import isqrt
 
 from .atoms import _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
@@ -76,6 +77,51 @@ def _partial_derivative(polynomial: Polynomial, axis: int) -> Polynomial:
             term = {reduced: coefficient * power}
             result = _add(result, term)
     return result
+
+
+def _square_root(a: Polynomial) -> Polynomial | None:
+    """The polynomial q with q * q == a, as written, if there is one, or `None`.
+
+    It is the one whose first term, in the order of degree and then of atoms, is above zero. The
+    atoms are taken for names, as `_vanishes` takes them last, so a formula that is a square only
+    by what an atom is (as `sin^2 + cos^2` is 1), or only where atoms have a value, is not one: this
+    reads what is written, and searches for nothing. Each term of q follows from the first term of
+    what is left, as the square root of a number is worked out digit by digit: what is left is a
+    less the square of the terms found so far, its first term is twice the first term of q times
+    the next one, and it falls in that order at each step, so the steps are as many as the terms
+    of q.
+    """
+    if not a:
+        return {}
+    variables = sorted({atom for monomial in a for atom, _ in monomial})
+
+    def order(monomial: tuple[tuple[int, int], ...]) -> tuple[int, tuple[int, ...]]:
+        powers = dict(monomial)
+        return sum(powers.values()), tuple(powers.get(atom, 0) for atom in variables)
+
+    first = max(a, key=order)
+    number = a[first]
+    root = Fraction(isqrt(number.numerator), isqrt(number.denominator)) if number > 0 else None
+    if root is None or root**2 != number or any(power % 2 for _, power in first):
+        return None
+    lead = tuple((atom, power // 2) for atom, power in first)
+    lowest = min(sum(power for _, power in monomial) for monomial in a)
+    found: Polynomial = {lead: root}
+    left = _add(a, _times(found, found), -1)
+    for _ in range(4 * len(a) + 8):
+        if not left:
+            return found
+        top = max(left, key=order)
+        powers = dict(top)
+        if any(powers.get(atom, 0) < power for atom, power in lead):
+            return None
+        powers = {atom: power - dict(lead).get(atom, 0) for atom, power in powers.items()}
+        term = tuple(sorted((atom, power) for atom, power in powers.items() if power))
+        if 2 * sum(power for _, power in term) < lowest:
+            return None
+        found = _add(found, {term: left[top] / (2 * root)})
+        left = _add(a, _times(found, found), -1)
+    return None
 
 
 def _by_power(a: Polynomial, atom: int) -> dict[int, Polynomial]:
