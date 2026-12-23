@@ -27,6 +27,7 @@ from totum.prover.core.unknowns import (
     _alone,
     _formula,
     _is_ordinary_name,
+    _is_unknown,
     _parts_of,
 )
 from totum.prover.proofs import AtPoint, Proof
@@ -37,7 +38,8 @@ class Premise:
     """At each point `at` of which all of `where` is true, all of `claims` is.
 
     `examples` gives some fields a polynomial in their coordinates with which this is true, so that
-    it can be met. Each formula is a polynomial in unknowns and in jets of fields.
+    it can be met. Each formula is a polynomial in unknowns, whole numbers and jets of fields, with
+    e to a power of fixed numbers in its claims.
     """
 
     at: tuple[_Name, ...]
@@ -66,9 +68,12 @@ class everywhere:
     `where=[y > 0]`. The points in `at` are unknowns that may be any number and that the rest of the
     claim does not speak of. Each other unknown in a claim has to be fixed in the motion.
 
-    Each claim is a polynomial in unknowns and in fields applied to them, with no division, root or
-    other function: so it has a value at every point, as a field has. `partial(F(y), y)` is the
-    jet of F's slope at y, and the field needs its order.
+    Each claim is a polynomial in unknowns, whole numbers and fields applied to them, with no
+    division, root or other function: so it has a value at every point, as a field has. A claim,
+    and not `where`, may also have e to a power and logs of fixed numbers alone, as `p ** (2 * N)`
+    for a whole N inside `given(p > 0)` (ADR 123); each is one number at every point, and the
+    proof writes that it has one from what is given. `partial(F(y), y)` is the jet of F's slope at
+    y, and the field needs its order.
 
     From what can never be true, anything follows. So `example` gives each field in a claim a
     polynomial in its coordinates, and in fixed unknowns, with which every claim holds at every
@@ -178,16 +183,50 @@ def _plain(claim: Claim) -> Claim:
 
 
 def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
-    """Each formula is a polynomial in unknowns and jets, and, with `examples`, each field in it
-    has an example."""
-    for one in premise.formulas():
+    """Each formula is a polynomial in unknowns, whole numbers and jets, and, with `examples`, each
+    field in it has an example.
+
+    A claim, and not `where`, may also have e to a power and logs of fixed numbers alone, as
+    `p ** (2 * N)` (ADR 123). One that reaches a point or a field is refused, so far: at a point
+    it would be left as it is, as no formula is put in for what it is made of.
+    """
+    points = {name.number for name in premise.at}
+    parts = [(claim.of, False) for claim in premise.where]
+    parts += [(claim.of, True) for claim in premise.claims]
+    for one, claimed in parts:
         names = _all_names_in(*_parts_of(one))
+        for name in names:
+            power = name.exp if name.exp is not None else name.log
+            if power is None:
+                continue
+            inside = _all_names_in(power)
+            if any(part.jet is not None for part in inside):
+                raise ChemError(
+                    "a premise with e to a power or a log of a field is not taken yet, and not "
+                    f"'{one}'"
+                )
+            if any(part.number in points for part in inside):
+                raise ChemError(
+                    "a premise with a power of a point is not taken yet: e to a power or a log "
+                    f"in `everywhere` is of fixed numbers alone, and not '{one}'"
+                )
+            if not all(
+                _is_unknown(part) or part.exp is not None or part.log is not None for part in inside
+            ):
+                raise ChemError(
+                    "e to a power or a log in `everywhere` is of fixed numbers alone, so far: not "
+                    f"of a root, a division, a wave or another function, and not '{one}'"
+                )
         if one.below or not all(
-            (_is_ordinary_name(name) and not name.whole) or name.jet is not None for name in names
+            _is_unknown(name)
+            or name.jet is not None
+            or (claimed and (name.exp is not None or name.log is not None))
+            for name in names
         ):
             raise ChemError(
-                "what holds at every point is a polynomial in unknowns and fields, with no "
-                f"division, root or other function, and not '{one}'"
+                "what holds at every point is a polynomial in unknowns, whole numbers and fields, "
+                "with no division, root or other function but e to a power or a log of fixed "
+                f"numbers in what it claims, and not '{one}'"
             )
         for name in names if examples else ():
             if name.jet is not None and not any(

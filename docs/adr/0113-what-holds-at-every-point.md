@@ -92,7 +92,9 @@ holds of one function is used of another. A premise that no field meets is refus
 
 ## What is not done
 
-- A premise with a root, a division, or another function in it.
+- A premise with a root, a division, or another function in it. [ADR 123](0123-whole-numbers-in-premises.md) takes
+  whole numbers, and e to a power and logs of fixed numbers in a claim, as `p ** (2 * N)`, with a proof that each
+  premise has a value where it holds.
 - Integrating a premise about a derivative, so that `|F'| <= L` bounds `F(a) - F(b)`: `increases` takes no jet. A
   premise holds point by point, and is used only so.
 - The prover puts a premise in only at the arguments of a jet that a claim speaks of, and only where `where` can be
@@ -109,6 +111,6 @@ holds of one function is used of another. A premise that no field meets is refus
   file gives it, and not of one inside, so a premise there would never be met by an example. [ADR
   122](0122-premises-around-numbers-and-in-goes.md) lifts both: `_check_same_for_all` checks the premises inside,
   and `goes` takes fields and premises, with a side of a split taking only premises that are here. A whole number in
-  a premise is refused, as a premise is a polynomial in plain unknowns and fields. A whole number of a motion with a
-  field is fixed, as in any motion. A `tangent` may take a premise: its rates have no field (`_is_smooth`), so the
-  derivatives rest on what they did.
+  a premise was refused, as a premise was a polynomial in plain unknowns and fields; ADR 123 takes it. A whole number
+  of a motion with a field is fixed, as in any motion. A `tangent` may take a premise: its rates have no field
+  (`_is_smooth`), so the derivatives rest on what they did.

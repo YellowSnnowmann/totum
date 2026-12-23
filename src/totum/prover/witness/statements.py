@@ -30,7 +30,7 @@ from totum.prover.core.unknowns import Unknown, _in_parts
 from totum.prover.motion import Shown
 from totum.prover.witness.motions import _rate_of
 from totum.prover.witness.table import _ONE, NotWritten, Step, _alone, _data, _Table
-from totum.prover.witness.writer import _one_of, _proofs, _Writer
+from totum.prover.witness.writer import _defined, _one_of, _proofs, _Writer
 
 if TYPE_CHECKING:
     from totum.prover.witness.book import Book
@@ -251,6 +251,14 @@ def _write_same_for_all(book: Book, table: _Table, shown: Shown) -> dict[str, An
         # Its proofs use what the statement inside takes for true at every point (ADR 121, 122).
         table.premises = inner.everywhere
     record = book.record(table, inner, tuple(claim for _, claim in shown.choice))
+    about, _, _ = _numbers_givens(shown)
+    if "everywhere_defined" in record:
+        # What is claimed of what is chosen has a value from what is given of the lists alone,
+        # as its proofs are made from that alone (ADR 123).
+        record["everywhere_defined"] = [
+            _defined(book, table, premise, about) if premise.claimed else steps
+            for premise, steps in zip(inner.everywhere, record["everywhere_defined"], strict=True)
+        ]
     numbers = {table.name(_names[number]) for number, _ in shown.chosen}
     record["witness"] = [pair for pair in record["witness"] if pair[0] not in numbers]
     chosen = [
@@ -266,7 +274,6 @@ def _write_same_for_all(book: Book, table: _Table, shown: Shown) -> dict[str, An
         return {"inner": record, "chosen": chosen, **picked}
     places = {id(claim): index for index, claim in enumerate(inner.given)}
     choice = [[_data(table.formula(formula)), places[id(claim)]] for formula, claim in shown.choice]
-    about, _, _ = _numbers_givens(shown)
 
     def valued(formula: Unknown, given: Claim) -> list[Step]:
         """That the formula has a value, and so has each atom of the given that says it."""

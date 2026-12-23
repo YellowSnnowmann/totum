@@ -387,11 +387,13 @@ numbers, and nothing outside their lists, is claimed. Any other is taken for tru
 
 It may say that there are fields too, in `chosen_fields`, each made of its coordinates and its own list alone
 ([ADR 121](../../adr/0121-fields-known-to-exist.md)). The checker then asks that the witness of each, in
-`field_choice`, is a polynomial in its coordinates and its list; that the premise at its place in `inner` has no
+`field_choice`, is a polynomial in its coordinates and its list, with whole powers of exact numbers above zero made
+of whole numbers of the list ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)); that the premise at its place in `inner` has no
 `where`, is at fresh points, one for each coordinate, and says that the field there less the witness there is 0; that
 the example of the field is the witness; that each premise that names a chosen field or number names nothing else
-but its points and their lists, and is shown in `field_claimed` with the witnesses and formulas put in, from what is
-given of the lists alone; that the premises of `inner` are met by their examples, as for any statement with
+but its points and their lists, has each chosen number as a plain factor, has a value where it holds from what is
+given of the lists alone, and is shown in `field_claimed` with the witnesses and formulas put in, from the same;
+that the premises of `inner` are met by their examples, as for any statement with
 `everywhere`; and that what `inner` takes for true of the motion, if it names a chosen field, names what moves.
 
 With numbers alone, `inner` may have `everywhere` too ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)),

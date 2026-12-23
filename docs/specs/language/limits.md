@@ -231,8 +231,11 @@ claim that it cannot show, with a case if it finds one.
   makes or when it happens. A field in a rate needs one order more than its derivatives there. A
   `joined` with a field in its rates never says that its goal is sure to come. `kept` and `rising`
   do not differentiate fields. See [ADR 112](../../adr/0112-fields-in-motions.md).
-- `everywhere` takes polynomials in unknowns and fields only, with no division, root, or other
-  function, and points that the motion claim does not speak of. It needs an example for each field
+- `everywhere` takes polynomials in unknowns, whole numbers and fields only, with no division, root,
+  or other function, and points that the motion claim does not speak of. A claim, and not `where`,
+  may also have e to a power and logs of fixed numbers and exact numbers alone, as `p ** (2 * N)`:
+  not of a point (`(C * y) ** N`), of a field, or of a root or a division, so far, and not
+  `C / N` or `sqrt(eps)` ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)). It needs an example for each field
   in it, and refuses a `given` about a field beside it. A claim about numbers takes none: show it
   outside the block. A stated method may take one, and its example is checked all the same. A
   method that goes by another takes the other's premises word for word. The prover uses a premise only at the arguments of a field application in
@@ -244,7 +247,7 @@ claim that it cannot show, with a case if it finds one.
   ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)). Around `same_for_all` with numbers alone, a
   premise names no chosen number; a bound that a chosen delta puts on a field is said through one more fixed number d,
   with the premise `F(y)^2 <= d` and `delta - d >= 0` given. With a field chosen, a premise that names what is chosen
-  is claimed of it ([ADR 121](../../adr/0121-fields-known-to-exist.md)). A premise takes no whole number. A
+  is claimed of it ([ADR 121](../../adr/0121-fields-known-to-exist.md)). A
   `tangent` takes a premise about a field that its rates are without. `lasts_for` takes no whole number and no
   field, and a step that moves on takes no premise at every point and no field in its rates. See
   [ADR 113](../../adr/0113-what-holds-at-every-point.md) and
@@ -446,7 +449,9 @@ every other rule.
   as any such given is. Their example proofs take what is given but the formulas.
 - A field that is chosen ([ADR 121](../../adr/0121-fields-known-to-exist.md)) has a witness that is a polynomial in
   its coordinates and its list: a division, a root, a jet, or another function is refused, even of the list alone, and
-  so is a region on which the witness alone has a value. A list holds no number, field, or whole number. It is chosen
+  so is a region on which the witness alone has a value. It may have whole powers of exact numbers above zero made of
+  whole numbers of its list, as `2 ** -N`, and not `c ** N`, `2 ** (N / 2)` or `q ** N`
+  ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)). A list holds no number or field. It is chosen
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
-  claimed of it names nothing outside the lists and its points; a premise that names it and something else is
-  refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+  claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
+  that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.

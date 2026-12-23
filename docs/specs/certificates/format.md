@@ -193,12 +193,15 @@ A statement of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `
 may the statement inside `same_for_all`, but not the one around it: a list of
 premises `{"at": [atom, ...], "where": [claim, ...], "claims": [claim, ...]}`. Each says that at every point of its
 `at`, which are unknowns with no bound and in no other part of the statement, if all of `where` is true, so is all of
-`claims`. Each formula is a polynomial in unknowns and jets. The other unknowns are fixed. With it come `examples`, a
-list `[name, P]` with a polynomial P for each field of the statement, in its coordinates and in fixed unknowns, and
-`examples_shown`: for each premise, a proof of each of its claims with the jets of the examples put in, which may take
-`given` and `where` for true; inside `same_for_all`, `given` but the formulas of the numbers. What is given is about
-no field. See
-[ADR 113](../../adr/0113-what-holds-at-every-point.md).
+`claims`. Each formula is a polynomial in unknowns, whole numbers and jets; a claim may also have `exp` and `log`
+atoms made of fixed unknowns, fixed whole numbers and exact numbers alone, with no point or jet under them. The other
+unknowns and whole numbers are fixed. With it come `examples`, a list `[name, P]` with a polynomial P for each field
+of the statement, in its coordinates and in fixed unknowns and whole numbers, `examples_shown`: for each premise, a
+proof of each of its claims with the jets of the examples put in, which may take `given` and `where` for true (inside
+`same_for_all`, `given` but the formulas of the numbers), and `everywhere_defined`: for each premise, a proof, with no
+premise at hand and nothing moving, after which every atom of its claims has a value, which may take `given` and
+`where` for true, with the jets as they are. What is given is about no field. See
+[ADR 113](../../adr/0113-what-holds-at-every-point.md) and [ADR 123](../../adr/0123-whole-numbers-in-premises.md).
 
 ## Point witnesses
 
@@ -245,14 +248,17 @@ bounds of what the lists hold. An open one has `open`, as its `inner` does, and 
 [the rule](rules.md#numbers-the-same-for-all).
 
 It may have `chosen_fields`, a list of `[name, list]`: each a field of `inner`, which is about a motion, with the plain
-unknowns that it is made of beside its coordinates ([ADR 121](../../adr/0121-fields-known-to-exist.md)). With one,
+unknowns and whole numbers that it is made of beside its coordinates ([ADR 121](../../adr/0121-fields-known-to-exist.md)). With one,
 `chosen` may be empty and `inner` may have `everywhere`. A shown one then has `field_choice`, a `[witness, index]` for
 each field, in order: the witness as a polynomial in the field's coordinates and its list, and the place in the
 `everywhere` of `inner` of the premise that says the field is the witness at every point. The example of the field in
 `inner` is its witness. `field_claimed` has, for each premise of `inner` that names a chosen field or number, in
 order, a proof of each of its claims with the witnesses and formulas put in, which may take for true only what is
 given of the lists, their bounds, and the `where` of that premise with the same put in. An open one has neither.
-A claimed premise has no proofs in `examples_shown`, shown or open.
+A claimed premise has no proofs in `examples_shown`, shown or open; its proof in `everywhere_defined` may take for true
+only what is given of the lists, their bounds, and its `where`. A list of `chosen_fields` holds plain unknowns and
+whole numbers, and a witness may have `exp` atoms whose power is a sum of terms `M log(b)`, b an exact number above 0
+and M with whole coefficients in whole numbers of the list (ADR 123).
 
 ## Whole numbers
 

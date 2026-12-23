@@ -147,8 +147,8 @@ def test_the_words_change_with_the_premise() -> None:
         ),
         (
             "everywhere([sqrt(y**2 + 1) * F(y) <= eps], at=[y], example=[(F, 0)])",
-            "what holds at every point is a polynomial in unknowns and fields, with no division, "
-            "root or other function",
+            "what holds at every point is a polynomial in unknowns, whole numbers and fields, "
+            "with no division, root or other function",
         ),
     ],
 )
@@ -244,7 +244,7 @@ def again():
 def test_refuses_a_link_without_the_premise_of_what_it_builds_on() -> None:
     """Without it, a claim shown for the fields that meet the premise would be said of all."""
     forged = _linked()
-    for word in ("everywhere", "examples", "examples_shown"):
+    for word in ("everywhere", "examples", "examples_shown", "everywhere_defined"):
         del forged["statements"][1][word]
     assert _refused(forged) == "again: a premise at every point there is not one here"
 
@@ -311,7 +311,7 @@ def test_refuses_a_method_that_goes_by_one_without_its_premise() -> None:
     data = _written(TELLS)
     assert _words(data)[-1][1] == "at every point y: -F(y)**2 + 1 >= 0"
     forged = copy.deepcopy(data)
-    for word in ("everywhere", "examples", "examples_shown"):
+    for word in ("everywhere", "examples", "examples_shown", "everywhere_defined"):
         del forged["statements"][-1][word]
     assert _refused(forged) == "together: a premise at every point there is not one here"
 
@@ -328,7 +328,7 @@ def test_refuses_a_premise_with_a_root_or_a_floor_in_where_it_holds() -> None:
         [">", [["1", [[len(atoms) - 1, 1]]], ["1", []]]]
     ]
     assert _refused(rooted) == (
-        "decays: a premise at every point is a polynomial in unknowns and fields"
+        "decays: where a premise holds is a polynomial in unknowns, whole numbers and fields"
     )
     floored = copy.deepcopy(data)
     floored["statements"][0]["atoms"].append({"floor": [["1", [[y, 1]]]]})

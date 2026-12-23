@@ -597,6 +597,7 @@
 "tests/test_weak_attraction.py::test_three_unlike_atoms_at_random_keep_the_promise_of_the_range": 2.0,
 "tests/test_weak_attraction.py::test_turning_a_molecule_changes_its_pull_little": 6.2,
 "tests/test_weak_attraction.py::test_two_alike_molecules_are_solved_once_and_give_the_same": 20.1,
+"tests/test_whole_numbers_in_premises.py::test_a_push_below_a_whole_power_keeps_the_state_small": 120.0,
 "tests/test_worlds.py::test_a_claim_about_a_world_that_moved_says_so[start.before(quantity('1 s')).plant.height == quantity('0 m')-True]": 0.2,
 "tests/test_worlds.py::test_rates_add_up_in_any_order": 0.3
 }

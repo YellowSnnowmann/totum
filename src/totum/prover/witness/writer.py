@@ -50,6 +50,7 @@ from totum.prover.proofs import (
 from totum.prover.witness.table import _ONE, NotWritten, Polynomial, Step, _alone, _data, _Table
 
 if TYPE_CHECKING:
+    from totum.prover.core.premises import Premise
     from totum.prover.witness.book import Book
 
 
@@ -373,7 +374,7 @@ class _Writer:
         elif isinstance(claim.shown_by, ByRates):
             fact = self.by_rates(claim)
         elif isinstance(claim.shown_by, AtPoint):
-            fact = self.at_point(claim.shown_by, given)
+            fact = self.at_point(claim.shown_by, given, claim)
         elif isinstance(claim.shown_by, Ended):
             fact = self.ended(claim.shown_by, given)
         else:
@@ -448,11 +449,17 @@ class _Writer:
             self.exist |= self._closed(_atoms_in(self.table.formula(claim.of)))
         return start
 
-    def at_point(self, at: AtPoint, given: Sequence[Claim]) -> int:
-        """A premise at every point, at one point: with formulas for its points, all at once."""
+    def at_point(self, at: AtPoint, given: Sequence[Claim], claim: Claim) -> int:
+        """A premise at every point, at one point: with formulas for its points, all at once.
+
+        The instance is a fact only once each of its atoms has a value. A jet has one where its
+        arguments have; e to a power of fixed numbers in it (ADR 123) is shown to have one first.
+        """
         number = next(n for n, one in enumerate(self.table.premises) if one is at.premise)
         values = [self.table.formula(value) for value in at.at]
         self.let_exist({atom for value in values for atom in _atoms_in(value)}, given)
+        made = _atoms_in(self.table.formula(claim.of))
+        self.let_exist({atom for atom in made if self.table.atoms[atom].kind != "jet"}, given)
         whys = [self.proof(proof) for proof in at.where]
         # The jets of the premise, differentiated, are atoms of the statement, as the checker asks.
         self.table.formula(at.derived)
@@ -1054,3 +1061,14 @@ def _proofs(shown: Shown) -> list[Proof]:
     if len(found) != len(shown.proofs):
         raise NotWritten(f"a proof is of a kind that `{shown.rule}` does not have")
     return found
+
+
+def _defined(book: Book, table: _Table, premise: Premise, given: Sequence[Claim]) -> list[Step]:
+    """That each atom of each claim of a premise has a value, from what is given and its `where`
+    alone, with its points as any numbers and its jets as they are (ADR 123). For a premise that
+    is a polynomial in unknowns, whole numbers and jets there is nothing to show."""
+    whole = [*given, *premise.where]
+    writer = _Writer(book, table, _one_of(whole))
+    atoms = {atom for claim in premise.claims for atom in _atoms_in(table.formula(claim.of))}
+    writer.let_exist(atoms, whole)
+    return writer.steps

@@ -171,11 +171,12 @@ It does not guard against a goal that says little through a hypothesis, as ADR 1
   and a step that lets W's atoms exist at a point shown in the region. None of it is built, so a witness is a
   polynomial, and `where` of the witness premise is empty.
 - **Witnesses made of numbers that a motion defines, or of roots of a formula** (Decision 3 of the design).
-- **A list that holds a number, a field, or a whole number.** A number's list may hold a whole number; a field's
-  may not, as its witness is its example, which ADR 113 makes a polynomial in plain unknowns. A field cannot be
-  made of an earlier chosen number, of another field, or of a whole n: so "for each N there is S(t), made of N,
-  ..." cannot be said yet.
-- **A whole power in a premise,** as |R| <= C p^n: a premise takes no whole number (ADR 113).
+- **A list that holds a number or a field.** A field cannot be made of an earlier chosen number or of another
+  field. A list held no whole number either, as the witness is the field's example, which ADR 113 made a polynomial
+  in plain unknowns; [ADR 123](0123-whole-numbers-in-premises.md) takes one, with whole powers of exact numbers in
+  the witness, so "for each N there is S(t), made of N, ..." can be said.
+- **A whole power in a premise,** as |R| <= C p^n, was refused, as a premise took no whole number (ADR 113). ADR 123
+  takes a whole power of a fixed number, and not yet one of a point.
 - **Existence by an argument:** a fixed point by contraction, an implicit function in several dimensions, an
   invariant curve or manifold, a change of variables built by n steps for every n.
 - **A field for a claim about numbers.** The witness premise is a premise at every point, which only a motion takes,
