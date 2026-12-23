@@ -15,6 +15,7 @@ from heapq import heapify, heappop, heappush
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Monomial, Polynomial, _ask
 from .formulas import _reachable
+from .lets import _bound_name
 from .polynomials import _add, _atom, _number, _product_work, _says, _times, _weight
 from .statements import Ending, Let, Premise, Says, Statement
 
@@ -1125,12 +1126,7 @@ def _ask_names_bind_nothing(s: Statement, frees: _Frees | None = None) -> None:
     bound = _bound(s)
     for one in s.lets:
         reached = _free(s.atoms, one.expansion, frees=frees) & bound
-        _ask(
-            not reached,
-            f"the name {one.name!r} stands for a formula of "
-            + ", ".join(s.atoms[n].name for n in sorted(reached))
-            + ", which the words bind after its line; write it out where it is bound",
-        )
+        _ask(not reached, _bound_name(one.name, (s.atoms[n].name for n in sorted(reached))))
         fields = _fields_named(s.atoms, one.expansion) & s.fields_chosen.keys()
         _ask(
             not fields,

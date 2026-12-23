@@ -934,9 +934,9 @@ def _let(name: object, value: object) -> Unknown:
             f"a name for a formula is one word of ASCII letters, digits and _, that begins with a "
             f"letter, not {name!r}"
         )
-    # Imported here: `certificates/` reads the names again, and refuses the same words.
+    # Imported here: `certificates/` reads the names again, and refuses them in these words.
     from totum.certificates.atoms import _FUNCTION_WORDS
-    from totum.certificates.lets import _LINE_WORDS
+    from totum.certificates.lets import _A_NUMBER, _LINE_WORDS, _ONE_WORD
 
     if name in _FUNCTION_WORDS or name in _LINE_WORDS:
         raise ChemError(f"the name {name!r} is a word of the printed text; choose another")
@@ -944,10 +944,10 @@ def _let(name: object, value: object) -> Unknown:
     if formula is None:
         raise ChemError(f"a name stands for a formula of unknowns, not {value!r}")
     if _number_alone(formula) is not None:
-        raise ChemError(f"the name {name!r} would stand for a number; write the number instead")
+        raise ChemError(_A_NUMBER.format(name))
     alone = _alone(formula)
     if alone is not None and _is_unknown(alone):
-        raise ChemError(f"the name {name!r} would stand for the unknown {alone.text} alone")
+        raise ChemError(_ONE_WORD.format(name))
     named = Unknown.__new__(Unknown)
     for slot in Unknown.__slots__:
         setattr(named, slot, getattr(formula, slot))

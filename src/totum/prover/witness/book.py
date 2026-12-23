@@ -5,6 +5,7 @@ proofs and the laws that it rests on, as the JSON that `certificates.check` read
 which function writes each kind of statement. A proof that cannot be written is `NotWritten`.
 """
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -15,12 +16,17 @@ from totum.certificates.core import Refused
 from totum.certificates.lets import (
     _ALL_SIZE,
     _ALL_TOO_LARGE,
+    _MOST,
     _SIZE,
+    _STANDS,
     _TOO_LARGE,
+    _TOO_MANY,
     _ask_stands_for_enough,
+    _bound_name,
 )
 from totum.certificates.polynomials import _atom, _weight
-from totum.certificates.words import _free
+from totum.certificates.statement_reader import _constructed_bounds, _read_statement
+from totum.certificates.words import _free, _Frees, in_words
 from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
@@ -309,6 +315,8 @@ class Book:
             statement["atoms"] = table.data()
             # Atoms that were found later have no entry there.
             _fill_places(statement, len(table.atoms))
+            if "let" in statement:
+                _printed_as_checked(statement)
             self.statements.append(statement)
             self.tables.append(table)
             self._numbers[id(shown)] = len(self.statements) - 1
@@ -403,15 +411,15 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     refused here, with the checker's message, rather than written: a word of the name of an atom
     or of a motion that defines numbers, `d` before the name of the parameter of an integral, an
     atom whose name has the word "stands", a name of a number or of one unknown, pi or a box root
-    alone, a formula of a number that derivatives in the start move (`moved`, ADR 125), and a
-    formula, or all of them together, past the caps on their weight. That a name reaches nothing
-    else that the words bind is for the checker alone to ask, once it has checked.
+    alone, a formula of a number that derivatives in the start move (`moved`, ADR 125), more
+    than 256 names, and a formula, or all of them together, past the caps on their weight. What
+    else the words would refuse, `_printed_as_checked` asks, with the checker's own `in_words`.
     """
+    if len(table.lets) > _MOST:
+        raise ChemError(_TOO_MANY)
     for atom in table.atoms:
         if "stands" in atom.name.split():
-            raise ChemError(
-                "with names, an atom's name has no word 'stands', as a line of a name opens with it"
-            )
+            raise ChemError(_STANDS)
     taken = {word for atom in table.atoms for word in atom.name.split()}
     taken |= {definition.name for definition in table.definitions}
     differentials = {
@@ -420,15 +428,12 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
         if atom.kind in ("integral", "open") and atom.by is not None
     }
     weight = 0
+    frees = _Frees(table.atoms)
     for name, formula in table.lets:
         if name in taken:
             raise ChemError(f"the name {name!r} is taken by an atom, a field or a motion")
-        if reached := _free(table.atoms, formula) & moved:
-            raise ChemError(
-                f"the name {name!r} stands for a formula of "
-                + ", ".join(table.atoms[n].name for n in sorted(reached))
-                + ", which the words bind after its line; write it out where it is bound"
-            )
+        if reached := _free(table.atoms, formula, frees=frees) & moved:
+            raise ChemError(_bound_name(name, (table.atoms[n].name for n in sorted(reached))))
         if name in differentials:
             raise ChemError(
                 f"the name {name!r} reads as the differential of an integral; choose another"
@@ -443,6 +448,24 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     if weight > _ALL_SIZE:
         raise ChemError(_ALL_TOO_LARGE)
     return [[name, _data(formula)] for name, formula in table.lets]
+
+
+def _printed_as_checked(statement: dict[str, Any]) -> None:
+    """Print a statement with names once, as the second checker reads and prints it, and refuse it
+    with the checker's own words where the checker would (ADR 124), rather than write it.
+
+    It is read from its `json`, with the bounds that its constructions give, as the driver reads
+    it, and printed with `in_words`: so the budget of printing, and every refusal made while
+    printing, are the checker's. What only the check of a rule fills in before the words, such as
+    what each step of "repeats" has anew, is asked by the checker alone.
+    """
+    data = json.loads(json.dumps(statement))
+    try:
+        read = _read_statement(data)
+        read.bounds |= _constructed_bounds(read, data)
+        in_words(read)
+    except Refused as error:
+        raise ChemError(str(error)) from error
 
 
 def _moved_numbers(statement: dict[str, Any]) -> set[int]:

@@ -540,15 +540,16 @@ def test_a_name_over_a_field_that_same_for_all_says_there_is_is_refused(
 def test_a_name_in_a_way_of_goes_over_a_number_it_says_there_is_is_refused_from_the_program() -> (
     None
 ):
-    """The prover writes it, and the second checker refuses it, with the same message."""
-    data = written(
-        SLIDE.replace(
-            'stays = ending("it stays behind a mark", says(always=[x <= R]), some=[R])',
-            'D = let("D", x - R)\nstays = ending("it stays behind a mark", says(always=[D <= 0]),'
-            " some=[R])",
-        )
+    """The prover refuses it, with the second checker's message, as it prints the statement with
+    the checker's words before it writes it; the checker refuses it in a file (`BINDERS`)."""
+    program = SLIDE.replace(
+        'stays = ending("it stays behind a mark", says(always=[x <= R]), some=[R])',
+        'D = let("D", x - R)\nstays = ending("it stays behind a mark", says(always=[D <= 0]),'
+        " some=[R])",
     )
-    assert why(data) == (
+    with pytest.raises(ChemError) as refusal:
+        written(program)
+    assert str(refusal.value) == (
         "the name 'D' stands for a formula of R, which the words bind after its line; write it "
         "out where it is bound"
     )
@@ -867,8 +868,11 @@ def test_a_statement_that_builds_on_one_with_names_reads_its_formulas_and_prints
     ("call", "message"),
     [
         ('let("x\'", x + 1)', "a name for a formula is one word of ASCII letters"),
-        ('let("A", 3)', "the name 'A' would stand for a number; write the number instead"),
-        ('let("A", x)', "the name 'A' would stand for the unknown x alone"),
+        ('let("A", 3)', "the name 'A' stands for a number; write the number"),
+        (
+            'let("A", x)',
+            "the name 'A' stands for one unknown, or pi, which prints as one word already",
+        ),
         ('let("n", x + 1)', "the name 'n' is a word of the printed text; choose another"),
         ('let("so", x + 1)', "the name 'so' is a word of the printed text; choose another"),
         ("let(3, x + 1)", "a name for a formula is one word of ASCII letters"),
@@ -1724,6 +1728,31 @@ def _ladder(depth: int, names: int) -> Data:
     }
 
 
+def test_the_prover_reads_a_statement_for_each_n_as_the_driver_does_before_it_prints_it() -> None:
+    """What holds for each n and for n large enough are claims that the construction of such a
+    statement reads. The prover reads them as the driver does (`_constructed_bounds`) when it
+    prints a statement with the checker's words, so it takes this program, which it refused when
+    it read the construction with the claims of other rules alone."""
+    data = written("""
+        G, c = unknown("G"), unknown("c")
+        N = unknown("n2", above=0)
+        T = let("T", c**2 + c + 1)
+
+        @theorem
+        def it():
+            if G > 0:
+                return for_each_n(N, G <= 0, each=[G * N <= c], large=[G * N - T >= 0])
+            return show(G <= 0)
+        """)
+    checked = certificates.check(data)
+    assert checked.problems == []
+    [(_, [first, _])] = checked.theorems
+    assert first[:2] == [
+        "T stands for c + c**2 + 1",
+        "and n2 may be other numbers for each n, and n2 grows past every number",
+    ]
+
+
 _DEEPEST_BEFORE = 495
 """The most sines nested in each other that a plain `joined` printed before names, under Python's
 limit of 1,000 nested calls: two calls for each level of atoms. Names took four, and 247."""
@@ -1799,6 +1828,38 @@ def test_the_check_of_what_names_bind_walks_each_atom_once(monkeypatch: pytest.M
     statement = _read_statement(_ladder(40, 256)["statements"][0])
     words._ask_names_bind_nothing(statement)
     assert sorted(made) == list(range(42))
+
+
+def test_the_prover_refuses_more_names_than_the_checker_takes() -> None:
+    with pytest.raises(ChemError, match="a statement has at most 256 names"):
+        written("""
+            xs = [unknown(f"x{i}") for i in range(25)]
+            pairs = [(i, j) for i in range(25) for j in range(i + 1, 25)]
+            names = [let(f"N{i}_{j}", xs[i] * xs[j] + 1) for i, j in pairs]
+
+            @theorem(example=[x == 1 for x in xs])
+            def it():
+                with stated("open"):
+                    return show(sum(names[:300]) > 0)
+            """)
+
+
+def test_the_prover_prints_a_statement_with_names_as_the_checker_does_before_it_writes_it() -> None:
+    """Names that ask more work to print than the checker gives are refused by the prover, with
+    the checker's words, as it prints the statement once with the checker's own `in_words`."""
+    with pytest.raises(ChemError, match="the names of this statement take too much work to print"):
+        written("""
+            xs = [unknown(f"x{i}") for i in range(12)]
+            names = [let(f"N{i}", xs[i] + xs[(i + 1) % 12] + xs[(i + 2) % 12]) for i in range(12)]
+            names += [
+                let(f"M{i}", xs[i] * xs[(i + 5) % 12] + xs[(i + 3) % 12] + 1) for i in range(12)
+            ]
+
+            @theorem(example=[x == 1 for x in xs])
+            def it():
+                with stated("open"):
+                    return show(sum(n**2 for n in names) * (sum(xs) + 1)**2 + 1 > 0)
+            """)
 
 
 # A file of names may be small and still ask for a great deal of work: each is refused quickly.

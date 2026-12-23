@@ -44,7 +44,7 @@ from .rules_motion import (
 from .rules_numbers import _check_numbers, _check_partials
 from .same_for_all import _check_open_same_for_all, _check_same_for_all
 from .spectral_certificates import _check_spectrum_statement
-from .statement_reader import _CLAIM_FIELDS, _EXPLICIT_WORDS, _read_construction, _read_statement
+from .statement_reader import _EXPLICIT_WORDS, _constructed_bounds, _read_statement
 from .statements import Statement, _Cited, _pi_twice
 from .stretches import _check_lasts_for
 from .tubes import _check_periodic_orbit, _check_reaches
@@ -205,16 +205,7 @@ def check(data: Json) -> Checked:
                     rest = frozenset().union(*(rests[n] for n in cited.read))
                 # Once it is checked, as some of what its words bind is known only then (ADR 124).
                 _ask_names_bind_nothing(statement)
-                claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
-                if statement.rule == "each_n":
-                    claims.update(each=statement.each, large=statement.large)
-                _ask("construction" in one, "a claim is missing its construction")
-                statement.bounds |= _read_construction(
-                    statement.atoms,
-                    one["construction"],
-                    claims,
-                    variable_inverses=statement.rule in ("numbers", "partials"),
-                )
+                statement.bounds |= _constructed_bounds(statement, one)
             except Exception as error:  # A file that cannot be read is refused, whatever is wrong.
                 why = error if isinstance(error, Refused) else f"it cannot be read: {error!r}"
                 problems.append(f"{names.get(number, 'a step')}: {why}")
