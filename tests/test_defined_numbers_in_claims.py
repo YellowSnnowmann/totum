@@ -4,7 +4,7 @@
 `top.y(y1, v1)` is how high it gets. With air, a ball at (p, w) going up never gets higher than
 the top that a free ball from there would reach, so `H - top.y(p, w) >= 0` lasts (ADR 126,
 Decision 2b: the chain rule with the moving end). `drift` ends at the time `sqrt(k1)`, a root of
-its argument (Decision 3). Each hole that the design review names is a refusal of the second
+its argument (Decision 3). Each way to break it that was found is a refusal of the second
 checker here, on a file that was written and then changed, with its exact message.
 """
 
@@ -697,7 +697,7 @@ def test_refuses_a_tangent_that_starts_at_what_is_one_only_where_it_has_a_value(
     drifting: Data,
 ) -> None:
     """dx starts at (k1 - 1) / (k1 - 1) - 1, which is 0 where it has a value, and has none at
-    k1 = 1: what is written is listed, and not the derivative alone (review M1)."""
+    k1 = 1: what is written is listed, and not the derivative alone."""
 
     def change(statement: Data, data: Data) -> None:
         atoms = statement["atoms"]
@@ -1103,7 +1103,7 @@ def test_a_mean_over_the_motion_prints_as_the_formula_that_it_is(drifting: Data)
     assert "mean" not in " ".join(lines)
 
 
-# --- The code review of ADR 126: J1, what a chosen number reaches in a rate. ---
+# --- What a chosen number reaches in a rate (ADR 126, rule 2). ---
 
 
 CHOSEN_INSIDE = (
@@ -1166,7 +1166,7 @@ def a_log(atoms: list[Any], chosen: int, statement: Data) -> list[Any]:
 def test_refuses_a_number_that_a_motion_defines_at_a_chosen_number_in_a_rate(ball: Data) -> None:
     """A motion obeys its rates only where they have a value, so a rate is taken for true, as
     `throughout` is: with C := -1, z' = top.s(w, C) has no value, no motion is spoken of, and the
-    statement says nothing (code review J1)."""
+    statement says nothing."""
     change = lambda statement, _: chosen_in_a_rate(statement, "-1", the_top_s_time_at)  # noqa: E731
     assert forged(ball, LASTS, change) == CHOSEN_NUMBER
 
@@ -1253,7 +1253,7 @@ def its_mean_rate_is_one():
 
 
 def test_a_time_with_a_root_and_no_tangents_is_written_and_checked() -> None:
-    """The checker differentiates the time along each argument, tangents or not (code review J2)."""
+    """The checker differentiates the time along each argument, tangents or not."""
     lines = said(written(NO_TANGENTS))["its_mean_rate_is_one"]
     assert lines[0].endswith("it ends at the moment s is sqrt(k1)")
     assert lines[-1] == "so: drift.x(k) - drift.s(k) == 0"
@@ -1366,8 +1366,8 @@ def test_refuses_a_timed_end_whose_clock_is_times_what_is_not_one(drifting: Data
 
 def test_a_rate_may_lean_on_the_time_for_what_its_derivative_needs() -> None:
     """With the time sqrt(k1), `values` shows k1 > 0, so one over sqrt(k1), which the derivative
-    of the rate sqrt(k1) x in k1 asks for, has a value at every moment of the motion (code review
-    m4). With the time k1 nothing shows that, and it is refused when the statement is read."""
+    of the rate sqrt(k1) x in k1 asks for, has a value at every moment of the motion. With the
+    time k1 nothing shows that, and it is refused when the statement is read."""
     from totum.certificates.statement_reader import _read_statement
 
     data = written(NO_TANGENTS)
@@ -1388,7 +1388,7 @@ def test_a_rate_may_lean_on_the_time_for_what_its_derivative_needs() -> None:
     )
 
 
-# --- The untested paths of the code review. ---
+# --- Refusals by name that no other test here reaches. ---
 
 
 def test_a_way_s_some_holds_no_such_number(ball: Data) -> None:
@@ -1569,7 +1569,7 @@ def test_the_prover_takes_no_gamma_in_a_definition() -> None:
     )
 
 
-# --- The re-check of the code review: R1, a root that is written as a square, and r1. ---
+# --- A root that is written as a square, and the prover's own check of it. ---
 
 
 ABS = """
@@ -1611,7 +1611,7 @@ def absolute() -> Data:
 
 def test_a_root_written_as_a_square_keeps_a_value_whatever_is_chosen(absolute: Data) -> None:
     """|x - C| is the root of (x - C)^2, which has a value wherever x - C has one, for every C
-    (code review re-check, R1): the prover and the second checker take it."""
+    alike: the prover and the second checker take it."""
     words = said(absolute)
     assert words["an_abs_of_a_chosen_number_has_a_value"][2] == (
         "at every moment: x + sqrt(-2 * x * C + x**2 + C**2) >= 0"
@@ -1728,7 +1728,7 @@ def test_what_is_not_written_as_a_square_has_no_root(name: str) -> None:
 
 def hostile(low: int, high: int) -> dict[Any, Fraction]:
     """1 + x + ... + x^(low - 1) + x^(2 high - 1) + x^(2 high): no square, and its digits of a
-    root grow as those of sqrt(1 + x) do (code review, re-check 2, N1)."""
+    root grow as those of sqrt(1 + x) do."""
     found = poly(*((1, {X: k}) for k in range(low)))
     return {**found, ((X, 2 * high - 1),): Fraction(1), ((X, 2 * high),): Fraction(1)}
 
@@ -1779,7 +1779,7 @@ def test_a_hostile_radicand_is_refused_quickly(radicand: dict[Any, Fraction]) ->
 
 def test_a_forged_split_on_a_hostile_root_is_refused_in_well_under_a_second(ball: Data) -> None:
     """`either`'s claim as the root of the 52-term radicand: 23.9 s before the fix, now refused
-    at once (code review, re-check 2, N1)."""
+    at once."""
     import time
 
     def change(statement: Data, data: Data) -> None:

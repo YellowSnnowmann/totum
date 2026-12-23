@@ -951,7 +951,7 @@ def the_same_claim_of_the_rates_alone():
     assert "in_start" not in last(data)
 
 
-# --- A moved number in what is taken for true (B-1 of the code review). ---------------------------
+# --- A moved number in what is taken for true. ----------------------------------------------------
 
 DRIFT = """
 x, a, t = unknown("x"), unknown("a"), unknown("t")
@@ -1036,7 +1036,7 @@ def test_what_is_given_of_the_moved_number_alone_is_taken() -> None:
     assert "given: L - 1/2 == 0 and g > 0 and L > 0" in said(data)["in_its_length"]
 
 
-# --- The prover asks what the checker asks (M-2); the checker's work is in its own file. -------
+# --- The prover asks what the checker asks; the checker's work is in its own file. ----------------
 
 
 def test_the_prover_refuses_what_the_checker_would_work_out_too_much_for(

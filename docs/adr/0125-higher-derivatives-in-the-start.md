@@ -227,7 +227,7 @@ three roots), along one direction, as a stated `goes`:
 | 2 | 386,969 | 0.7 s | 92.5 KB | 7,185 B |
 | 3 | 5,557,495 without the budget, 7.3 s; refused at 500,000, in 0.9 s | | 455 KB | 7,510 B |
 
-Files changed by hand, as the code reviews made them, each timed alone on the same machine. The
+Files changed by hand to ask for much work, each timed alone on the same machine. The
 first column is commit 662e88d8, which had the budget in `_change` and `_vanishes` but not the rest:
 
 | File | Size | Before | After |
@@ -255,7 +255,7 @@ change. So the budget holds this check to about a second for what is not nested 
 at order 12 in under a second; the planar pull of one body by the inverse square passes at order 9
 and is refused from order 10 (below). The order cap of 12 is the design's.
 
-**The margins of honest work.** Measured by the code review on commit 930edbb6, as the share of the
+**The margins of honest work.** Measured on commit 930edbb6, as the share of the
 cap that the prover's check and the second checker spend:
 
 | Probe | Share of the cap |

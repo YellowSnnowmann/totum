@@ -280,7 +280,7 @@ its premises (ADR 112, 113, and for `goes` the parts above), so it is true here.
 exact witness meets every given, the formulas too, so it meets the givens less the formulas, and there the example
 meets every premise: the statement is not true for want of a field or a case. No statement reads it.
 
-The breaks that the review of the design listed are each a test that tampers with a written file, with its message:
+Each way to break it that was found is a test that tampers with a written file, with its message:
 in `tests/test_premises_around_numbers.py`, a premise that no field meets inside (its proofs forged, dropped, or one
 too many; numbers alone, stated, and with a field chosen); a premise that names C and its list, C and a field, or C
 inside an argument, on both paths, with `examples_shown: [[]]` given on purpose; a claimed or defined proof with an

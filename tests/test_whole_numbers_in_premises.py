@@ -448,7 +448,7 @@ def test_refuses_e_to_a_power_in_where_a_premise_holds(power: dict[str, Any]) ->
 
 
 # A constant atom in the argument of a jet, in a claim: at a point the argument is rebuilt with the
-# point's formula in, and the constant left as it is (Minor 2 of the design review).
+# point's formula in, and the constant left as it is.
 IN_AN_ARGUMENT = """
 x, y, p = (unknown(n) for n in ("x", "y", "p"))
 N = integer("N")

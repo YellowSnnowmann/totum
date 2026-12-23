@@ -583,7 +583,7 @@ def test_the_second_checker_asks_what_a_definition_is(
 
 
 def test_the_second_checker_refuses_a_start_with_a_root_and_no_values(ball: Data) -> None:
-    """Review M1: from y = sqrt(a), the numbers have a value at a = 0 and no derivative there. A
+    """From y = sqrt(a), the numbers have a value at a = 0 and no derivative there. A
     start with a root is read (ADR 126), and `ends` then shows `values`, which this file has not."""
 
     def change(statement: Data, _: Data) -> None:
