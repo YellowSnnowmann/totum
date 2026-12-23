@@ -2010,6 +2010,15 @@ keio_glucose_2006 = source(
 )
 
 source(
+    "miszuda-2022",
+    "Miszuda et al., The eclipsing binary systems with delta Scuti component - II. AB Cas, "
+    "MNRAS 514, 622 (2022), Tables 1 and A1 and section 5, "
+    "arXiv:2204.12532",
+    year=2022,
+    doi="10.1093/mnras/stac1197",
+)
+
+source(
     "mandel-agol-2002-transits",
     "Mandel and Agol, Analytic Light Curves for Planetary Transit Searches, ApJ 580, L171 "
     "(2002), section 6: quadratic limb-darkening coefficients fitted to the HST light curve of "
