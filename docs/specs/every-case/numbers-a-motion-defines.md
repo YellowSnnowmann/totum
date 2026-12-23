@@ -157,15 +157,16 @@ a shown theorem that says the claim there: `show(1 - top.end(y)(0, 1) >= 0, usin
 
 Nothing given holds one, nor what counts down, a level, an event, `when`, a share, a method's numbers, the `some` of
 an ending, or a split of `either_fixed`. A way of `goes` and an ending of `tells` are shown by a `joined`, which
-`answers(..., using=[ends(...)])` helps. In `same_for_all`, what is taken for true of the motion has no such number
-at a chosen number or field: a bad choice would leave it no value.
+`answers(..., using=[ends(...)])` helps. In `same_for_all`, the rates and what is taken for true of the motion have
+no such number, root, one over something or log of a chosen number or field: a bad choice would leave it no value.
 
 ## A start or a time with roots
 
 The start and `at_time` may have roots, one over something, waves, e, logs, atan and erf of the arguments. The
 numbers then have a value only where each root and log there is of what is above zero, and each one over something
 of what is not zero, as the words say; `ends` shows that at its arguments. Build such a formula where it has a value:
-`at_time=lambda: sqrt(k1), where=[k1 > 0]`. Nothing rests on `where`.
+`at_time=lambda: sqrt(k1), where=[k1 > 0]`. Nothing rests on `where`. A time with a division, such as
+`k1 / (1 + k1**2)`, is written with the clock times what is 1 wherever the time has a value, and is said as written.
 
 ## Not done
 

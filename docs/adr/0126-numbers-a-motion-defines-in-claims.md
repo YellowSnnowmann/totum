@@ -37,12 +37,17 @@ Also refused everywhere: the direction of a derivative in the start (`tangent`),
 rate. Three more rules ride with the table:
 
 1. **Nothing given speaks of one** (as before). The exact witness of what is given cannot work one out.
-2. **In `same_for_all`, a hypothesis's number reads no chosen number or field.** In `start`, `throughout` or what
-   `goes` assumes (in `lasts` the claims that last are its start), the arguments of such a number reach no chosen
-   number and no chosen field, at any depth. Else a goal "there is C with which every motion from a start with
+2. **In `same_for_all`, what is taken for true of the motion keeps a value whatever is chosen.** Its rates (a
+   motion obeys them only where they have a value), `start`, `throughout` and what `goes` assumes (in `lasts` the
+   claims that last are its start) are hypotheses about every motion. No atom of them that may have no value (a
+   number that a motion defines, a root, one over something, a log) is made of a chosen number or a chosen field,
+   at any depth
+   (`same_for_all._ask_hypotheses_keep_a_value`). Else a goal "there is C with which every motion from a start with
    `x + climb.s(C) > 5` ..." is shown by choosing a C at which `climb.s` has no value: no start meets it, and any
-   claim follows. A claim that is shown may read one. A moving unknown pinned to C by what holds at every moment
-   (`y - C == 0` with y of rate 0) is not caught: that is ADR 110's known limit for any formula.
+   claim follows. In a rate the same holds of `z' = top.s(w, C)` at C = -1, and of `sqrt(C - 2)`, `1 / C` or
+   `log(C - 2)` at C = 0, which ADR 110 took too (code review J1). A claim that is shown may read one. A moving
+   unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0), or a polynomial that a choice
+   makes false, is not caught: that is ADR 110's known limit for any formula.
 3. **What has no motion at hand holds none, by name.** A method works out exact fractions, and its proofs take what
    they read whole (`rules_methods._Method.about`, a step's `fits`, `same_for_all._about_the_lists`, the proof of
    `either_fixed`). None of these runs has the definitions, but that alone would be an accident (review M3): each
@@ -83,13 +88,27 @@ compared with what the atom is of, with the arguments put in, as written: a root
 something `>` or `!=`; `_exists`'s table, which takes `>=` and `==` for a root, is not used. So a tangent that starts
 at `(a - 1)/(a - 1)` needs `a - 1 != 0`, and a root of an exact 0 needs `0 > 0`. On main a start that is not a
 polynomial was refused whole; this closes the same hole for the starts that are now read. A start and a time with
-none keep ten parts. With `timed`, the time's atoms are not asked to be in the rates: they are of the arguments
-alone, and `values` shows them. The words add, before the rest of the value line: "each root and log in the start
-(and the time) (and their derivatives) is of what is above 0, each one over something there of what is not 0".
+none keep ten parts. The words add, before the rest of the value line: "each root and log in the start (and the
+time) (, and in their derivatives in the arguments with tangents,) is of what is above 0, each one over something
+there of what is not 0".
+
+**The time.** With `timed`, `until` is the clock less the time as written, but the clock may be times what is 1
+wherever the time has a value, and is made of nothing else: the prover writes a time with a division, such as
+`k1 / (1 + k1^2)` or `erf(k1) + 2` (which is `2/sqrt(pi)` times erf's integral), as one fraction, so the clock comes
+times `(1 + k1^2) / (1 + k1^2)`. The time is then the rest of `until`, less, and its words print it as written; the
+rate of `until` along the motion is that factor, which is 1 at the arguments (`values`), so the moment is a crossing.
+The time, and that factor, are made of the arguments alone, which are fixed along the motion. At A, `values` makes
+each root and log they are made of strict, and each one over something not zero; then each atom that a derivative
+of the time asks for (one over a root or over what a log is of, one over 1 + p^2, e to the -p^2, the other wave)
+has a value at A as well, the time is smooth near A, t*(A) is C^1, and all of these atoms have a value at every
+moment of the motion from A. So they are not asked to be in the rates, also where the derivative of a rate asks
+for one, as `sqrt(k1) x` does with the time `sqrt(k1)` (code review m4).
 
 In the prover, a start or a time with such a formula is built where it has a value:
 `follow(..., start=lambda: [...], at_time=lambda: sqrt(k1), where=[k1 > 0])`. Nothing rests on `where`; each
-`ends` shows `values` at its own arguments.
+`ends` shows `values` at its own arguments. The writer puts in every atom that the checker's derivatives of the
+rates, of `until` and (with tangents) of the starts ask for, with or without tangents (code review J2), and gives
+each number the key that the reader gives it.
 
 ## Decision 4: means, changes over one turn, the value at the first maximum
 
@@ -131,10 +150,11 @@ value wherever F does. A follow atom is read across statements only by its key, 
 - These numbers in a `lasts` with events, in `first`, `by`, counts, levels, rises, shares, `when`, the goal of
   `happens`, `whether`, `either_fixed`, `given`, and a number's formula. The goal of `happens` is sound by the
   review, and waits for a prover path.
-- In the prover: a root of an argument with no sign at module level needs `where=`; the strict claims of `lasts`
-  with such a number have no `ends` in their search yet (a written proof checks); `either` with such a claim has
-  no prover path, so it is tested only by its refusal; a `for_each`, a `some`, a `go_on` and a cited `stays` are
-  refused by name but have no test file of their own.
+- In the prover: a root of an argument with no sign at module level needs `where=`, for a start or a time (not
+  for a rate); the strict claims of `lasts` with such a number have no `ends` in their search yet (a written proof
+  checks); `either` with such a claim has no prover path, so it is tested only by its refusal; `go_on`,
+  `move_on` and a cited `stays` or `arrives` are refused by name with no test of their own, as forging a method
+  that moves on is not cheap.
 
 ## What it unblocks
 
