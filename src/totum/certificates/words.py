@@ -15,7 +15,7 @@ from heapq import heapify, heappop, heappush
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Monomial, Polynomial, _ask
 from .formulas import _reachable
-from .polynomials import _add, _atom, _number, _says, _times
+from .polynomials import _add, _atom, _number, _product_work, _says, _times, _weight
 from .statements import Ending, Let, Premise, Says, Statement
 
 
@@ -154,12 +154,16 @@ _FOLD_DEPTH = 8
 """How many times over `_fold` writes what a name is multiplied by with the names in turn."""
 
 
-_WORK = 500_000
-"""The most work that the names of one statement may take to print, counted in terms: each term
-that a division by a name looks through or takes out, and each product of two terms in the check
-that a form is its formula. A file that asks for more is refused, so that no file can make its
-words slow to print: half a million took 1.6 s where it was measured. The goals measured for
-ADR 124 take at most 8,000."""
+_WORK = 2_000_000
+"""The most work that the names of one statement may take to print, counted in terms and their
+factors (`_weight`): each formula that a division by a name looks through, in its terms and their
+factors; each step of a division, in the terms and factors of the name and of what it takes out;
+and each product in the check that a form is its formula, in pairs of terms with the factors of
+both (`_product_work`). That bounds the folds and the checks of the names, and not the printing
+of the formulas themselves, which is as it is without names. A file that asks for more is
+refused, so that no file of names can make its words slow to print: a million and a half took
+under a second where it was measured, and the statements measured for ADR 124 take at most
+50,000."""
 
 
 class _Work:
@@ -236,9 +240,10 @@ def _divided(
     it divides it, and is kept in the rest if not. Each step takes the greatest term away and adds
     only smaller ones, so it ends. If it takes more than `_FOLD_STEPS` steps beyond the terms of
     `a`, or what is left grows past four times them, it gives `None`: a fold is then not tried.
-    Looking through `a` spends its terms from `work`, and each step the terms of `by`.
+    Looking through `a` spends its weight from `work` (`_weight`), and each step the weight of
+    `by` and the factors of what it takes out, once for each term of `by`.
     """
-    work.spend(len(a))
+    work.spend(_weight(a))
     if not any(_divides(lead, term) for term in a):
         return {}, a  # The name's greatest term divides no term: nothing to take out.
     lead_number = by[lead]
@@ -260,10 +265,10 @@ def _divided(
         steps += 1
         if steps > most or len(left) > 4 * most:
             return None
-        work.spend(len(by))
         for atom, power in lead:
             powers[atom] -= power
         over = tuple(sorted((atom, power) for atom, power in powers.items() if power))
+        work.spend(_weight(by) + len(by) * len(over))
         share = number / lead_number
         quotient[over] = quotient.get(over, Fraction(0)) + share
         for monomial, of in by.items():
@@ -333,15 +338,16 @@ def _fold(
 def _put_names(a: Polynomial, back: dict[int, Polynomial], work: _Work) -> Polynomial:
     """A formula with each name put back for its formula, in `back`, and each atom as it is.
 
-    Only the names are multiplied out, each product spending from `work`, so an atom to a large
-    power costs nothing more here than it does in the formula.
+    Only the names are multiplied out, each product spending its work from `work`, in pairs of
+    terms with their factors (`_product_work`), so an atom to a large power costs nothing more
+    here than it does in the formula.
     """
     total: Polynomial = {}
     for monomial, number in a.items():
         part: Polynomial = {tuple(pair for pair in monomial if pair[0] not in back): number}
         for index, power in monomial:
             for _ in range(power if index in back else 0):
-                work.spend(len(part) * len(back[index]))
+                work.spend(_product_work(part, back[index]))
                 part = _times(part, back[index])
         for term, of in part.items():
             total[term] = total.get(term, Fraction(0)) + of
@@ -804,8 +810,9 @@ def in_words(s: Statement) -> list[str]:
     """What a statement says, made from the formulas that were checked and from nothing else.
 
     With names (ADR 124), the line of each name that is used comes first, `A stands for ...`,
-    and above them, in a statement about a motion, about steps, or a question, one line that says
-    that a name stands for its formula at each moment, at each step, or in every case. Put each
+    and above them, in a statement about a motion, about steps, about places, about a point, or a
+    question, one line that says that a name stands for its formula at each moment, at each step,
+    at each place, at that point, or in every case. Put each
     name's formula, in brackets, wherever it is printed, and the lines are those of the statement
     without names, but for the order of terms: so they say what was checked. A name over what the
     words bind after its line is refused here, whoever prints them (`_ask_names_bind_nothing`).
@@ -832,17 +839,21 @@ def _names_header(s: Statement) -> list[str]:
     where its line is would read "at every moment: room > 0" as a claim about one number.
     """
     about = s.inner if s.inner is not None else s
+    if about.rule == "no_closed_orbit":
+        return ["each name stands for its formula at each place"]
     if about.rates:
         return ["each name stands for its formula at each moment"]
     if about.steps:
         return ["each name stands for its formula at each step"]
     if s.rule == "whether":
         return ["each name stands for its formula in every case"]
+    if s.rule in ("there_is", "refutes"):
+        return ["each name stands for its formula at that point"]
     return []
 
 
 def _bound(s: Statement) -> set[int]:
-    """Every unknown that some part of the words binds, after the lines of the names (B-1).
+    """Every unknown that some part of the words binds, after the lines of the names (ADR 124).
 
     Each is a number that the words speak of inside a part that binds it: the parameter of an
     integral, and what changes along one by parts; the numbers that an ending says there are, and
@@ -885,7 +896,7 @@ def _bound(s: Statement) -> set[int]:
 
 
 def _ask_names_bind_nothing(s: Statement) -> None:
-    """Refuse a name whose formula reaches an unknown that a part of the words binds (B-1).
+    """Refuse a name whose formula reaches an unknown that a part of the words binds (ADR 124).
 
     The lines of the names come first. A reader who reads `A stands for ...` as a number fixed
     there, and then meets a part that binds an unknown of it, would read another claim. It is

@@ -55,6 +55,23 @@ def _power(a: Polynomial, power: int) -> Polynomial:
     return total
 
 
+def _weight(a: Polynomial) -> int:
+    """The size of a formula as work on it goes: one for each term, and one for each factor of it.
+
+    A term of 300 atoms weighs 301, so a cap in weight bounds the work and the memory that a
+    formula takes, where a cap in terms alone would not.
+    """
+    return sum(1 + len(monomial) for monomial in a)
+
+
+def _product_work(a: Polynomial, b: Polynomial) -> int:
+    """The work of multiplying two formulas: each pair of their terms, with the factors of both.
+
+    It bounds the weight of the product too, before it is made: no product weighs more.
+    """
+    return len(a) * _weight(b) + len(b) * _weight(a)
+
+
 def _number(value: Fraction | int) -> Polynomial:
     return {(): Fraction(value)} if value else {}
 

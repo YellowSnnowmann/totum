@@ -13,10 +13,12 @@ whether the words still say what was checked. Each refusal here is one way in wh
   for a line of a name but those, and no name is the n of "for each n" or the du of an integral.
 - A name stands for more than a number or one unknown, and for no formula that another name
   stands for. Its formula refers only to atoms and to earlier names, and is worked out within caps
-  on its terms, on the terms of all names, and on the work done, so a file cannot make the reader
-  build a huge polynomial, nor spend long on a small one.
+  on its weight, its terms and their factors (`_SIZE`), on the weight of all names together
+  (`_ALL_SIZE`), and on the work done, counted in pairs of terms with their factors (`_WORK`).
+  Each is counted before the product is made. So a file of names cannot make the reader build a
+  huge polynomial, nor spend long or hold much memory on a small one.
 - A name's formula reaches no unknown that a part of the words binds, as the sum over indices
-  binds its position (the review's B-1). `words._ask_names_bind_nothing` asks that where the
+  binds its position. `words._ask_names_bind_nothing` asks that where the
   words are printed, once all that they bind is known.
 - A rule whose words are made while it is checked, or by itself, takes no name: those words would
   print without them, or from atoms of another statement (`_NO_NAMES`).
@@ -30,7 +32,7 @@ from fractions import Fraction
 
 from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
 from .core import Json, Polynomial, _ask
-from .polynomials import _atom, _number, _times
+from .polynomials import _atom, _number, _product_work, _times, _weight
 from .statements import Let, Statement
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
@@ -70,12 +72,14 @@ word to make a plural; the words of a formula are `_FUNCTION_WORDS`. `stands` an
 them, so no name makes a line read as the line of another name."""
 
 
-_TERMS = 20_000
-"""The most terms that the formula of a name may have while it is worked out."""
+_SIZE = 20_000
+"""The most weight that the formula of a name may have while it is worked out: one for each term,
+and one for each factor of it (`_weight`). So a name of a few long terms is held as one of many
+short ones, in the time and the memory that it takes."""
 
 
-_ALL_TERMS = 50_000
-"""The most terms that the formulas of all the names of one statement may have together."""
+_ALL_SIZE = 50_000
+"""The most weight that the formulas of all the names of one statement may have together."""
 
 
 _POWER = 64
@@ -83,8 +87,10 @@ _POWER = 64
 
 
 _WORK = 1_000_000
-"""The most products of two terms that working out the formulas of a statement's names may take,
-so that no file of names, however small, is slow to read."""
+"""The most work that working out the formulas of a statement's names may take: for each product
+of two formulas, each pair of their terms with the factors of both (`_product_work`). Each
+product is counted before it is made, so no file of names, however small, is slow to read or
+holds much memory: a formula is at most `_SIZE` in weight, and all of them at most `_ALL_SIZE`."""
 
 
 _MOST = 256
@@ -126,7 +132,7 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
     lets: list[Let] = []
     names: set[str] = set()
     formulas: set[frozenset[tuple[tuple[tuple[int, int], ...], Fraction]]] = set()
-    work = [_WORK, _ALL_TERMS]
+    work = [_WORK, _ALL_SIZE]
     for entry in data:
         _ask(
             isinstance(entry, list) and len(entry) == 2 and isinstance(entry[1], list),
@@ -154,8 +160,8 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
             key not in formulas,
             f"the name {name!r} stands for a formula that another name stands for",
         )
-        work[1] -= len(expansion)
-        _ask(work[1] >= 0, f"the formulas of the names pass {_ALL_TERMS} terms together")
+        work[1] -= _weight(expansion)
+        _ask(work[1] >= 0, _ALL_TOO_LARGE)
         names.add(name)
         formulas.add(key)
         lets.append(Let(name, expansion))
@@ -167,8 +173,9 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
 
     A factor is an atom, by its number, or an earlier name, by its name. An atom to a power is one
     factor, however large the power. A name is a factor at most `_POWER` times in one term, and
-    each product with it is counted before it is made: one that could pass `_TERMS`, or the work
-    left in `work[0]`, is refused before it is made.
+    each product with it is counted before it is made, in terms and their factors
+    (`_product_work`): one that could pass `_SIZE` in weight, or the work left in `work[0]`, is
+    refused before it is made. The formula is at most `_SIZE` in weight when it is done.
     """
     _ask(bool(data), "a name stands for a formula, and this one is empty")
     earlier = {one.name: one.expansion for one in lets}
@@ -203,17 +210,25 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
         part: Polynomial = {tuple(sorted(powers.items())): _fraction(number)}
         for value, power in named:
             for _ in range(power):
-                _ask(len(part) * len(value) <= _TERMS, _TOO_LARGE)
-                work[0] -= len(part) * len(value)
+                cost = _product_work(part, value)
+                _ask(cost <= _SIZE, _TOO_LARGE)
+                work[0] -= cost
                 _ask(work[0] >= 0, _TOO_MUCH)
                 part = _times(part, value)
         for monomial, of in part.items():
             total[monomial] = total.get(monomial, Fraction(0)) + of
-        _ask(len(total) <= _TERMS, _TOO_LARGE)
-    return {monomial: of for monomial, of in total.items() if of}
+        _ask(len(total) <= _SIZE, _TOO_LARGE)
+    found = {monomial: of for monomial, of in total.items() if of}
+    _ask(_weight(found) <= _SIZE, _TOO_LARGE)
+    return found
 
 
-_TOO_LARGE = f"a name's formula passes {_TERMS} terms when it is worked out; name smaller parts"
+_TOO_LARGE = (
+    f"a name's formula passes {_SIZE} terms and factors when it is worked out; name smaller parts"
+)
+
+
+_ALL_TOO_LARGE = f"the formulas of the names pass {_ALL_SIZE} terms and factors together"
 
 
 _TOO_MUCH = "the formulas of the names take too much work to work out; name smaller parts"

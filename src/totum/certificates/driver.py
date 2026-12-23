@@ -115,6 +115,17 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
     )
 
 
+def _printed(theorem: str, statement: Statement) -> list[str]:
+    """The words of a statement that a theorem shows, or why they cannot be printed, with its name.
+
+    Printing may refuse a statement whose names ask too much work (ADR 124).
+    """
+    try:
+        return in_words(statement)
+    except Refused as error:
+        raise Refused(f"{theorem}: {error}") from error
+
+
 @dataclass
 class Checked:
     """What came of checking a file."""
@@ -219,12 +230,12 @@ def check(data: Json) -> Checked:
             known = all(type(n) is int and 0 <= n < len(statements) for n in one["shows"])
             _ask(known and bool(one["shows"]), f"{one['name']} shows nothing")
             if not problems:
-                shown = [in_words(statements[n]) for n in one["shows"]]
+                shown = [_printed(one["name"], statements[n]) for n in one["shows"]]
                 rest = frozenset().union(*(rests[n] for n in one["shows"]))
                 checked.rests.append(bool(rest))
                 if rest:
                     opened = [
-                        (names.get(n, ""), statements[n].open, in_words(statements[n]))
+                        (names.get(n, ""), statements[n].open, _printed(one["name"], statements[n]))
                         for n in sorted(rest)
                     ]
                     checked.resting.append((one["name"], shown, opened))

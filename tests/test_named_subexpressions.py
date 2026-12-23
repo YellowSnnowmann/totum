@@ -2,10 +2,10 @@
 
 `r = let("r", sqrt(x**2 + y**2))` is the formula itself to every proof and every rule. Only the
 words print the name, in a line `r stands for ...` first, and wherever its formula is found. Each
-way in which a review of the design found that the words could say something else is refused
-here, by the second checker, in a file that was changed by hand, with its message: a name over an
-unknown that the words bind after its line (B-1), a name that reads as a word of the text (M-1),
-and the rest. And each statement without a name prints as before.
+way in which the words could say something else is refused here, by the second checker, in a
+file that was changed by hand, and by the prover, with its message: a name over an unknown that
+the words bind after its line, a name that reads as a word of the text, a name that costs too
+much to read or to print, and the rest. And each statement without a name prints as before.
 """
 
 import ast
@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 
 from totum import ChemError, certificates
-from totum.certificates.core import Refused
+from totum.certificates.core import Polynomial, Refused
 from totum.certificates.polynomials import _times
 from totum.certificates.statement_reader import _read_statement
 from totum.certificates.words import (
@@ -190,7 +190,7 @@ def test_the_names_are_in_the_file_each_with_its_formula_in_atoms(kepler: Data) 
     assert not certificates.check(written_by_hand).problems
 
 
-# --- Names over what the words bind after their lines (the review's B-1). ---
+# --- Names over what the words bind after their lines. ---
 
 
 SLIDE = """
@@ -699,7 +699,7 @@ def test_a_name_whose_formula_grows_past_the_cap_is_refused(kepler: Data) -> Non
     five = [atom(statement, name) for name in ("x", "y", "vx", "vy", "A10")]
     entries = [["S", [["1", [[n, 1]]] for n in five]], ["P", [["1", [["S", 40]]]]]]
     assert why(named(kepler, entries)) == (
-        "a name's formula passes 20000 terms when it is worked out; name smaller parts"
+        "a name's formula passes 20000 terms and factors when it is worked out; name smaller parts"
     )
 
 
@@ -918,7 +918,7 @@ def test_a_name_is_the_formula_itself_to_every_proof() -> None:
     assert said(with_name)["it"] == ["q stands for x**2 + 1", "so: q**2 - 1 >= 0"]
 
 
-# --- One statement, one text (ADR 71, the review's M-2). ---
+# --- One statement, one text (ADR 71). ---
 
 
 def test_an_open_goal_and_its_proof_print_one_text_with_names() -> None:
@@ -1035,7 +1035,6 @@ def test_putting_each_name_back_gives_the_formula_without_names() -> None:
 
 def test_a_fold_is_a_function_of_the_formula_and_the_names_alone() -> None:
     """Folding a formula, with its terms in any order, gives one result: it reads nothing else."""
-    from totum.certificates.core import Polynomial
 
     s: Polynomial = {((0, 2),): Fraction(1), ((1, 2),): Fraction(1)}
     a: Polynomial = {((0, 2), (1, 1)): Fraction(3), ((1, 3),): Fraction(3), (): Fraction(1)}
@@ -1053,7 +1052,6 @@ def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_prin
     """The words hold each form with names to be the formula exactly, as a polynomial. r**2 is
     x**2 + y**2 only where the root has a value, and could print another claim elsewhere."""
     from totum.certificates import words
-    from totum.certificates.core import Polynomial
     from totum.certificates.polynomials import _add
 
     statement = kepler["statements"][0]
@@ -1070,10 +1068,12 @@ def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_prin
         return _add(a, nothing)
 
     monkeypatch.setattr(words, "_fold", loose)
-    assert certificates.check(kepler).problems == ["a name does not stand for its formula"]
+    assert certificates.check(kepler).problems == [
+        "the_eccentricity_vector_stays_put: a name does not stand for its formula"
+    ]
 
 
-# --- No other line reads as the line of a name (the review's M-1). ---
+# --- No other line reads as the line of a name. ---
 
 
 def _printed(path: Path) -> list[str]:
@@ -1211,7 +1211,7 @@ def test_a_law_prints_a_theorem_it_rests_on_without_its_names(tmp_path: Path) ->
     assert said(book.data())["exponential_is_positive"][0] == "e1 stands for exp(t)"
 
 
-# --- The second review of the build: each of its findings, now refused or fixed. ---
+# --- Binders, words, where names come from, and what they cost. ---
 
 
 def test_a_name_over_the_position_of_a_sum_over_indices_is_refused_from_the_program() -> None:
@@ -1328,7 +1328,7 @@ def test_a_hint_that_names_a_sum_does_not_change_the_text_of_the_goal() -> None:
     assert open_words == ["s stands for x**2 + y**2", "given: z > 0", "so: 3 * z + 3 * z * s >= 0"]
 
 
-def test_the_order_of_two_parts_does_not_change_the_text_of_either() -> None:
+def test_the_order_of_two_parts_does_not_change_a_name_of_a_sum_in_either() -> None:
     program = """
         x, y, z = unknown("x"), unknown("y"), unknown("z")
 
@@ -1474,6 +1474,140 @@ def test_steps_and_questions_say_how_their_names_stand_for_their_formulas() -> N
     ]
 
 
+PARTS = """
+x, y = unknown("x"), unknown("y")
+
+
+@theorem
+def it():
+    with given(x**2 + y**2 > 0):
+        return {first} and {second}
+"""
+
+
+def test_a_name_of_one_atom_from_an_earlier_part_names_that_atom_in_a_later_one() -> None:
+    """A name of one atom may come from the code before a statement, so an earlier part, or a
+    helper run before it, can name a root that a later part prints. That changes what it shows,
+    and not what it says: put the name back, and the text is the same."""
+    p = 'show(let("r", sqrt(x**2 + y**2)) > 0)'
+    q = "show(sqrt(x**2 + y**2) + x**2 > 0)"
+    [(_, [_, q_after_p])] = certificates.check(written(PARTS.format(first=p, second=q))).theorems
+    [(_, [q_first, _])] = certificates.check(written(PARTS.format(first=q, second=p))).theorems
+    assert q_after_p == [
+        "r stands for sqrt(x**2 + y**2)",
+        "given: x**2 + y**2 > 0",
+        "so: x**2 + r > 0",
+    ]
+    assert q_first == ["given: x**2 + y**2 > 0", "so: x**2 + sqrt(x**2 + y**2) > 0"]
+
+
+def test_a_helper_run_before_a_statement_names_a_root_of_it() -> None:
+    data = written("""
+        x, y = unknown("x"), unknown("y")
+
+        def setup():
+            return let("dist", sqrt(x**2 + y**2))
+
+        @theorem
+        def it():
+            with given(x**2 + y**2 > 0):
+                setup()
+                return show(sqrt(x**2 + y**2) + x**2 > 0)
+        """)
+    assert said(data)["it"] == [
+        "dist stands for sqrt(x**2 + y**2)",
+        "given: x**2 + y**2 > 0",
+        "so: x**2 + dist > 0",
+    ]
+
+
+def test_a_point_says_that_its_names_stand_for_their_formulas_there() -> None:
+    """ "at the point x = 1, y = -2" gives the unknowns values after the lines of the names."""
+    refuted = written("""
+        x, y = unknown("x"), unknown("y")
+        P = let("P", x * y + 1)
+
+        @theorem(example=[x == 1, y == 1])
+        def claim():
+            with stated("open"):
+                return show(P > 0)
+
+        @theorem
+        def it():
+            return refutes(claim, witness=[(x, 1), (y, -2)])
+        """)
+    assert said(refuted)["it"] == [
+        "each name stands for its formula at that point",
+        "P stands for x * y + 1",
+        "at the point x = 1, y = -2",
+        "P > 0 fails",
+    ]
+    found = written("""
+        x, y = unknown("x"), unknown("y")
+        P = let("P", x * y + 1)
+
+        @theorem
+        def it():
+            with given(x > 0):
+                return there_is(P > 2)
+        """)
+    assert said(found)["it"][:2] == [
+        "each name stands for its formula at that point",
+        "P stands for x * y + 1",
+    ]
+
+
+def test_a_statement_about_places_says_that_its_names_stand_for_their_formulas_at_each() -> None:
+    """The claims of `no_closed_orbit` are about each place, not each moment."""
+    data = written("""
+        x, y = unknown("x"), unknown("y")
+        pull = let("pull", -x - y)
+
+        @theorem
+        def it():
+            return no_closed_orbit([(x, y), (y, pull)])
+        """)
+    assert said(data)["it"][:2] == [
+        "each name stands for its formula at each place",
+        "pull stands for -x - y",
+    ]
+
+
+def test_the_prover_refuses_what_the_checker_would_refuse_for_names() -> None:
+    """An unknown whose name has the word "stands", a name of a box root alone, and a name past
+    the cap: the prover refuses each with the checker's words, rather than write the file."""
+    with pytest.raises(ChemError, match="with names, an atom's name has no word 'stands'"):
+        written("""
+            x, y = unknown("x stands"), unknown("y")
+            s = let("s", x**2 + y**2)
+
+            @theorem
+            def it():
+                return show(s >= 0)
+            """)
+    with pytest.raises(ChemError, match="the name 'R' stands for one unknown, or pi"):
+        written("""
+            x, y = unknown("x"), unknown("y")
+            box = root_in([x * y - 2, x - 1], [y, x], [(19/10, 21/10), (9/10, 11/10)])
+            r, s = box.coordinates
+            R = let("R", r)
+
+            @theorem
+            def it():
+                return show(R * s == 2)
+            """)
+    with pytest.raises(ChemError, match="passes 20000 terms and factors when it is worked out"):
+        written("""
+            xs = [unknown(f"x{i}") for i in range(10)]
+            P = let("P", sum(xs) ** 8)
+
+            @theorem(example=[x == 1 for x in xs])
+            def it():
+                with stated("open"):
+                    return show(P + 1 > 0)
+            """)
+
+
 # A file of names may be small and still ask for a great deal of work: each is refused quickly.
 
 TEN = """
@@ -1507,7 +1641,7 @@ def test_a_product_of_two_names_is_refused_before_it_is_made(
         ["Q", [["1", [["P", 2]]]]],
     ]
     assert why(data) == (
-        "a name's formula passes 20000 terms when it is worked out; name smaller parts"
+        "a name's formula passes 20000 terms and factors when it is worked out; name smaller parts"
     )
     assert max(seen) <= 20_000  # 715 terms times 715 is never made
 
@@ -1515,10 +1649,47 @@ def test_a_product_of_two_names_is_refused_before_it_is_made(
 def test_many_large_names_are_refused_by_the_cap_on_all_their_terms() -> None:
     data = written(TEN)
     terms = [["1", [[n, 1]]] for n in range(10)]
-    entries = [["S", terms], ["P", [["1", [["S", 5]]]]]]  # 2,002 terms
-    entries += [[f"N{i}", [["1", [["P", 1]]], [str(i), []]]] for i in range(1, 60)]
+    entries = [["S", terms], ["P", [["1", [["S", 3]]]]]]  # 220 terms of up to 3 atoms
+    entries += [[f"N{i}", [["1", [["P", 1]]], [str(i), []]]] for i in range(1, 80)]
     data["statements"][0]["let"] = entries
-    assert why(data) == "the formulas of the names pass 50000 terms together"
+    assert why(data) == "the formulas of the names pass 50000 terms and factors together"
+
+
+def _with_unknowns(data: Data, many: int) -> tuple[Data, int]:
+    """A file with `many` more unknowns in its first statement, which nothing else speaks of, and
+    the number of the first of them."""
+    changed = copy.deepcopy(data)
+    statement = changed["statements"][0]
+    first = len(statement["atoms"])
+    statement["atoms"] += [{"name": f"z{n}"} for n in range(many)]
+    return changed, first
+
+
+def test_a_name_of_long_terms_weighs_its_factors_and_not_only_its_terms() -> None:
+    """One term of 300 atoms times a sum of 160 terms is 160 terms, but 48,000 factors: it is
+    refused before it is made, as so many terms would be, with no long work or large memory."""
+    data, z = _with_unknowns(written(TEN), 300)
+    data["statements"][0]["let"] = [
+        ["P", [["1", [[n, 1] for n in range(z, z + 300)]]]],
+        ["S", [["1", [[n, 1]]] for n in range(z, z + 160)]],
+        ["Q", [["1", [["P", 1], ["S", 1]]]]],
+    ]
+    assert why(data) == (
+        "a name's formula passes 20000 terms and factors when it is worked out; name smaller parts"
+    )
+
+
+def test_printing_weighs_the_factors_of_the_terms_that_it_looks_through() -> None:
+    """To look through one term of 200 atoms for a name spends 201 of the budget, and not 1."""
+    from totum.certificates import words
+
+    long: Polynomial = {tuple((n, 1) for n in range(200)): Fraction(1)}
+    name = words._named(200, {tuple((n, 1) for n in range(199)): Fraction(1)})
+    plenty, little = words._Work(10**6), words._Work(150)
+    words._divided(long, name[1], name[2], plenty)
+    assert 10**6 - plenty.left >= 201
+    with pytest.raises(Refused, match="too much work to print"):
+        words._divided(long, name[1], name[2], little)
 
 
 def test_an_atom_to_a_large_power_costs_nothing_more_in_a_name(
@@ -1555,7 +1726,6 @@ def test_a_name_may_be_a_factor_of_one_term_at_most_64_times(kepler: Data) -> No
 
 def test_the_check_of_a_form_puts_back_the_names_and_leaves_the_atoms() -> None:
     """An atom to the power 10**9 is not multiplied out, in the check that a form is its formula."""
-    from totum.certificates.core import Polynomial
 
     form: Polynomial = {((0, 10**9), (3, 2)): Fraction(1)}
     back: dict[int, Polynomial] = {3: {((1, 1),): Fraction(1), ((2, 1),): Fraction(1)}}
@@ -1574,7 +1744,8 @@ def test_names_that_take_too_much_work_to_print_are_refused(
 
     monkeypatch.setattr(words, "_WORK", 10)
     assert certificates.check(kepler).problems == [
-        "the names of this statement take too much work to print; name fewer or smaller formulas"
+        "the_eccentricity_vector_stays_put: the names of this statement take too much work to "
+        "print; name fewer or smaller formulas"
     ]
 
 
