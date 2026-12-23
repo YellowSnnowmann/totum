@@ -965,6 +965,32 @@ def test_refuses_such_a_number_in_the_direction_of_a_derivative(ball: Data) -> N
     )
 
 
+@pytest.mark.parametrize("first", ["a direction", "a moved number"])
+def test_refuses_such_a_number_in_a_later_move_of_derivatives_in_the_start(
+    ball: Data, first: str
+) -> None:
+    """The newer field of derivatives in the start (ADR 125) has several moves: such a number is
+    refused in the direction of the second, after a direction or after a moved number, with the
+    words for the older field."""
+
+    def change(statement: Data, data: Data) -> None:
+        p, w = atom(statement, "p"), atom(statement, "w")
+        before = (
+            {"unknown": atom(statement, "c")}
+            if first == "a moved number"
+            else {"along": [[p, [["1", []]]], [w, []]]}
+        )
+        statement["in_start"] = {
+            "moves": [before, {"along": [[p, []], [w, number_at_the_state(statement)]]}],
+            "blocks": [[[1, 0], [[p, p], [w, w]]], [[0, 1], [[p, p], [w, w]]]],
+        }
+
+    assert forged(ball, GOES, change) == (
+        "a number that a motion defines is not in the direction of a derivative in the start, so "
+        "far"
+    )
+
+
 def test_refuses_such_a_number_in_when(ball: Data) -> None:
     def change(statement: Data, data: Data) -> None:
         statement["when"] = [[">=", number_at_the_state(statement)]]

@@ -6,6 +6,7 @@ so that the check would work for long. Each is refused, or taken, within a few s
 or refused as it was before the budget, unless it is over the budget.
 """
 
+import copy
 import json
 import time
 from fractions import Fraction
@@ -247,6 +248,26 @@ def test_the_atoms_that_a_change_needs_are_found_without_a_pass_over_all_atoms()
     looked through all the atoms for the other wave, which the budget did not count."""
     took, problems = timed(waves(300, 8000))
     assert problems == []
+    assert took < 10
+
+
+def test_waves_nested_450_deep_print_or_are_too_large_to_check() -> None:
+    """450 waves nested in each other, deeper than the words could print while each level was a
+    call: with no derivative the statement is taken and its words print; with a derivative in the
+    start the budget refuses it in its own words, and nothing breaks on the depth."""
+    with_one = waves(450, 0)
+    statement = with_one["statements"][0]
+    plain = copy.deepcopy(with_one)
+    del plain["statements"][0]["in_start"]
+    plain["statements"][0]["start"], plain["statements"][0]["construction"] = (
+        [],
+        [one for one in statement["construction"] if one[0] != "start"],
+    )
+    took, problems = timed(plain)
+    assert problems == []
+    assert took < 10
+    took, problems = timed(with_one)
+    assert problems == [f"it: {TOO_LARGE}"]
     assert took < 10
 
 

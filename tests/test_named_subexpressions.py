@@ -2240,6 +2240,112 @@ def test_a_name_over_fixed_numbers_that_the_start_does_not_move_is_taken() -> No
     assert said(plain) == said(written(MOVED.replace("start=[q == q0,", "start=[q == q0 + g,")))
 
 
+# --- Names inside same_for_all, beside premises and derivatives in the start (ADR 122 to 125). ---
+
+
+# Numbers alone around a push below a whole power: P is a name of the power.
+AROUND_A_POWER = """
+x, k, C, y = (unknown(n) for n in ("x", "k", "C", "y"))
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+P = let("P", p ** (2 * N))
+SMALL = everywhere([F(y)**2 <= P], at=[y], example=[(F, 0)])
+
+
+@theorem
+def one_band_for_every_push_below_a_whole_power():
+    with given(k > 0, p > 0, C > 0), SMALL:
+        return same_for_all([(C, k**2)], of=[k], show=lambda: lasts(
+            [(x, -k * x + F(x))], [4 * P - C * x**2 > 0]))
+"""
+
+
+@pytest.fixture(scope="module")
+def around_a_power() -> Data:
+    return written(AROUND_A_POWER)
+
+
+def test_a_name_of_a_whole_power_prints_in_the_premise_inside_same_for_all(
+    around_a_power: Data,
+) -> None:
+    words = said(around_a_power)["one_band_for_every_push_below_a_whole_power"]
+    assert words[:3] == [
+        "each name stands for its formula at each moment",
+        "P stands for exp(2 * N * log(p))",
+        "k never changes",
+    ]
+    assert "at every point y: P - F(y)**2 >= 0" in words
+    assert words[-1] == "so, from then on: -x**2 * C + 4 * P > 0"
+
+
+@pytest.mark.parametrize(
+    ("over", "bound"),
+    [("the point of the premise", "y"), ("the chosen number", "C"), ("its list", "")],
+)
+def test_a_name_inside_same_for_all_reaches_no_point_and_no_chosen_number(
+    around_a_power: Data, over: str, bound: str
+) -> None:
+    """The point y and the number C are bound after the lines of the names; k, which C is made
+    of, is not: a name over it is taken."""
+    statement = around_a_power["statements"][0]
+    x, k = atom(statement, "x"), atom(statement, "k")
+    table: dict[str, list[Any]] = {
+        "the point of the premise": [["Q", [["1", [[atom(statement, "y"), 2]]], ["1", []]]]],
+        "the chosen number": [["Q", [["1", sorted([[atom(statement, "C"), 1], [x, 2]])]]]],
+        "its list": [["Q", product(x, k)]],
+    }
+    entries = table[over]
+    changed = named(around_a_power, entries)
+    if bound:
+        assert why(changed) == (
+            f"the name 'Q' stands for a formula of {bound}, which the words bind after its line; "
+            "write it out where it is bound"
+        )
+    else:
+        [words] = said(changed).values()
+        assert words[1] == "Q stands for x * k"
+
+
+# A spring, and how its swing changes as its stiffness k is moved, inside same_for_all.
+MOVED_INSIDE = """
+x, v, a, b = unknown("x"), unknown("v"), unknown("a"), unknown("b")
+k, C, x0 = unknown("k", above=0), unknown("C"), unknown("x0")
+spring = tangent([(x, v), (v, -k * x)], along=[(x, a), (v, b)], moving=k)
+
+
+@theorem
+def one_bound():
+    return same_for_all(
+        [(C, 2)], of=[],
+        show=lambda: joined([], spring, always=[C * (a**2 + b**2) >= 0], start=[x == x0, v == 0]),
+    )
+"""
+
+
+def test_a_name_over_a_number_that_the_start_moves_inside_same_for_all_is_refused() -> None:
+    """The moved number k of the statement inside is bound, as one of a statement alone is: by
+    the second checker, on a file changed by hand, and by the prover, which will not write it. A
+    name over x0, which is not moved, is taken."""
+    data = written(MOVED_INSIDE)
+    statement = data["statements"][0]
+    x, k, x0 = atom(statement, "x"), atom(statement, "k"), atom(statement, "x0")
+    assert why(named(data, [["Q", product(k, x)]])) == (
+        "the name 'Q' stands for a formula of k, which the words bind after its line; write it out "
+        "where it is bound"
+    )
+    [words] = said(named(data, [["Q", [["1", [[x, 1]]], ["-1", [[x0, 1]]]]]])).values()
+    assert words[1] == "Q stands for x - x0"
+    program = MOVED_INSIDE.replace(
+        "spring = tangent([(x, v), (v, -k * x)]",
+        'K = let("K", k * x)\nspring = tangent([(x, v), (v, -K)]',
+    )
+    with pytest.raises(
+        ChemError, match="the name 'K' stands for a formula of k, which the words bind after its"
+    ):
+        written(program)
+
+
 # --- The pages show what the checker prints. ---
 
 

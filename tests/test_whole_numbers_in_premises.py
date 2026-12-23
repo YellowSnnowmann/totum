@@ -1186,3 +1186,182 @@ def test_the_prover_refuses_a_chosen_number_inside_a_power_of_what_is_claimed() 
         "what is claimed at every point has a number that `same_for_all` chooses inside log(C), "
         "so far: write each as a plain factor"
     )
+
+
+# --- With premises around numbers alone and in `goes` (ADR 122): what the two say together. ---
+
+# q = 4 P - C x^2, with P = p^(2N) > 0 and C = k^2: q' + k q = k (k x - F)^2 + k (4 P - F^2) > 0.
+NUMBERS_AROUND_A_POWER = """
+x, k, C, y = (unknown(n) for n in ("x", "k", "C", "y"))
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+SMALL = everywhere([F(y)**2 <= p ** (2 * N)], at=[y], example=[(F, 0)])
+
+
+@theorem
+def one_band_for_every_push_below_a_whole_power():
+    with given(k > 0, p > 0, C > 0), SMALL:
+        return same_for_all([(C, k**2)], of=[k], show=lambda: lasts(
+            [(x, -k * x + F(x))], [4 * p ** (2 * N) - C * x**2 > 0]))
+"""
+
+# The decay pushed by F with F^2 <= p^(2N): each motion stays in the band, or starts far out.
+GOES_WITH_A_POWER = """
+x, x0, y = (unknown(n) for n in ("x", "x0", "y"))
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+SMALL = everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)])
+rates = [(x, -x + F(x))]
+inside = ending("it stays in the band", says(always=[4 * p ** (2 * N) - x**2 > 0]))
+far = ending("it starts far out", says(always=[x0**2 - 4 * p ** (2 * N) >= 0]))
+
+
+@theorem
+def decays():
+    with given(p > 0), SMALL:
+        return lasts(rates, [4 * p ** (2 * N) - x**2 > 0])
+
+
+@theorem
+def far_out():
+    with given(p > 0), SMALL:
+        return lasts(rates, [], never_falls=[x0**2 - 4 * p ** (2 * N) >= 0])
+
+
+@theorem
+def from_inside():
+    with given(p > 0, 4 * p ** (2 * N) - x0**2 > 0), SMALL:
+        return goes(rates, [x == x0], [inside], by=answers(inside, [decays]))
+
+
+@theorem
+def from_far():
+    with given(p > 0, x0**2 - 4 * p ** (2 * N) >= 0), SMALL:
+        return goes(rates, [x == x0], [far], by=answers(far, [far_out]))
+
+
+@theorem
+def each_pushed_decay_stays_in_the_band_or_starts_far_out():
+    with given(p > 0), SMALL:
+        return goes(
+            rates,
+            [x == x0],
+            [inside, far],
+            by=either_fixed(4 * p ** (2 * N) - x0**2 > 0, from_inside, from_far),
+        )
+"""
+
+# A slide that never speeds up, from a start at N, beside a field U made of N alone.
+FIELD_OF_N_AROUND_GOES = """
+x, w, q, y = unknown("x"), unknown("w"), unknown("q"), unknown("y")
+N = integer("N")
+U = field("U", "1", of=[q], order=1)
+slide = [(x, w)]
+stays = ending("it stays behind a mark", says(always=[x <= N + 1]))
+
+
+@theorem
+def a_field_of_n_around_goes():
+    with given(w <= 0), stated("a U for every N"):
+        return same_for_all(
+            [U],
+            of=[N],
+            show=lambda: claimed_everywhere(
+                [U(y) - N * y == 0], at=[y], show=lambda: goes(slide, [x == N], [stays])
+            ),
+        )
+"""
+
+
+@pytest.fixture(scope="module")
+def around_a_power() -> dict[str, Any]:
+    return written(NUMBERS_AROUND_A_POWER)
+
+
+@pytest.fixture(scope="module")
+def goes_with_a_power() -> dict[str, Any]:
+    return written(GOES_WITH_A_POWER)
+
+
+def test_numbers_alone_stand_around_a_premise_with_a_whole_power(
+    around_a_power: dict[str, Any],
+) -> None:
+    """C is made of k alone, for every push below p^(2N): the premise is taken for true inside,
+    after the "there is" line, and its proof of a value rests on the bound of p, not on C's formula
+    (ADR 122 and 123)."""
+    name = "one_band_for_every_push_below_a_whole_power"
+    assert said(around_a_power)[name] == [
+        "k never changes",
+        "given: k > 0",
+        "there is a number C, made of k alone, with which C > 0, and all that follows is so",
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: exp(2 * N * log(p)) - F(y)**2 >= 0",
+        "N is a whole number",
+        "x changes at the rate -x * k + F(x)",
+        "p, N never change",
+        "given: p > 0",
+        "at first: -x**2 * C + 4 * exp(2 * N * log(p)) > 0",
+        "so, from then on: -x**2 * C + 4 * exp(2 * N * log(p)) > 0",
+    ]
+    [steps] = shown(around_a_power, name)["inner"]["everywhere_defined"]
+    assert [step[0] for step in steps] == ["above", "sum", "exists", "exp"]
+
+
+def test_numbers_alone_still_ask_the_proof_that_a_premise_has_a_value(
+    around_a_power: dict[str, Any],
+) -> None:
+    name = "one_band_for_every_push_below_a_whole_power"
+    forged = copy.deepcopy(around_a_power)
+    del shown(forged, name)["inner"]["everywhere_defined"]
+    assert why(forged) == f"{name}: each premise needs a proof that it has a value where it holds"
+
+
+def test_goes_splits_on_fixed_numbers_beside_a_premise_with_a_whole_power(
+    goes_with_a_power: dict[str, Any],
+) -> None:
+    """Fields and premises in `goes` (ADR 122), with a whole power in the premise (ADR 123)."""
+    assert said(goes_with_a_power)["each_pushed_decay_stays_in_the_band_or_starts_far_out"] == [
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: exp(2 * N * log(p)) - F(y)**2 >= 0",
+        "N is a whole number",
+        "x changes at the rate -x + F(x)",
+        "x0, p, N never change",
+        "given: p > 0",
+        "at first: x - x0 == 0",
+        "for each motion from such a start, it goes one of these ways, which is then true of it:",
+        "the way 'it stays in the band' says that all of this is so",
+        "from the start on: -x**2 + 4 * exp(2 * N * log(p)) > 0",
+        "the way 'it starts far out' says that all of this is so",
+        "from the start on: x0**2 - 4 * exp(2 * N * log(p)) >= 0",
+    ]
+
+
+def test_goes_still_asks_that_its_premise_with_a_whole_power_has_a_value(
+    goes_with_a_power: dict[str, Any],
+) -> None:
+    name = "each_pushed_decay_stays_in_the_band_or_starts_far_out"
+    forged = copy.deepcopy(goes_with_a_power)
+    shown(forged, name)["everywhere_defined"] = [[]]
+    assert why(forged) == (
+        f"{name}: a premise at every point may have no value where it holds: show that each of its "
+        "parts has one, from what is given and where it holds"
+    )
+
+
+def test_a_field_made_of_a_whole_number_is_chosen_around_goes() -> None:
+    """A field chosen around `goes` (ADR 122), made of a whole N (ADR 123): stated, it rests."""
+    assert said(written(FIELD_OF_N_AROUND_GOES))["a_field_of_n_around_goes"] == [
+        "N is a whole number",
+        "N never changes",
+        "there is a field U of (q) through order 1, made of N alone besides (q), defined at every "
+        "point, with which at every point y: -N * y + U(y) == 0, and all that follows is so",
+        "x changes at the rate w",
+        "w never changes",
+        "given: -w >= 0",
+        "at first: x - N == 0",
+        "for each motion from such a start, it goes one of these ways, which is then true of it:",
+        "the way 'it stays behind a mark' says that all of this is so",
+        "from the start on: -x + N + 1 >= 0",
+    ]
