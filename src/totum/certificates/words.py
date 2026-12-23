@@ -298,10 +298,10 @@ def in_words(s: Statement) -> list[str]:
             f"{s.atoms[atom].name} becomes {_formula_in_words(s.atoms, of)}"
             for atom, of in sorted(steps.items())
         ]
-        if s.first is not None:
+        if s.must is not None:
             # It has to happen, and `when` is what is then true, by the rule.
             lines.append(
-                f"at the first moment after the start at which {claims([('>=', s.first)])}, and at"
+                f"at the first moment after the start at which {claims([('>=', s.must)])}, and at"
                 f" the first after each event, an event happens, and at no other: {', '.join(made)}"
             )
             lines.append("if events pile up at a moment, nothing is said from that moment on")
@@ -379,7 +379,7 @@ def in_words(s: Statement) -> list[str]:
             else "at every moment",
             s.throughout,
         ),
-        ("at first", [*s.start, *([(">", _add({}, s.first, -1))] if s.first is not None else [])]),
+        ("at first", [*s.start, *([(">", _add({}, s.must, -1))] if s.must is not None else [])]),
         (goal, s.goal),
         (
             f"so, at every moment up to {s.time}" if encloses else words.get(s.rule, "so"),

@@ -57,8 +57,8 @@ class Statement:
       `goal`, it is the first moment.
       For "lasts", the motion may also jump at any of its `events`, at a moment at which the `when`
       of that event is true. From there it goes on from what the event makes of the state. With
-      `first`, its one event has to happen instead: at the first moment after the start, and after
-      each event, at which `first` is not below zero, and at no other moment. `first` is below zero
+      `must`, its one event has to happen instead: at the first moment after the start, and after
+      each event, at which `must` is not below zero, and at no other moment. `must` is below zero
       at the start. Nothing is said from a moment at which events pile up. With `so_when`, the
       claims of `always` after `start` are said only at the moments at which all of it is true.
       For "settles" and "joined", an unknown in `limits` is not any number. It is the one at which
@@ -134,10 +134,11 @@ class Statement:
     """For "repeats": the unknowns that are other numbers at each step."""
     events: list[tuple[dict[int, Polynomial], list[Claim]]] = field(default_factory=list)
     """For "lasts": what each event makes of the unknowns, and what is true just before it."""
-    first: Polynomial | None = None
-    """For "lasts": the level of its one event that has to happen, which is below zero at the start.
-    The event happens at the first moment at which the level is not below zero, after the start
-    and after each event, and at no other moment."""
+    must: Polynomial | None = None
+    """For "lasts": the level of its one event that has to happen (`first` in the file), which is
+    below zero at the start. The event happens at the first moment at which the level is not below
+    zero, after the start and after each event, and at no other moment. It is not named `first`, as
+    that is the comparison of a "joined" with `first` (ADR 109)."""
     so_when: list[Claim] = field(default_factory=list)
     """For "lasts": the claims of `always` after `start` are said only where all of these are."""
     limits: dict[int, Polynomial] = field(default_factory=dict)

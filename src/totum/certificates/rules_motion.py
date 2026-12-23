@@ -89,10 +89,10 @@ def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     musts = [event for event in listed if isinstance(event, dict) and "first" in event]
     _ask(not musts or len(listed) == 1, "an event that has to happen is the only one of a motion")
     if musts:
-        s.first = _polynomial(musts[0]["first"], len(s.atoms))
+        s.must = _polynomial(musts[0]["first"], len(s.atoms))
         # Before any proof takes it for true: the level has no jump, and it has a change.
-        _ask_held_still(s.atoms, s.rates, s.first)
-        _change(s.atoms, s.first, s.rates, set())
+        _ask_held_still(s.atoms, s.rates, s.must)
+        _change(s.atoms, s.must, s.rates, set())
     nature = [*s.throughout, *_in_flight(s)]
     always_so = [*s.given, *nature]
     for n, ((_, goal), steps) in enumerate(zip(weak, proofs[: len(weak)], strict=True)):
@@ -143,7 +143,7 @@ def _claims_of(data: Json, n: int, what: str) -> list[Claim]:
 def _in_flight(s: Statement) -> list[Claim]:
     """What is true at every moment of a flight, beside `throughout`: the level of an event that
     has to happen is not above zero. See `_check_first`."""
-    return [] if s.first is None else [(">=", _add({}, s.first, -1))]
+    return [] if s.must is None else [(">=", _add({}, s.must, -1))]
 
 
 def _check_values(
@@ -306,7 +306,7 @@ def _check_first(
     up within one flight. If they pile up at a moment across flights, nothing is said from then on.
     """
     n = len(s.atoms)
-    level = s.first
+    level = s.must
     assert level is not None
     _ask(_polynomial(data["first"], n) == level, "a motion has one event that has to happen")
     _ask(
@@ -1090,7 +1090,7 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
         run = at(link["fits"], False)
         placed = Placed(run, other, link["into"])
         # Its claims are of the motion with its events, which has to have them.
-        _ask(other.first is None, "it is about a motion with an event that this one does not have")
+        _ask(other.must is None, "it is about a motion with an event that this one does not have")
         # What follows only at some moments is not of every moment.
         always = other.always[: len(other.start)] if other.so_when else other.always
         if other.rule == "tells":
