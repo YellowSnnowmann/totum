@@ -97,8 +97,9 @@ smoothly on an open set, so rates with it are C^1 where they have a value. The o
 argued for yet, and `tells` works its numbers out exactly, which these are not."""
 
 
-_EVERYWHERE = frozenset(("everywhere", "examples", "examples_shown"))
-"""What holds at every point, and the example fields that meet it (ADR 113)."""
+_EVERYWHERE = frozenset(("everywhere", "examples", "examples_shown", "everywhere_defined"))
+"""What holds at every point, the example fields that meet it (ADR 113), and that it has a value
+wherever it holds (ADR 123)."""
 
 
 _GATED = _MOTION | _EVERYWHERE

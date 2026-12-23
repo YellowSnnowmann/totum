@@ -2,20 +2,21 @@
 
 A statement about a motion may take for true that a claim about its fields holds at every point
 of some set (ADR 113): `F(y)^2 <= eps^2` at every y. `_read_premises` reads them, and
-`_check_premises` asks that they mean something and can be met: each is a polynomial in unknowns
-and jets, its points are any numbers that nothing else speaks of, and one polynomial for each
-field meets all of them, which a proof for each claim shows. `_instance` is a premise at a point,
-with formulas put in for its points all at once, which the steps `at_point` and `differentiated`
-of `steps.py` take for true, is in `points.py`.
+`_check_premises` asks that they mean something and can be met: each is a polynomial in unknowns,
+whole numbers and jets, with e to a power of fixed numbers in its claims (ADR 123), it has a value
+wherever it holds, its points are any numbers that nothing else speaks of, and one polynomial for
+each field meets all of them, which a proof for each claim shows. `_instance` is a premise at a
+point, with formulas put in for its points all at once, which the steps `at_point` and
+`differentiated` of `steps.py` take for true, is in `points.py`.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Container, Sequence
+from collections.abc import Callable, Container, Sequence
 
 from .atoms import Atom, _atoms_in
 from .core import _FIELDS_IN_MOTION, _KINDS, Claim, Json, Polynomial, _ask, _only
-from .formulas import _change, _reachable
+from .formulas import _change, _reachable, _unknowns_and_wholes
 from .points import _premise_formulas
 from .polynomials import _number, _polynomial, _put_atoms
 from .statements import Premise, Statement
@@ -61,15 +62,22 @@ def _read_examples(data: Json, atoms: Sequence[Atom]) -> dict[str, Polynomial]:
 
 
 def _check_premises(
-    s: Statement, data: Json, before: Sequence[Statement], open_ones: Container[int] = ()
+    s: Statement,
+    data: Json,
+    before: Sequence[Statement],
+    open_ones: Container[int] = (),
+    about: Callable[[Json, Sequence[Claim]], Run] | None = None,
 ) -> None:
     """What holds at every point means something, is about what never changes, and can be met.
 
-    1. Each premise is a polynomial in unknowns and in jets, which have a value at every point. So
-       "at every point" says nothing of where it has a value.
+    1. Each premise is a polynomial in unknowns, whole numbers and jets, which have a value at
+       every point, and its claims may have e to a power and logs of fixed numbers alone
+       (`_ask_shape`). Each has a value wherever its `where` holds, by a proof for each premise
+       (`_check_defined`). So "at every point of `where`" says nothing of where it has a value.
     2. Its points are distinct unknowns without a bound, and in no other part of the statement, nor
        in another premise. So it says something of every number, and nothing else of them.
-    3. Each other unknown in it is fixed, so it is one number for all of the motion.
+    3. Each other unknown and whole number in it is fixed, so it is one number for all of the
+       motion.
     4. An example gives each field of the statement a polynomial in the field's coordinates and in
        what is fixed. With its jets put in, worked out here, each claim of each premise is shown
        for every point at which its `where` is, and with what is given: so there are fields that
@@ -79,8 +87,9 @@ def _check_premises(
 
     `open_ones` are the places of premises that are claimed in a statement of "same_for_all" (ADR
     121): in a shown one each is shown with the witness put in, from what is given of the lists
-    alone, and in an open one it is what is still to be shown. They have no example proofs here.
-    All else is asked of them.
+    alone, and in an open one it is what is still to be shown. They have no example proofs here,
+    and `about` runs the proof that each has a value, from what is given of the lists alone. All
+    else is asked of them.
     """
     _ask(s.rule in _FIELDS_IN_MOTION, "only a motion with a field takes what holds at every point")
     atoms = s.atoms
@@ -133,21 +142,108 @@ def _check_premises(
                 "a point of a premise is in no other part of the statement",
             )
         points |= set(premise.at)
-        inside = _reachable(atoms, *_premise_formulas(premise))
-        _ask(
-            all(atoms[n].kind == "unknown" or atoms[n].jet is not None for n in inside),
-            "a premise at every point is a polynomial in unknowns and fields",
-        )
-        others = {n for n in inside if atoms[n].kind == "unknown"} - set(premise.at)
-        _ask(others <= s.fixed, "a premise at every point is about what never changes")
-        # A limit is a number only once a link has shown that there is one, and nothing that is
-        # taken for true of it before may be used (`_check_joined`).
-        _ask(not others & s.limits.keys(), "a premise at every point is not about a limit")
+        _ask_shape(s, premise)
     _ask(
         all(atoms[n].jet is None for n in _reachable(atoms, *(of for _, of in s.given))),
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
+    _check_defined(s, data, before, open_ones, about)
     _check_examples(s, data, before, points, open_ones)
+
+
+_CONSTANT = ("unknown", "whole", "exp", "log")
+"""What e to a power, or a log, in a premise may be made of, all the way down (ADR 123)."""
+
+
+def _ask_shape(s: Statement, premise: Premise) -> None:
+    """1 and 3 of `_check_premises`, for one premise.
+
+    `where` is a polynomial in unknowns, whole numbers and jets. A claim may also have e to a
+    power, and logs, made of fixed unknowns, fixed whole numbers and exact numbers alone, as
+    `exp(2 N log(p))` for p^(2N) (ADR 123). Such a constant reads no point and no field, so it is
+    one number at every point and every moment, and at a point it is rightly left as it is
+    (`_instance`). One that reached a point would be left as it is too, and so stand for one free
+    number at every instance: `F(y) <= exp(y)` and `exp(y) - e <= F(y)` at two points would give
+    `F(x1) - F(x2) <= e`. So what it reaches is asked to be in `fixed`, with the points of the
+    premise counted, and a jet under it is refused: no formula is put in for one there.
+    """
+    atoms = s.atoms
+    inside = _reachable(atoms, *_premise_formulas(premise))
+    _ask(
+        all(
+            atoms[n].kind in ("unknown", "whole") or atoms[n].jet is not None
+            for n in _reachable(atoms, *(of for _, of in premise.where))
+        ),
+        "where a premise holds is a polynomial in unknowns, whole numbers and fields",
+    )
+    for n in inside:
+        if atoms[n].kind not in ("exp", "log"):
+            continue
+        under = _reachable(atoms, atoms[n].of)
+        _ask(
+            all(atoms[m].jet is None for m in under),
+            "a premise with e to a power or a log of a field is not taken yet",
+        )
+        _ask(
+            all(atoms[m].kind in _CONSTANT for m in under),
+            "e to a power or a log in a premise is of fixed numbers alone, so far: not of a root, "
+            "a division, a wave or another function",
+        )
+        fixed = {m for m in under if atoms[m].kind in ("unknown", "whole")}
+        _ask(not fixed & set(premise.at), "a premise with a power of a point is not taken yet")
+        _ask(fixed <= s.fixed, "a premise at every point is about what never changes")
+    _ask(
+        all(atoms[n].kind in _CONSTANT or atoms[n].jet is not None for n in inside),
+        "a premise at every point is a polynomial in unknowns, whole numbers and fields, with e "
+        "to a power or a log of fixed numbers alone",
+    )
+    others = {n for n in inside if atoms[n].kind in ("unknown", "whole")} - set(premise.at)
+    _ask(others <= s.fixed, "a premise at every point is about what never changes")
+    # A limit is a number only once a link has shown that there is one, and nothing that is
+    # taken for true of it before may be used (`_check_joined`).
+    _ask(not others & s.limits.keys(), "a premise at every point is not about a limit")
+
+
+def _check_defined(
+    s: Statement,
+    data: Json,
+    before: Sequence[Statement],
+    open_ones: Container[int],
+    about: Callable[[Json, Sequence[Claim]], Run] | None,
+) -> None:
+    """2 of `_check_premises`: each premise has a value wherever it is said to hold.
+
+    `everywhere_defined` has a proof for each premise, in order, the witnesses and the claimed
+    ones too. It is a proof with the points as free numbers and the jets as they are, with no
+    example put in, and with no other premise at hand: it may take for true what is given and the
+    premise's `where`, and nothing else, and nothing moves. For a premise that is claimed of what
+    `same_for_all` chooses, `about` runs it, from what is given of the lists alone (ADR 121). It
+    ends with every atom of each claim among those that have a value. So "at every point of
+    `where`, the claim" means what it says, for every field: `F(y)^2 <= exp(2 N log(p))` with
+    nothing given of p would else hold of no field at p <= 0, and say nothing there.
+    """
+    proofs = data.get("everywhere_defined")
+    _ask(
+        isinstance(proofs, list) and len(proofs) == len(s.everywhere),
+        "each premise needs a proof that it has a value where it holds",
+    )
+    for place, (premise, steps) in enumerate(zip(s.everywhere, proofs, strict=True)):
+        _ask(isinstance(steps, list), "a proof is a list of steps")
+        if place in open_ones:
+            assert about is not None
+            run = about(steps, premise.where)
+        else:
+            run = Run(s.atoms, before)
+            run.go(steps)
+            _allow(run, [*s.given, *premise.where])
+            s.bounds |= run.bounds
+        _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
+        run._waves_follow()
+        _ask(
+            {atom for _, of in premise.claims for atom in _atoms_in(of)} <= run.exist,
+            "a premise at every point may have no value where it holds: show that each of its "
+            "parts has one, from what is given and where it holds",
+        )
 
 
 def _check_examples(
@@ -166,8 +262,8 @@ def _check_examples(
         assert jet is not None
         coordinates = {axis for axis, _ in jet.coordinates}
         _ask(
-            all(atoms[n].kind == "unknown" for n in _atoms_in(of))
-            and _atoms_in(of) <= coordinates | (s.fixed - points),
+            all(atoms[n].kind in ("unknown", "whole") for n in _reachable(atoms, of))
+            and _unknowns_and_wholes(atoms, of) <= coordinates | (s.fixed - points),
             "an example is a polynomial in the field's coordinates and in what never changes",
         )
         _ask(not coordinates & s.fixed, "a coordinate of a field with an example is not fixed too")

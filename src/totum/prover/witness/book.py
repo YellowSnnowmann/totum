@@ -61,6 +61,7 @@ from totum.prover.witness.statements import (
 )
 from totum.prover.witness.table import NotWritten, Step, _data, _Table
 from totum.prover.witness.writer import (
+    _defined,
     _one_of,
     _runner_number,
     _witness_names,
@@ -235,6 +236,13 @@ class Book:
             where, proofs = next(proved)
             whole = _one_of([*shown.given, *where])
             shown_by.append([_Writer(self, table, whole).end(proof) for proof in proofs])
+        # That each premise has a value wherever it holds, from what is given and its `where`
+        # (ADR 123). One claimed of what `same_for_all` chooses has it from what is given of the
+        # lists alone, which `_write_same_for_all` writes.
+        defined = [
+            [] if premise.claimed else _defined(self, table, premise, shown.given)
+            for premise in shown.everywhere
+        ]
         examples = _examples_of(shown.everywhere)
         written = {
             name: _data(table.formula(examples[id(field)])) if id(field) in examples else []
@@ -244,6 +252,7 @@ class Book:
             "everywhere": premises,
             "examples": [[name, of] for name, of in written.items()],
             "examples_shown": shown_by,
+            "everywhere_defined": defined,
         }
 
     def _remember_law(self, law: Law, record: dict[str, Any]) -> int:

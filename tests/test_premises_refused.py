@@ -407,24 +407,6 @@ def test_numbers_the_same_for_all_take_no_premise_inside() -> None:
     )
 
 
-def test_a_premise_takes_no_whole_number_yet() -> None:
-    program = """
-x, y = unknown("x"), unknown("y")
-n = unknown("n", whole=True)
-F = field("F", "1", of=[y], order=1)
-
-@theorem
-def decays():
-    with given(n > 0):
-        with everywhere([F(y)**2 <= n], at=[y], example=[(F, 0)]):
-            return lasts([(x, -x + F(x))], [4 * n - x**2 > 0])
-"""
-    assert _prover_says(program) == (
-        "what holds at every point is a polynomial in unknowns and fields, with no division, root "
-        "or other function, and not 'n - F(y)^2'"
-    )
-
-
 def test_a_point_of_a_premise_is_not_in_the_when_of_so() -> None:
     """The `when` of `so` (ADR 117) is read by the rule of `lasts`, after the premises are, so they
     read it from the file, as they read the events: a point y there would read as the y of the

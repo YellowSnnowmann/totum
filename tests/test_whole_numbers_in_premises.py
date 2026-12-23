@@ -1,0 +1,710 @@
+"""Whole numbers and whole powers of fixed numbers in what holds at every point (ADR 123).
+
+A premise of `everywhere` may hold a whole number N, and `p ** (2 * N)`, which is
+`exp(2 N log(p))`: e to a power of fixed numbers, one number at every point and every moment.
+Each premise comes with a proof that it has a value wherever it holds, `everywhere_defined`. A
+field chosen in `same_for_all` may be made of whole numbers too, and its witness may have whole
+powers of exact numbers, as `2 ** -N`. Each way in which a file changed by hand could make the
+second checker print a false claim is refused here, with its message.
+"""
+
+import copy
+import json
+from pathlib import Path
+from textwrap import dedent
+from typing import Any
+
+import pytest
+
+from totum import certificates
+from totum.certificates import premises, rules_methods
+from totum.certificates.formulas import _unknowns
+from totum.certificates.premises import _check_examples
+from totum.certificates.statement_reader import _read_statement
+from totum.checking.checker import check
+from totum.prover.witness.book import Book
+
+DOCS = Path(__file__).parent.parent / "docs"
+
+
+def written(program: str) -> dict[str, Any]:
+    """The proofs of a program, as another program would read them from a file."""
+    result = check("from totum import *\n" + dedent(program), "powers.totum.py")
+    assert result.ok, [problem.message for problem in result.problems]
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    found: dict[str, Any] = json.loads(json.dumps(book.data()))
+    return found
+
+
+def said(data: dict[str, Any]) -> dict[str, list[str]]:
+    """What the second checker prints for each theorem, shown or resting on what is stated."""
+    checked = certificates.check(data)
+    assert not checked.problems, checked.problems
+    shown = [(name, lines) for name, [lines] in checked.theorems]
+    resting = [(name, lines) for name, [lines], _ in checked.resting]
+    return dict([*shown, *resting])
+
+
+def why(data: dict[str, Any]) -> str:
+    """Why the second checker refuses a file."""
+    problems = certificates.check(data).problems
+    assert problems, "it was accepted"
+    return problems[0]
+
+
+def refused(program: str) -> str:
+    """Why the prover refuses a program."""
+    result = check("from totum import *\n" + dedent(program), "powers.totum.py")
+    assert not result.ok, "it was accepted"
+    return result.problems[0].message
+
+
+def shown(data: dict[str, Any], theorem: str) -> dict[str, Any]:
+    """The statement that a theorem shows."""
+    [entry] = [one for one in data["theorems"] if one["name"] == theorem]
+    found: dict[str, Any] = data["statements"][entry["shows"][-1]]
+    return found
+
+
+def atom(statement: dict[str, Any], kind: str, name: str = "") -> int:
+    """The number of the one atom of a kind, or of the one unknown or whole number of a name."""
+    if kind in ("name", "whole"):
+        found = [n for n, one in enumerate(statement["atoms"]) if one.get(kind) == name]
+    else:
+        found = [n for n, one in enumerate(statement["atoms"]) if kind in one]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def alone(number: int, scale: str = "1") -> list[Any]:
+    """An atom as a polynomial in a file."""
+    return [[scale, [[number, 1]]]]
+
+
+def _is_term(record: Any) -> bool:
+    """Whether a record of a file is a term of a formula: a number and its powers of atoms."""
+    return (
+        isinstance(record, list)
+        and len(record) == 2
+        and isinstance(record[0], str)
+        and isinstance(record[1], list)
+        and all(
+            isinstance(pair, list) and len(pair) == 2 and all(type(n) is int for n in pair)
+            for pair in record[1]
+        )
+    )
+
+
+def renamed(record: Any, old: int, new: int) -> Any:
+    """A proof or a formula with one atom in for another: in each term, and in `exp` and
+    `exists`, whose first argument is an atom."""
+    if _is_term(record):
+        return [record[0], sorted([new if a == old else a, n] for a, n in record[1])]
+    if isinstance(record, list):
+        if record and record[0] in ("exp", "exists") and record[1] == old:
+            return [record[0], new, *(renamed(one, old, new) for one in record[2:])]
+        return [renamed(one, old, new) for one in record]
+    return record
+
+
+def json_atoms(record: Any) -> set[int]:
+    """Every atom in the terms of a formula, or of a list of claims."""
+    if _is_term(record):
+        return {pair[0] for pair in record[1]}
+    if isinstance(record, list):
+        return {one for part in record for one in json_atoms(part)}
+    return set()
+
+
+def json_steps(record: Any) -> list[list[Any]]:
+    """Every step of a proof, anywhere in a record."""
+    if isinstance(record, list):
+        if record and isinstance(record[0], str):
+            return [record]
+        return [step for one in record for step in json_steps(one)]
+    if isinstance(record, dict):
+        return [step for one in record.values() for step in json_steps(one)]
+    return []
+
+
+# A decay that a push F below p^N, at every point, slows: x stays below 2 p^N.
+POWER = """
+x, y, p = (unknown(n) for n in ("x", "y", "p"))
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+
+
+@theorem
+def decays():
+    with given(p > 0):
+        with everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)]):
+            return lasts([(x, -x + F(x))], [4 * p ** (2 * N) - x**2 > 0])
+"""
+
+
+@pytest.fixture(scope="module")
+def power() -> dict[str, Any]:
+    return written(POWER)
+
+
+# --- Part A: a whole number and a power of fixed numbers in a premise. ---
+
+
+def test_a_premise_with_a_whole_power_of_a_fixed_number_is_shown(power: dict[str, Any]) -> None:
+    """The proofs hold with N free: nothing is given of N, so they hold for N below zero too."""
+    assert said(power)["decays"] == [
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: exp(2 * N * log(p)) - F(y)**2 >= 0",
+        "N is a whole number",
+        "x changes at the rate -x + F(x)",
+        "p, N never change",
+        "given: p > 0",
+        "at first: -x**2 + 4 * exp(2 * N * log(p)) > 0",
+        "so, from then on: -x**2 + 4 * exp(2 * N * log(p)) > 0",
+    ]
+    statement = shown(power, "decays")
+    log, e = atom(statement, "log"), atom(statement, "exp")
+    # It has a value where it holds, from p > 0: the log of p is there, and so e to its power.
+    [steps] = statement["everywhere_defined"]
+    assert [step[0] for step in steps] == ["given", "sum", "sum", "exists", "exp"]
+    assert steps[3][1] == log and steps[4] == ["exp", e]
+
+
+# A push below C p^N, for a whole N >= 1 and 0 < p < 1, keeps the state below 2 C p. False for
+# a real N = 1/2: F = C sqrt(p) meets the premise, and from x0 = 0 the motion tends to C sqrt(p),
+# which is above 2 C p for p < 1/4. The search needs the steps of p^(2N) <= p^2 named.
+EXAMPLE = """
+x, y, C, p = (unknown(n) for n in ("x", "y", "C", "p"))
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+
+
+@theorem
+def a_push_below_a_whole_power_keeps_the_state_small():
+    with given(C > 0, p > 0, 1 - p > 0, N > 0):
+        with everywhere([F(y) ** 2 <= C**2 * p ** (2 * N)], at=[y], example=[(F, 0)]):
+            return lasts(
+                [(x, -x + F(x))],
+                [4 * C**2 * p**2 - x**2 > 0],
+                using=[
+                    N - 1 >= 0,
+                    log(p) < 0,
+                    (2 * N - 2) * log(p) <= 0,
+                    1 - p ** (2 * N - 2) >= 0,
+                    p**2 == exp(2 * log(p)),
+                    p ** (2 * N) == p ** (2 * N - 2) * p**2,
+                    C**2 * p**2 - F(x) ** 2 >= 0,
+                ],
+            )
+"""
+
+
+@pytest.fixture(scope="module")
+def example() -> dict[str, Any]:
+    return written(EXAMPLE)
+
+
+def test_a_push_below_a_whole_power_keeps_the_state_small(example: dict[str, Any]) -> None:
+    assert said(example)["a_push_below_a_whole_power_keeps_the_state_small"] == [
+        "field F of (y) through order 1, defined at every point",
+        "at every point y: C**2 * exp(2 * N * log(p)) - F(y)**2 >= 0",
+        "N is a whole number",
+        "x changes at the rate -x + F(x)",
+        "C, p, N never change",
+        "given: C > 0 and p > 0 and -p + 1 > 0 and N > 0",
+        "at first: -x**2 + 4 * C**2 * p**2 > 0",
+        "so, from then on: -x**2 + 4 * C**2 * p**2 > 0",
+    ]
+
+
+def test_refuses_the_example_for_a_number_that_need_not_be_whole(example: dict[str, Any]) -> None:
+    """For a real N = 1/2 it is false, and only the step `whole` gives N - 1 >= 0 from N > 0."""
+    forged = copy.deepcopy(example)
+    statement = forged["statements"][0]
+    statement["atoms"][atom(statement, "whole", "N")] = {"name": "N"}
+    assert why(forged) == (
+        "a_push_below_a_whole_power_keeps_the_state_small: that may not be a whole number"
+    )
+
+
+def test_the_prover_takes_a_whole_number_in_a_premise() -> None:
+    data = written("""
+x, y = unknown("x"), unknown("y")
+n = unknown("n", whole=True)
+F = field("F", "1", of=[y], order=1)
+
+@theorem
+def decays():
+    with given(n > 0):
+        with everywhere([F(y)**2 <= n], at=[y], example=[(F, 0)]):
+            return lasts([(x, -x + F(x))], [4 * n - x**2 > 0])
+""")
+    lines = said(data)["decays"]
+    assert lines[1:5] == [
+        "at every point y: n - F(y)**2 >= 0",
+        "n is a whole number",
+        "x changes at the rate -x + F(x)",
+        "n never changes",
+    ]
+    assert shown(data, "decays")["everywhere_defined"] == [[]]
+
+
+@pytest.mark.parametrize(
+    ("premise", "message"),
+    [
+        (
+            "everywhere([F(y)**2 <= exp(y)], at=[y], example=[(F, 0)])",
+            "a premise with a power of a point is not taken yet: e to a power or a log in "
+            "`everywhere` is of fixed numbers alone, and not '- F(y)^2 + exp(y)'",
+        ),
+        (
+            "everywhere([F(y)**2 <= p ** F(y)], at=[y], example=[(F, 0)])",
+            "a premise with e to a power or a log of a field is not taken yet, and not "
+            "'- F(y)^2 + exp(F(y) log(p))'",
+        ),
+        (
+            "everywhere([F(y)**2 <= exp(sqrt(p))], at=[y], example=[(F, 0)])",
+            "e to a power or a log in `everywhere` is of fixed numbers alone, so far: not of a "
+            "root, a division, a wave or another function, and not '- F(y)^2 + exp(sqrt(p))'",
+        ),
+        (
+            "everywhere([F(y)**2 <= 1], at=[y], where=[p ** N - y > 0], example=[(F, 0)])",
+            "what holds at every point is a polynomial in unknowns, whole numbers and fields, "
+            "with no division, root or other function but e to a power or a log of fixed numbers "
+            "in what it claims, and not '- y + exp(N log(p))'",
+        ),
+    ],
+)
+def test_the_prover_refuses_a_power_of_a_point_of_a_field_or_in_where(
+    premise: str, message: str
+) -> None:
+    program = POWER.replace(
+        "everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)])", premise
+    )
+    assert refused(program) == message
+
+
+# B1: a point under e to a power is left as it is at every instance, and so is one free number.
+# With `F(y) <= exp(y)` and `exp(y) - 1 <= F(y)` where y < 0, at two points x1 and x2 it would give
+# F(x1) - F(x2) <= 1, and the file below prints that z, with z' = 1 - F(x1) + F(x2), never falls.
+# That is false: F(y) = e^y - phi(y), with a smooth phi that is 1 far to the left and 0 near 0,
+# meets both, and F(x1) - F(x2) is near 2 for x1 near 0 and x2 far to the left.
+TWO_POINTS = """
+x1, x2, z, y, c = (unknown(n) for n in ("x1", "x2", "z", "y", "c"))
+F = field("F", "1", of=[y], order=1)
+
+
+@theorem
+def two_points():
+    with everywhere(
+        [F(y) - c <= 0, c - 1 - F(y) <= 0], at=[y], where=[-y > 0], example=[(F, c)]
+    ):
+        return lasts(
+            [(x1, 0), (x2, 0), (z, 1 - F(x1) + F(x2))],
+            [],
+            never_falls=[z >= 0],
+            throughout=[-x1 > 0, -x2 > 0],
+        )
+"""
+
+
+def _shifted(steps: list[Any]) -> list[Any]:
+    """The steps of a proof after one more fact at its start: each fact they cite is one on."""
+    moved = []
+    for step in steps:
+        step = copy.deepcopy(step)
+        if step[0] == "sum":
+            step[3] = [
+                [number, [fact + 1 for fact in facts], squares]
+                for number, facts, squares in step[3]
+            ]
+        elif step[0] == "at_point":
+            step[4] = [fact + 1 for fact in step[4]]
+        moved.append(step)
+    return moved
+
+
+def _at_two_points() -> dict[str, Any]:
+    """The file of TWO_POINTS, with e to the power y for the fixed c, and its proofs by hand."""
+    data = written(TWO_POINTS)
+    statement = data["statements"][0]
+    y, c = atom(statement, "name", "y"), atom(statement, "name", "c")
+    assert c > y
+    statement["atoms"][c] = {"exp": alone(y)}
+    statement["atoms"].append({"exp": []})
+    zero = len(statement["atoms"]) - 1
+    statement["fixed"] = []
+    statement["examples"] = [["F", []]]
+    statement["examples_shown"] = [
+        [
+            # With F := 0: e^y >= 0, and 1 - e^y >= 0 where -y > 0, as e^0 = 1 and -y = 0 - y.
+            [["exp", c], ["sum", ">=", alone(c), [["1", [0], []]]]],
+            [
+                ["given", ">", alone(y, "-1"), False],
+                ["exp", zero],
+                ["exp", c],
+                ["exp_zero", zero],
+                ["exp_mono", zero, c, 0],
+                ["sum", ">=", [["1", []], ["-1", [[c, 1]]]], [["1", [4], []], ["-1", [3], []]]],
+            ],
+        ]
+    ]
+    statement["everywhere_defined"] = [[["exp", c]]]
+    [proof] = statement["proofs"]
+    statement["proofs"] = [[["exp", c], *_shifted(proof)]]
+    return data
+
+
+def test_refuses_a_point_under_e_to_a_power_in_a_premise(monkeypatch: pytest.MonkeyPatch) -> None:
+    forged = _at_two_points()
+    assert why(forged) == "two_points: a premise with a power of a point is not taken yet"
+    # Each proof of the file is right: without the check, the false claim is printed.
+    monkeypatch.setattr(premises, "_ask_shape", lambda s, premise: None)
+    assert said(forged)["two_points"][-1] == "so, from then on: z >= 0"
+
+
+_NOT_FIXED = (
+    "decays: e to a power or a log in a premise is of fixed numbers alone, so far: not of a root, "
+    "a division, a wave or another function"
+)
+
+
+@pytest.mark.parametrize(
+    ("inside", "message"),
+    [
+        # e to N times the log of F(0): no formula is put in for that jet, by an example or at a
+        # point, so the example proof would be about another number.
+        ("log of F(0)", "decays: a premise with e to a power or a log of a field is not taken yet"),
+        (
+            "log of F(y)^2 + 1",
+            "decays: a premise with e to a power or a log of a field is not taken yet",
+        ),
+        ("root", _NOT_FIXED),
+        ("inverse", _NOT_FIXED),
+        ("sin", _NOT_FIXED),
+        ("pi", _NOT_FIXED),
+        ("x", "decays: a premise at every point is about what never changes"),
+    ],
+)
+def test_refuses_a_power_of_what_is_not_made_of_fixed_numbers(
+    power: dict[str, Any], inside: str, message: str
+) -> None:
+    forged = copy.deepcopy(power)
+    statement = forged["statements"][0]
+    atoms = statement["atoms"]
+    p, x, n = (
+        atom(statement, "name", "p"),
+        atom(statement, "name", "x"),
+        atom(statement, "whole", "N"),
+    )
+    at_y = next(
+        n
+        for n, one in enumerate(atoms)
+        if "jet" in one and one["jet"]["arguments"][0][1] == alone(atom(statement, "name", "y"))
+    )
+    if inside == "log of F(0)":
+        jet = copy.deepcopy(atoms[at_y])
+        jet["jet"]["arguments"][0][1] = []
+        atoms += [jet, {"log": alone(len(atoms))}]
+        atoms.append({"exp": [["1", [[n, 1], [len(atoms) - 1, 1]]]]})
+    elif inside == "log of F(y)^2 + 1":
+        atoms.append({"log": [["1", []], ["1", [[at_y, 2]]]]})
+    else:
+        made = {
+            "root": {"root": alone(p)},
+            "inverse": {"inverse": alone(p)},
+            "sin": {"sin": alone(p)},
+            "pi": {"pi": []},
+            "x": {"name": "x2"},
+        }[inside]
+        if inside == "x":
+            atoms.append({"exp": alone(x)})
+        else:
+            atoms += [made, {"exp": alone(len(atoms))}]
+    statement["everywhere"][0]["claims"][0][1].append(["1", [[len(atoms) - 1, 1]]])
+    assert why(forged) == message
+
+
+def test_refuses_e_to_a_power_in_where_a_premise_holds(power: dict[str, Any]) -> None:
+    """`where` stays a polynomial in unknowns, whole numbers and jets, as ADR 114 asks of the set
+    on which an equation is differentiated."""
+    forged = copy.deepcopy(power)
+    statement = forged["statements"][0]
+    statement["everywhere"][0]["where"] = [[">", alone(atom(statement, "exp"))]]
+    assert why(forged) == (
+        "decays: where a premise holds is a polynomial in unknowns, whole numbers and fields"
+    )
+
+
+# --- That a premise has a value wherever it holds: `everywhere_defined` (check 2). ---
+
+
+def test_refuses_a_premise_without_a_proof_that_it_has_a_value(power: dict[str, Any]) -> None:
+    """With nothing shown of p, `exp(2 N log(p))` may have no value: at p <= 0 no field would meet
+    the premise, and the statement would say nothing there, which its words do not show."""
+    missing = copy.deepcopy(power)
+    del missing["statements"][0]["everywhere_defined"]
+    assert why(missing) == "decays: each premise needs a proof that it has a value where it holds"
+    short = copy.deepcopy(power)
+    short["statements"][0]["everywhere_defined"] = []
+    assert why(short) == "decays: each premise needs a proof that it has a value where it holds"
+    empty = copy.deepcopy(power)
+    empty["statements"][0]["everywhere_defined"] = [[]]
+    assert why(empty) == (
+        "decays: a premise at every point may have no value where it holds: show that each of "
+        "its parts has one, from what is given and where it holds"
+    )
+
+
+def test_refuses_a_proof_of_a_value_that_takes_for_true_what_is_not_given(
+    power: dict[str, Any],
+) -> None:
+    """Nothing given of p: the proof may take for true only what is given and `where`."""
+    forged = copy.deepcopy(power)
+    statement = forged["statements"][0]
+    p = atom(statement, "name", "p")
+    statement["given"], statement["witness"] = [], []
+    statement["construction"] = [one for one in statement["construction"] if one[0] != "given"]
+    assert statement["everywhere_defined"][0][0] == ["given", ">", alone(p), False]
+    assert why(forged) == "decays: a proof assumes what it may not"
+
+
+def test_refuses_an_example_proof_that_gives_the_power_no_value(power: dict[str, Any]) -> None:
+    """The example check asks it too, on its own: here the proof of a value is right, and the
+    example proof takes e to the power without the log of p."""
+    forged = copy.deepcopy(power)
+    [[proof]] = forged["statements"][0]["examples_shown"]
+    [exists] = [n for n, step in enumerate(proof) if step[0] == "exists"]
+    del proof[exists]
+    assert why(forged) == "decays: an atom is made of what may have no value"
+
+
+def test_refuses_a_proof_of_a_value_that_uses_a_premise(power: dict[str, Any]) -> None:
+    """It has no premise at hand: with one, it could rest on what it is to show."""
+    forged = copy.deepcopy(power)
+    statement = forged["statements"][0]
+    x = atom(statement, "name", "x")
+    statement["everywhere_defined"][0].insert(0, ["at_point", 0, 0, [alone(x)], []])
+    assert why(forged) == "decays: there is no such premise at every point"
+
+
+def test_refuses_a_proof_of_a_value_in_which_something_moves(power: dict[str, Any]) -> None:
+    forged = copy.deepcopy(power)
+    forged["statements"][0]["everywhere_defined"][0].append(["moving"])
+    assert why(forged) == "decays: nothing moves here"
+
+
+# Where F(y) > 0 the premise says F(y) p^N >= 0. With p > 0 given, it has a value there.
+WHERE_F = """
+x, y, p = (unknown(n) for n in ("x", "y", "p"))
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+
+
+@theorem
+def holds_where_it_is_above_zero():
+    with given(p > 0):
+        with everywhere(
+            [F(y) * p**N >= 0], at=[y], where=[F(y) > 0], example=[(F, p / 2)]
+        ):
+            return lasts([(x, -x)], [1 - x**2 > 0])
+"""
+
+
+def test_refuses_a_premise_that_has_a_value_only_for_the_example() -> None:
+    """With nothing given of p, the example F = p/2 gives p > 0 from `where`, as p/2 > 0, and so
+    log(p) a value. Yet `where` is F(y) > 0 for every field, and of p it says nothing: the proof of
+    a value has the jets as they are, and is refused, though the example proof is right."""
+    data = written(WHERE_F)
+    statement = data["statements"][0]
+    p, y = atom(statement, "name", "p"), atom(statement, "name", "y")
+    log, e = atom(statement, "log"), atom(statement, "exp")
+    statement["given"], statement["witness"] = [], []
+    statement["construction"] = [one for one in statement["construction"] if one[0] != "given"]
+    statement["fixed"] = sorted({*statement["fixed"], p})
+    where = statement["everywhere"][0]["where"][0][1]
+    statement["examples_shown"] = [
+        [
+            [
+                # With F := p/2: p/2 > 0 from `where`, so p > 0, its log, and (p/2) e^(N log p).
+                ["given", ">", alone(p, "1/2"), False],
+                ["sum", ">", alone(p), [["2", [0], []]]],
+                ["exists", log, 1],
+                ["exp", e],
+                ["sum", ">=", [["1/2", [[p, 1], [e, 1]]]], [["1", [0, 3], []]]],
+            ]
+        ]
+    ]
+    statement["everywhere_defined"] = [[["given", ">", where, False]]]
+    reader = _read_statement(copy.deepcopy(statement))
+    _check_examples(reader, statement, [], {y})
+    assert why(data) == (
+        "holds_where_it_is_above_zero: a premise at every point may have no value where it "
+        "holds: show that each of its parts has one, from what is given and where it holds"
+    )
+
+
+def test_a_premise_whose_where_gives_its_power_a_value_is_taken() -> None:
+    """`where` with F(y) > 0 and p - F(y) > 0 gives p > 0 for every field, and so a value."""
+    program = WHERE_F.replace("with given(p > 0):", "with given(p > 0):  # for `**` alone")
+    data = written(program.replace("where=[F(y) > 0]", "where=[F(y) > 0, p - F(y) > 0]"))
+    assert said(data)["holds_where_it_is_above_zero"][1] == (
+        "at every point y with F(y) > 0 and p - F(y) > 0: F(y) * exp(N * log(p)) >= 0"
+    )
+
+
+# --- A whole number of a premise in a method that goes by another, and in a link (F13). ---
+
+RISE = """
+x, a, y, R = unknown("x"), unknown("a"), unknown("y"), unknown("R")
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+rise = [(x, p ** (2 * N) - F(x) ** 2)]
+up = ending("it stays up", says(always=[x >= R]), some=[R])
+SMALL = everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)])
+
+
+@theorem
+def stays_up():
+    with SMALL:
+        return lasts(rise, always=[], never_falls=[x >= R])
+
+
+near = answers(up, [stays_up], some=[(R, a)])
+
+
+@theorem
+def first():
+    with SMALL:
+        return tells(rise, [x == a], [up], near)
+
+
+@theorem
+def second():
+    with SMALL:
+        return tells(rise, [x == a], [up], goes_by(first))
+"""
+
+
+def test_a_method_that_goes_by_another_holds_the_whole_numbers_of_its_premise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With N := N - 1 put in, `F(y)^2 <= p^(2N)` there is `F(y)^2 <= p^(2N - 2)` here, which
+    lets F be larger for p < 1. The endings are compared by name, so `second` would print that x
+    stays up for those pushes too, which is false: with p = 1/2, N = 1 and F = 1 everywhere,
+    x' = 1/4 - 1 < 0. Only that N stands for itself refuses it."""
+    data = written(RISE)
+    assert said(data)["second"][1] == "at every point y: exp(2 * N * log(p)) - F(y)**2 >= 0"
+    forged = copy.deepcopy(data)
+    second = shown(forged, "second")
+    n, log, e = atom(second, "whole", "N"), atom(second, "log"), atom(second, "exp")
+    second["atoms"].append({"exp": [["2", [[n, 1], [log, 1]]], ["-2", [[log, 1]]]]})
+    lower = len(second["atoms"]) - 1
+    [premise] = second["everywhere"]
+    premise["claims"] = renamed(premise["claims"], e, lower)
+    second["examples_shown"] = renamed(second["examples_shown"], e, lower)
+    second["everywhere_defined"] = renamed(second["everywhere_defined"], e, lower)
+    node = second["method"]["tree"]
+    node["into"][n] = [["1", [[n, 1]]], ["-1", []]]
+    node["into"][e] = alone(lower)
+    node["steps"].append(["exp", lower])
+    assert why(forged) == "second: an exact number of the start stands for another one"
+    # Each proof of the file is right: with the whole numbers of a premise left free, as before,
+    # the false claim is printed.
+    monkeypatch.setattr(rules_methods, "_unknowns_and_wholes", _unknowns)
+    assert said(forged)["second"][1] == (
+        "at every point y: -F(y)**2 + exp(2 * N * log(p) - 2 * log(p)) >= 0"
+    )
+
+
+JOINED = """
+x, a, y = unknown("x"), unknown("a"), unknown("y")
+p = unknown("p", above=0)
+N = integer("N")
+F = field("F", "1", of=[y], order=1)
+rise = [(x, p ** (2 * N) - F(x) ** 2)]
+SMALL = everywhere([F(y) ** 2 <= p ** (2 * N)], at=[y], example=[(F, 0)])
+
+
+@theorem
+def stays_up():
+    with SMALL:
+        return lasts(rise, always=[], never_falls=[x - a >= 0])
+
+
+@theorem
+def stays_up_again():
+    with SMALL:
+        return joined([stays_up], rise, always=[x - a >= 0], start=[x - a >= 0])
+"""
+
+
+@pytest.fixture(scope="module")
+def linked() -> dict[str, Any]:
+    return written(JOINED)
+
+
+def _one_on(data: dict[str, Any], here: str) -> dict[str, Any]:
+    """The link with N := N + 1, and e to the power there as `here` says: the power put in, or
+    the one of the statement here, at N."""
+    forged = copy.deepcopy(data)
+    joined = shown(forged, "stays_up_again")
+    n, log, e = atom(joined, "whole", "N"), atom(joined, "log"), atom(joined, "exp")
+    [link] = joined["links"]
+    link["into"][n] = [["1", [[n, 1]]], ["1", []]]
+    if here == "all one on":
+        # The motion here is the one there at N + 1: its rates, its premise and its claims.
+        joined["atoms"][e] = {"exp": [["2", [[n, 1], [log, 1]]], ["2", [[log, 1]]]]}
+    elif here == "premise at N":
+        joined["atoms"].append({"exp": [["2", [[n, 1], [log, 1]]], ["2", [[log, 1]]]]})
+        link["into"][e] = alone(len(joined["atoms"]) - 1)
+        link["fits"].append(["exp", len(joined["atoms"]) - 1])
+    return forged
+
+
+def test_a_link_puts_in_a_whole_formula_for_a_whole_number(linked: dict[str, Any]) -> None:
+    """N := N + 1 is a whole number for each whole N, and the premise there, put in, is the one
+    here: e to the power there stands for e to the power put in."""
+    forged = _one_on(linked, "all one on")
+    assert said(forged)["stays_up_again"][1] == (
+        "at every point y: exp(2 * N * log(p) + 2 * log(p)) - F(y)**2 >= 0"
+    )
+
+
+@pytest.mark.parametrize(
+    ("here", "message"),
+    [
+        ("premise at N", "stays_up_again: a premise at every point there is not one here"),
+        ("power at N", "stays_up_again: it is e to another power"),
+    ],
+)
+def test_refuses_a_link_whose_premise_is_at_another_whole_number(
+    linked: dict[str, Any], here: str, message: str
+) -> None:
+    assert why(_one_on(linked, here)) == message
+
+
+def test_refuses_a_link_that_puts_in_a_half_for_a_whole_number(linked: dict[str, Any]) -> None:
+    forged = copy.deepcopy(linked)
+    joined = shown(forged, "stays_up_again")
+    [link] = joined["links"]
+    link["into"][atom(joined, "whole", "N")] = alone(atom(joined, "name", "x"), "1/2")
+    assert why(forged) == "stays_up_again: a whole number is only for a whole number"
+
+
+def test_refuses_an_event_that_moves_a_whole_number_of_a_premise() -> None:
+    """A statement cannot take a better push at each event by N -> N + 1: N is fixed (ADR 108)."""
+    data = written(
+        POWER.replace(
+            "return lasts([(x, -x + F(x))], [4 * p ** (2 * N) - x**2 > 0])",
+            "return lasts([(x, -x + F(x))], [4 * p ** (2 * N) - x**2 > 0],\n"
+            "                         events=[event(when=[x**2 >= 1], steps=[(x, x / 2)])])",
+        )
+    )
+    statement = data["statements"][0]
+    n = atom(statement, "whole", "N")
+    [event] = statement["events"]
+    event["steps"].append([n, [["1", [[n, 1]]], ["1", []]]])
+    assert why(data) == "decays: only an unknown changes or is fixed by itself"

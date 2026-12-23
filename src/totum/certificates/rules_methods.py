@@ -207,7 +207,9 @@ class _Method:
         # link means, as the rates and claims there are put in by it too, and a premise put in by
         # it is a premise of the motion here.)
         premised = {point for premise in other.everywhere for point in premise.at}
-        premised |= _unknowns(
+        # A whole number of a premise too (ADR 123): with N := N - 1, `F(y)^2 <= C^2 p^(2 N)`
+        # there would be the weaker `F(y)^2 <= C^2 p^(2 N - 2)` here, for p < 1.
+        premised |= _unknowns_and_wholes(
             other.atoms, *(of for premise in other.everywhere for of in _premise_formulas(premise))
         )
         # A whole number of the start too: `Placed` would take any whole formula for it, and the

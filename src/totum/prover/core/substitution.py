@@ -53,7 +53,13 @@ def _replaced(
         for name in names
     ):
         raise ChemError("an integral or a least cannot be put in for another name yet")
-    if not with_e and any(name.exp is not None or name.log is not None for name in names):
+    # One that is made of none of the names put in, and is not put in for itself, stays as it is,
+    # as `_one_put_in` leaves it: e to a power of fixed numbers in a premise, with jets put in.
+    if not with_e and any(
+        (name.exp is not None or name.log is not None)
+        and (name.number in by or name.arg is None or _mentions(name.arg, by))
+        for name in names
+    ):
         raise ChemError("e to a power, or a log, cannot be put in for another name yet")
     # The numbers in a polynomial have no unit of their own, so all of this is without units.
     result = Unknown({}, {}, _PLAIN, True, None, True)

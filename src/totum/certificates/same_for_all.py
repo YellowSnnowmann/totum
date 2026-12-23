@@ -345,7 +345,13 @@ def _check_same_for_all(
         # What is claimed was shown just now from what is given of the lists alone, which asks
         # more than its example proof would, so it is not shown again.
         claimed_here, _ = _premises_split(s)
-        _check_premises(inner, data["inner"], before, open_ones=set(claimed_here))
+        _check_premises(
+            inner,
+            data["inner"],
+            before,
+            open_ones=set(claimed_here),
+            about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+        )
     else:
         _ask(
             "field_choice" not in data and "field_claimed" not in data,
@@ -386,5 +392,14 @@ def _check_open_same_for_all(s: Statement, data: Json, before: Sequence[Statemen
     if inner.everywhere:
         # What is claimed at every point is open with the rest. What is taken for true there is
         # checked with its example, as for a shown one, so it can be met.
+        # What is claimed has a value where it holds, from what is given of the lists alone, as
+        # for a shown one: here that is all that is checked of it (ADR 123).
         claimed, _ = _premises_split(s)
-        _check_premises(inner, data, before, open_ones=set(claimed))
+        lists, _, _ = _numbers_givens(s)
+        _check_premises(
+            inner,
+            data,
+            before,
+            open_ones=set(claimed),
+            about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+        )
