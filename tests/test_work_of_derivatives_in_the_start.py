@@ -464,13 +464,11 @@ def test_a_dag_of_roots_of_squares_in_the_rates_is_read_at_once() -> None:
     assert time.perf_counter() - began < 2
 
 
-def test_a_root_that_many_waves_share_is_read_as_a_square_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """w' = -sum_k sin(r + k) + q / r, with r the root of (q + c_1 + ... + c_8)^2 written out, and
-    the derivative along (1, 0): each cos(r + k) that the derivative needs asks of r, which was read
-    as a square again each time, twice for each wave."""
-    q, w, a, b, count = 0, 1, 2, 3, 8
+def one_root_under_waves(count: int, waves: int) -> dict[str, Any]:
+    """w' = -sum_k sin(r + k) + q / r, k from 1 to `waves`, with r the root of
+    (q + c_1 + ... + c_count)^2 written out, and the derivative along (1, 0), with its rate as
+    `_change` works it out."""
+    q, w, a, b = 0, 1, 2, 3
     atoms: list[Any] = [{"name": n} for n in ("q", "w", "a", "b")]
     atoms += [{"name": f"c{i}"} for i in range(count)]
     linear: Polynomial = {((q, 1),): Fraction(1)}
@@ -479,14 +477,14 @@ def test_a_root_that_many_waves_share_is_read_as_a_square_once(
     root = len(atoms)
     atoms += [{"root": [[str(c), [list(pair) for pair in m]] for m, c in sorted(square.items())]}]
     atoms += [{"inverse": terms([(1, {root: 1})])}]
-    waves = []
-    for k in range(1, 21):
-        waves.append(len(atoms))
+    shared = []
+    for k in range(1, waves + 1):
+        shared.append(len(atoms))
         atoms += [
             {"sin": terms([(1, {root: 1}), (k, {})])},
             {"cos": terms([(1, {root: 1}), (k, {})])},
         ]
-    rate: Polynomial = {((one, 1),): Fraction(-1) for one in waves}
+    rate: Polynomial = {((one, 1),): Fraction(-1) for one in shared}
     rate[((q, 1), (root + 1, 1))] = Fraction(1)
     read = _read_atoms(atoms)
     along = _change(read, rate, {q: _atom(a), w: _atom(b)}, set())
@@ -504,6 +502,16 @@ def test_a_root_that_many_waves_share_is_read_as_a_square_once(
         [["==", terms([(1, {a: 1}), (-1, {})])], ["==", terms([(1, {b: 1})])]],
     )
     last(data)["fixed"] = [4 + i for i in range(count)]
+    return data
+
+
+def test_a_root_that_many_waves_share_is_read_as_a_square_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """w' = -sum_k sin(r + k) + q / r, with r the root of (q + c_1 + ... + c_8)^2 written out, and
+    the derivative along (1, 0): each cos(r + k) that the derivative needs asks of r, which was read
+    as a square again each time, twice for each wave."""
+    data = one_root_under_waves(8, 20)
     asked = []
 
     def counted(of: Any, spend: Any = None) -> Any:
@@ -514,6 +522,63 @@ def test_a_root_that_many_waves_share_is_read_as_a_square_once(
     statement = _read_statement(last(data))
     assert statement.in_start is not None
     assert len(asked) == 1
+
+
+def test_a_root_that_80_numbers_make_and_40_pairs_of_waves_share_is_read_once_in_the_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The file of the test above at a larger size: r the root of (q + c_1 + ... + c_80)^2, 3,321
+    terms, under 40 pairs of waves, 241 KB. Each rule that asks of r keeps the statement's answer,
+    so the whole check reads r as a square once. Reading the statement, with its derivative in the
+    start, takes under a second; most of what is left is printing its words, two million letters
+    long, twice, as what the theorem says and as the open statement that it rests on."""
+    data = one_root_under_waves(80, 40)
+    assert len(json.dumps(data)) > 240_000
+    asked = []
+
+    def counted(of: Any, spend: Any = None) -> Any:
+        asked.append(of)
+        return _square_root(of, spend)
+
+    monkeypatch.setattr(formulas, "_square_root", counted)
+    began = time.perf_counter()
+    statement = _read_statement(last(data))
+    assert time.perf_counter() - began < 1
+    assert statement.in_start is not None and len(asked) == 1
+    asked.clear()
+    took, problems = timed(data)
+    assert problems == []
+    assert len(asked) == 1
+    assert took < 10
+
+
+@pytest.mark.parametrize("field", ["in_start", "tangent"])
+def test_a_dag_of_roots_of_squares_with_a_name_is_refused_by_the_name_at_once(
+    monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    """The DAG of 24 levels above, with a name that is a word of the lines, in the newer field of
+    derivatives in the start and in the older one along a direction. The check of the derivative,
+    which asks whether each atom has a value, comes before the names are read: it reads each of
+    the 47 roots below the top once, and the file is refused by its name in under a second, with
+    nothing printed. Read again for each way down to it, 16 levels took 8 s."""
+    data = dag_of_roots(24)
+    statement = last(data)
+    q, w, a, b = 0, 1, 2, 3
+    if field == "tangent":
+        del statement["in_start"]
+        statement["tangent"] = [[q, a, terms([(1, {})])], [w, b, []]]
+    statement["let"] = [["so", terms([(1, {q: 1, w: 1})])]]
+    asked = []
+
+    def counted(of: Any, spend: Any = None) -> Any:
+        asked.append(of)
+        return _square_root(of, spend)
+
+    monkeypatch.setattr(formulas, "_square_root", counted)
+    took, problems = timed(data)
+    assert problems == ["it: the name 'so' is a word of the printed text; choose another"]
+    assert len(asked) == 2 * 24 - 1
+    assert took < 1
 
 
 def test_the_chain_rule_of_a_number_that_a_motion_defines_spends_from_the_budget() -> None:

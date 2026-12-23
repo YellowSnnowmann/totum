@@ -2175,6 +2175,31 @@ def test_rule_two_asks_each_root_of_a_dag_once() -> None:
     assert time.perf_counter() - start < 2
 
 
+def test_rule_two_reads_each_root_of_a_dag_once_in_the_whole_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The file of the test above: the whole check, the statement inside too, reads each of the
+    47 roots below the top as a square once, and refuses one over C in under a second."""
+    import time
+
+    from totum.certificates import formulas
+    from totum.certificates.polynomials import _square_root
+
+    asked = []
+
+    def counted(of: Any, spend: Any = None) -> Any:
+        asked.append(of)
+        return _square_root(of, spend)
+
+    monkeypatch.setattr(formulas, "_square_root", counted)
+    began = time.perf_counter()
+    assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
+        f"it: {CHOSEN_INSIDE}"
+    ]
+    assert time.perf_counter() - began < 1
+    assert len(asked) == 2 * 24 - 1
+
+
 def test_which_atoms_have_a_value_is_a_record_and_no_part_of_what_a_statement_says(
     ball: Data,
 ) -> None:
