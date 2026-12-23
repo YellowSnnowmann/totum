@@ -2119,6 +2119,65 @@ def test_a_name_may_not_be_a_motion_of_the_statement_inside_same_for_all() -> No
     assert why(data) == message
 
 
+def test_the_letter_of_the_moves_is_no_motion_of_the_statement_inside_same_for_all() -> None:
+    """The motions of the statement inside "same_for_all" print first, and then the rest of it:
+    the letter of its derivatives in the start is no name of those motions either. A motion
+    named h, written into the file by hand, makes the letter hh, as it does outside."""
+    data = written("""
+        x, v, dx, dv = unknown("x"), unknown("v"), unknown("dx"), unknown("dv")
+        k, C = unknown("k", above=0), unknown("C")
+        spring = tangent([(x, v), (v, -k * x)], along=[(x, dx), (v, dv)], direction=[1, 0])
+
+        @theorem
+        def kept():
+            return lasts(spring, always=[], never_falls=[k + 1 - k * dx**2 - dv**2 >= 0])
+
+        @theorem
+        def one_bound():
+            return same_for_all(
+                [(C, k + 1)],
+                of=[k],
+                show=lambda: joined([kept], spring, always=[C - k * dx**2 - dv**2 >= 0]),
+            )
+        """)
+
+    def letter(name: str | None) -> tuple[str, list[str]]:
+        changed = copy.deepcopy(data)
+        [same] = [one for one in changed["statements"] if one["rule"] == "same_for_all"]
+        if name is not None:
+            atoms = same["atoms"]
+            y, t = len(atoms), len(atoms) + 1
+            atoms += [{"name": "y"}, {"name": "t"}]
+            same["inner"]["follows"] = [
+                {
+                    "name": name,
+                    "unknowns": [y, t],
+                    "of": [],
+                    "rates": [[["1", []]], [["1", []]]],
+                    "start": [[], []],
+                    "clock": t,
+                    "until": [["1", [[t, 1]]], ["-1", []]],
+                }
+            ]
+        words = said(changed)["one_bound"]
+        [line] = [one for one in words if "these are derivatives at" in one]
+        found = re.search(r"derivatives at (\w+) = 0", line)
+        assert found is not None
+        return found.group(1), [one for one in words if one.startswith("motion ")]
+
+    assert letter(None) == ("h", [])
+    assert letter("h") == ("hh", [_motion_line("h")])
+    assert letter("g") == ("h", [_motion_line("g")])
+
+
+def _motion_line(name: str) -> str:
+    """The line of the motion that `test_the_letter_of_the_moves_is_no_motion_...` writes in."""
+    return (
+        f"motion {name} of (): y changes at the rate 1, t changes at the rate 1 (its clock); at "
+        "first: y == 0 and t == 0; it ends at the first moment at which t - 1 >= 0"
+    )
+
+
 def test_a_name_over_a_number_that_the_start_moves_is_refused_by_the_prover() -> None:
     """ "with L moved by h, in the rates and in that start": read by scope, a name of g / L would
     stay as it was while L moves. The prover refuses to write it, with the checker's words, as

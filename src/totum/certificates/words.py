@@ -686,8 +686,9 @@ def _times_in(count: int) -> str:
 def _unused_letter(s: Statement, naming: _Names | None = None) -> str:
     """The letter of the numbers by which the start is moved: h, unless an atom, a field, a
     motion that defines numbers (ADR 119) or a name of the words (ADR 124) is named h, or h and
-    digits; then hh, and so on, so that the line names nothing else of the statement. The names
-    are those of `naming`, which for "same_for_all" are on the statement around."""
+    digits; then hh, and so on, so that the line names nothing else of the statement. For
+    "same_for_all" the statement is the one inside, with its motions, which the words around it
+    print first, and the names of `naming` are on the statement around."""
     names = {one.name for one in s.atoms if one.name} | {one.name for one in s.follows}
     names |= {one.name for one in naming.lets} if naming is not None else set()
     letter = "h"
@@ -981,10 +982,9 @@ def _same_for_all_words(
     parts += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in held]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
-    rest_of = replace(
-        inner, given=rest, everywhere=[inner.everywhere[n] for n in others], follows=[]
-    )
-    return lines + _words(rest_of, {*listed, *numbers}, first, set(s.fields_chosen), naming, frees)
+    rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
+    fields = set(s.fields_chosen)
+    return lines + _words(rest_of, {*listed, *numbers}, first, fields, naming, frees, True)
 
 
 def _field_in_words(inner: Statement, name: str, members: Sequence[int]) -> str:
@@ -1155,10 +1155,12 @@ def _words(
     fields: Container[str] = (),
     naming: _Names | None = None,
     frees: _Frees | None = None,
+    definitions_said: bool = False,
 ) -> list[str]:
     """What a statement says. Nothing is said here of what never changes in `leave`, nor of its
-    bound, nor of the declaration of a field in `fields`: the words around it say that (see
-    `_same_for_all_words`)."""
+    bound, nor of the declaration of a field in `fields`, nor, with `definitions_said`, of its
+    motions that define numbers: the words around it say that (see `_same_for_all_words`). They
+    are still the statement's, so no letter that the words make up is one of their names."""
     if s.explicit_words:
         return s.explicit_words
 
@@ -1213,7 +1215,8 @@ def _words(
         lines.append(
             f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
         )
-    lines += _definitions_in_words(s, naming)
+    if not definitions_said:
+        lines += _definitions_in_words(s, naming)
     lines += [_premise_in_words(s.atoms, premise, naming) for premise in s.everywhere]
     if not wholes_said:
         lines += _wholes_in_words(s.atoms)

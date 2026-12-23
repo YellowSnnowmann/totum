@@ -68,9 +68,12 @@ so, from then on: u2**2 + z2**2 >= 0
 
 With two moves the line names h1 and h2 and says, for instance, `f, g once in h1 and once in h2`.
 With a moved number it prints the start that is moved, outright: `after a start q = q0, w = 0 with L
-moved by h, in the rates and in that start, with all else as it was`. If an atom is named h, or h
-with digits, the letter is hh, and so on. ADR 116's line is replaced by the first form with one
-block: nothing released had it, and no goal on the site uses it.
+moved by h, in the rates and in that start, with all else as it was`. If an atom, a field, a motion
+that defines numbers or a name of the words (ADR 124) is named h, or h with digits, the letter is
+hh, and so on; inside `same_for_all` that counts the motions of the statement inside, which print
+first. ADR 116's line is replaced by the first form with one block: nothing released had it, and no
+goal on the site uses it.
+
 
 **The rates of the derivatives are not printed.** The checker shows that the written rate of each
 derivative is the one that the derivative must have, and that the motion with its derivatives goes
