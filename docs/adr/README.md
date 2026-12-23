@@ -46,3 +46,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 118](0118-either-side-of-a-question.md) adds `whether`, a question about numbers that prints the same words whichever side is shown, with the side in a last line.
 
 [ADR 121](0121-fields-known-to-exist.md) lets `same_for_all` choose a field, with a polynomial witness in the proof file, and `claimed_everywhere` say what is claimed of it at every point.
+
+[ADR 126](0126-numbers-a-motion-defines-in-claims.md) lets such a number be in what a motion says, differentiated by the chain rule, and in `goes`, `tells` and `same_for_all`, with starts and times that have roots.

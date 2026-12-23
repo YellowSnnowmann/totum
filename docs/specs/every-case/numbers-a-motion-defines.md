@@ -120,15 +120,55 @@ With `at_time`, the moment moves only if tau is made of u1.
 A rate of `lasts`, `happens`, `hits`, `eventually` or `joined` may be such a number at formulas of the state:
 `(z, flight.end(s)(w, h))` adds up the flight time of a throw at w. A proof at a moment gets facts about it from
 `ends` there, from what is so at that moment: `lasts` takes `ends(...)` in its `using`. It is a value there, not a
-derivative, and it is in no claim, start or event of the motion
-([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
+derivative ([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
 
-## Where they may be
+## In what a motion says
 
-A number that a motion defines is only in the claims of `show`, in the rates of those five rules, and in another
-theorem that `using` reads, where it stands only for the same number of a motion that is the same as written. Every
-other rule refuses it, also in what is given, as no exact case can work it out.
+A claim of a motion may speak of such a number at formulas of the state
+([ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md)). With air, a ball at height p and speed w never
+gets higher than the top that a free ball from there would reach:
 
-Not done: these numbers in what a motion says, `leaving` for a motion that starts on its level,
-a start or a time with roots or divisions, derivatives of higher order, `reaches` or `by` as what shows that the
+```python
+lasts(
+    [(p, w), (w, -c * w**2 - 1)],
+    always=[],
+    never_falls=[H - top.end(y)(p, w) >= 0],
+    throughout=[w > 0],
+    using=[ends(top, at=[p, w], first=..., goes=...), at_end(top, at=[p, w], first=...)],
+    example=[p == 0, w == 1, c == 0, H == 1],
+    meets=[a_free_ball_from_here_goes_that_high],
+)
+```
+
+As p and w move, `top.y(p, w)` changes by the chain rule: the sum of its derivative in each argument, with the end
+moving, times how fast that argument moves. So `top` needs `along` for each argument that moves, and the proof gets
+the derivatives by `jet` at the state. No case can work such a number out, so `example` names a start, and `meets`
+a shown theorem that says the claim there: `show(1 - top.end(y)(0, 1) >= 0, using=[ends(...)])`.
+
+| Rule | May hold one |
+| --- | --- |
+| `show` | its claims |
+| `lasts` | rates; `always`, `never_falls`, `so`; `throughout` (not with events) |
+| `happens`, `hits`, `eventually` | rates; `throughout` |
+| `joined` | rates; `start`, `throughout`, `always`, `once` (not `by` or `first`) |
+| `goes` | `start`, `throughout`, what its ways and assumptions say |
+| `tells` | what its endings say |
+| `same_for_all` | the statement inside, by its rule |
+
+Nothing given holds one, nor what counts down, a level, an event, `when`, a share, a method's numbers, the `some` of
+an ending, or a split of `either_fixed`. A way of `goes` and an ending of `tells` are shown by a `joined`, which
+`answers(..., using=[ends(...)])` helps. In `same_for_all`, what is taken for true of the motion has no such number
+at a chosen number or field: a bad choice would leave it no value.
+
+## A start or a time with roots
+
+The start and `at_time` may have roots, one over something, waves, e, logs, atan and erf of the arguments. The
+numbers then have a value only where each root and log there is of what is above zero, and each one over something
+of what is not zero, as the words say; `ends` shows that at its arguments. Build such a formula where it has a value:
+`at_time=lambda: sqrt(k1), where=[k1 > 0]`. Nothing rests on `where`.
+
+## Not done
+
+`leaving` for a motion that starts on its level, a number of the motion's own future that keeps its value without
+derivatives, derivatives of higher order, fields inside a definition, `reaches` or `by` as what shows that the
 motion goes on, and these numbers in what holds at every point.
