@@ -1150,6 +1150,33 @@ def test_every_word_that_the_lines_print_is_a_word_that_no_name_may_be() -> None
     assert printed - _FUNCTION_WORDS <= _LINE_WORDS, sorted(printed - _FUNCTION_WORDS - _LINE_WORDS)
 
 
+# Words that lines still to come will print: the answer of a question about a motion, a moment that
+# comes after another, and the least or greatest value over a window. They are reserved before
+# those lines are, so that no name in a file written before them is ever refused for being one.
+COMING_WORDS = (
+    "claimed",
+    "comes",
+    "fixed",
+    "followed",
+    "greatest",
+    "have",
+    "moments",
+    "none",
+    "while",
+)
+
+
+def test_the_words_of_lines_still_to_come_are_reserved_already() -> None:
+    """A release that prints a new word would refuse a name that is that word, in a file that an
+    older release took. So the words of the lines planned next are no names already."""
+    from totum.certificates.lets import _LINE_WORDS
+
+    assert set(COMING_WORDS) <= _LINE_WORDS
+    assert why(named(written(KEPLER), [["while", product(0, 1)]])) == (
+        "the name 'while' is a word of the printed text; choose another"
+    )
+
+
 def test_every_template_line_of_the_words_opens_with_no_name_and_stands() -> None:
     """Held to every line that the words print for a large set of statements: the examples of
     this file, each with and without its names."""

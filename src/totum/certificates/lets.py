@@ -67,6 +67,11 @@ _LINE_WORDS = frozenset(
         # defines numbers holds (ADR 126).
         *("arguments", "checker", "h", "line", "make", "moved", "not", "once", "out"),
         *("something", "tangents", "them", "twice", "works"),
+        # The words of lines that are still to come, reserved before any program has a name: the
+        # answer of a question about a motion, a moment that comes after another, and the least or
+        # greatest value over a window. A later line with a new word would refuse a name that a file
+        # written before it holds.
+        *("claimed", "comes", "fixed", "followed", "greatest", "have", "moments", "none", "while"),
     )
 )
 """Every word that the lines of a statement are made of, which a name may not be, so that a name
