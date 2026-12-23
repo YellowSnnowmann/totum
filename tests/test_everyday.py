@@ -264,6 +264,23 @@ def test_taylor_onset_holds_at_the_calculated_rate_and_only_for_co_rotating_narr
     assert not c.taylor_onset.applies(quantity("1 s^-1"), exact(0), inner, inner * 2, nu)
 
 
+def test_lorenz_convection_with_sigma_4_and_b_1_fails_at_r_16() -> None:
+    """sigma (sigma + b + 3)/(sigma - b - 1) is 4 x 8 / 2 = 16, so r = 15 is steady and 17 is
+    not; with sigma = 2 = b + 1, or below the onset, the law does not apply."""
+    chaos = use("chaos")
+    law = chaos.steady_convection_holds_below_the_critical_rayleigh_number
+    sigma, b = exact(4), exact(1)
+    assert chaos.lorenz_critical(sigma, b) == 16
+    assert law.applies(True, sigma, exact(15), b)
+    assert law(True, sigma, exact(15), b)
+    assert law(False, sigma, exact(17), b)
+    assert not law(True, sigma, exact(17), b)
+    assert not law.applies(True, exact(2), exact(15), b)
+    assert not law.applies(True, sigma, exact("1/2"), b)
+    with pytest.raises(ChemError, match="never loses its stability"):
+        chaos.lorenz_critical(exact(2), b)
+
+
 def test_a_spreading_liquid_and_a_drop_swallowed_by_its_edge_are_refused() -> None:
     """Young's balance needs a liquid that covers only part of the solid, and the modified one
     needs an edge whose pull still leaves a cosine an angle can have."""
