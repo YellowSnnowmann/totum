@@ -233,7 +233,10 @@ def a_decay_with_any_small_push_stays_small():
             return lasts([(x, -x + F(x))], [4 * eps**2 - x**2 > 0])
 ```
 
-Each claim is a polynomial in unknowns and fields. The points are unknowns with no bound that the
+Each claim is a polynomial in unknowns, whole numbers and fields, and may have whole powers of fixed
+numbers, as `p ** (2 * N)` for `integer("N")` inside `given(p > 0)`, which prints as
+`exp(2 * N * log(p))` ([ADR 123](../adr/0123-whole-numbers-in-premises.md)); its proof shows that
+each has a value wherever it holds. The points are unknowns with no bound that the
 motion claim does not speak of; the other unknowns are fixed. The example gives each field a
 polynomial with which every claim holds, as `given` needs an example, so that the premise can be
 met. A proof uses a claim at the arguments of each application of the same field, such as `F(x)`.

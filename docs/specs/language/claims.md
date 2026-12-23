@@ -184,8 +184,8 @@ While `show` runs, the field is its witness at every point, so a proof inside ma
 The witness is in the file of proofs and not in the words, so another witness prints the same text, and inside
 `stated` `numbers` takes the field alone, as `[U]`.
 
-- The witness is a polynomial in the coordinates and the list, with no division, root, or other function, so it is
-  a field defined at every point.
+- The witness is a polynomial in the coordinates and the list, with no division, root, or other function but whole
+  powers of exact numbers, so it is a field defined at every point.
 - What is claimed names a field or a number that is chosen, and nothing but its own points, those numbers, and what
   their lists hold. It is shown with the witness put in, from what is given of the lists alone.
 - A premise about another field is taken for true with `with everywhere(...)` around the word, with its example, and
@@ -193,6 +193,49 @@ The witness is in the file of proofs and not in the words, so another witness pr
 - What is taken for true of the motion and names a chosen field names something that moves too.
 - No other theorem can build on it yet. A theorem that the statement inside builds on may take a claimed premise,
   word for word at the same points.
+
+A list may hold a whole number, and the witness may be made of it: its coefficients are polynomials in it, and it may
+hold whole powers of exact numbers, as `2 ** -N`, which is a fraction for each N. For the mode N of a spring there is
+a U, made of N alone, with U'(y) = N^2 y at every point:
+
+```python totum
+x, v, E, q, y = (unknown(n) for n in ("x", "v", "E", "q", "y"))
+N = integer("N")
+U = field("U", "1", of=[q], order=2)
+mode = [(x, v), (v, -(N**2) * x)]
+
+
+@theorem
+def each_mode_keeps_an_energy():
+    return same_for_all(
+        [(U, N**2 * q**2 / 2)],
+        of=[N],
+        show=lambda: claimed_everywhere(
+            [partial(U(y), y) - N**2 * y == 0],
+            at=[y],
+            show=lambda: lasts(mode, [], never_falls=[E - v**2 / 2 - U(x) >= 0]),
+        ),
+    )
+```
+
+With `--proofs`, the second checker prints:
+
+```text
+N is a whole number
+N never changes
+there is a field U of (q) through order 2, made of N alone besides (q), defined at every point, with which at every point y: -N**2 * y + U(y) [jet q=1] == 0, and all that follows is so
+x changes at the rate v
+v changes at the rate -x * N**2
+E never changes
+at first: -(1/2) * v**2 + E - U(x) >= 0
+so, from then on: -(1/2) * v**2 + E - U(x) >= 0
+```
+
+A witness whose degree grows with N, as `q ** N`, or one built from the one for N - 1, is not a polynomial of one
+shape for all N, and cannot be one; such a goal can still be stated, with the field alone in `numbers`. A power in a
+witness is of an exact number above zero, to a power with whole coefficients in whole numbers of the list: not
+`c ** N` for an unknown c, nor `2 ** (N / 2)`. A chosen number is a plain factor of what is claimed, and not inside
+such a power. See [ADR 123](../../adr/0123-whole-numbers-in-premises.md).
 
 See [the limits](limits.md#numbers-the-same-for-all) and [ADR 121](../../adr/0121-fields-known-to-exist.md).
 

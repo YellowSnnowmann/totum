@@ -46,3 +46,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 118](0118-either-side-of-a-question.md) adds `whether`, a question about numbers that prints the same words whichever side is shown, with the side in a last line.
 
 [ADR 121](0121-fields-known-to-exist.md) lets `same_for_all` choose a field, with a polynomial witness in the proof file, and `claimed_everywhere` say what is claimed of it at every point.
+
+[ADR 123](0123-whole-numbers-in-premises.md) lets a premise at every point hold whole numbers and whole powers of fixed numbers, as `p ** (2 * N)`, with a proof that it has a value where it holds, and a chosen field be made of whole numbers, with whole powers of exact numbers in its witness.

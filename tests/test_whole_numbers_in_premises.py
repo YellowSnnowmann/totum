@@ -218,6 +218,16 @@ def test_a_push_below_a_whole_power_keeps_the_state_small(example: dict[str, Any
     ]
 
 
+def test_the_program_of_the_decision_is_the_example_and_prints_what_it_shows(
+    example: dict[str, Any],
+) -> None:
+    page = (DOCS / "adr/0123-whole-numbers-in-premises.md").read_text(encoding="utf-8")
+    program = page.split("```python totum\n")[1].split("```")[0]
+    shown = page.split("```text\n")[1].split("```")[0]
+    assert program.strip() == EXAMPLE.strip()
+    assert said(example)["a_push_below_a_whole_power_keeps_the_state_small"] == shown.splitlines()
+
+
 def test_refuses_the_example_for_a_number_that_need_not_be_whole(example: dict[str, Any]) -> None:
     """For a real N = 1/2 it is false, and only the step `whole` gives N - 1 >= 0 from N > 0."""
     forged = copy.deepcopy(example)
@@ -756,6 +766,15 @@ def test_a_field_is_made_of_a_whole_number() -> None:
         "each_mode_keeps_an_energy: a witness of a field names something that is neither its "
         "coordinates nor in its list"
     )
+
+
+def test_the_program_on_the_page_of_claims_prints_what_the_page_shows() -> None:
+    page = (DOCS / "specs/language/claims.md").read_text(encoding="utf-8")
+    section = page.split("## Fields that are known to exist")[1].split("\n## ")[0]
+    program = section.split("```python totum\n")[2].split("```")[0]
+    shown = section.split("```text\n")[2].split("```")[0]
+    assert program.strip() == SPRINGS.strip()
+    assert said(written(program))["each_mode_keeps_an_energy"] == shown.splitlines()
 
 
 # A climb at the rate U'(x), for U made of N alone: U = 2^-N q, so x never falls.
