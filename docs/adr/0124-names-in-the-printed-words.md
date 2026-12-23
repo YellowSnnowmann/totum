@@ -8,8 +8,9 @@
 The checker prints each statement from the formulas it checked ([ADR 68](0068-the-checker-prints-only-what-it-checked.md)),
 and two proofs of one statement print one text ([ADR 71](0071-one-statement-prints-one-text.md)). Every product is
 printed expanded, and every root, one over something, and log is printed in full at each place where it is. So a
-statement about three bodies under gravity prints at 22 to 64 KB, where the site takes a goal of at most 24 KiB,
-and a reader cannot see what it says: one claim of a held goal, `9 M G^6 |rA - r A_inf|^2 <= ...`, is 21 KB.
+statement about three bodies under gravity prints at 22 to 64 KB, where a consumer that stores two copies of a
+statement may cap them at 24 KiB, and a reader cannot see what it says: one claim of such a statement,
+`9 M G^6 |rA - r A_inf|^2 <= ...`, is 21 KB.
 
 ## Decision
 
@@ -98,8 +99,8 @@ prints the statement without names, which is the text of the same file with `let
 
 There is no `shown` field. The design asked the prover to write each formula with its names, and the checker to
 ask that it is the formula exactly. Here the checker folds the names in itself, from the formula alone. So the words
-are a function of the checked statement and its names, and of nothing that a proof or a prover writes (the review's
-M-2). A file with `shown` is refused, as a field that nothing reads. Each folded form is held to be the formula
+are a function of the checked statement and its names, and of nothing that a proof or a prover writes. A file with
+`shown` is refused, as a field that nothing reads. Each folded form is held to be the formula
 exactly, as a polynomial (`_ask` in `_Names.shown`): never only where its atoms have a value.
 
 ## What the second checker refuses
@@ -117,13 +118,16 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
 - **A name of too little.** A number, one unknown, a whole number, pi, or a box root alone: each prints as one word
   already. Two names of one formula: then one formula would print two ways in one text.
 - **A name that refers to a later one,** or to what is no atom.
-- **A name that is costly to work out.** A name may be a factor of one term at most 64 times; each product is
-  counted before it is made, and refused if it could pass 20,000 terms; the formulas of all the names have at most
-  50,000 terms together; and working them out takes at most a million products of terms. An atom to a power is one
-  factor, whatever the power. Printing is held to half a million terms of work in all (`words._WORK`), for the
-  divisions of the fold and the check that each form is its formula, which puts back the names alone and leaves
-  each atom's power as it is. A file that asks for more is refused.
-- **A name over what the words bind after its line** (the review's B-1). The lines of the names come first. A reader
+- **A name that is costly to work out or to print.** Each cap weighs a formula in its terms and their factors, one
+  for each term and one for each factor of it (`_weight`), so a few terms of hundreds of atoms count as what they
+  cost. A name may be a factor of one term at most 64 times; each product is counted before it is made, in pairs of
+  terms with the factors of both (`_product_work`), and refused if it could pass 20,000 in weight; the formulas of
+  all the names weigh at most 50,000 together; and working them out takes at most a million in work. An atom to a
+  power is one factor, whatever the power. Printing is held to two million in work in all (`words._WORK`), for the
+  look of the fold through each formula, its divisions, and the check that each form is its formula, which puts back
+  the names alone and leaves each atom's power as it is. A file that asks for more is refused, with the name of its
+  theorem. That bounds what the names add; the printing of the formulas themselves is as it is without names.
+- **A name over what the words bind after its line.** The lines of the names come first. A reader
   who reads `R stands for sqrt(s**2 + x**2)` the usual way, by scope, takes R for a number fixed there, and then
   `integral(R ds from 0 to 1)` is R, which is another claim. So a name may not reach, at any depth, an unknown that a
   part of the statement binds inside it: the parameter of an integral, and what changes along one by parts; the
@@ -149,7 +153,7 @@ without names, but for the order and grouping of terms, and that text is what wa
 reading that the convention gives, and the line above the names says it. Names are unique in a statement and no name
 is a word of anything else in it, so each name means one formula. A reader who reads a name by scope instead, as a
 number fixed where its line is, reads the same claim wherever no part binds an unknown of it, and no part does: that
-is what B-1 refuses. What moves is not bound by a part, as the line above the names says. No line other than the line
+is what is refused above. What moves is not bound by a part, as the line above the names says. No line other than the line
 of a name opens with `<word> stands for `: "stands" is in no other text that the words of such a statement print but
 the line above the names, which opens with two words, `each name`; no name is "stands" or "each", and no atom's name
 has "stands". A theorem's line is one Python name and is not indented.
@@ -162,10 +166,13 @@ as it is without names. So a name cannot make a proof pass, and cannot stand for
 The text with names depends on the checked statement and on its names. The names are those that the statement was
 built with, and the names of one atom that the code of its theorem gave before it. So an open goal and its proof
 print one text when both make the same names, and a hint, a helper of a proof or another part never adds a name of
-a sum or a product. A hint that names a root of the statement does add that name: it is a name of one atom from the
-code before the statement.
+a sum or a product. A hint, a helper run before the statement, or an earlier part that names a root of the statement
+does add that name: it is a name of one atom from the code before the statement. So in
+`show(let("r", sqrt(x**2 + y**2)) > 0) and show(sqrt(x**2 + y**2) + x**2 > 0)` the second part prints `x**2 + r`,
+and in the other order `x**2 + sqrt(x**2 + y**2)`. That changes what a part shows, and not what it says, which is
+why a judge should compare texts without names.
 
-**A judge that compares texts should compare them without names** (my proposal, from the review). The text without
+**A judge that compares texts should compare them without names.** The text without
 names, `in_words(replace(statement, lets=()))`, is byte for byte the text of today, so every goal pinned so far
 stays valid. It is the checked statement exactly, with no fold on the path that decides what was proved, and an
 answer need not make the goal's names, in the goal's order, to be taken. The text with names is what a page shows:
@@ -175,45 +182,50 @@ new pin.
 
 ## Measured sizes and times
 
-One copy of the words of each open goal, as the checker prints it, before and after names that the program gave to
-its roots, the ones over them, and its repeated sums and products. The programs are copies of the held goals with
-`let` lines added and nothing else changed.
+One copy of the words of each open statement, as the checker prints it, before and after names that the program
+gave to its roots, the ones over them, and its repeated sums and products. The programs with names are the programs
+without, with `let` lines added and nothing else changed.
 
-| Goal | Without names | With names | Names |
+| Statement | Without names | With names | Names |
 |---|---|---|---|
-| c-824deb764b76 (the periapse settles at a rate C over t) | 63,702 B | 9,986 B | 20: three roots, five ones over, M, m, YV3, DD3, KE0, uu, qu, s2, reps, rA1-3 |
-| c-219d980d387c (zero energy, all part) | 22,116 B | 8,165 B | 20: six roots, three ones over, M, T0, YV1-3, DD1-3, sp1-3 |
-| c-9c36935fb296 (the trips have a common bound) | 22,338 B | 6,479 B | 19: six roots, three ones over, M, P, S12, S13, S23, T0, YV1-2, DD1-2 |
+| A three-body statement: the periapse of the inner pair settles at a rate C over t | 63,702 B | 9,986 B | 20: three roots, five ones over, M, m, YV3, DD3, KE0, uu, qu, s2, reps, rA1-3 |
+| A three-body statement: at zero energy, all three part, and every speed tends to 0 | 22,116 B | 8,165 B | 20: six roots, three ones over, M, T0, YV1-3, DD1-3, sp1-3 |
+| A three-body statement: two bodies that travel again and again have a common bound | 22,338 B | 6,479 B | 19: six roots, three ones over, M, P, S12, S13, S23, T0, YV1-2, DD1-2 |
 
-The site prints two copies of an open goal, so c-824deb764b76 comes to 19,972 B, under the 24,576 B cap. The names
-there could not include `|rA - r A_inf|^2`, as `A_inf` is a number that a way of `goes` says there is (B-1); the
-claim is folded through `rA1`, `rA2`, `rA3`, `M` and `m` instead. With names, the second checker takes 0.07 s of CPU
-on c-824deb764b76 against 0.05 s without, and 0.02 s on each of the others, as without (the best of three runs), and
-its printing spends at most 8,000 of the half million terms of work it may.
+A consumer that stores two copies of a statement under a 24 KiB cap takes the first one with names, at 19,972 B,
+and not without. The names there could not include `|rA - r A_inf|^2`, as `A_inf` is a number that a way of `goes`
+says there is, which the words bind after the lines of the names; the claim is folded through `rA1`, `rA2`, `rA3`,
+`M` and `m` instead. With names, the second checker takes 0.06 s of CPU on the first of them against 0.05 s without,
+and 0.02 s on each of the others, as without (the best of three runs). Their printing spends at most 48,425 of the two
+million of work that it may.
 
-What a hostile file of names cost before the caps on work, and costs now (CPU seconds, on one machine):
+What a hostile file of names cost before the caps on work, and costs now (CPU seconds and peak memory, on one
+machine):
 
 | File of names | Before | Now |
 |---|---|---|
 | a product of two names under the cap, `(S**4)**2` / `(S**5)**2` with S of 10 terms | 1.0 s / 8.6 s | refused at once |
 | 16 / 64 / 256 names of 12,870 terms (11 KB of names) | 1.8 s / 13 s / 161 s | refused at once |
+| two names of 20,000 terms of about 300 atoms each (11 KB of names) | 8.6 s, 895 MB | refused at once, 43 MB |
+| a claim of 700 terms of 300 atoms with 250 names of one long term (4.8 MB) | 24.8 s (1.4 s without) | 0.2 s, refused |
+| the same with 160 names, which pass the caps on reading | | 0.7 s, refused by the print budget |
 | `x**1000000` in a name (49 bytes) | 2.7 s | 0.0 s |
-| a claim with `x**1000000`, with a name beside it | 7.5 s (2.6 s without) | 2.6 s (2.6 s without) |
-| 256 names of 46 terms, each dividing a claim of 496 terms | | 0.7 s |
+| a claim with `x**1000000`, with a name beside it | 7.5 s (2.6 s without) | 2.9 s (2.9 s without) |
+| 256 names of 46 terms, each dividing a claim of 496 terms, or of 3,003 terms | | 0.7 s, or 1.1 s |
 
 ## What was decided against
 
 - **Shown forms in the file**, written by the prover from the forms that the program wrote (the design). The prover
   writes a formula over a common denominator, so `rA - r Ai`, with `rA` over `m`, is written as `(T - r Ai m) / m`,
   which is not `rA - r Ai` as a polynomial but only where `m (1/m) = 1`. Most forms that a program writes would have
-  had no exact shown form, and the text would have depended on how the prover carried them (the review's M-2).
+  had no exact shown form, and the text would have depended on how the prover carried them.
 - **The printer names atoms by itself** (`{1}`, generated words): it changes every text that is printed now.
 - **Names as atoms that the checker reads,** with a defining equation: every reader would have to know them.
 - **Names from every `let` of a program,** or of a theorem's code. A name made for one part, or in a hint, would
   change the words of another part, and a program that `use`s the library would print names that the library gave.
   Only names of one atom come from the code before a statement, as nothing else can name a root that a law writes.
 - **Names only from how the statement was built,** with none from earlier code: stricter, but then no root that the
-  library writes could be named, and c-824deb764b76 would stay over the cap.
+  library writes could be named, and the first statement above would stay over a 24 KiB cap.
 - **Printing every formula as the program wrote it,** as a tree: one meaning would have many texts.
 
 ## What is not done
@@ -224,8 +236,8 @@ What a hostile file of names cost before the caps on work, and costs now (CPU se
   the motion is followed, and no name is taken from what they say. The words print without names.
 - The fold is not the shortest form: it divides by one name at a time, in a fixed order, so a formula that is a sum
   of squares of names may print expanded in part. It is always the formula exactly.
-- The site: its renderer numbers the atoms again, and must leave the names out of what it pins and compares, as
-  above, or number them again for what it shows. That change is the site's, and is not made here.
+- A consumer whose renderer numbers the atoms again must leave the names out of what it pins and compares, as
+  above, or number them again for what it shows. That change is the consumer's, and is not made here.
 
 ## Consequences
 

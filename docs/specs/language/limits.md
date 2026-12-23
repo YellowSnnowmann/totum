@@ -453,17 +453,21 @@ every other rule.
   unknown, a field or a motion of the statement, no word of a formula, such as `sqrt` or `pi`, no word that the lines
   print, such as `so`, `given`, `n`, `each`, `stands` or `for`, and no `d` before the parameter of an integral. It
   stands for more than a number or one unknown, and two names stand for two formulas.
-- A statement has at most 256 names. The formula of each has at most 20,000 terms while it is worked out, a name is
-  a factor of one of its terms at most 64 times, and the formulas of all the names have 50,000 terms together.
-  Printing the words with names may take half a million terms of work; a file that asks for more is refused.
+- A statement has at most 256 names. A formula is weighed in its terms and their factors, one for each term and
+  one for each factor of it. The formula of each name weighs at most 20,000 while it is worked out, a name is a
+  factor of one of its terms at most 64 times, and the formulas of all the names weigh 50,000 together. Printing
+  the words with names may take two million in work, weighed the same way; a file that asks for more is refused.
 - A name may not stand for a formula of what a part of the words binds inside it: the parameter of an integral, a
   number that an ending says there is or is said for each of, a number or field of `same_for_all`, the point of a
   premise, the root of `root_between`, a value of `there_is` with a witness, what a step has anew, what may be other
   for each n, a coordinate of a field, an unknown of a motion that defines numbers, the position or a family value
   of a sum over indices, or the clock of `emerges`. Write such a formula out where it is bound.
 - A name of a sum or a product comes only from how the statement was built. A name of one atom, such as a root that
-  a law writes, may come from the code of the theorem before it. So a hint that names a root of the statement adds
-  that name to its words, and a proof that makes another name of one atom prints another text than its goal.
+  a law writes, may come from the code of the theorem before it. So a hint, a helper run before the statement, or an
+  earlier part that names a root of the statement adds that name to its words. In
+  `show(let("r", sqrt(x**2 + y**2)) > 0) and show(sqrt(x**2 + y**2) + x**2 > 0)` the second part prints
+  `x**2 + r`, and in the other order `x**2 + sqrt(x**2 + y**2)`. That changes what is shown, not what is said: to
+  compare two statements, compare them without names.
 - The rules whose words are made while they are checked, or from data of their own, take no name: `partials`,
   `handed_over`, and the network, gene, state, spectrum, Hopf and linear-program claims. A statement about a motion
   followed in boxes (`reaches`) prints without names, and so does a theorem in the words of a law.
