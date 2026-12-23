@@ -507,11 +507,20 @@ def test_the_chain_rule_of_a_number_that_a_motion_defines_spends_from_the_budget
         Atom("follow", members=(x,), follow=Follow(0, 0, 0, key=key)),
     ]
     rates: dict[int, Polynomial] = {0: {(): Fraction(1)}}
+    # The rule itself spends: the change of its argument, and the product with J.
+    alone = _Budget(1000, TOO_LARGE, atoms)
+    assert formulas._follow_change(atoms, atoms[1], rates, set(), alone) == {((2, 1),): Fraction(1)}
+    assert 0 < 1000 - alone.left < 100
+    for cap in range(1000 - alone.left):
+        with pytest.raises(Refused) as refusal:
+            formulas._follow_change(atoms, atoms[1], rates, set(), _Budget(cap, TOO_LARGE, atoms))
+        assert str(refusal.value) == TOO_LARGE
+    # And so does `_change` of a formula that holds F, beyond what the rule spends.
     budget = _Budget(1000, TOO_LARGE, atoms)
     assert _change(atoms, {((1, 1),): Fraction(1)}, rates, set(), budget) == {
         ((2, 1),): Fraction(1)
     }
-    assert 0 < 1000 - budget.left < 100
+    assert 1000 - alone.left < 1000 - budget.left < 100
     for cap in range(1000 - budget.left):
         with pytest.raises(Refused) as refusal:
             _change(atoms, {((1, 1),): Fraction(1)}, rates, set(), _Budget(cap, TOO_LARGE, atoms))
