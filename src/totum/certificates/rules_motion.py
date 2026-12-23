@@ -188,7 +188,10 @@ def _check_values(
         run = _run(s, steps, before)
         _allow(run, [*always_so, *strict[:n]])
         _ask(
-            all(atom in run.exist or _has_a_value(s.atoms, atom) for atom in _atoms_in(goal)),
+            all(
+                atom in run.exist or _has_a_value(s.atoms, atom, s.values)
+                for atom in _atoms_in(goal)
+            ),
             "`values` does not show that a claim with > has a value at every moment",
         )
 
@@ -361,7 +364,7 @@ def _check_first(
     )
     valued = _atoms_in(level) | _atoms_in(change) | needed
     # Atoms that have a value whatever is true need no steps, as in `values`.
-    if data["value"] != [] or not all(_has_a_value(s.atoms, atom) for atom in valued):
+    if data["value"] != [] or not all(_has_a_value(s.atoms, atom, s.values) for atom in valued):
         run = _run(s, data["value"], before)
         _allow(run, [*s.given, *s.throughout])
         _shows(run, ">=", _times(level, level), valued)

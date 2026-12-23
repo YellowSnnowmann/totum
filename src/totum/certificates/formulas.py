@@ -374,13 +374,14 @@ def _jet_change(
     rates: dict[int, Polynomial],
     needed: set[int],
     budget: _Budget | None = None,
+    changes: dict[int, Polynomial] | None = None,
 ) -> Polynomial:
     """Replay the multi-index chain rule at exactly the recorded argument formulas."""
     jet = one.jet
     assert jet is not None
     total: Polynomial = {}
     for slot, argument in enumerate(one.members):
-        slope = _change(atoms, argument, rates, needed, budget)
+        slope = _change(atoms, argument, rates, needed, budget, changes=changes)
         if not slope or _vanishes(atoms, slope, budget):
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
@@ -409,6 +410,7 @@ def _follow_change(
     rates: dict[int, Polynomial],
     needed: set[int],
     budget: _Budget | None = None,
+    changes: dict[int, Polynomial] | None = None,
 ) -> Polynomial:
     """The chain rule for a number that a motion defines, as its arguments move (ADR 126, 2b).
 
@@ -425,7 +427,7 @@ def _follow_change(
     assert follow is not None
     total: Polynomial = {}
     for slot, argument in enumerate(one.members):
-        slope = _change(atoms, argument, rates, needed, budget)
+        slope = _change(atoms, argument, rates, needed, budget, changes=changes)
         if not slope or _vanishes(atoms, slope, budget):
             continue
         _ask(
@@ -480,6 +482,8 @@ def _change(
     rates: dict[int, Polynomial],
     needed: set[int],
     budget: _Budget | None = None,
+    *,
+    changes: dict[int, Polynomial] | None = None,
 ) -> Polynomial:
     """How fast a formula changes, if each unknown changes at its rate, and others not at all.
 
@@ -489,102 +493,122 @@ def _change(
     Below, r' is p' / (2 r) for the root r of p, i' is -i^2 D' for i = 1 / D, (e^p)' is e^p p', and
     (log p)' is p' / p, where p is above zero and one over p is an atom. An integral changes as the
     formula of its value does.
+
+    The rate of each atom is worked out once in a call (`changes`), as atoms may share parts: a
+    wave of a wave of two waves, or a root of the square of two roots, is reached by many ways, and
+    each would else be worked out again for each, with nothing spent when the rate is 0.
     """
+    changes = {} if changes is None else changes
     total: Polynomial = {}
     for atom in _atoms_in(a):
-        one = atoms[atom]
-        _ask(one.kind != "floor", "a floor does not move")
-        if one.kind in ("pi", "whole", "whole_turn"):
-            continue
-        if one.kind in ("sin", "cos"):
-            rate = _change(atoms, one.of, rates, needed, budget)
-            if rate:
-                partner = _wave_partner(atoms, atom, budget)
-                _ask(partner is not None, "the change of a wave needs the other one")
-                assert partner is not None
-                rate = _times_within(_atom(partner), rate, budget)
-                if one.kind == "cos":
-                    rate = _times(_number(-1), rate)
-                needed.add(partner)
-        elif one.kind == "unknown":
-            rate = rates.get(atom, {})
-        elif one.kind == "jet":
-            rate = _jet_change(atoms, one, rates, needed, budget)
-        elif one.kind == "follow":
-            rate = _follow_change(atoms, one, rates, needed, budget)
-        elif one.kind == "integral" and one.opaque:
-            # A window has no value to differentiate, so none of its ends may move.
-            for end in (*one.at_from.values(), *one.at_to.values(), one.factor):
-                _ask(
-                    not _change(atoms, end, rates, needed),
-                    "a window cannot move with its ends or its factor",
-                )
-            rate = {}
-        elif one.kind in _COMPLEX_GAMMA:
-            _ask(
-                all(not _change(atoms, arg, rates, needed) for arg in one.members),
-                "rates of complex Gamma and its integrals are not supported",
-            )
-            rate = {}
-        elif one.kind == "least":
-            raise Refused("the least of some numbers has no rate")
-        elif one.kind == "integral" and one.between:
-            # Its value was shown for the ends as they are, so nothing that it is made of may move.
-            assert one.by is not None
-            free = _unknowns(atoms, *(_atom(part) for part in _between_parts(one))) - {one.by}
-            _ask(
-                all(not rates.get(part) for part in free),
-                "an integral with a log, a root, or one over something depends on a name that "
-                "changes in this motion",
-            )
-            rate = {}
-        elif one.kind == "integral" and one.against is None:
-            # Its value may still depend on names that move in this motion.
-            rate = _change(atoms, one.value, rates, needed, budget)
-        elif one.kind in ("open", "integral"):
-            # Nothing is known of how it changes, so it may only be in a motion that leaves it be.
-            _ask(
-                all(not rates.get(free) for free in _open_free(atoms, one)),
-                "an open integral depends on a name that changes in this motion",
-            )
-            rate = {}
+        if atom in changes:
+            rate = changes[atom]
         else:
-            rate = _change(atoms, one.of, rates, needed, budget)
-            if rate and one.kind == "inverse":
-                rate = _times(_number(-1), _times_within(_power(_atom(atom), 2), rate, budget))
-            elif rate and one.kind == "exp":
-                rate = _times_within(_atom(atom), rate, budget)
-            elif rate and one.kind in _ANALYTIC:
-                if one.kind == "atan":
-                    kind = "inverse"
-                    of = _add(_number(1), _power_within(one.of, 2, budget))
-                elif one.kind == "erf_integral":
-                    kind = "exp"
-                    of = _times(_number(-1), _power_within(one.of, 2, budget))
-                    if not of:
-                        kind = ""
-                else:
-                    _ask(one.kind == "gamma", "higher derivatives of gamma are not supported")
-                    kind, of = "gamma_prime", one.of
-                if kind:
-                    sibling = _first_atom(atoms, kind, of, budget)
-                    _ask(sibling is not None, "the derivative needs an atom which was not written")
-                    assert sibling is not None
-                    rate = _times_within(_atom(sibling), rate, budget)
-                    needed.add(sibling)
-            elif rate and one.kind == "log":
-                over = _first_atom(atoms, "inverse", one.of, budget)
-                _ask(over is not None, "the change of a log needs one over what it is the log of")
-                assert over is not None
-                rate = _times_within(_atom(over), rate, budget)
-                needed.add(over)
-            elif rate:
-                _ask(one.kind == "root", "an atom of an unknown kind")
-                over = _first_atom(atoms, "inverse", _atom(atom), budget)
-                _ask(over is not None, "the change of a root needs one over that root")
-                assert over is not None
-                rate = _times_within(_times(_number(Fraction(1, 2)), _atom(over)), rate, budget)
-                needed.add(over)
+            one = atoms[atom]
+            _ask(one.kind != "floor", "a floor does not move")
+            if one.kind in ("pi", "whole", "whole_turn"):
+                changes[atom] = {}
+                continue
+            if one.kind in ("sin", "cos"):
+                rate = _change(atoms, one.of, rates, needed, budget, changes=changes)
+                if rate:
+                    partner = _wave_partner(atoms, atom, budget)
+                    _ask(partner is not None, "the change of a wave needs the other one")
+                    assert partner is not None
+                    rate = _times_within(_atom(partner), rate, budget)
+                    if one.kind == "cos":
+                        rate = _times(_number(-1), rate)
+                    needed.add(partner)
+            elif one.kind == "unknown":
+                rate = rates.get(atom, {})
+            elif one.kind == "jet":
+                rate = _jet_change(atoms, one, rates, needed, budget, changes)
+            elif one.kind == "follow":
+                rate = _follow_change(atoms, one, rates, needed, budget, changes)
+            elif one.kind == "integral" and one.opaque:
+                # A window has no value to differentiate, so none of its ends may move.
+                for end in (*one.at_from.values(), *one.at_to.values(), one.factor):
+                    _ask(
+                        not _change(atoms, end, rates, needed, changes=changes),
+                        "a window cannot move with its ends or its factor",
+                    )
+                rate = {}
+            elif one.kind in _COMPLEX_GAMMA:
+                _ask(
+                    all(
+                        not _change(atoms, arg, rates, needed, changes=changes)
+                        for arg in one.members
+                    ),
+                    "rates of complex Gamma and its integrals are not supported",
+                )
+                rate = {}
+            elif one.kind == "least":
+                raise Refused("the least of some numbers has no rate")
+            elif one.kind == "integral" and one.between:
+                # Its value was shown for the ends as they are, so nothing that it is made of may
+                # move.
+                assert one.by is not None
+                free = _unknowns(atoms, *(_atom(part) for part in _between_parts(one))) - {one.by}
+                _ask(
+                    all(not rates.get(part) for part in free),
+                    "an integral with a log, a root, or one over something depends on a name that "
+                    "changes in this motion",
+                )
+                rate = {}
+            elif one.kind == "integral" and one.against is None:
+                # Its value may still depend on names that move in this motion.
+                rate = _change(atoms, one.value, rates, needed, budget, changes=changes)
+            elif one.kind in ("open", "integral"):
+                # Nothing is known of how it changes, so it may only be in a motion that leaves it
+                # be.
+                _ask(
+                    all(not rates.get(free) for free in _open_free(atoms, one)),
+                    "an open integral depends on a name that changes in this motion",
+                )
+                rate = {}
+            else:
+                rate = _change(atoms, one.of, rates, needed, budget, changes=changes)
+                if rate and one.kind == "inverse":
+                    rate = _times(_number(-1), _times_within(_power(_atom(atom), 2), rate, budget))
+                elif rate and one.kind == "exp":
+                    rate = _times_within(_atom(atom), rate, budget)
+                elif rate and one.kind in _ANALYTIC:
+                    if one.kind == "atan":
+                        kind = "inverse"
+                        of = _add(_number(1), _power_within(one.of, 2, budget))
+                    elif one.kind == "erf_integral":
+                        kind = "exp"
+                        of = _times(_number(-1), _power_within(one.of, 2, budget))
+                        if not of:
+                            kind = ""
+                    else:
+                        _ask(one.kind == "gamma", "higher derivatives of gamma are not supported")
+                        kind, of = "gamma_prime", one.of
+                    if kind:
+                        sibling = _first_atom(atoms, kind, of, budget)
+                        _ask(
+                            sibling is not None,
+                            "the derivative needs an atom which was not written",
+                        )
+                        assert sibling is not None
+                        rate = _times_within(_atom(sibling), rate, budget)
+                        needed.add(sibling)
+                elif rate and one.kind == "log":
+                    over = _first_atom(atoms, "inverse", one.of, budget)
+                    _ask(
+                        over is not None, "the change of a log needs one over what it is the log of"
+                    )
+                    assert over is not None
+                    rate = _times_within(_atom(over), rate, budget)
+                    needed.add(over)
+                elif rate:
+                    _ask(one.kind == "root", "an atom of an unknown kind")
+                    over = _first_atom(atoms, "inverse", _atom(atom), budget)
+                    _ask(over is not None, "the change of a root needs one over that root")
+                    assert over is not None
+                    rate = _times_within(_times(_number(Fraction(1, 2)), _atom(over)), rate, budget)
+                    needed.add(over)
+            changes[atom] = rate
         if rate:
             if budget is not None:
                 budget.spend(len(a))
@@ -621,21 +645,66 @@ _VALUED = ("unknown", "pi", "whole", "whole_turn", "open", "box_root")
 """The kinds of atom that have a value with nothing known: an open integral is any number."""
 
 
-def _has_a_value(atoms: Sequence[Atom], atom: int) -> bool:
+def _has_a_value(
+    atoms: Sequence[Atom],
+    atom: int,
+    known: dict[int, bool] | None = None,
+    budget: _Budget | None = None,
+) -> bool:
     """Whether an atom has a value whatever is true: one of `_VALUED`, or a wave or e of those.
 
     So has the root of what is written as the square of a polynomial q, |q| as `abs` writes it,
     wherever the atoms of q have one (`_square_root`, ADR 126). That is all that this says of an
     atom: each caller that needs its derivative asks for what the derivative needs apart, such as
     one over the root, which has no value where q is 0.
+
+    Each atom is worked out once, from the answers for the atoms that it is made of, which come
+    before it in the list, and with no call in a call: atoms that share parts, as waves of waves
+    or roots of roots may, are not asked again for each way down to them. `known` keeps the
+    answers of one list of atoms. A statement keeps one for all that ask of its atoms
+    (`Statement.values`); without it, one call keeps its own. With a budget, the work of
+    `_square_root` is spent from it.
     """
+    known = {} if known is None else known
+    parts: dict[int, list[int]] = {}
+    waiting = [atom]
+    while waiting:
+        one = waiting[-1]
+        if one in known:
+            waiting.pop()
+            continue
+        if one not in parts:
+            found = _parts_for_a_value(atoms, one, budget)
+            if isinstance(found, bool):
+                known[one] = found
+                waiting.pop()
+                continue
+            # The first part last, to be taken off first.
+            parts[one] = sorted(found, reverse=True)
+        left = parts[one]
+        # As `all` asks them: in turn, and the first part with no value decides.
+        while left and known.get(left[-1]) is True:
+            left.pop()
+        if not left or left[-1] in known:
+            known[one] = not left
+            waiting.pop()
+        else:
+            _ask(left[-1] not in parts, "an atom is made of itself")
+            waiting.append(left[-1])
+    return known[atom]
+
+
+def _parts_for_a_value(atoms: Sequence[Atom], atom: int, budget: _Budget | None) -> set[int] | bool:
+    """Of what an atom has a value whatever is true (`_has_a_value`): the atoms that each have to
+    have one for it to have one, or whether it has one by its kind alone."""
     one = atoms[atom]
     if one.kind in ("sin", "cos", "exp", "atan", "erf_integral"):
-        return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
-    if one.kind == "root" and _square_root(one.of) is not None:
-        return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
+        return _atoms_in(one.of)
+    if one.kind == "root":
+        spend = None if budget is None else budget.spend
+        return _atoms_in(one.of) if _square_root(one.of, spend) is not None else False
     if one.kind == "jet":
-        return all(_has_a_value(atoms, part) for part in _jet_dependencies(one))
+        return _jet_dependencies(one)
     return one.kind in _VALUED
 
 

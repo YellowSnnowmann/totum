@@ -64,6 +64,14 @@ the moments of `by` and `first`: each would need an argument of its own. Three m
    terms cost the checker 23.9 s when the root found so far was squared again at each step, and costs it 0.05 s
    now. What these bounds refuse is no square, or a square with a longer root: the safe side.
 
+   Each atom is asked once for a statement. `_has_a_value` works an atom out from the answers for the atoms that
+   it is made of, which come before it in the list, with no call in a call, and the statement keeps the answers
+   (`Statement.values`) for every rule that asks. So a DAG of roots of squares costs one `_square_root` for each
+   root, and not one for each way down to it: 16 levels of `sqrt((D + E)^2)` and `sqrt((D - E)^2)` in the rates
+   of a `same_for_all`, 3.3 KB, held this rule for 12 s, and are read at once. Where the check of derivatives in
+   the start asks (ADR 125), the work of `_square_root` is spent from its budget. It reads the order of the terms
+   from each monomial's own atoms, which takes time by the monomial's size, and not by the atoms of the formula.
+
    This is in `_has_a_value`, and not in this rule alone, because each of its callers means "has a value whatever
    is true" and asks for what a derivative needs apart: this rule; `either`'s claim and the strict claims of
    `lasts`, which need a value at every moment; the level of an event that has to happen, whose change asks for one

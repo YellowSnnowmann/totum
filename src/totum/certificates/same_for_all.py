@@ -214,17 +214,23 @@ _CHOSEN_INSIDE = (
 
 
 def _losing_a_value(
-    atoms: Sequence[Atom], formulas: Sequence[Polynomial], chosen: Set[int], fields: Set[str]
+    atoms: Sequence[Atom],
+    formulas: Sequence[Polynomial],
+    chosen: Set[int],
+    fields: Set[str],
+    known: dict[int, bool] | None = None,
 ) -> str | None:
     """Why one of these formulas may have no value for some choice, or `None` (ADR 126).
 
     That is an atom of them, at any depth, that may have no value whatever is true
     (`_has_a_value`), and that is made of an atom in `chosen` or of a jet of a field named in
     `fields`. The prover asks it of its own table before it writes the statement down, so the
-    two refuse the same atoms.
+    two refuse the same atoms. `known` is a record of which atoms have a value, as
+    `_has_a_value` keeps it; without one, this call keeps its own.
     """
+    known = {} if known is None else known
     for atom in sorted(_reachable(atoms, *formulas)):
-        if _has_a_value(atoms, atom):
+        if _has_a_value(atoms, atom, known):
             continue
         inside = _reachable(atoms, _atom(atom))
         if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
@@ -256,7 +262,7 @@ def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     taken = [*inner.rates.values(), *(of for _, of in [*inner.start, *inner.throughout])]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
-    why = _losing_a_value(inner.atoms, taken, s.chosen.keys(), s.fields_chosen.keys())
+    why = _losing_a_value(inner.atoms, taken, s.chosen.keys(), s.fields_chosen.keys(), inner.values)
     _ask(why is None, why or "")
 
 

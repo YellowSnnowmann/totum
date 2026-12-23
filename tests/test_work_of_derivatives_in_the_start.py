@@ -14,10 +14,15 @@ from math import comb
 from textwrap import dedent
 from typing import Any
 
+import pytest
+
 from totum import certificates
-from totum.certificates.atoms import Atom
-from totum.certificates.formulas import _Budget, _first_atom, _take_down_sines
-from totum.certificates.polynomials import _add, _atom
+from totum.certificates import formulas
+from totum.certificates.atom_reader import _read_atoms
+from totum.certificates.atoms import Atom, Follow
+from totum.certificates.core import Polynomial, Refused
+from totum.certificates.formulas import _Budget, _change, _first_atom, _take_down_sines
+from totum.certificates.polynomials import _add, _atom, _square_root, _times
 from totum.certificates.statement_reader import _read_statement
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
@@ -406,3 +411,138 @@ def test_the_start_that_is_moved_is_kept_by_the_check_for_the_words() -> None:
     assert "after a start q = q0, w = 0 with L moved by h" in lines[-2]
     plain = _read_statement(last(written(TWO)))
     assert plain.in_start is not None and plain.in_start.moved_start is None
+
+
+# --- Atoms that share parts. ------------------------------------------------------------------
+
+
+def dag_of_roots(depth: int) -> dict[str, Any]:
+    """q' = w, w' = -sin(q + D), a' = b, b' = -cos(q + D) a, with the derivative along (1, 0):
+    D_k = sqrt((D + E)^2) and E_k = sqrt((D - E)^2) of the two before them, over two fixed
+    numbers. Each root is a square, so each has a value, and the change of cos(q + D) asks for
+    every one of them: by each way down to it, 2^depth times, if nothing is kept."""
+    atoms: list[Any] = [{"name": n} for n in ("q", "w", "a", "b", "c1", "c2")]
+    q, w, a, b, c1, c2 = range(6)
+    left, right = c1, c2
+    for _ in range(depth):
+        n = len(atoms)
+        atoms.append({"root": terms([(1, {left: 2}), (2, {left: 1, right: 1}), (1, {right: 2})])})
+        atoms.append({"root": terms([(1, {left: 2}), (-2, {left: 1, right: 1}), (1, {right: 2})])})
+        left, right = n, n + 1
+    sine, cosine = len(atoms), len(atoms) + 1
+    angle = terms([(1, {q: 1}), (1, {left: 1})])
+    atoms += [{"sin": angle}, {"cos": angle}]
+    rates = [
+        [q, terms([(1, {w: 1})])],
+        [w, terms([(-1, {sine: 1})])],
+        [a, terms([(1, {b: 1})])],
+        [b, terms([(-1, {a: 1, cosine: 1})])],
+    ]
+    in_start = {
+        "moves": [{"along": [[q, terms([(1, {})])], [w, []]]}],
+        "blocks": [[[1], [[q, a], [w, b]]]],
+    }
+    data = by_hand(
+        atoms,
+        rates,
+        in_start,
+        [["==", terms([(1, {a: 1}), (-1, {})])], ["==", terms([(1, {b: 1})])]],
+    )
+    last(data)["fixed"] = [c1, c2]
+    return data
+
+
+def test_a_dag_of_roots_of_squares_in_the_rates_is_read_at_once() -> None:
+    """24 levels, under 5 KB. Each change of an atom is worked out once for each change that the
+    check works out, and each root is read as a square once for the statement: with neither kept,
+    18 levels took 25 s, nearly all in reading the same roots again."""
+    data = dag_of_roots(24)
+    assert len(json.dumps(data)) < 5000
+    began = time.perf_counter()
+    statement = _read_statement(last(data))
+    assert statement.in_start is not None
+    assert time.perf_counter() - began < 2
+
+
+def test_a_root_that_many_waves_share_is_read_as_a_square_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """w' = -sum_k sin(r + k) + q / r, with r the root of (q + c_1 + ... + c_8)^2 written out, and
+    the derivative along (1, 0): each cos(r + k) that the derivative needs asks of r, which was read
+    as a square again each time, twice for each wave."""
+    q, w, a, b, count = 0, 1, 2, 3, 8
+    atoms: list[Any] = [{"name": n} for n in ("q", "w", "a", "b")]
+    atoms += [{"name": f"c{i}"} for i in range(count)]
+    linear: Polynomial = {((q, 1),): Fraction(1)}
+    linear |= {((4 + i, 1),): Fraction(1) for i in range(count)}
+    square = _times(linear, linear)
+    root = len(atoms)
+    atoms += [{"root": [[str(c), [list(pair) for pair in m]] for m, c in sorted(square.items())]}]
+    atoms += [{"inverse": terms([(1, {root: 1})])}]
+    waves = []
+    for k in range(1, 21):
+        waves.append(len(atoms))
+        atoms += [
+            {"sin": terms([(1, {root: 1}), (k, {})])},
+            {"cos": terms([(1, {root: 1}), (k, {})])},
+        ]
+    rate: Polynomial = {((one, 1),): Fraction(-1) for one in waves}
+    rate[((q, 1), (root + 1, 1))] = Fraction(1)
+    read = _read_atoms(atoms)
+    along = _change(read, rate, {q: _atom(a), w: _atom(b)}, set())
+    to_file = [[str(c), [list(pair) for pair in m]] for m, c in sorted(along.items())]
+    rate_to_file = [[str(c), [list(pair) for pair in m]] for m, c in sorted(rate.items())]
+    rates = [[q, terms([(1, {w: 1})])], [w, rate_to_file], [a, terms([(1, {b: 1})])], [b, to_file]]
+    in_start = {
+        "moves": [{"along": [[q, terms([(1, {})])], [w, []]]}],
+        "blocks": [[[1], [[q, a], [w, b]]]],
+    }
+    data = by_hand(
+        atoms,
+        rates,
+        in_start,
+        [["==", terms([(1, {a: 1}), (-1, {})])], ["==", terms([(1, {b: 1})])]],
+    )
+    last(data)["fixed"] = [4 + i for i in range(count)]
+    asked = []
+
+    def counted(of: Any, spend: Any = None) -> Any:
+        asked.append(of)
+        return _square_root(of, spend)
+
+    monkeypatch.setattr(formulas, "_square_root", counted)
+    statement = _read_statement(last(data))
+    assert statement.in_start is not None
+    assert len(asked) == 1
+
+
+def test_the_chain_rule_of_a_number_that_a_motion_defines_spends_from_the_budget() -> None:
+    """F at the argument x, as x moves at the rate 1, changes by its derivative J in that argument:
+    what that works out is spent from a budget when one is given, and refused past it. No check
+    gives one today, as a derivative in the start refuses such a number in its rates."""
+    key = ("a definition", ((0, 0, 3),))
+    x: Polynomial = {((0, 1),): Fraction(1)}
+    atoms = [
+        Atom("unknown", name="x"),
+        Atom("follow", members=(x,), follow=Follow(0, 0, key=key)),
+        Atom("follow", members=(x,), follow=Follow(0, 0, 0, key=key)),
+    ]
+    rates: dict[int, Polynomial] = {0: {(): Fraction(1)}}
+    # The rule itself spends: the change of its argument, and the product with J.
+    alone = _Budget(1000, TOO_LARGE, atoms)
+    assert formulas._follow_change(atoms, atoms[1], rates, set(), alone) == {((2, 1),): Fraction(1)}
+    assert 0 < 1000 - alone.left < 100
+    for cap in range(1000 - alone.left):
+        with pytest.raises(Refused) as refusal:
+            formulas._follow_change(atoms, atoms[1], rates, set(), _Budget(cap, TOO_LARGE, atoms))
+        assert str(refusal.value) == TOO_LARGE
+    # And so does `_change` of a formula that holds F, beyond what the rule spends.
+    budget = _Budget(1000, TOO_LARGE, atoms)
+    assert _change(atoms, {((1, 1),): Fraction(1)}, rates, set(), budget) == {
+        ((2, 1),): Fraction(1)
+    }
+    assert 1000 - alone.left < 1000 - budget.left < 100
+    for cap in range(1000 - budget.left):
+        with pytest.raises(Refused) as refusal:
+            _change(atoms, {((1, 1),): Fraction(1)}, rates, set(), _Budget(cap, TOO_LARGE, atoms))
+        assert str(refusal.value) == TOO_LARGE

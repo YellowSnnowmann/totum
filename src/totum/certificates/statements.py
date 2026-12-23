@@ -386,6 +386,11 @@ class Statement:
     "same_for_all" they are here, and not on `inner`, whose words they print too. They hold the
     atom numbers of the file: `replace(s, lets=())` is the statement without them, whose words are
     the words of the file with `let` deleted."""
+    values: dict[int, bool] = field(default_factory=dict, compare=False, repr=False)
+    """Which of its atoms have a value whatever is true, by their place, as `_has_a_value` finds
+    each once: every rule that asks of the statement's atoms gives it this, so that an atom is
+    not asked again by the next. It is a record of the atoms alone, which do not change, so a
+    copy of the statement with the same atoms keeps it."""
 
 
 @dataclass
