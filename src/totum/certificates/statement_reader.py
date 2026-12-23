@@ -675,7 +675,8 @@ def _read_chosen_fields(
 ) -> dict[str, list[int]]:
     """The fields of "same_for_all", in order, each with the list of what it is made of beside
     its coordinates (ADR 121). Each is a field of the statement inside, which is about a motion.
-    With no number, there is at least one field."""
+    A list holds plain unknowns and whole numbers (ADR 123), each fixed in the motion, as
+    `_ask_numbers` asks. With no number, there is at least one field."""
     _ask(isinstance(data, list), "the fields of numbers the same for all are not a list")
     inner = statement.inner
     assert inner is not None
@@ -691,10 +692,12 @@ def _read_chosen_fields(
         _ask(name not in fields, "a field is named twice")
         _ask(
             all(
-                type(atom) is int and 0 <= atom < len(atoms) and atoms[atom].kind == "unknown"
+                type(atom) is int
+                and 0 <= atom < len(atoms)
+                and atoms[atom].kind in ("unknown", "whole")
                 for atom in members
             ),
-            "each unknown that a field is made of is a plain unknown",
+            "each unknown that a field is made of is a plain unknown or a whole number",
         )
         _ask(len(set(members)) == len(members), "a list names an unknown twice")
         _ask(

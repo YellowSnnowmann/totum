@@ -63,6 +63,7 @@ from totum.prover.core.unknowns import (
 )
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
+from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
 
@@ -193,16 +194,17 @@ def same_for_all(
     - What is given that names numbers, and nothing outside their lists, is said of the numbers,
       and so is the bound of a number. Each is shown with the formulas put in, from what is given
       of the lists alone. Write each number in it as a plain factor.
-    - A number, and what a list holds, is a plain unknown that does not move. A list holds no
-      number: write out what an earlier one is made of.
+    - A number is a plain unknown, and what a list holds a plain unknown or a whole number, that
+      does not move. A list holds no number: write out what an earlier one is made of.
     - What the theorem says cannot be used by another theorem yet.
 
     A field may be chosen too, paired with its witness, a polynomial in its coordinates and its
-    list (ADR 121): `same_for_all([(U, k * q**2 / 2)], of=[k], show=...)` says that there is a
-    field U, made of k alone besides its coordinates. While `show` runs, U is its witness at every
-    point, and what `claimed_everywhere` says of U inside `show` is claimed, and shown with the
-    witness put in. The witness is not in the words. Inside `stated`, `numbers` takes the field
-    alone, as `[U]`.
+    list (ADR 121), which may hold whole numbers, and whole powers of exact numbers made of them,
+    as `2 ** -N * q` (ADR 123): `same_for_all([(U, k * q**2 / 2)], of=[k], show=...)` says that
+    there is a field U, made of k alone besides its coordinates. While `show` runs, U is its
+    witness at every point, and what `claimed_everywhere` says of U inside `show` is claimed, and
+    shown with the witness put in. The witness is not in the words. Inside `stated`, `numbers`
+    takes the field alone, as `[U]`.
     """
     why = stating()
     if not callable(show):
@@ -287,7 +289,9 @@ def claimed_everywhere(
     the field, at every point at which all of `where` is true, from what is given of the lists
     alone. Then what `show` says may use them, as it may use what `everywhere` takes for true.
 
-    Each claim, and each of `where`, is a polynomial in unknowns and in fields applied to them. It
+    Each claim, and each of `where`, is a polynomial in unknowns, whole numbers and fields applied
+    to them, with e to a power of fixed numbers in a claim, as `everywhere` takes. A number that
+    `same_for_all` chooses is a plain factor of it, and not inside such a power. It
     names a field or a number that `same_for_all` chooses, and nothing else but its points, the
     numbers that it names, and what their lists hold. The points are distinct unknowns with no
     bound that the rest does not speak of. Inside `stated` the claims are not shown: they are what
@@ -355,10 +359,24 @@ def _claimed_premise(
     allowed |= {member for number in numbers for member in lists[number]}
     allowed |= {member for _, _, members in named_fields for member in members}
     for name in names:
-        if name.jet is None and name.number not in allowed:
+        if (
+            name.jet is None
+            and name.exp is None
+            and name.log is None
+            and name.number not in allowed
+        ):
             raise ChemError(
                 f"what is claimed at every point names {name.text}, which is not in the list of "
                 "what it is claimed of, nor one of its points"
+            )
+    # A number is put in for by its formula as a plain factor, as in what is claimed of numbers
+    # (ADR 110): so none is inside e to a power or a log there (ADR 123).
+    for name in names:
+        power = name.exp if name.exp is not None else name.log
+        if power is not None and any(part.number in lists for part in _all_names_in(power)):
+            raise ChemError(
+                f"what is claimed at every point has a number that `same_for_all` chooses inside "
+                f"{name.text}, so far: write each as a plain factor"
             )
     examples = tuple((one, witness) for one, witness, _ in named_fields if witness is not None)
     premise = Premise(points, inside, said, examples, claimed=True)
@@ -415,17 +433,29 @@ def _ask_witness(chosen: Field, witness: Unknown, members: Sequence[_Name]) -> N
     """A witness is a polynomial in the field's coordinates and its list, in the field's unit.
 
     So it has a value, and every derivative, at every point, whatever the list is: it is a field
-    defined at every point, of any order (ADR 121). A division, a root, or another function waits
-    for a rule that shows where it has a value.
+    defined at every point, of any order (ADR 121). It may have whole powers of exact numbers above
+    zero, as `2 ** -N` for a whole N of the list, which is a fraction for each N (ADR 123). A
+    division, a root, or another function waits for a rule that shows where it has a value.
     """
     allowed = {one.number for one in (*chosen._coordinates, *members)}
     names = _all_names_in(*_parts_of(witness))
-    if witness.below or any(not _is_ordinary_name(one) or one.whole for one in names):
+    top = _names_in(witness.top)
+    if witness.below or any(not _is_unknown(one) and one.exp is None for one in top):
         raise ChemError(
             f"the witness of field {chosen._name} is a polynomial in its coordinates and its list, "
             f"so far, with no division, root, field, or other function, and not '{witness}'"
         )
+    wholes = {one.number for one in members if one.whole}
+    for one in top:
+        if one.exp is not None and not _whole_power_of_exact(one.exp, wholes):
+            raise ChemError(
+                f"a power in the witness of field {chosen._name} is of exact numbers above zero, "
+                f"to whole powers made of whole numbers of its list, as 2 ** -N, so far, and not "
+                f"'{witness}'"
+            )
     for one in names:
+        if one.log is not None or one.exp is not None:
+            continue
         if one.number not in allowed:
             raise ChemError(
                 f"'{witness}', the witness of field {chosen._name}, is made of {one.text}, which "
@@ -433,6 +463,22 @@ def _ask_witness(chosen: Field, witness: Unknown, members: Sequence[_Name]) -> N
             )
     if witness.dimension != chosen._dimension and not _is_plain_zero(witness):
         raise ChemError(f"field {chosen._name} has another unit than its witness '{witness}'")
+
+
+def _whole_power_of_exact(power: Polynomial, wholes: set[int]) -> bool:
+    """Whether e to this power is a product of exact numbers above zero, each to a power that is
+    a polynomial with whole coefficients in these whole numbers, as `certificates/` asks of a
+    witness (ADR 123): a sum of terms M log(b), one log in each, to the first power."""
+    for monomial, number in power.items():
+        logs = [(name, count) for name, count in monomial if _names[name].log is not None]
+        rest = [name for name, _ in monomial if _names[name].log is None]
+        if len(logs) != 1 or logs[0][1] != 1 or any(name not in wholes for name in rest):
+            return False
+        log = _names[logs[0][0]].log
+        assert log is not None
+        if set(log) != {()} or log[()] <= 0 or number.denominator != 1:
+            return False
+    return True
 
 
 def _ask_no_defined_numbers(inner: Shown) -> None:
@@ -750,15 +796,9 @@ def _lists_of(
 
 
 def _ask_no_coordinate(chosen: Field, members: Sequence[_Name]) -> None:
-    """A field is made of its coordinates, always: its list holds what else it is made of. That
-    is plain unknowns, so far: an example of a field, which its witness is, is a polynomial in
-    its coordinates and plain unknowns that never change (ADR 113), so no whole number."""
+    """A field is made of its coordinates, always: its list holds what else it is made of, plain
+    unknowns and whole numbers that never change (ADR 123)."""
     for one in members:
-        if one.whole:
-            raise ChemError(
-                f"the list of field {chosen._name} holds {one.text}, a whole number: a field is "
-                "made of plain unknowns beside its coordinates, so far"
-            )
         if any(one.number == axis.number for axis in chosen._coordinates):
             raise ChemError(
                 f"the list of field {chosen._name} holds {one.text}, which is a coordinate of it: "

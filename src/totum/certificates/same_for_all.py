@@ -351,6 +351,7 @@ def _check_same_for_all(
             before,
             open_ones=set(claimed_here),
             about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+            witnessed=s.fields_chosen.keys(),
         )
     else:
         _ask(

@@ -708,3 +708,345 @@ def test_refuses_an_event_that_moves_a_whole_number_of_a_premise() -> None:
     [event] = statement["events"]
     event["steps"].append([n, [["1", [[n, 1]]], ["1", []]]])
     assert why(data) == "decays: only an unknown changes or is fixed by itself"
+
+
+# --- Part C: a whole number in the list of a chosen field, and powers of exact numbers. ---
+
+# The mode N of a spring moves as x' = v, v' = -N^2 x: there is a field U, made of N alone, with
+# U'(y) = N^2 y at every point, with which v^2/2 + U(x) never rises.
+SPRINGS = """
+x, v, E, q, y = (unknown(n) for n in ("x", "v", "E", "q", "y"))
+N = integer("N")
+U = field("U", "1", of=[q], order=2)
+mode = [(x, v), (v, -(N**2) * x)]
+
+
+@theorem
+def each_mode_keeps_an_energy():
+    return same_for_all(
+        [(U, N**2 * q**2 / 2)],
+        of=[N],
+        show=lambda: claimed_everywhere(
+            [partial(U(y), y) - N**2 * y == 0],
+            at=[y],
+            show=lambda: lasts(mode, [], never_falls=[E - v**2 / 2 - U(x) >= 0]),
+        ),
+    )
+"""
+
+
+def test_a_field_is_made_of_a_whole_number() -> None:
+    data = written(SPRINGS)
+    assert said(data)["each_mode_keeps_an_energy"] == [
+        "N is a whole number",
+        "N never changes",
+        "there is a field U of (q) through order 2, made of N alone besides (q), defined at every "
+        "point, with which at every point y: -N**2 * y + U(y) [jet q=1] == 0, and all that "
+        "follows is so",
+        "x changes at the rate v",
+        "v changes at the rate -x * N**2",
+        "E never changes",
+        "at first: -(1/2) * v**2 + E - U(x) >= 0",
+        "so, from then on: -(1/2) * v**2 + E - U(x) >= 0",
+    ]
+    forged = copy.deepcopy(data)
+    statement = shown(forged, "each_mode_keeps_an_energy")
+    statement["chosen_fields"][0][1] = []
+    assert why(forged) == (
+        "each_mode_keeps_an_energy: a witness of a field names something that is neither its "
+        "coordinates nor in its list"
+    )
+
+
+# A climb at the rate U'(x), for U made of N alone: U = 2^-N q, so x never falls.
+HALVES = """
+x, a, q = unknown("x"), unknown("a"), unknown("q")
+N = integer("N")
+U = field("U", "1", of=[q], order=2)
+
+
+@theorem
+def it_climbs_by_a_power_of_a_half():
+    return same_for_all(
+        [(U, 2 ** (-N) * q)],
+        of=[N],
+        show=lambda: lasts([(x, partial(U(x), x))], [], never_falls=[x - a >= 0]),
+    )
+"""
+
+
+@pytest.fixture(scope="module")
+def halves() -> dict[str, Any]:
+    return written(HALVES)
+
+
+def test_a_witness_has_a_whole_power_of_an_exact_number(halves: dict[str, Any]) -> None:
+    """For each whole N, 2^-N is a fraction, so the witness is a polynomial in q with exact
+    coefficients. Its premise U(y) == 2^-N y is differentiated, as `where` is empty."""
+    assert said(halves)["it_climbs_by_a_power_of_a_half"][2] == (
+        "there is a field U of (q) through order 2, made of N alone besides (q), defined at every "
+        "point, with which all that follows is so"
+    )
+    statement = shown(halves, "it_climbs_by_a_power_of_a_half")
+    assert any(step[0] == "differentiated" for step in json_steps(statement["inner"]["proofs"]))
+    [[_, place]] = statement["field_choice"]
+    assert [step[0] for step in statement["inner"]["everywhere_defined"][place]] == [
+        "sum",
+        "exists",
+        "exp",
+    ]
+
+
+_POWER_OF_EXACT = (
+    "it_climbs_by_a_power_of_a_half: a power in a witness of a field is of exact numbers above "
+    "zero, to whole powers made of whole numbers of its list, as 2 ** -N, so far"
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("N not in the list", _POWER_OF_EXACT),
+        ("N/2 log 2", _POWER_OF_EXACT),
+        ("1 + N log 2", _POWER_OF_EXACT),
+        ("N log(2)^2", _POWER_OF_EXACT),
+        ("N log(-2)", _POWER_OF_EXACT),
+        ("N log q", _POWER_OF_EXACT),
+        ("e inside", _POWER_OF_EXACT),
+        (
+            "a log alone",
+            (
+                "it_climbs_by_a_power_of_a_half: a witness of a field is a polynomial in its "
+                "coordinates and its list alone, so far: not a division, a root, a field, or "
+                "another function"
+            ),
+        ),
+    ],
+)
+def test_refuses_a_witness_with_another_power(
+    halves: dict[str, Any], change: str, message: str
+) -> None:
+    """Each is e times a power, a root, or a power of what may be zero or below: no fraction for
+    each whole N, or no value at all, so the witness would not be a field with exact
+    coefficients made of its list alone."""
+    forged = copy.deepcopy(halves)
+    statement = shown(forged, "it_climbs_by_a_power_of_a_half")
+    atoms = statement["atoms"]
+    n, log, e = atom(statement, "whole", "N"), atom(statement, "log"), atom(statement, "exp")
+    q = next(axis for axis, _ in next(one for one in atoms if "jet" in one)["jet"]["coordinates"])
+    if change == "N not in the list":
+        statement["chosen_fields"][0][1] = []
+    elif change == "N/2 log 2":
+        atoms[e] = {"exp": [["-1/2", [[n, 1], [log, 1]]]]}
+    elif change == "1 + N log 2":
+        atoms[e] = {"exp": [["1", []], ["-1", [[n, 1], [log, 1]]]]}
+    elif change == "N log(2)^2":
+        atoms[e] = {"exp": [["-1", [[n, 1], [log, 2]]]]}
+    elif change == "N log(-2)":
+        atoms[log] = {"log": [["-2", []]]}
+    elif change == "N log q":
+        assert q < log
+        atoms[log] = {"log": alone(q)}
+    elif change == "e inside":
+        atoms.append({"exp": [["1", [[log, 1], [e, 1]]]]})
+        [[witness, _]] = statement["field_choice"]
+        statement["field_choice"][0][0] = renamed(witness, e, len(atoms) - 1)
+    elif change == "a log alone":
+        [[witness, _]] = statement["field_choice"]
+        statement["field_choice"][0][0] = renamed(witness, e, log)
+    assert why(forged) == message
+
+
+# A pull of x by U(x) - 2^N x, with U chosen of N alone: with U = 2^N q, x never moves. A file
+# with c^N for 2^N, c a fixed number above zero, would say that there is one U for every c, made
+# of N alone, and that is false: x' = U(x) - c^N x is 0 for every c only if U(q) = c^N q.
+PULLED = """
+x, a, q, c = unknown("x"), unknown("a"), unknown("q"), unknown("c")
+N = integer("N")
+U = field("U", "1", of=[q], order=2)
+
+
+@theorem
+def it_never_moves():
+    with given(c > 0):
+        return same_for_all(
+            [(U, 2**N * q)],
+            of=[N],
+            show=lambda: lasts([(x, U(x) - 2**N * x)], [], never_falls=[x - a >= 0, a - x >= 0]),
+        )
+"""
+
+
+@pytest.mark.parametrize("listed", [False, True])
+def test_refuses_a_witness_with_a_power_of_an_unknown(listed: bool) -> None:
+    """A log of c has no value where c <= 0, and c^N is made of c, in the list or not."""
+    data = written(PULLED)
+    statement = shown(data, "it_never_moves")
+    atoms = statement["atoms"]
+    n, c, e = atom(statement, "whole", "N"), atom(statement, "name", "c"), atom(statement, "exp")
+    atoms += [{"log": alone(c)}, {"exp": [["1", [[n, 1], [len(atoms), 1]]]]}]
+    statement["field_choice"] = renamed(statement["field_choice"], e, len(atoms) - 1)
+    statement["inner"]["rates"] = renamed(statement["inner"]["rates"], e, len(atoms) - 1)
+    if listed:
+        statement["chosen_fields"][0][1].append(c)
+    assert why(data) == (
+        "it_never_moves: a power in a witness of a field is of exact numbers above zero, to whole "
+        "powers made of whole numbers of its list, as 2 ** -N, so far"
+    )
+
+
+def test_the_prover_refuses_a_witness_with_a_power_of_an_unknown() -> None:
+    program = HALVES.replace("2 ** (-N) * q", "a**N * q").replace("of=[N]", "of=[N, a]")
+    program = program.replace(
+        "    return same_for_all(", "    with given(a > 0):\n        return same_for_all("
+    )
+    assert refused(program) == (
+        "a power in the witness of field U is of exact numbers above zero, to whole powers made "
+        "of whole numbers of its list, as 2 ** -N, so far, and not 'q exp(N log(a))'"
+    )
+
+
+# --- What is claimed of what is chosen: a number in it is a plain factor (ADR 110). ---
+
+# For each whole N there are a number C and a field S of (q), made of N and p alone, with which
+# S(y)^2 <= C^2 p^(2N) at every point, and x' = -x + S(x) stays small. Stated, not shown.
+STATED = """
+x, y, q, C, a = (unknown(n) for n in ("x", "y", "q", "C", "a"))
+p = unknown("p", above=0)
+N = integer("N")
+S = field("S", "1", of=[q], order=1)
+small = ending("it stays small", says(always=[4 * C**2 * p ** (2 * N) - x**2 > 0]))
+
+
+@theorem
+def a_change_with_a_small_error():
+    with stated("for each N a change with an error below C p^N"):
+        return same_for_all(
+            [C, S],
+            of=[(C, [N, p]), (S, [N, p])],
+            show=lambda: claimed_everywhere(
+                [S(y) ** 2 - C**2 * p ** (2 * N) <= 0],
+                at=[y],
+                show=lambda: tells([(x, -x + S(x))], [x == a], [small]),
+            ),
+        )
+"""
+
+
+@pytest.fixture(scope="module")
+def stated_change() -> dict[str, Any]:
+    return written(STATED)
+
+
+def test_a_power_is_claimed_of_a_chosen_field_in_what_is_stated(
+    stated_change: dict[str, Any],
+) -> None:
+    lines = said(stated_change)["a_change_with_a_small_error"]
+    assert lines[:4] == [
+        "N is a whole number",
+        "p, N are exact numbers, fractions such as 3/7, and never change",
+        "given: p > 0",
+        "there are a number C, made of p, N alone, and a field S of (q) through order 1, made of "
+        "p, N alone besides (q), defined at every point, with which at every point y: C**2 * "
+        "exp(2 * N * log(p)) - S(y)**2 >= 0, and all that follows is so",
+    ]
+
+
+def test_refuses_a_claimed_premise_of_what_is_stated_with_no_value(
+    stated_change: dict[str, Any],
+) -> None:
+    """It is the only check of what is claimed there: nothing of p gives log(p) a value."""
+    forged = copy.deepcopy(stated_change)
+    statement = forged["statements"][0]
+    del statement["atoms"][atom(statement, "name", "p")]["above"]
+    statement["inner"]["everywhere_defined"] = [[]]
+    assert why(forged) == (
+        "a_change_with_a_small_error: a premise at every point may have no value where it holds: "
+        "show that each of its parts has one, from what is given and where it holds"
+    )
+
+
+_PLAIN_FACTOR = (
+    "what is claimed of the numbers has one inside a root, a division, or another atom, so far: "
+    "write each as a plain factor"
+)
+
+
+@pytest.mark.parametrize("inside", ["power", "jet"])
+def test_refuses_a_chosen_number_inside_an_atom_of_what_is_claimed_at_every_point(
+    stated_change: dict[str, Any], inside: str
+) -> None:
+    """A number is put in for by its formula at the top only. Inside e to a power, as
+    `exp(2 N log(C))`, or in the argument of a jet under e to a power, it would be left out."""
+    forged = copy.deepcopy(stated_change)
+    statement = forged["statements"][0]
+    atoms = statement["atoms"]
+    c, n, y = (
+        atom(statement, "name", "C"),
+        atom(statement, "whole", "N"),
+        atom(statement, "name", "y"),
+    )
+    [premise] = statement["inner"]["everywhere"]
+    at_y = next(
+        n
+        for n, one in enumerate(atoms)
+        if "jet" in one and one["jet"]["arguments"][0][1] == alone(y)
+    )
+    if inside == "power":
+        atoms += [{"log": alone(c)}, {"exp": [["2", [[n, 1], [len(atoms), 1]]]]}]
+        premise["claims"] = [[">=", [["1", [[len(atoms) - 1, 1]]], ["-1", [[at_y, 2]]]]]]
+    else:
+        atoms.append({"exp": alone(c)})
+        jet = copy.deepcopy(atoms[at_y])
+        jet["jet"]["arguments"][0][1] = [["1", [[y, 1], [len(atoms) - 1, 1]]]]
+        atoms.append(jet)
+        premise["claims"] = renamed(premise["claims"], at_y, len(atoms) - 1)
+    assert why(forged) == f"a_change_with_a_small_error: {_PLAIN_FACTOR}"
+
+
+SPRING_OF_ITS_OWN = """
+x, v, E, q, y, C = (unknown(n) for n in ("x", "v", "E", "q", "y", "C"))
+N = integer("N")
+U = field("U", "1", of=[q], order=2)
+mode = [(x, v), (v, -C * x)]
+
+
+@theorem
+def each_mode_keeps_an_energy_of_its_own():
+    return same_for_all(
+        [(C, N**2), (U, N**2 * q**2 / 2)],
+        of=[(C, [N]), (U, [N])],
+        show=lambda: claimed_everywhere(
+            [partial(U(y), y) - C * y == 0],
+            at=[y],
+            show=lambda: lasts(mode, [], never_falls=[E - v**2 / 2 - U(x) >= 0]),
+        ),
+    )
+"""
+
+
+def test_refuses_a_chosen_number_inside_a_power_of_what_is_claimed_and_shown() -> None:
+    data = written(SPRING_OF_ITS_OWN)
+    assert said(data)["each_mode_keeps_an_energy_of_its_own"][2] == (
+        "there are a number C, made of N alone, and a field U of (q) through order 2, made of N "
+        "alone besides (q), defined at every point, with which at every point y: -C * y + U(y) "
+        "[jet q=1] == 0, and all that follows is so"
+    )
+    statement = shown(data, "each_mode_keeps_an_energy_of_its_own")
+    atoms, c = statement["atoms"], atom(statement, "name", "C")
+    atoms += [{"log": [["2", []]]}, {"exp": [["1", [[c, 1], [len(atoms), 1]]]]}]
+    [premise] = [one for one in statement["inner"]["everywhere"] if c in json_atoms(one["claims"])]
+    premise["claims"] = renamed(premise["claims"], c, len(atoms) - 1)
+    assert why(data) == f"each_mode_keeps_an_energy_of_its_own: {_PLAIN_FACTOR}"
+
+
+def test_the_prover_refuses_a_chosen_number_inside_a_power_of_what_is_claimed() -> None:
+    program = (
+        STATED.replace("[S(y) ** 2 - C**2 * p ** (2 * N) <= 0]", "[S(y) ** 2 - C ** (2 * N) <= 0]")
+        .replace('"C", "a"', '"a"')
+        .replace("x, y, q, C, a =", 'C = unknown("C", above=0)\nx, y, q, a =')
+    )
+    assert refused(program) == (
+        "what is claimed at every point has a number that `same_for_all` chooses inside log(C), "
+        "so far: write each as a plain factor"
+    )

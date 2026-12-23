@@ -888,26 +888,18 @@ def test_the_prover_refuses_a_field_chosen_inside_what_another_chooses() -> None
 # --- With the other features of the integration branch. ---
 
 
-def test_the_prover_refuses_a_whole_number_in_the_list_of_a_field() -> None:
-    """A whole number may be in the list of a number (G3), and not of a field, so far: the witness
-    is the example of the field, which is a polynomial in plain unknowns that never change."""
-    program = SHOWN.replace(
-        'U = field("U", "1", of=[q], order=2)',
-        'U = field("U", "1", of=[q], order=2)\nn = unknown("n", whole=True)',
-    ).replace("of=[k]", "of=[k, n]")
-    assert refused(program) == (
-        "the list of field U holds n, a whole number: a field is made of plain unknowns beside "
-        "its coordinates, so far"
-    )
-
-
-def test_the_checker_refuses_a_whole_number_in_the_list_of_a_field(band: dict[str, Any]) -> None:
+def test_the_checker_refuses_a_whole_number_in_a_list_that_the_motion_never_names(
+    band: dict[str, Any],
+) -> None:
+    """A whole number may be in the list of a field (ADR 123), as of a number. What a list holds
+    is fixed in the motion: one that the motion does not name is not."""
     data = copy.deepcopy(band)
     statement = _band_statement(data)
     statement["atoms"].append({"whole": "n"})
     statement["chosen_fields"][0][1].append(len(statement["atoms"]) - 1)
     assert why(data) == (
-        "an_energy_is_kept_on_the_band: each unknown that a field is made of is a plain unknown"
+        "an_energy_is_kept_on_the_band: a number, and what it is made of, never change in the "
+        "motion"
     )
 
 

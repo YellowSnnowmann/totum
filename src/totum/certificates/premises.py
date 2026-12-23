@@ -67,6 +67,7 @@ def _check_premises(
     before: Sequence[Statement],
     open_ones: Container[int] = (),
     about: Callable[[Json, Sequence[Claim]], Run] | None = None,
+    witnessed: Container[str] = (),
 ) -> None:
     """What holds at every point means something, is about what never changes, and can be met.
 
@@ -89,7 +90,8 @@ def _check_premises(
     121): in a shown one each is shown with the witness put in, from what is given of the lists
     alone, and in an open one it is what is still to be shown. They have no example proofs here,
     and `about` runs the proof that each has a value, from what is given of the lists alone. All
-    else is asked of them.
+    else is asked of them. `witnessed` are the fields whose example is the witness of a chosen
+    field, which `_check_field_choice` asked to be of its shape.
     """
     _ask(s.rule in _FIELDS_IN_MOTION, "only a motion with a field takes what holds at every point")
     atoms = s.atoms
@@ -148,7 +150,7 @@ def _check_premises(
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
     _check_defined(s, data, before, open_ones, about)
-    _check_examples(s, data, before, points, open_ones)
+    _check_examples(s, data, before, points, open_ones, witnessed)
 
 
 _CONSTANT = ("unknown", "whole", "exp", "log")
@@ -252,8 +254,11 @@ def _check_examples(
     before: Sequence[Statement],
     points: set[int],
     open_ones: Container[int] = (),
+    witnessed: Container[str] = (),
 ) -> None:
-    """4 of `_check_premises`: the example meets each premise, by a proof of each claim."""
+    """4 of `_check_premises`: the example meets each premise, by a proof of each claim.
+
+    `witnessed` are the fields whose example is the witness of a chosen field (ADR 121)."""
     atoms = s.atoms
     fields = {one.name: one.jet for one in atoms if one.jet is not None}
     _ask(s.examples.keys() == fields.keys(), "an example gives each field a polynomial")
@@ -261,8 +266,11 @@ def _check_examples(
         jet = fields[name]
         assert jet is not None
         coordinates = {axis for axis, _ in jet.coordinates}
+        # A witness of a chosen field may have powers of exact numbers, which
+        # `_check_field_choice` asked to be of that shape, and the example of it is the witness.
+        powers = ("exp", "log") if name in witnessed else ()
         _ask(
-            all(atoms[n].kind in ("unknown", "whole") for n in _reachable(atoms, of))
+            all(atoms[n].kind in ("unknown", "whole", *powers) for n in _reachable(atoms, of))
             and _unknowns_and_wholes(atoms, of) <= coordinates | (s.fixed - points),
             "an example is a polynomial in the field's coordinates and in what never changes",
         )

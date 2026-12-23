@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
-from .formulas import _change, _reachable
+from .formulas import _change, _reachable, _unknowns, _unknowns_and_wholes
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms
 from .statements import Statement
 from .steps import Run
@@ -31,10 +31,12 @@ def _jet_of(atoms: Sequence[Atom], name: str) -> tuple[tuple[int, ...], int]:
 def _check_field_choice(s: Statement, data: Json) -> dict[str, Polynomial]:
     """The witness of each field, and the premise of the statement inside that says it.
 
-    - The witness is a polynomial in the field's coordinates and in the unknowns of its list, with
-      exact numbers: every atom of it is one of those. No root, division, jet or other atom, even
-      of the list alone. So it has a value, with every derivative, at every point, for every value
-      of the list: it is a field defined at every point, of every order.
+    - The witness is a polynomial in the field's coordinates and in the unknowns and whole numbers
+      of its list, with exact numbers, and with whole powers of exact numbers above zero, as
+      `2 ** -N` (`_ask_power_of_exact`, ADR 123). No root, division, jet or other atom, even of
+      the list alone. So for each value of the list it is a polynomial in the coordinates with
+      exact coefficients: it has a value, with every derivative, at every point, and is a field
+      defined at every point, of every order.
     - Its premise is at the place that the proof names, which no other field names. It is at
       distinct points, which `_check_premises` asks to be in no other part of the statement, one
       for each coordinate, in order; it holds everywhere, as `where` is empty; and it says one
@@ -63,12 +65,15 @@ def _check_field_choice(s: Statement, data: Json) -> dict[str, Polynomial]:
         witness = _polynomial(of, len(atoms))
         axes, _ = _jet_of(atoms, name)
         _ask(
-            all(atoms[atom].kind == "unknown" for atom in _reachable(atoms, witness)),
+            all(atoms[atom].kind in ("unknown", "whole", "exp") for atom in _atoms_in(witness)),
             "a witness of a field is a polynomial in its coordinates and its list alone, so far: "
             "not a division, a root, a field, or another function",
         )
+        for atom in _atoms_in(witness):
+            if atoms[atom].kind == "exp":
+                _ask_power_of_exact(atoms, atoms[atom].of, members)
         _ask(
-            _atoms_in(witness) <= {*axes, *members},
+            _unknowns_and_wholes(atoms, witness) <= {*axes, *members},
             "a witness of a field names something that is neither its coordinates nor in its list",
         )
         _ask(
@@ -112,6 +117,34 @@ def _check_field_choice(s: Statement, data: Json) -> dict[str, Polynomial]:
     return witnesses
 
 
+def _ask_power_of_exact(atoms: Sequence[Atom], power: Polynomial, members: Sequence[int]) -> None:
+    """e to this power, in a witness, is a product of exact numbers above zero, each to a power
+    that is a whole number for each value of the whole numbers of the list (ADR 123).
+
+    The power is a sum of terms `M log(b)`: each log is of an exact number b above zero, with no
+    atom in it, to the first power, and each M is a polynomial with whole coefficients in whole
+    numbers of the list alone. So `2 ** -N` and `3 ** (2 N + 1)` are taken. For each value of
+    the list e to it is then a fraction, and the witness a polynomial in its coordinates with
+    exact coefficients, as ADR 121 asks of a field made of its list. Refused: a term with no log,
+    as `exp(1 + N log(2))`, which is e times 2^N; a fraction of a whole number, as `N/2 log(2)`,
+    which is a root; a log squared; e to a power inside; and a log of an unknown, which has no
+    value where it is zero or below.
+    """
+    wholes = {member for member in members if atoms[member].kind == "whole"}
+    for monomial, number in power.items():
+        logs = [(atom, count) for atom, count in monomial if atoms[atom].kind == "log"]
+        _ask(
+            len(logs) == 1
+            and logs[0][1] == 1
+            and not _atoms_in(atoms[logs[0][0]].of)
+            and atoms[logs[0][0]].of.get((), 0) > 0
+            and number.denominator == 1
+            and all(atom in wholes for atom, _ in monomial if atom != logs[0][0]),
+            "a power in a witness of a field is of exact numbers above zero, to whole powers made "
+            "of whole numbers of its list, as 2 ** -N, so far",
+        )
+
+
 def _ask_premises_claimed(s: Statement) -> None:
     """What may be claimed at every point of what is chosen, and what may be taken for true.
 
@@ -119,7 +152,9 @@ def _ask_premises_claimed(s: Statement) -> None:
     unknown but its own points, the numbers it names, and what the lists of the fields and the
     numbers that it names hold: then it says something of them alone, and is shown with the
     witnesses and formulas put in. One that names a chosen field or number and something else
-    would be a hypothesis about them, and is not taken, so far.
+    would be a hypothesis about them, and is not taken, so far. A chosen number is a plain factor
+    of it, as of what is claimed of the numbers (ADR 110, ADR 123): its formula is put in at the
+    top only, so one inside e to a power would be left out.
     """
     inner = s.inner
     assert inner is not None
@@ -140,6 +175,19 @@ def _ask_premises_claimed(s: Statement) -> None:
             "a premise at every point names what is chosen and what is not in its list: what is "
             "claimed of a field or a number names its list alone, and a premise about them and "
             "another thing is not taken yet",
+        )
+        # A number is put in for by its formula at the top only (`_check_claimed_premises`), as
+        # ADR 110 asks of what is claimed of numbers. So none is inside another atom, such as
+        # `exp(2 N log(C))`; a jet of a chosen field is put in for, and what it reaches is asked.
+        _ask(
+            all(
+                atoms[atom].kind in ("unknown", "whole")
+                or atoms[atom].jet is not None
+                or not _unknowns(atoms, _atom(atom)) & s.chosen.keys()
+                for atom in _reachable(atoms, *formulas)
+            ),
+            "what is claimed of the numbers has one inside a root, a division, or another atom, "
+            "so far: write each as a plain factor",
         )
 
 
