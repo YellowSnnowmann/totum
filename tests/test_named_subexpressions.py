@@ -1099,6 +1099,8 @@ def _printed(path: Path) -> list[str]:
             skip.add(id(node.value))
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_ask":
             skip |= {id(sub) for arg in node.args[1:] for sub in ast.walk(arg)}
+        if isinstance(node, ast.Assert) and node.msg is not None:
+            skip |= {id(sub) for sub in ast.walk(node.msg)}
         if isinstance(node, ast.Assign) and any(
             getattr(target, "id", "") == "__slots__" for target in node.targets
         ):
@@ -1619,6 +1621,125 @@ def test_the_prover_refuses_what_the_checker_would_refuse_for_names() -> None:
                 with stated("open"):
                     return show(P + 1 > 0)
             """)
+
+
+def _free_as_it_was(atoms: Any, *formulas: Any) -> set[int]:
+    """`_free` as it was before it kept what each atom names: walked once for each path."""
+    from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
+    from totum.certificates.words import _by_parts
+
+    found: set[int] = set()
+    for atom in {a for one in formulas for a in _atoms_in(one)}:
+        one = atoms[atom]
+        if one.kind in ("unknown", "whole"):
+            found.add(atom)
+        elif one.kind in ("integral", "open"):
+            inside = [one.of, one.factor]
+            bound = {one.by}
+            if _by_parts(one):
+                inside += one.rates.values()
+                bound |= one.rates.keys() | {a for r in one.rates.values() for a in _atoms_in(r)}
+            found |= _free_as_it_was(atoms, *inside) - bound
+            found |= _free_as_it_was(atoms, *one.at_from.values(), *one.at_to.values())
+        elif one.kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
+            found |= _free_as_it_was(atoms, *one.members)
+        else:
+            found |= _free_as_it_was(atoms, one.of)
+    return found
+
+
+def test_what_each_atom_names_freely_is_what_it_was_on_random_atoms() -> None:
+    """The table that works each atom out once gives what the walk of each path gave, on random
+    lists of unknowns, roots, ones over, logs, leasts, integrals and integrals by parts."""
+    from totum.certificates.atoms import Atom
+    from totum.certificates.words import _free
+
+    rng = random.Random(124)
+
+    def formula(below: int) -> dict[Any, Fraction]:
+        found: dict[Any, Fraction] = {}
+        for _ in range(rng.randint(1, 3)):
+            picked = sorted(rng.sample(range(below), rng.randint(1, min(3, below))))
+            found[tuple((n, rng.randint(1, 2)) for n in picked)] = Fraction(rng.randint(1, 5))
+        return found
+
+    for _ in range(300):
+        atoms: list[Atom] = [Atom("unknown", "x0"), Atom("unknown", "x1")]
+        for n in range(2, rng.randint(4, 30)):
+            kind = rng.choice(["unknown", "whole", "root", "inverse", "log", "least", "integral"])
+            if kind in ("unknown", "whole"):
+                atoms.append(Atom(kind, f"u{n}"))
+            elif kind == "least":
+                atoms.append(Atom("least", members=(formula(n), formula(n))))
+            elif kind == "integral":
+                unknowns = [k for k, one in enumerate(atoms) if one.kind == "unknown"]
+                by = rng.choice(unknowns)
+                rates: dict[int, Polynomial] = {by: {(): Fraction(1)}}
+                if rng.random() < 0.5:
+                    other = rng.choice(unknowns)
+                    rates[other] = formula(n)
+                atoms.append(
+                    Atom(
+                        rng.choice(["integral", "open"]),
+                        of=formula(n),
+                        by=by,
+                        rates=rates,
+                        at_from={by: formula(n)},
+                        at_to={by: formula(n)},
+                        against=None,
+                    )
+                )
+            else:
+                atoms.append(Atom(kind, of=formula(n)))
+        for _ in range(5):
+            asked = formula(len(atoms))
+            assert _free(atoms, asked) == _free_as_it_was(atoms, asked)
+
+
+def _ladder(depth: int, names: int) -> Data:
+    """A file whose atoms are a ladder of roots, each the root of the two before it, and names
+    over its top: each atom is reached on as many paths as a Fibonacci number."""
+    atoms: list[Any] = [{"name": "x"}, {"name": "y"}]
+    for k in range(2, depth + 2):
+        atoms.append({"root": [["1", [[k - 1, 2]]], ["1", [[k - 2, 2]]], ["1", []]]})
+    top = len(atoms) - 1
+    claim = [["1", [[top, 1]]], ["1", []]]
+    statement = {
+        "rule": "numbers",
+        "open": "a ladder",
+        "atoms": atoms,
+        "given": [],
+        "always": [[">", claim]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [[0, "1"], [1, "1"]],
+        "construction": [["always", 0, [["normalized", claim]]]],
+        "let": [[f"A{j}", [["1", [[top, 1], [0, 1]]], [str(j + 1), []]]] for j in range(names)],
+    }
+    return {
+        "format": 2,
+        "theorems": [{"name": "it", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+def test_the_check_of_what_names_bind_walks_each_atom_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ladder of 40 roots, with 256 names: each atom is worked out once, though it is reached on
+    millions of paths."""
+    from totum.certificates import words
+
+    made: list[int] = []
+    real = words._Frees._made
+
+    def counted(self: Any, atom: int) -> Any:
+        made.append(atom)
+        return real(self, atom)
+
+    monkeypatch.setattr(words._Frees, "_made", counted)
+    statement = _read_statement(_ladder(40, 256)["statements"][0])
+    words._ask_names_bind_nothing(statement)
+    assert sorted(made) == list(range(42))
 
 
 # A file of names may be small and still ask for a great deal of work: each is refused quickly.

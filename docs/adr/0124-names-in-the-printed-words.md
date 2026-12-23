@@ -138,7 +138,9 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   sum over indices, which `odd stands for 2 * n + 1` above "the sum of odd over indices from 0 up to n" would make
   read as n (2 n + 1) == n**2; and the clock of `emerges`, which its lines run "from 0 to" an end. A name of a whole
   integral is taken: its parameter is bound inside it. `in_words` asks this of every statement that it prints, so
-  every caller gets it, and the driver asks it too, once the statement is checked.
+  every caller gets it, and the driver asks it too, once the statement is checked. What each atom names freely is
+  worked out once for a statement, from the first atom up (`words._Frees`), as an atom refers only to atoms before
+  it: so the check is linear in the atoms, however many paths lead to one, and however many names there are.
 - **A rule whose words are not made by `in_words` from the checked formulas:** those that write their own words from
   data (a network, a code), `partials`, whose residuals are printed as text made while they are checked, and
   `handover`, which prints the rates of each stage in that stage's own atoms. Where a theorem's words go into the
@@ -212,6 +214,8 @@ machine):
 | `x**1000000` in a name (49 bytes) | 2.7 s | 0.0 s |
 | a claim with `x**1000000`, with a name beside it | 7.5 s (2.6 s without) | 2.9 s (2.9 s without) |
 | 256 names of 46 terms, each dividing a claim of 496 terms, or of 3,003 terms | | 0.7 s, or 1.1 s |
+| a ladder of 20 roots, each the root of the two before it, with 100 names (1.5 KB of atoms) | 7.35 s (0.43 s without) | 0.40 s (0.33 s without) |
+| a ladder of 22 roots with 256 names | 43.9 s (1.27 s without) | 1.09 s (0.90 s without) |
 
 ## What was decided against
 
@@ -238,6 +242,11 @@ machine):
   of squares of names may print expanded in part. It is always the formula exactly.
 - A consumer whose renderer numbers the atoms again must leave the names out of what it pins and compares, as
   above, or number them again for what it shows. That change is the consumer's, and is not made here.
+- **A known limit that is older than names.** The words print an atom in full at each place where it is, and so
+  print an atom that others share once for each path to it. A ladder of roots, each the root of the two before it,
+  prints 52 KB of words at 16 roots and 6.4 MB at 26, from 1.9 KB of atoms, in 6 s: the words grow as the paths do,
+  about 2.6 times for each two roots. That is so with or without names, and names of the shared roots are what
+  shorten it. A cap on the size of the words is for a change of its own.
 
 ## Consequences
 
