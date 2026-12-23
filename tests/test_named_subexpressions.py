@@ -358,6 +358,18 @@ def it():
 """
 
 
+# A pendulum of length L, and how its swing changes as L is moved, in its rates and its start.
+MOVED = """
+q, w, a, b, t = unknown("q"), unknown("w"), unknown("a"), unknown("b"), unknown("t")
+L, g, q0 = unknown("L", above=0), unknown("g", above=0), unknown("q0")
+swing = tangent([(q, w), (w, -(g / L) * sin(q)), (t, 1)], along=[(q, a), (w, b)], moving=L)
+
+
+@theorem
+def in_its_length():
+    return joined([], swing, always=[a**2 + b**2 >= 0], start=[q == q0, w == 0, t == 0])
+"""
+
 BINDERS = {
     "an integral": (
         """
@@ -447,6 +459,7 @@ BINDERS = {
     "the clock of emerges": (EMERGES, "x", "eps"),
     "an unknown of a motion that defines numbers": (BALL, "y", "u"),
     "an argument of a motion that defines numbers": (BALL, "u1", "u"),
+    "a number that derivatives in the start move": (MOVED, "L", "g"),
 }
 
 
@@ -1784,6 +1797,41 @@ def test_the_letters_of_the_moves_are_no_name_of_the_statement() -> None:
     del plain["statements"][0]["let"]
     assert said(plain) == said(written(TWO_MOVES))
     assert "these are derivatives at h1 = h2 = 0 of q, w " in "\n".join(said(plain)["mixed_second"])
+
+
+def test_a_name_over_a_number_that_the_start_moves_is_refused_by_the_prover() -> None:
+    """ "with L moved by h, in the rates and in that start": read by scope, a name of g / L would
+    stay as it was while L moves. The prover refuses to write it, with the checker's words, as
+    the second checker refuses one in a file (above)."""
+    program = MOVED.replace(
+        "swing = tangent([(q, w), (w, -(g / L) * sin(q))",
+        'K = let("K", g / L)\nswing = tangent([(q, w), (w, -K * sin(q))',
+    )
+    with pytest.raises(
+        ChemError,
+        match="the name 'K' stands for a formula of L, which the words bind after its line; "
+        "write it out where it is bound",
+    ):
+        written(program)
+
+
+def test_a_name_over_fixed_numbers_that_the_start_does_not_move_is_taken() -> None:
+    """Only the moved number is bound: a name of what stays as it was prints, also in the start
+    that the line moves, and the text without names is the text of the program without it."""
+    named = written(
+        MOVED.replace("swing = tangent(", 'S = let("S", q0 + g)\nswing = tangent(').replace(
+            "start=[q == q0,", "start=[q == S,"
+        )
+    )
+    words = said(named)["in_its_length"]
+    assert words[1] == "S stands for g + q0"
+    assert any(
+        "after a start q = S, w = 0 with L moved by h, in the rates and in that start" in line
+        for line in words
+    )
+    plain = copy.deepcopy(named)
+    del plain["statements"][0]["let"]
+    assert said(plain) == said(written(MOVED.replace("start=[q == q0,", "start=[q == q0 + g,")))
 
 
 # --- The pages show what the checker prints. ---

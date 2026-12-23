@@ -20,6 +20,7 @@ from totum.certificates.lets import (
     _ask_stands_for_enough,
 )
 from totum.certificates.polynomials import _atom, _weight
+from totum.certificates.words import _free
 from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
@@ -300,7 +301,7 @@ class Book:
             table.saying = True
             statement = self.record(table, shown)
             if table.lets:
-                statement["let"] = _let_data(table)
+                statement["let"] = _let_data(table, _moved_numbers(statement))
             if table.definitions:
                 # Numbers the same for all read them in the statement inside (ADR 126).
                 inside = statement.get("inner") if shown.rule == "same_for_all" else None
@@ -395,15 +396,16 @@ class Book:
         return statement
 
 
-def _let_data(table: _Table) -> list[Any]:
+def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     """The names of a statement as `json` can write them, each with its formula in atoms (ADR 124).
 
     A name that the second checker would refuse for what the statement is, or for its formula, is
     refused here, with the checker's message, rather than written: a word of the name of an atom
     or of a motion that defines numbers, `d` before the name of the parameter of an integral, an
     atom whose name has the word "stands", a name of a number or of one unknown, pi or a box root
-    alone, and a formula, or all of them together, past the caps on their weight. That a name
-    reaches nothing that the words bind is for the checker alone to ask, once it has checked.
+    alone, a formula of a number that derivatives in the start move (`moved`, ADR 125), and a
+    formula, or all of them together, past the caps on their weight. That a name reaches nothing
+    else that the words bind is for the checker alone to ask, once it has checked.
     """
     for atom in table.atoms:
         if "stands" in atom.name.split():
@@ -421,6 +423,12 @@ def _let_data(table: _Table) -> list[Any]:
     for name, formula in table.lets:
         if name in taken:
             raise ChemError(f"the name {name!r} is taken by an atom, a field or a motion")
+        if reached := _free(table.atoms, formula) & moved:
+            raise ChemError(
+                f"the name {name!r} stands for a formula of "
+                + ", ".join(table.atoms[n].name for n in sorted(reached))
+                + ", which the words bind after its line; write it out where it is bound"
+            )
         if name in differentials:
             raise ChemError(
                 f"the name {name!r} reads as the differential of an integral; choose another"
@@ -435,6 +443,19 @@ def _let_data(table: _Table) -> list[Any]:
     if weight > _ALL_SIZE:
         raise ChemError(_ALL_TOO_LARGE)
     return [[name, _data(formula)] for name, formula in table.lets]
+
+
+def _moved_numbers(statement: dict[str, Any]) -> set[int]:
+    """The atoms that the derivatives in the start of a written statement move wherever they are
+    (ADR 125), in it or in the statement inside it, which the words bind."""
+    found: set[int] = set()
+    for one in (statement, statement.get("inner") or {}):
+        found |= {
+            move["unknown"]
+            for move in one.get("in_start", {}).get("moves", [])
+            if "unknown" in move
+        }
+    return found
 
 
 def _fill_places(statement: dict[str, Any], size: int) -> None:

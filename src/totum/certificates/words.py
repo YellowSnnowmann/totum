@@ -953,9 +953,10 @@ def _bound(s: Statement) -> set[int]:
     those it is said for each of; the numbers of "same_for_all"; the points of a premise; the
     coordinates of a field; the root of "root"; the values of "there_is_by"; what each step has
     anew; what may be other for each n; the unknowns and arguments of a motion that defines
-    numbers; the position and the family values of a sum over indices; and the clock of
-    "emerges", which its lines run "from 0 to" an end. For "same_for_all" it is what the
-    statement inside binds, and its numbers too.
+    numbers; the position and the family values of a sum over indices; the clock of "emerges",
+    which its lines run "from 0 to" an end; and the numbers that derivatives in the start move,
+    which their line moves "in the rates and in that start" (ADR 125). For "same_for_all" it is
+    what the statement inside binds, and its numbers too.
     """
     found: set[int] = set()
     for one in (s, *([s.inner] if s.inner is not None else [])):
@@ -977,6 +978,8 @@ def _bound(s: Statement) -> set[int]:
             found |= {position, *members}
         if one.emergence is not None:
             found.add(one.emergence.clock)
+        if one.in_start is not None:
+            found |= one.in_start.parameters()
     for atom in s.atoms:
         if atom.jet is not None:
             found |= {axis for axis, _ in atom.jet.coordinates}
