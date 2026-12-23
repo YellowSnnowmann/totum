@@ -61,7 +61,11 @@ def _read_examples(data: Json, atoms: Sequence[Atom]) -> dict[str, Polynomial]:
 
 
 def _check_premises(
-    s: Statement, data: Json, before: Sequence[Statement], open_ones: Container[int] = ()
+    s: Statement,
+    data: Json,
+    before: Sequence[Statement],
+    open_ones: Container[int] = (),
+    taken: Sequence[Claim] | None = None,
 ) -> None:
     """What holds at every point means something, is about what never changes, and can be met.
 
@@ -69,7 +73,8 @@ def _check_premises(
        "at every point" says nothing of where it has a value.
     2. Its points are distinct unknowns without a bound, and in no other part of the statement, nor
        in another premise. So it says something of every number, and nothing else of them.
-    3. Each other unknown in it is fixed, so it is one number for all of the motion.
+    3. Each other unknown in it is fixed, so it is one number for all of the motion: not a number
+       of a way or of what "goes" assumes, which is another for each motion.
     4. An example gives each field of the statement a polynomial in the field's coordinates and in
        what is fixed. With its jets put in, worked out here, each claim of each premise is shown
        for every point at which its `where` is, and with what is given: so there are fields that
@@ -80,7 +85,8 @@ def _check_premises(
     `open_ones` are the places of premises that are claimed in a statement of "same_for_all" (ADR
     121): in a shown one each is shown with the witness put in, from what is given of the lists
     alone, and in an open one it is what is still to be shown. They have no example proofs here.
-    All else is asked of them.
+    All else is asked of them. `taken` is what is given that the example proofs may take for true,
+    if not all of it: in "same_for_all" it leaves out the formulas of the numbers (ADR 122).
     """
     _ask(s.rule in _FIELDS_IN_MOTION, "only a motion with a field takes what holds at every point")
     atoms = s.atoms
@@ -109,12 +115,17 @@ def _check_premises(
         _ask(isinstance(pair, list) and len(pair) == 2, "a claim is of no known kind")
         said.append(_polynomial(pair[1], len(atoms)))
     said += [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
+    # And what "goes" assumes of each motion (ADR 122): a point of a premise is not one of its
+    # unknowns either. An assumption says no moment, as `_read_assumed` asks.
+    said += [of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]]
     # And the moments: of "joined" by a deadline or at the first moment (ADR 109), and of the
     # parts of an ending that say one.
     said += [*(s.by or ()), *([s.first[1]] if s.first is not None else [])]
     said += [of for one in s.endings for part in one.says for of in _moment_of(part)]
     elsewhere = _reachable(atoms, *said) | s.rates.keys() | s.fixed
-    elsewhere |= {n for one in s.endings for part in one.says for n in (*one.some, *part.each)}
+    elsewhere |= {
+        n for one in [*s.endings, *s.assumed] for part in one.says for n in (*one.some, *part.each)
+    }
     points: set[int] = set()
     for premise in s.everywhere:
         _ask(bool(premise.claims), "a premise says nothing")
@@ -147,7 +158,7 @@ def _check_premises(
         all(atoms[n].jet is None for n in _reachable(atoms, *(of for _, of in s.given))),
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
-    _check_examples(s, data, before, points, open_ones)
+    _check_examples(s, data, before, points, open_ones, s.given if taken is None else taken)
 
 
 def _check_examples(
@@ -155,9 +166,11 @@ def _check_examples(
     data: Json,
     before: Sequence[Statement],
     points: set[int],
-    open_ones: Container[int] = (),
+    open_ones: Container[int],
+    taken: Sequence[Claim],
 ) -> None:
-    """4 of `_check_premises`: the example meets each premise, by a proof of each claim."""
+    """4 of `_check_premises`: the example meets each premise, by a proof of each claim, from
+    `taken` of what is given and the premise's `where`."""
     atoms = s.atoms
     fields = {one.name: one.jet for one in atoms if one.jet is not None}
     _ask(s.examples.keys() == fields.keys(), "an example gives each field a polynomial")
@@ -194,7 +207,7 @@ def _check_examples(
             run = Run(s.atoms, before)
             run.go(steps)
             _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
-            _allow(run, [*s.given, *where])
+            _allow(run, [*taken, *where])
             _shows(run, kind, _put_atoms(of, values, keep=True))
             s.bounds |= run.bounds
 

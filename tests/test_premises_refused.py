@@ -274,28 +274,8 @@ def _prover_says(source: str) -> str:
     return _problem("from totum import *\n" + source)
 
 
-def test_a_way_of_goes_takes_no_field_in_the_prover_as_in_the_checker() -> None:
-    """`goes` is not among the rules that take a field: neither its rates nor what it says."""
-    program = (
-        DECAY
-        + """
-w = unknown("w")
-stays = ending("it stays", says(always=[F(x)**2 - eps**2 <= 0]))
-
-@theorem
-def st():
-    with stated("todo"):
-        return goes([(x, w)], [x == 0], [stays])
-"""
-    )
-    assert _prover_says(program) == (
-        "a field is not taken in a motion under the rule 'goes' yet; only lasts, happens, hits, "
-        "eventually, joined, tells take one"
-    )
-
-
-def test_a_goes_with_a_field_is_refused_by_the_checker() -> None:
-    """A stated `tells` with a field in its ending, written as a `goes`."""
+def test_a_way_of_goes_takes_a_field_in_the_prover_as_in_the_checker() -> None:
+    """`goes` is among the rules that take a field (ADR 122): its rates and what it says."""
     data = _written(
         "from totum import *\n"
         + DECAY
@@ -306,16 +286,12 @@ stays = ending("it stays", says(always=[F(x)**2 - eps**2 <= 0]))
 @theorem
 def st():
     with stated("todo"):
-        return tells([(x, w)], [x == 0], [stays])
+        return goes([(x, w)], [x == 0], [stays])
 """
     )
-    [statement] = [one for one in data["statements"] if one["rule"] == "tells"]
-    statement["rule"] = "goes"
-    statement["ways"] = statement.pop("endings")
-    assert _refused(data) == (
-        "st: a field is only for a claim about numbers or partials that `show` makes, and for the "
-        "motions of lasts, happens, hits, eventually, joined, tells"
-    )
+    [statement] = [one for one in data["statements"] if one["rule"] == "goes"]
+    assert any("jet" in one for one in statement["atoms"])
+    assert not certificates.check(data).problems
 
 
 SPRING_TANGENT = """
@@ -393,18 +369,15 @@ def one_bound():
 """
 
 
-def test_numbers_the_same_for_all_take_no_premise_inside() -> None:
+def test_numbers_the_same_for_all_check_a_premise_inside() -> None:
     """The driver checks the premises of the statement that it is given, and not of one inside
-    it, so a premise there would never be checked: it could be one that no field meets."""
+    it, so `_check_same_for_all` checks them (ADR 122): here a point that is the state."""
     data = _written(SAME)
     [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
     statement["inner"]["everywhere"] = [{"at": [0], "claims": [[">", [["-1", []]]]]}]
     statement["inner"]["examples"] = []
     statement["inner"]["examples_shown"] = [[]]
-    assert _refused(data) == (
-        "one_bound: numbers the same for all are not said of what takes something for true at "
-        "every point, yet"
-    )
+    assert _refused(data) == "one_bound: a point of a premise is in no other part of the statement"
 
 
 def test_a_premise_takes_no_whole_number_yet() -> None:

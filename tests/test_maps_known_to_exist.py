@@ -702,11 +702,8 @@ def _changed(data: dict[str, Any], change: str) -> dict[str, Any]:
         ("not a field", "a field that is chosen is not a field here"),
         ("moving list", "a number, and what it is made of, never change in the motion"),
         ("axis list", "a number, and what it is made of, never change in the motion"),
-        (
-            "no field chosen",
-            "numbers the same for all are not said of what takes something for true at every "
-            "point, yet",
-        ),
+        # The proof still gives the field its witness, and the number has no formula.
+        ("no field chosen", "each number needs one formula"),
         (
             "outside",
             "a premise at every point names what is chosen and what is not in its list: what is "
@@ -931,17 +928,16 @@ def a_field_around_goes():
 """
 
 
-def test_the_prover_refuses_a_field_chosen_around_goes() -> None:
-    """`goes` takes no field and no premise (ADR 113), and so no field that is chosen (G1): the
-    witness and what is claimed are premises at every point."""
-    assert refused(AROUND_GOES) == (
-        "what holds at every point is for a motion of lasts, happens, hits, eventually, joined, "
-        "tells, and not for the rule 'goes'; show a claim about numbers outside the `everywhere` "
-        "block"
+def test_a_field_is_chosen_around_goes() -> None:
+    """`goes` takes fields and premises (ADR 122), and so a field that is chosen: the witness and
+    what is claimed are premises at every point of the `goes` inside."""
+    assert said(written(AROUND_GOES))["a_field_around_goes"][1] == (
+        "there is a field U of (q) through order 1, made of a alone besides (q), defined at every "
+        "point, with which at every point y: -y + U(y) == 0, and all that follows is so"
     )
 
 
-def test_the_checker_refuses_a_field_chosen_around_goes() -> None:
+def test_the_checker_refuses_a_field_chosen_around_goes_that_it_never_names() -> None:
     data = written(
         """
 x, w, a, C = unknown("x"), unknown("w"), unknown("a"), unknown("C")
@@ -971,10 +967,7 @@ def one_mark():
         }
     )
     statement["chosen_fields"] = [["U", [atom(statement, "a")]]]
-    assert why(data) == (
-        "one_mark: a field is only for a claim about numbers or partials that `show` makes, and "
-        "for the motions of lasts, happens, hits, eventually, joined, tells"
-    )
+    assert why(data) == "one_mark: a field that the statement never names, beside its witness"
 
 
 NEVER_COMES = """

@@ -5,7 +5,7 @@ proofs and the laws that it rests on, as the JSON that `certificates.check` read
 which function writes each kind of statement. A proof that cannot be written is `NotWritten`.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +14,7 @@ from totum.certificates.atoms import _atoms_in
 from totum.certificates.polynomials import _atom
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
+from totum.prover.core.claims import Claim
 from totum.prover.core.placement import Usable
 from totum.prover.core.premises import _example_proofs, _examples_of
 from totum.prover.core.state import _names
@@ -210,11 +211,16 @@ class Book:
         )
         return [number, binding, into, writer.steps]
 
-    def _everywhere(self, table: _Table, shown: Shown) -> dict[str, Any]:
+    def _everywhere(
+        self, table: _Table, shown: Shown, without: Sequence[Claim] = ()
+    ) -> dict[str, Any]:
         """What holds at every point, the example fields, and that they meet it (ADR 113).
 
-        A field that no premise speaks of meets each of them as 0 does, as well as any other.
+        A field that no premise speaks of meets each of them as 0 does, as well as any other. The
+        example proofs take what is given but `without`: in the statement inside `same_for_all`,
+        the formulas of its numbers (ADR 122).
         """
+        given = [claim for claim in shown.given if not any(claim is one for one in without)]
         premises = [
             {
                 "at": [table.name(point) for point in premise.at],
@@ -227,13 +233,13 @@ class Book:
         # What is claimed at every point of `same_for_all` is shown with the witness put in, or is
         # still to be shown in a stated one: it has no example proofs (ADR 121).
         held = [p for p in shown.everywhere if not p.claimed]
-        proved = iter(_example_proofs(held, shown.given))
+        proved = iter(_example_proofs(held, given))
         for premise in shown.everywhere:
             if premise.claimed:
                 shown_by.append([])
                 continue
             where, proofs = next(proved)
-            whole = _one_of([*shown.given, *where])
+            whole = _one_of([*given, *where])
             shown_by.append([_Writer(self, table, whole).end(proof) for proof in proofs])
         examples = _examples_of(shown.everywhere)
         written = {
@@ -285,10 +291,11 @@ class Book:
             self._keep.append(shown)
         return self._numbers[id(shown)]
 
-    def record(self, table: _Table, shown: Shown) -> dict[str, Any]:
+    def record(self, table: _Table, shown: Shown, without: Sequence[Claim] = ()) -> dict[str, Any]:
         """One statement, written in the atoms of a table, but for the atoms themselves.
 
-        Numbers the same for all write the statement inside them with this, in their own table.
+        Numbers the same for all write the statement inside them with this, in their own table,
+        `without` the formulas of the numbers among what its example proofs take.
         """
         of = self.number(shown.refuted) if shown.refuted is not None else None
         _say(table, shown)
@@ -351,7 +358,7 @@ class Book:
                 raise NotWritten("no exact case meets all the given claims")
             statement["witness"] = _write_witness(table, given_names, witness)
         if shown.everywhere:
-            statement.update(self._everywhere(table, shown))
+            statement.update(self._everywhere(table, shown, without))
         if shown.limits:
             statement["limits"] = [
                 [table.name(_names[n]), _data(table.formula(of))] for n, of in shown.limits.items()

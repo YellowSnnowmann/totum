@@ -132,6 +132,18 @@ def _ask_numbers(s: Statement) -> None:
             "a field that the statement never names, beside its witness",
         )
         _ask_premises_claimed(s)
+    else:
+        # With numbers alone nothing is claimed at every point (ADR 122): such a premise would be
+        # printed among what the numbers do, with no proof of it and no example. What is claimed
+        # of the numbers is said in `given`, and a premise about a number and a field would be a
+        # hypothesis about the number, which is not taken.
+        claimed_here, _ = _premises_split(s)
+        _ask(
+            not claimed_here,
+            "with numbers alone, a premise at every point names a number that is chosen: say what "
+            "is claimed of the numbers in `given`, as a premise about a number and a field is not "
+            "taken yet",
+        )
     # An assumption of "goes" is taken for true of each motion that it speaks of, as `throughout`
     # is: with only numbers in it, `always c <= 0` with a hidden c = 1 would leave no motion.
     assumed = [of for one in inner.assumed for part in one.says for _, of in part.goal]
@@ -340,16 +352,23 @@ def _check_same_for_all(
             formulas,
             lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
         )
-        # The premises of the statement inside, the witnesses among them, can be met: the example
-        # of each chosen field is its witness, and of another field what the file gives.
-        # What is claimed was shown just now from what is given of the lists alone, which asks
-        # more than its example proof would, so it is not shown again.
-        claimed_here, _ = _premises_split(s)
-        _check_premises(inner, data["inner"], before, open_ones=set(claimed_here))
     else:
         _ask(
             "field_choice" not in data and "field_claimed" not in data,
             "a proof gives a field a witness, and no field is chosen",
+        )
+    if inner.everywhere:
+        # The premises of the statement inside, the witnesses among them, can be met: the example
+        # of each chosen field is its witness, and of another field what the file gives. The
+        # driver checks only the statement around, so this is the one check of them, with
+        # numbers alone too (ADR 122). What is claimed was shown just now from what is given of
+        # the lists alone, which asks more than its example proof would, so it is not shown
+        # again. The example proofs take what is given but the formulas: so they pass where the
+        # numbers are any that meet what is claimed of them, as a stated goal is checked too.
+        claimed_here, _ = _premises_split(s)
+        unwitnessed = [claim for n, claim in enumerate(inner.given) if n not in s.witnessed]
+        _check_premises(
+            inner, data["inner"], before, open_ones=set(claimed_here), taken=unwitnessed
         )
     rules[inner.rule](inner, data["inner"], before)
     _ask(bool(inner.always or inner.goal or inner.endings), "it says nothing")

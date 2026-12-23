@@ -47,7 +47,7 @@ from totum.prover.core.cases import _a_case
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
 from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
-from totum.prover.core.premises import Premise, _ask_polynomial, _met, _read_premise
+from totum.prover.core.premises import Premise, _ask_met, _ask_polynomial, _met, _read_premise
 from totum.prover.core.show import _witness_bounds
 from totum.prover.core.state import _Name, _names, _now
 from totum.prover.core.substitution import _replaced
@@ -231,20 +231,26 @@ def same_for_all(
             _ask_witness(chosen_field, witnesses[id(chosen_field)], field_lists[id(chosen_field)])
     _ask_values(order, formulas, listed)
     numbered = {one.number for one in order}
-    if fields and any(
-        any(_named_field(premise, chosen_field) for chosen_field in fields)
-        or any(_named(formula) & numbered for formula in premise.formulas())
-        for premise in _now.everywhere
-    ):
-        raise ChemError(
-            "a premise at every point around `same_for_all` names a field or a number that it "
-            "chooses: say what is claimed of them with `claimed_everywhere` inside `show`"
-        )
+    _ask_premises_around(_now.everywhere, fields, numbered)
     inner, choice, field_choice = _said_by(
         show, order, formulas, fields, witnesses, field_lists, lists
     )
     _ask_no_defined_numbers(inner)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
+    # A block opened inside `show` is in what it says too, and was not asked above.
+    witnessed_premises = [premise for _, premise in field_choice]
+    taken = [
+        premise
+        for premise in inner.everywhere
+        if not premise.claimed and not any(premise is other for other in witnessed_premises)
+    ]
+    _ask_premises_around(taken, fields, numbered)
+    # The example of each premise meets it from what is given but the formulas, as
+    # `certificates/` asks (ADR 122). A block opened inside `show` was asked with them.
+    formula_claims = {id(claim) for _, claim in choice}
+    given = [claim for claim in inner.given if id(claim) not in formula_claims]
+    for premise in taken:
+        _ask_met(premise, given, without_formulas=True)
     chosen = tuple(
         (one.number, tuple(member.number for member in lists[one.number])) for one in order
     )
@@ -260,9 +266,9 @@ def same_for_all(
         open=why,
         fields_chosen=picked_fields,
         field_choice=field_choice,
-        # The premises around it are the inner statement's, if it chooses a field: else they are
-        # refused here, as before (ADR 113).
-        everywhere=() if fields else tuple(_now.everywhere),
+        # The premises around it are the inner statement's, which its proofs use (ADR 121, 122).
+        # The rule `same_for_all` is not a motion's, and takes nothing at every point itself.
+        everywhere=(),
     )
     proofs = () if why else _claimed(shown, order, formulas, listed)
     field_proofs = () if why else _claimed_premises(shown, formulas, witnesses)
@@ -371,6 +377,30 @@ def _names_a_field(one: object) -> bool:
     return isinstance(one, Field) or (
         isinstance(one, tuple) and len(one) == 2 and isinstance(one[0], Field)
     )
+
+
+def _ask_premises_around(
+    premises: Iterable[Premise], fields: Sequence[Field], numbered: set[int]
+) -> None:
+    """Refuse a premise at every point that is taken for true and names what `same_for_all`
+    chooses. With a field chosen, what is claimed of them is said with `claimed_everywhere`. With
+    numbers alone, what is claimed of them is said in `given`, and a premise about a number and
+    a field would be a hypothesis about the number, which `certificates/` does not take."""
+    for premise in premises:
+        if any(_named_field(premise, chosen_field) for chosen_field in fields) or any(
+            _named(formula) & numbered for formula in premise.formulas()
+        ):
+            if fields:
+                raise ChemError(
+                    "a premise at every point around `same_for_all` names a field or a number "
+                    "that it chooses: say what is claimed of them with `claimed_everywhere` "
+                    "inside `show`"
+                )
+            raise ChemError(
+                "a premise at every point names a number that `same_for_all` chooses, and no "
+                "field is chosen: say what is claimed of the numbers in a `given` around it, as a "
+                "premise about a number and a field is not taken yet"
+            )
 
 
 def _named_field(premise: Premise, chosen: Field) -> bool:

@@ -56,12 +56,16 @@ The change of `p = 4 eps^2 - x^2`, plus `p/4`, is `(x - F)^2 + 3 x^2 / 4 + (eps^
   that no premise speaks of gets 0. What is given may not speak of a field beside a premise, as the example says
   nothing of a value that is given.
 - **Open statements.** An open statement (`stated`, or one written open in a file) of any rule that takes premises
-  may take them. In practice that is a stated method, as only `show` and `tells` can be stated and `show` takes none.
-  Its example and the proofs that it meets them are checked as for a shown one, as they do not rest on the open
-  statement: so the premises can be met, and only the claim is open. It reads as the shown one would.
+  may take them. In practice that is a stated method, as only `show` and `tells` can be stated and `show` takes none;
+  since [ADR 122](0122-premises-around-numbers-and-in-goes.md) also a stated `goes`, and the statement inside a
+  stated `same_for_all`. Its example and the proofs that it meets them are checked as for a shown one, as they do not
+  rest on the open statement: so the premises can be met, and only the claim is open. It reads as the shown one
+  would. An open statement has no witness, so a given that cannot be met would make its example proofs say nothing;
+  that is so of every open statement with premises, and it rests until it is shown, when its witness is checked.
 - **Taken by every reader.** A statement that builds on another has each premise of the other among its own, with
   the formulas put in: a `joined` link, and `goes_by` of a method; the statements that `tells` makes for its answers
   take its premises. In `joined` what is put in is what the link means, as its rates and claims are put in by it too.
+  A side of a split of `goes` takes each of its premises word for word as one here (ADR 122).
   `goes_by` runs the other method on these same numbers and compares by name, so there each unknown of the other's
   premises, its points too, stands for itself, and the premise is taken word for word: else `eps := 2 eps` would make
   the other's `F(y)^2 <= eps^2` out of `F(y)^2 <= 4 eps^2` here, which is false of the larger pushes. `comes_back` refuses to build on one with a premise; `use` and `refutes` read claims about
@@ -95,10 +99,16 @@ holds of one function is used of another. A premise that no field meets is refus
   shown quickly there.
 - A field is defined at every point. A map that a text defines only near a region is more than a field here: a goal
   says so in its words if it is written so.
-- **With the other features of the integration branch.** `goes` takes no field and no premise: the prover now
-  asks of its ways and assumptions what the checker asks. `same_for_all` takes no premise in the statement inside
-  it: the driver checks the premises of the statement that the file gives it, and not of one inside, so a premise
-  there would never be met by an example. The prover cannot write one there, as `with everywhere` is not in a
-  lambda. A whole number in a premise is refused, as a premise is a polynomial in plain unknowns and fields. A whole
-  number of a motion with a field is fixed, as in any motion. A
-  `tangent` may take a premise: its rates have no field (`_is_smooth`), so the derivatives rest on what they did.
+- What is taken for true of a motion and names a field and nothing that moves, as `throughout=[F(0) - 2 > 0]` or an
+  assumption of `goes` that says so beside `F(y)^2 <= 1`, is a hypothesis that the example does not see: no field
+  may meet both, and then the claim says nothing, which is true. It is the class of an assumption that no motion
+  meets ([ADR 111](0111-what-a-motion-does-for-the-rest-of-its-life.md)). A field that `same_for_all` chooses is
+  refused so ([ADR 121](0121-fields-known-to-exist.md)).
+- **With the other features of the integration branch.** `goes` took no field and no premise, and
+  `same_for_all` no premise in the statement inside it: the driver checks the premises of the statement that the
+  file gives it, and not of one inside, so a premise there would never be met by an example. [ADR
+  122](0122-premises-around-numbers-and-in-goes.md) lifts both: `_check_same_for_all` checks the premises inside,
+  and `goes` takes fields and premises, with a side of a split taking only premises that are here. A whole number in
+  a premise is refused, as a premise is a polynomial in plain unknowns and fields. A whole number of a motion with a
+  field is fixed, as in any motion. A `tangent` may take a premise: its rates have no field (`_is_smooth`), so the
+  derivatives rest on what they did.

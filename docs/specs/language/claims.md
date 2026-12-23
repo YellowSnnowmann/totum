@@ -132,6 +132,11 @@ text. Inside `stated`, `numbers` are the numbers alone, as `[C]`, and the stated
   claimed: it is printed with the numbers, and shown with the formulas put in. Any other given is printed after them.
 - What is taken for true at every moment or at first, and names a number, has to name something that moves, and so
   does the comparison of `first` in `joined`.
+- A `with everywhere(...)` block may stand around it, for every field that meets its premises: "there is a number C,
+  made of k alone, with which all that follows is so: field F ..., at every point y: eps**2 - F(y)**2 >= 0, ...".
+  Its premises are in the statement inside and are checked with their example, from what is given but the formulas.
+  None names a number. The epsilon-delta form is said through one more fixed number d: `F(y)**2 <= d` at every
+  point, with `delta - d >= 0` given ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)).
 - No other theorem can build on it yet: `using`, `where`, `joined`, `goes_by`, `refutes`, and laws refuse it.
 
 See [the limits](limits.md#numbers-the-same-for-all) and [ADR 110](../../adr/0110-numbers-the-same-for-all.md).
@@ -189,7 +194,10 @@ The witness is in the file of proofs and not in the words, so another witness pr
 - What is claimed names a field or a number that is chosen, and nothing but its own points, those numbers, and what
   their lists hold. It is shown with the witness put in, from what is given of the lists alone.
 - A premise about another field is taken for true with `with everywhere(...)` around the word, with its example, and
-  is printed after the "there is" line. A premise around the word may not name a chosen field.
+  is printed after the "there is" line. A premise around the word may not name a chosen field or number. Such
+  premises may stand around numbers alone too, with no field chosen
+  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)): "there is a number C, made of k alone, ...,
+  and all that follows is so: field F ..., at every point y: eps**2 - F(y)**2 >= 0, ...".
 - What is taken for true of the motion and names a chosen field names something that moves too.
 - No other theorem can build on it yet. A theorem that the statement inside builds on may take a claimed premise,
   word for word at the same points.

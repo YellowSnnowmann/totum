@@ -226,8 +226,8 @@ claim that it cannot show, with a case if it finds one.
   into a `cases` statement.
   [ADR 105](../../adr/0105-fields-of-unknown-shape-and-first-order-parts.md) describes the jet rule
   and evaluation at zero.
-- A field is in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`, and
-  `tells` only. Every other motion word refuses it, and so does a `repeats` step, and what an event
+- A field is in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`,
+  `tells`, and `goes` only. Every other motion word refuses it, and so does a `repeats` step, and what an event
   makes or when it happens. A field in a rate needs one order more than its derivatives there. A
   `joined` with a field in its rates never says that its goal is sure to come. `kept` and `rising`
   do not differentiate fields. See [ADR 112](../../adr/0112-fields-in-motions.md).
@@ -239,9 +239,12 @@ claim that it cannot show, with a case if it finds one.
   what it proves, and only where `where` is quickly shown there. An equation is differentiated
   only where `where` is `>` or `!=`, and an inequality never. A premise about a derivative holds
   point by point: nothing integrates it, so `|F'| <= L` gives no bound on `F(a) - F(b)`. A field is
-  defined at every point. `goes` takes no field, in its rates or its ways, and no premise.
-  `same_for_all` takes no premise in the statement inside it, but for what it claims of a field that it chooses and
-  premises about other fields ([ADR 121](../../adr/0121-fields-known-to-exist.md)), and a premise takes no whole number. A
+  defined at every point. In `goes` a premise names no number of a way or of an assumption, each premise of a
+  side of a split is one here, word for word, and the number of a split is no point of one
+  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)). Around `same_for_all` with numbers alone, a
+  premise names no chosen number; a bound that a chosen delta puts on a field is said through one more fixed number d,
+  with the premise `F(y)^2 <= d` and `delta - d >= 0` given. With a field chosen, a premise that names what is chosen
+  is claimed of it ([ADR 121](../../adr/0121-fields-known-to-exist.md)). A premise takes no whole number. A
   `tangent` takes a premise about a field that its rates are without. `lasts_for` takes no whole number and no
   field, and a step that moves on takes no premise at every point and no field in its rates. See
   [ADR 113](../../adr/0113-what-holds-at-every-point.md) and
@@ -435,9 +438,15 @@ every other rule.
   `exact` a formula is made so that each number is a fraction, as in `tells`.
 - No theorem can build on numbers the same for all yet, shown or stated. Only one around `show`, `tells`, or `goes`
   can be stated, as with `stated` alone.
+- Premises at every point may stand around numbers alone
+  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)), but none may name a chosen number: a claim of
+  the numbers alone at every point is said in `given`. A bound on a field made of a chosen number, as
+  `F(y)^2 <= delta` in the epsilon-delta form, is said through one more fixed number d: the premise `F(y)^2 <= d` and
+  the given `delta - d >= 0`, which names delta and something outside its list, so it is taken for true with the rest,
+  as any such given is. Their example proofs take what is given but the formulas.
 - A field that is chosen ([ADR 121](../../adr/0121-fields-known-to-exist.md)) has a witness that is a polynomial in
   its coordinates and its list: a division, a root, a jet, or another function is refused, even of the list alone, and
   so is a region on which the witness alone has a value. A list holds no number, field, or whole number. It is chosen
-  only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`, and not around `goes`. What is
+  only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points; a premise that names it and something else is
   refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.

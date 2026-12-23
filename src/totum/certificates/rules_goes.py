@@ -10,13 +10,13 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections import Counter
 from collections.abc import Sequence
 
-from .atoms import _atoms_in
+from .atoms import Atom, _atoms_in
 from .core import _KINDS, Claim, Json, _ask, _only
-from .formulas import _has_a_value, _unknowns_and_wholes
+from .formulas import _has_a_value, _reachable, _unknowns_and_wholes
 from .polynomials import _add, _atom, _number, _polynomial
 from .rules_cases import _other_side
 from .rules_methods import _claim_keys, _ending_key, _Method, _moves_alike
-from .statements import Ending, Says, Statement
+from .statements import Ending, Premise, Says, Statement
 from .steps import Key, Run, _atom_key
 from .witnesses import _allow, _run
 
@@ -75,8 +75,11 @@ def _check_either_fixed(s: Statement, by: Json, before: Sequence[Statement]) -> 
     """
     _only(by, ("either_fixed", "value", "sides"), "a split has a field that is not read")
     claim = _claim(s, by["either_fixed"])
+    # Nor a field at fixed numbers, which `_unknowns_and_wholes` does not see: `F(0) >= 0` would
+    # split each field, and not the fixed numbers (ADR 122).
     _ask(
-        _unknowns_and_wholes(s.atoms, claim[1]) <= s.fixed,
+        _unknowns_and_wholes(s.atoms, claim[1]) <= s.fixed
+        and all(s.atoms[atom].jet is None for atom in _reachable(s.atoms, claim[1])),
         "a split on fixed numbers is about them alone",
     )
     run = Run(s.atoms, before)
@@ -143,6 +146,9 @@ def _sides(s: Statement, by: Json, claim: Claim) -> tuple[Ending, Ending]:
     moving, fixed = s.rates.keys(), s.fixed
     taken = {atom for one in [*s.endings, *s.assumed] for atom in one.some}
     taken |= {atom for one in [*s.endings, *s.assumed] for part in one.says for atom in part.each}
+    # Nor a point of a premise at every point (ADR 122), which a side would speak of as a number
+    # that there is, or that is any.
+    taken |= {point for premise in s.everywhere for point in premise.at}
 
     def fresh(atom: Json) -> int:
         _ask(type(atom) is int and 0 <= atom < len(s.atoms), "there is no such unknown")
@@ -185,6 +191,16 @@ def _sides(s: Statement, by: Json, claim: Claim) -> tuple[Ending, Ending]:
     )
 
 
+def _premise_key(atoms: Sequence[Atom], premise: Premise) -> Key:
+    """A premise at every point by the names in it: its points in order, where it holds, and what
+    holds there. `_atom_key` keeps a jet's field, order, index, coordinates and arguments."""
+    return (
+        tuple(_atom_key(atoms, point) for point in premise.at),
+        tuple(_claim_keys(atoms, premise.where)),
+        tuple(_claim_keys(atoms, premise.claims)),
+    )
+
+
 def _assumed_keys(s: Statement) -> list[Key]:
     return [_ending_key(s.atoms, one) for one in s.assumed]
 
@@ -193,9 +209,10 @@ def _side(s: Statement, before: Sequence[Statement], number: Json, taken: list[C
     """An earlier "goes" about this motion, which may take `taken` for given beside what is here.
 
     Its rates and start are these, and so is what holds at every moment, by the names in them. What
-    it is given is given here, or `taken`. Each of its ways is one here, word for word. It speaks
-    only of fractions for what is fixed if this does. A bound that it used is a bound here, of an
-    unknown of the same name, and is used here then.
+    it is given is given here, or `taken`. Each of its ways is one here, word for word, and so is
+    each premise at every point that it takes for true. It speaks only of fractions for what is
+    fixed if this does. A bound that it used is a bound here, of an unknown of the same name, and
+    is used here then.
     """
     _ask(type(number) is int and 0 <= number < len(before), "no such statement yet")
     other = before[number]
@@ -212,6 +229,13 @@ def _side(s: Statement, before: Sequence[Statement], number: Json, taken: list[C
     _ask(
         all(_ending_key(other.atoms, way) in here for way in other.endings),
         "a side goes a way that is not one here",
+    )
+    # A side is true of every field that meets its premises. Each is one here, word for word, so
+    # it is true of each field here (ADR 122). More would leave out the fields here that miss one.
+    premises = [_premise_key(s.atoms, premise) for premise in s.everywhere]
+    _ask(
+        all(_premise_key(other.atoms, premise) in premises for premise in other.everywhere),
+        "a side takes for true at every point what is not taken here",
     )
     names = {_atom_key(s.atoms, n): n for n, atom in enumerate(s.atoms) if atom.kind == "unknown"}
     for atom in other.bounds:

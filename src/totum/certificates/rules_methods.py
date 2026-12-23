@@ -289,8 +289,10 @@ class _Method:
             limits = {atom: _polynomial(of, len(s.atoms)) for atom, of in proof["limits"]}
             _ask_unknowns(s.atoms, limits)
             _ask(len(limits) == len(proof["limits"]), "one unknown stands for two limits")
-            # Nor is it a number of an assumption, which a link may put another formula in for.
+            # Nor is it a number of an assumption, which a link may put another formula in for,
+            # nor a point of a premise at every point, which is in no other part (ADR 113, 122).
             assumes = {n for one in assumed for n in one.some.union(*(p.each for p in one.says))}
+            assumes |= {point for premise in s.everywhere for point in premise.at}
             _ask(
                 not limits.keys() & (fixed | s.rates.keys() | assumes), "a limit is not any number"
             )
