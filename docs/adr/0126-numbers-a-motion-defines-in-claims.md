@@ -53,7 +53,12 @@ rate. Three more rules ride with the table:
    wherever q has one, for every choice: the window "until the moment of C", `max(1 - g, t - C) >= 0`, is written
    with it. So `_has_a_value` takes the root of what is written, exactly, as the square of a polynomial in atoms
    (`polynomials._square_root`: each term of q from the first term of what is left, as a root of a number is
-   worked out digit by digit; no factoring and no search), wherever the atoms of q have a value. This is in
+   worked out digit by digit; no factoring and no search), wherever the atoms of q have a value. Its work is bounded
+   by what is written (re-check 2, N1): what is left is kept from step to step; the first and last terms must be
+   squares, and so must the values where every atom is 1, -1 or 2; no term of q is below the root of the last term;
+   a root of more terms than the radicand, plus one, is not looked for; and q times q is asked again at the end. A
+   forged root of 52 terms cost the checker 23.9 s before this and costs it 0.05 s now. What it refuses for these
+   bounds is no square, or a square with a longer root: the safe side. This is in
    `_has_a_value`, and not only in this check, as each of its callers means "has a value whatever is true" and
    asks for what a derivative needs apart: the J1 check; `either`'s claim and the strict claims of `lasts`, which
    need a value at every moment; the level of an event that has to happen, whose change asks for one over the root

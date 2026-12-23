@@ -1656,19 +1656,149 @@ def test_the_prover_refuses_what_is_not_written_as_a_square(claim: str) -> None:
     assert problem(program) == CHOSEN_INSIDE
 
 
-def test_a_square_root_is_read_as_it_is_written() -> None:
-    """The square root of a polynomial in atoms, as written: atoms are names, and nothing is
-    factored or searched for."""
-    from totum.certificates.polynomials import _add, _atom, _number, _square_root, _times
+def poly(*terms: tuple[Any, dict[int, int]]) -> dict[Any, Fraction]:
+    """A polynomial in atoms 0, 1, 2 (x, y, z), from its terms: a number and the powers."""
+    from totum.certificates.polynomials import _add
 
-    x, c = _atom(0), _atom(1)
-    gap = _add(x, c, -1)
-    assert _square_root(_times(gap, gap)) == gap
-    third = _add(_times(_number(Fraction(1, 3)), x), c)
-    assert _square_root(_times(third, third)) == third
-    assert _square_root({}) == {}
-    for no in (gap, _add(_number(1), _times(c, c)), _add({}, _times(x, x), -1)):
-        assert _square_root(no) is None
+    found: dict[Any, Fraction] = {}
+    for number, powers in terms:
+        found = _add(
+            found, {tuple(sorted((a, n) for a, n in powers.items() if n)): Fraction(number)}
+        )
+    return found
+
+
+def squared(a: dict[Any, Fraction]) -> dict[Any, Fraction]:
+    from totum.certificates.polynomials import _times
+
+    return _times(a, a)
+
+
+X, Y, Z = 0, 1, 2
+SQUARES = {
+    "4x^2": poly((4, {X: 2})),
+    "x^2/4": poly((Fraction(1, 4), {X: 2})),
+    "x^2 - 2xy + y^2": poly((1, {X: 2}), (-2, {X: 1, Y: 1}), (1, {Y: 2})),
+    "x^2 + 2x + 1": poly((1, {X: 2}), (2, {X: 1}), (1, {})),
+    "x^2 y^2": poly((1, {X: 2, Y: 2})),
+    "9/4": poly((Fraction(9, 4), {})),
+    "0": {},
+    "(x - y + z/3)^2": squared(poly((1, {X: 1}), (-1, {Y: 1}), (Fraction(1, 3), {Z: 1}))),
+    "(x^3 - 2xy^2 + 5)^2": squared(poly((1, {X: 3}), (-2, {X: 1, Y: 2}), (5, {}))),
+    "((x - 1)(x + 1))^2": squared(poly((1, {X: 2}), (-1, {}))),
+    "(1 + x + ... + x^59)^2": squared(poly(*((1, {X: k}) for k in range(60)))),
+}
+NOT_SQUARES = {
+    "2x^2": poly((2, {X: 2})),
+    "x^2/2": poly((Fraction(1, 2), {X: 2})),
+    "-x^2": poly((-1, {X: 2})),
+    "x^2 + y^2": poly((1, {X: 2}), (1, {Y: 2})),
+    "x^2 + 2xy + 2y^2": poly((1, {X: 2}), (2, {X: 1, Y: 1}), (2, {Y: 2})),
+    "x^2 + 2x + 2": poly((1, {X: 2}), (2, {X: 1}), (2, {})),
+    "x^2 + x": poly((1, {X: 2}), (1, {X: 1})),
+    "x^3": poly((1, {X: 3})),
+    "2": poly((2, {})),
+    "-1": poly((-1, {})),
+    "(x^3 - 2xy^2 + 5)^2 + 1": {
+        **squared(poly((1, {X: 3}), (-2, {X: 1, Y: 2}), (5, {}))),
+        (): Fraction(26),
+    },
+    "-(x + y)^2": {
+        monomial: -number for monomial, number in squared(poly((1, {X: 1}), (1, {Y: 1}))).items()
+    },
+    "x^4 - 2x^2 + 1 + x": {**squared(poly((1, {X: 2}), (-1, {}))), ((X, 1),): Fraction(1)},
+}
+
+
+@pytest.mark.parametrize("name", list(SQUARES))
+def test_a_square_gives_its_root_exactly(name: str) -> None:
+    """Atoms are names: what is written as a square of a polynomial in them, and only that."""
+    from totum.certificates.polynomials import _square_root
+
+    found = _square_root(SQUARES[name])
+    assert found is not None and squared(found) == SQUARES[name]
+
+
+@pytest.mark.parametrize("name", list(NOT_SQUARES))
+def test_what_is_not_written_as_a_square_has_no_root(name: str) -> None:
+    from totum.certificates.polynomials import _square_root
+
+    assert _square_root(NOT_SQUARES[name]) is None
+
+
+def hostile(low: int, high: int) -> dict[Any, Fraction]:
+    """1 + x + ... + x^(low - 1) + x^(2 high - 1) + x^(2 high): no square, and its digits of a
+    root grow as those of sqrt(1 + x) do (code review, re-check 2, N1)."""
+    found = poly(*((1, {X: k}) for k in range(low)))
+    return {**found, ((X, 2 * high - 1),): Fraction(1), ((X, 2 * high),): Fraction(1)}
+
+
+def mended(low: int, high: int) -> dict[Any, Fraction]:
+    """The same, mended at three middle powers so that its values at x = 1, -1 and 2 are squares:
+    it passes each cheap check, and the steps run until they are bounded."""
+    from math import isqrt
+
+    found = hostile(low, high)
+    points, powers = (1, -1, 2), (high - 1, high, high + 1)
+    rows = [[Fraction(t) ** j for j in powers] for t in points]
+    wanted = []
+    for t in points:
+        value = sum(n * Fraction(t) ** sum(p for _, p in m) for m, n in found.items())
+        wanted.append(Fraction((isqrt(int(value)) + 1) ** 2) - value)
+
+    def determinant(m: list[list[Fraction]]) -> Fraction:
+        return (
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        )
+
+    for k, power in enumerate(powers):
+        column = [[*row[:k], wanted[i], *row[k + 1 :]] for i, row in enumerate(rows)]
+        found[((X, power),)] = found.get(((X, power),), Fraction(0)) + (
+            determinant(column) / determinant(rows)
+        )
+    return found
+
+
+@pytest.mark.parametrize(
+    "radicand",
+    [hostile(50, 200), hostile(198, 792), mended(50, 200)],
+    ids=["52 terms", "200 terms", "55 terms that pass the cheap checks"],
+)
+def test_a_hostile_radicand_is_refused_quickly(radicand: dict[Any, Fraction]) -> None:
+    """The work is bounded by the size of what is written: at 2e1d5175 the 52-term one cost 22 s."""
+    import time
+
+    from totum.certificates.polynomials import _square_root
+
+    start = time.perf_counter()
+    assert _square_root(radicand) is None
+    assert time.perf_counter() - start < 1
+
+
+def test_a_forged_split_on_a_hostile_root_is_refused_in_well_under_a_second(ball: Data) -> None:
+    """`either`'s claim as the root of the 52-term radicand: 23.9 s before the fix, now refused
+    at once (code review, re-check 2, N1)."""
+    import time
+
+    def change(statement: Data, data: Data) -> None:
+        atoms, p = statement["atoms"], atom(statement, "p")
+        terms = [["1", []], *(["1", [[p, k]]] for k in range(1, 50))]
+        atoms.append({"root": [*terms, ["1", [[p, 399]]], ["1", [[p, 400]]]]})
+        statement["by"] = {
+            "either": [">", alone(len(atoms) - 1)],
+            "form": "always",
+            "number": None,
+            "clock": None,
+            "after": None,
+            "value": [],
+            "sides": [0, 0],
+        }
+
+    start = time.perf_counter()
+    assert forged(ball, GOES, change) == "the claim may have no value at some moment"
+    assert time.perf_counter() - start < 1
 
 
 INTEGRAL = """
