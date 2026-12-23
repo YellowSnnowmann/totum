@@ -242,8 +242,12 @@ clock there is above 0 and at most the time of the `lasts_for`, and each claim o
 derivative: `J (G . f) + G . w + dg/da == 0` for the clock, `J - w_x - f_x J_s == 0` for another unknown. In `use`,
 such an atom stands only for one of a definition with the same key. See
 [ADR 119](../../adr/0119-numbers-a-motion-defines.md). `lasts`, `happens`, `hits`, `eventually` and `joined` may have
-`follows` too, with such a number by its value in their rates alone, and the steps in their proofs at a moment
-([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
+`follows` too, with such a number by its value in their rates, and the steps in their proofs at a moment
+([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)). It may also be in what a motion says, part by
+part, and in `goes`, `tells`, and the statement inside `same_for_all`, which reads `follows` there. `_change`
+differentiates it by the chain rule with the atoms of `[jet ...]` at the same arguments. A start or a time with
+roots, one over something or logs gives `ends` a twelfth part, `values`: one fact for each such atom of what is
+written, at `at` ([ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md)).
 
 ## One induction that rests on another
 

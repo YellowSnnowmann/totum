@@ -371,7 +371,8 @@ def answers(
     the ending has several parts, it holds a list of theorems for each part. `some` has a pair for
     each number that the ending says there is, as in `some=[(R, 2 * a)]`. `using` holds claims and
     theorems about the numbers of the method, as for `show`. They are shown first, so they may say
-    why a number in `some` has a value, and then count for all of `because`.
+    why a number in `some` has a value, and then count for all of `because`. An `ends(...)` there,
+    at the state, helps each proof of what the ending says at a moment instead (ADR 126).
 
     With `later=True`, `because` is about the motion from the method's `place`, where it is by
     now. What the ending says from the start on is then shown of the moments before from

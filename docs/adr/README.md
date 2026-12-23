@@ -50,3 +50,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 122](0122-premises-around-numbers-and-in-goes.md) lets premises at every point stand around `same_for_all` with numbers alone, checked in the statement inside, and lets `goes` take fields and premises, with each side of a split taking only premises that are here.
 
 [ADR 123](0123-whole-numbers-in-premises.md) lets a premise at every point hold whole numbers and whole powers of fixed numbers, as `p ** (2 * N)`, with a proof that it has a value where it holds, and a chosen field be made of whole numbers, with whole powers of exact numbers in its witness.
+
+[ADR 126](0126-numbers-a-motion-defines-in-claims.md) lets such a number be in what a motion says, differentiated by the chain rule, and in `goes`, `tells` and `same_for_all`, with starts and times that have roots.

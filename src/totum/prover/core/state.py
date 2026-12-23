@@ -195,6 +195,14 @@ class _Now(threading.local):
         self.formulas: dict[int, Unknown] = {}
         """While `same_for_all` runs what it says, each of its numbers with its formula, which is
         given then. A case that is tried works each number out from its formula."""
+        self.held: list[Claim] = []
+        """Claims that are taken for true as they are, at a moment of a motion: a number that a
+        motion defines in one has a value then, as a claim that is so has every atom with a value
+        (ADR 126). It counts only while the claim is given."""
+        self.meets: list[Claim] = []
+        """While a motion word asks for a start: what theorems in its `meets` show of numbers that
+        a motion defines at exact arguments. A claim with such a number holds at an example's case
+        only if one of these is that claim with the case put in (ADR 126)."""
 
 
 class _Watch(Protocol):

@@ -435,6 +435,12 @@ every other rule.
 - What is claimed of the numbers, and the bound of a number, is shown from what is given of the lists alone, with
   each number as a plain factor. What is taken for true at every moment, at first, or at an event, and names a
   number, has to name something that moves, and so does the comparison of `first`.
+- In the rates, and in what is taken for true at first, at every moment, or of each motion of `goes`, no root, one
+  over something, log, integral, or number that a motion defines is made of a number or a field that is chosen
+  ([ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md)): `sqrt(C - 2)` in a rate has no value at C = 0,
+  and then no motion is spoken of. A polynomial that a bad choice makes false is not caught. A root of what is
+  written as a square, as `abs(x - C)` is, is taken. `sqrt(1 + C**2)` and `1 / (1 + C**2)` have a value for every
+  C too, and are still refused, as only a square is read as written.
 - `show` says one claim, with `show`, `lasts`, `happens`, `hits`, `eventually`, `settles`, `joined`, `tells`, or
   `goes`. It takes no cases, and a comparison that it asks says a second claim, which is refused: ask it around the
   word. Around `goes`, what is assumed of each motion and names a number has to name something that moves, and with

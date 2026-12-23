@@ -9,7 +9,10 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
+from heapq import heapify, heappop, heappush
 from itertools import product
+from math import isqrt
+from typing import Any
 
 from .atoms import _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
@@ -76,6 +79,117 @@ def _partial_derivative(polynomial: Polynomial, axis: int) -> Polynomial:
             term = {reduced: coefficient * power}
             result = _add(result, term)
     return result
+
+
+def _square_root(a: Polynomial) -> Polynomial | None:
+    """The polynomial q with q * q == a, as written, if there is one, or `None`.
+
+    It is the one whose first term, in the order of degree and then of atoms, is above zero. The
+    atoms are taken for names, as `_vanishes` takes them last, so a formula that is a square only
+    by what an atom is (as `sin^2 + cos^2` is 1), or only where atoms have a value, is not one: this
+    reads what is written, and searches for nothing. Each term of q follows from the first term of
+    what is left, as the square root of a number is worked out digit by digit: what is left is a
+    less the square of the terms found so far, its first term is twice the first term of q times
+    the next one, and it falls in that order at each step. What is left is kept from step to step,
+    less twice the terms found times the new one, and its square.
+
+    The work is bounded by the size of a. A square is first asked what each square has: its first
+    and last terms are squares, and at the points where every atom is 1, -1 or 2 its value is the
+    square of a fraction. A root of more terms than a has, plus one, is not looked for, and nor is
+    a term below the root of a's last term; each of these refuses only what is no square, or a
+    square whose root is longer than it is, which is the safe side. The answer is then asked
+    again whole: a less q times q is 0.
+    """
+    if not a:
+        return {}
+    variables = sorted({atom for monomial in a for atom, _ in monomial})
+    keys: dict[tuple[tuple[int, int], ...], tuple[int, tuple[int, ...]]] = {}
+
+    def order(monomial: tuple[tuple[int, int], ...]) -> tuple[int, tuple[int, ...]]:
+        if monomial not in keys:
+            powers = dict(monomial)
+            keys[monomial] = sum(powers.values()), tuple(powers.get(atom, 0) for atom in variables)
+        return keys[monomial]
+
+    first, last = max(a, key=order), min(a, key=order)
+    lead, root = _half(first, a[first])
+    lowest, _ = _half(last, a[last])
+    if lead is None or lowest is None or root is None:
+        return None
+    for point in (1, -1, 2):
+        value = sum(
+            (number * point ** sum(power for _, power in one) for one, number in a.items()),
+            Fraction(0),
+        )
+        if value and _half((), value)[1] is None:
+            return None
+    floor = order(lowest)
+    found: Polynomial = {lead: root}
+    left = {monomial: number for monomial, number in a.items() if monomial != first}
+    waiting = [_below(order(monomial), monomial) for monomial in left]
+    heapify(waiting)
+    while left:
+        if len(found) > len(a):
+            return None
+        top = heappop(waiting)[1]
+        if top not in left:
+            continue
+        term = _divided(top, lead)
+        if term is None or order(term) < floor:
+            return None
+        number = left[top] / (2 * root)
+        for monomial, have in [*found.items(), (term, number / 2)]:
+            made = _multiplied(monomial, term)
+            value = left.get(made, Fraction(0)) - 2 * have * number
+            if value:
+                left[made] = value
+                heappush(waiting, _below(order(made), made))
+            else:
+                left.pop(made, None)
+        found[term] = number
+    if _add(a, _times(found, found), -1):
+        return None
+    return found
+
+
+def _half(monomial: tuple[tuple[int, int], ...], number: Fraction) -> tuple[Any, Any]:
+    """The term whose square is this one, with a number above zero, or `(None, None)`."""
+    if number <= 0 or any(power % 2 for _, power in monomial):
+        return None, None
+    root = Fraction(isqrt(number.numerator), isqrt(number.denominator))
+    if root * root != number:
+        return None, None
+    return tuple((atom, power // 2) for atom, power in monomial), root
+
+
+def _below(
+    key: tuple[int, tuple[int, ...]], monomial: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, tuple[int, ...]], tuple[tuple[int, int], ...]]:
+    """A monomial for a heap that gives the one first in the order first."""
+    degree, powers = key
+    return (-degree, tuple(-power for power in powers)), monomial
+
+
+def _divided(
+    monomial: tuple[tuple[int, int], ...], by: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int], ...] | None:
+    """A monomial over another, if that is one."""
+    powers = dict(monomial)
+    for atom, power in by:
+        if powers.get(atom, 0) < power:
+            return None
+        powers[atom] -= power
+    return tuple(sorted((atom, power) for atom, power in powers.items() if power))
+
+
+def _multiplied(
+    one: tuple[tuple[int, int], ...], other: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int], ...]:
+    """The product of two monomials."""
+    powers = dict(one)
+    for atom, power in other:
+        powers[atom] = powers.get(atom, 0) + power
+    return tuple(sorted(powers.items()))
 
 
 def _by_power(a: Polynomial, atom: int) -> dict[int, Polynomial]:

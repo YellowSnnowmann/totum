@@ -15,6 +15,7 @@ from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from types import CodeType, FunctionType
 from typing import overload
 
+from totum.certificates.same_for_all import _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -63,6 +64,7 @@ from totum.prover.core.unknowns import (
 )
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
+from totum.prover.motions.follows import meeting
 from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
@@ -237,7 +239,7 @@ def same_for_all(
     inner, choice, field_choice = _said_by(
         show, order, formulas, fields, witnesses, field_lists, lists
     )
-    _ask_no_defined_numbers(inner)
+    _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
     # A block opened inside `show` is in what it says too, and was not asked above.
     witnessed_premises = [premise for _, premise in field_choice]
@@ -511,20 +513,49 @@ def _whole_power_of_exact(power: Polynomial, wholes: set[int]) -> bool:
     return True
 
 
-def _ask_no_defined_numbers(inner: Shown) -> None:
-    """Refuse a number that a motion defines in what numbers the same for all are said of.
+def _ask_no_defined_numbers(
+    inner: Shown, numbered: set[int], listed: set[int], fields: Sequence[Field]
+) -> None:
+    """What `certificates/` asks of numbers that a motion defines in the statement inside, and of
+    what may have no value in what is taken for true of the motion (ADR 126).
 
-    `certificates/` reads such a number in no statement of "same_for_all" (ADR 119): a number
-    that a list is made of would then rest on a motion, and nothing argues for that yet.
+    No unknown or argument of a motion that defines numbers is a number or in a list. And in the
+    rates, what holds at first and at every moment, and what a "goes" assumes, no root, one over
+    something, log, or number that a motion defines is made of a chosen number or field: a bad
+    choice would leave it no value, and the statement would say nothing.
     """
     said = [*inner.given, *inner.always, *inner.start, *inner.throughout, *inner.goal]
+    said += [c for one in (*inner.endings, *inner.assuming) for p in one.parts for c in p.claims()]
     formulas = [*(inner.rates or {}).values(), *(claim.of for claim in said)]
     parts = [part for one in formulas for part in _parts_of(one)]
-    if any(name.follow is not None for name in _all_names_in(*parts)):
+    defined = [name for name in _all_names_in(*parts) if name.follow is not None]
+    own = {
+        one.number
+        for name in defined
+        for one in (*name.follow.definition.unknowns, *name.follow.definition.arguments)  # type: ignore[union-attr]
+    }
+    if own & (numbered | listed):
         raise ChemError(
-            "numbers the same for all are not said of what speaks of a number that a motion "
-            "defines, yet"
+            "an unknown or an argument of a motion that defines numbers is a number the same for "
+            "all, or in a list"
         )
+
+    # Each formula that is taken for true of the motion is written as the file will write it, and
+    # asked what the second checker asks of it (`same_for_all._losing_a_value`): so the two refuse
+    # the same atoms, of every kind. Imported here, as the writer imports the prover.
+    from totum.prover.witness.table import _Table
+
+    taken = [*(inner.rates or {}).values()]
+    taken += [claim.of for claim in (*inner.start, *inner.throughout)]
+    taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    table = _Table()
+    table.premises = inner.everywhere
+    written = [table.formula(one) for one in taken]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
+    why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
 
 
 def _ask_values(order: Sequence[_Name], formulas: Mapping[int, Unknown], listed: set[int]) -> None:
@@ -1012,13 +1043,21 @@ def _witness_premise(chosen: Field, witness: Unknown) -> Premise:
 
 @overload
 def theorem(
-    claim: Callable[[], bool], *, example: Iterable[object] = (), example_time: object = None
+    claim: Callable[[], bool],
+    *,
+    example: Iterable[object] = (),
+    example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Theorem: ...
 
 
 @overload
 def theorem(
-    claim: None = None, *, example: Iterable[object] = (), example_time: object = None
+    claim: None = None,
+    *,
+    example: Iterable[object] = (),
+    example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Callable[[Callable[[], bool]], Theorem]: ...
 
 
@@ -1027,6 +1066,7 @@ def theorem(
     *,
     example: Iterable[object] = (),
     example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Theorem | Callable[[Callable[[], bool]], Theorem]:
     """Check a claim, raising `TheoremError` unless it returns `True`.
 
@@ -1045,6 +1085,10 @@ def theorem(
     For `happens` or `settles`, `example_time` gives the duration of a verified run from
     the exact start. `happens` checks its goal at the end. `settles` checks the direction
     of change and the floor or ceiling over the run.
+
+    A claim with a number that a motion defines cannot be worked out at an example (ADR 126):
+    `meets` holds shown theorems about numbers that say it there, with the example's numbers put
+    in, as for `lasts`.
     """
     examples = _as_claims(example, "example")
     if example_time is not None and not examples:
@@ -1126,7 +1170,8 @@ def theorem(
                     goals = tuple(one.claim for one in statement.proofs if isinstance(one, Proof))
                 elif isinstance(statement, Shown) and statement.rule == "refutes":
                     goals = tuple(goal.opposite() for goal in statement.always)
-                matches, failure = _instance_counterexample(examples, givens, goals)
+                with meeting(_listed(meets, "meets", "theorems"), None):
+                    matches, failure = _instance_counterexample(examples, givens, goals)
                 if not matches:
                     continue
                 checked = True

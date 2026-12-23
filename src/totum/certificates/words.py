@@ -208,6 +208,9 @@ def _definitions_in_words(s: Statement) -> list[str]:
     rate and start, the clock, where it ends, and the derivatives in the arguments. So two that
     differ print two texts.
     """
+    # Imported here: `follows.py` imports this module.
+    from .follows import _time, _values_needed
+
     lines = []
     atoms = s.atoms
 
@@ -227,7 +230,7 @@ def _definitions_in_words(s: Statement) -> list[str]:
         clock = atoms[definition.clock].name
         level = _formula_in_words(atoms, definition.until)
         if definition.timed:
-            time = _formula_in_words(atoms, _add(_atom(definition.clock), definition.until, -1))
+            time = _formula_in_words(atoms, _time(definition))
             end = f"it ends at the moment {clock} is {time}"
             where = f"{time} is above 0, and the motion goes on until that moment"
         else:
@@ -235,6 +238,15 @@ def _definitions_in_words(s: Statement) -> list[str]:
             where = (
                 f"{level} is below 0 at the start, the motion goes on until that moment, and the "
                 f"rate of {level} is above 0 then"
+            )
+        if _values_needed(atoms, definition):
+            # Decision 3 of ADR 126: the start, or the time, has a value only somewhere.
+            parts = "the start and the time" if definition.timed else "the start"
+            if definition.tangents:
+                parts += ", and in their derivatives in the arguments with tangents,"
+            where = (
+                f"each root and log in {parts} is of what is above 0, each one over something "
+                f"there of what is not 0, {where}"
             )
         arguments = named(definition.arguments)
         lines.append(
@@ -406,6 +418,9 @@ def _same_for_all_words(s: Statement) -> list[str]:
     # what it is made of. Where no list holds one, the line stays where it was, inside.
     first = any(atoms[atom].kind == "whole" for atom in listed)
     lines = _wholes_in_words(atoms) if first else []
+    # A motion that defines numbers is closed, and reads no number that is chosen: it prints once,
+    # first, and not again with the rest (ADR 126).
+    lines += _definitions_in_words(inner)
     if listed and inner.rates:
         # Each of them is fixed in the motion: `_check_same_for_all` asks for that.
         if inner.rule == "tells" or inner.exact:
@@ -455,7 +470,9 @@ def _same_for_all_words(s: Statement) -> list[str]:
     parts += [_premise_in_words(atoms, inner.everywhere[index]) for index in held]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
-    rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
+    rest_of = replace(
+        inner, given=rest, everywhere=[inner.everywhere[n] for n in others], follows=[]
+    )
     return lines + _words(rest_of, {*listed, *numbers}, first, set(s.fields_chosen))
 
 

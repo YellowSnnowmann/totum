@@ -290,7 +290,9 @@ class Book:
             table.premises = shown.everywhere
             statement = self.record(table, shown)
             if table.definitions:
-                statement["follows"] = table.follows()
+                # Numbers the same for all read them in the statement inside (ADR 126).
+                inside = statement.get("inner") if shown.rule == "same_for_all" else None
+                (statement if inside is None else inside)["follows"] = table.follows()
             statement["atoms"] = table.data()
             # Atoms that were found later have no entry there.
             _fill_places(statement, len(table.atoms))

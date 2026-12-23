@@ -14,7 +14,7 @@ from math import comb, isqrt
 
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in, _jet_dependencies
 from .core import Monomial, Polynomial, Refused, _ask
-from .polynomials import _add, _atom, _by_power, _number, _power, _put_atoms, _times
+from .polynomials import _add, _atom, _by_power, _number, _power, _put_atoms, _square_root, _times
 
 
 def _window_parts(one: Atom) -> list[int]:
@@ -310,6 +310,73 @@ def _jet_change(
     return total
 
 
+def _follow_change(
+    atoms: Sequence[Atom], one: Atom, rates: dict[int, Polynomial], needed: set[int]
+) -> Polynomial:
+    """The chain rule for a number that a motion defines, as its arguments move (ADR 126, 2b).
+
+    F is a function of its arguments alone (ADR 119), C^1 where it has a value. So its rate is the
+    sum, over each argument slot i whose formula moves, of J_i times the change of that formula,
+    where J_i is the derivative of the same number of the same definition in argument i, with the
+    moment at which it ends moving too (`follows._jet`), at the same argument formulas as
+    polynomials. Each J_i used is added to `needed`, so a proof that uses the rate shows that it
+    has a value. A derivative J has no rate here: its change is a second derivative, and a
+    definition has order 1. Nor has a number of a derivative of the motion (a tangent), whose
+    derivative in an argument is not given.
+    """
+    follow = one.follow
+    assert follow is not None
+    total: Polynomial = {}
+    for slot, argument in enumerate(one.members):
+        slope = _change(atoms, argument, rates, needed)
+        if not slope or _vanishes(atoms, slope):
+            continue
+        _ask(
+            follow.by is None,
+            "the change of a derivative of a number that a motion defines is a second "
+            "derivative, and a definition has order 1, so far",
+        )
+        # Its key is the whole definition (`follows._key`): the reader gives it one before any
+        # claim is differentiated, and the prover's writer gives it the same one.
+        _ask(bool(follow.key), "a number that a motion defines has no definition yet")
+        tangents: tuple[tuple[int, int, int], ...] = follow.key[-1]  # type: ignore[assignment]
+        jet = next(
+            (
+                n
+                for n, part in enumerate(atoms)
+                if part.follow is not None
+                and part.follow.definition == follow.definition
+                and part.follow.key == follow.key
+                and (part.follow.unknown, part.follow.by) == (follow.unknown, slot)
+                and part.members == one.members
+            ),
+            None,
+        )
+        if jet is None:
+            # The reader asks that a jet is of the motion itself, and has its tangents
+            # (`follows._check_definitions`), so a jet that is there is the derivative. Without
+            # one, this says why.
+            _ask(
+                all(w != follow.unknown for _, _, w in tangents),
+                "a number of a derivative of a motion that defines numbers changes by a second "
+                "derivative, and a definition has order 1, so far",
+            )
+            _ask(
+                any(i == slot for _, i, _ in tangents),
+                "the change of a number that a motion defines needs its derivative in each "
+                "argument that moves: give the definition its derivatives along it",
+            )
+            _ask(
+                False,
+                "the change of a number that a motion defines needs its derivative in each "
+                "argument that moves, at the same arguments, among the atoms",
+            )
+        assert jet is not None
+        needed.add(jet)
+        total = _add(total, _times(_atom(jet), slope))
+    return total
+
+
 def _change(
     atoms: Sequence[Atom], a: Polynomial, rates: dict[int, Polynomial], needed: set[int]
 ) -> Polynomial:
@@ -343,13 +410,7 @@ def _change(
         elif one.kind == "jet":
             rate = _jet_change(atoms, one, rates, needed)
         elif one.kind == "follow":
-            # A number that a motion defines is a function of its arguments alone (ADR 119). Its
-            # change as they move is not worked out yet, so they may not move.
-            _ask(
-                all(not _change(atoms, argument, rates, needed) for argument in one.members),
-                "a number that a motion defines has no rate yet, so what it is at may not move",
-            )
-            rate = {}
+            rate = _follow_change(atoms, one, rates, needed)
         elif one.kind == "integral" and one.opaque:
             # A window has no value to differentiate, so none of its ends may move.
             for end in (*one.at_from.values(), *one.at_to.values(), one.factor):
@@ -461,9 +522,17 @@ _VALUED = ("unknown", "pi", "whole", "whole_turn", "open", "box_root")
 
 
 def _has_a_value(atoms: Sequence[Atom], atom: int) -> bool:
-    """Whether an atom has a value whatever is true: one of `_VALUED`, or a wave or e of those."""
+    """Whether an atom has a value whatever is true: one of `_VALUED`, or a wave or e of those.
+
+    So has the root of what is written as the square of a polynomial q, |q| as `abs` writes it,
+    wherever the atoms of q have one (`_square_root`, ADR 126). That is all that this says of an
+    atom: each caller that needs its derivative asks for what the derivative needs apart, such as
+    one over the root, which has no value where q is 0.
+    """
     one = atoms[atom]
     if one.kind in ("sin", "cos", "exp", "atan", "erf_integral"):
+        return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
+    if one.kind == "root" and _square_root(one.of) is not None:
         return all(_has_a_value(atoms, part) for part in _atoms_in(one.of))
     if one.kind == "jet":
         return all(_has_a_value(atoms, part) for part in _jet_dependencies(one))

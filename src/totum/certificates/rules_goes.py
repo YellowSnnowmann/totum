@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from .atoms import Atom, _atoms_in
 from .core import _KINDS, Claim, Json, _ask, _only
+from .follows import _ask_none_defined
 from .formulas import _has_a_value, _reachable, _unknowns_and_wholes
 from .polynomials import _add, _atom, _number, _polynomial
 from .rules_cases import _other_side
@@ -75,6 +76,12 @@ def _check_either_fixed(s: Statement, by: Json, before: Sequence[Statement]) -> 
     """
     _only(by, ("either_fixed", "value", "sides"), "a split has a field that is not read")
     claim = _claim(s, by["either_fixed"])
+    # Its proof `value` has no motion at hand, and its sides are given it whole (ADR 126).
+    _ask_none_defined(
+        s.atoms,
+        "a split on fixed numbers is about no number that a motion defines, so far",
+        claim[1],
+    )
     # Nor a field at fixed numbers, which `_unknowns_and_wholes` does not see: `F(0) >= 0` would
     # split each field, and not the fixed numbers (ADR 122).
     _ask(

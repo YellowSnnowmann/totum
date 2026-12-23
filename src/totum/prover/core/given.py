@@ -19,6 +19,7 @@ from totum.prover.core.cases import _a_case, _Case, _consistent_jets, _in_bounds
 from totum.prover.core.claims import Claim, choices_of_a_claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.state import _Choice, _Name, _names, _now
+from totum.prover.core.substitution import _replaced
 from totum.prover.core.unknowns import (
     Unknown,
     _all_names_in,
@@ -203,14 +204,54 @@ def _has_a_case(example: list[Claim]) -> bool:
 def _case_for(example: list[Claim], *, fields: bool = False) -> _Case | None:
     """Check an exact assignment supplied as equalities, or find one if none was supplied."""
     if not example:
+        if any(_defines(claim) for claim in _now.given):
+            # No case can work such a number out: an example names one, with `meets`.
+            return None
         return _a_case(_now.given, 5000)  # Being refused for bad luck is worse than slow.
     return _case_for_example(example, _now.given, fields=fields)
+
+
+def _defines(claim: Claim) -> bool:
+    """Whether a claim speaks of a number that a motion defines, which no case can work out."""
+    return any(
+        name.follow is not None
+        for name in _all_names_in(claim.of.top, *(key.base for key in claim.of.below))
+    )
+
+
+def _met_by_theorems(claims: Sequence[Claim], case: _Case) -> bool:
+    """Whether each claim, with the exact case put in, is one that a theorem of `meets` shows.
+
+    A number that a motion defines has no value that a case can work out (ADR 120). So an example
+    meets a claim with one only if a shown claim about numbers says exactly that claim at the
+    example's exact numbers (`meets=[...]`, ADR 126). It is a guard against a theorem about no
+    motion, as `_has_a_case` is, and not a check that the theorem is true.
+    """
+    put = {
+        number: Unknown({ONE: value}, {}, _names[number].dimension)
+        for number, value in case.items()
+    }
+    for claim in claims:
+        here = _replaced(claim.of, put, True)
+        if not any(
+            known.kind == claim.kind
+            and dict(known.of.top) == dict(here.top)
+            and dict(known.of.below) == dict(here.below)
+            for known in _now.meets
+        ):
+            return False
+    return True
 
 
 def _case_for_example(
     example: Sequence[Claim], given: Sequence[Claim], *, fields: bool = False
 ) -> _Case | None:
-    """The exact case named by an example, if it meets what is given."""
+    """The exact case named by an example, if it meets what is given.
+
+    A claim with a number that a motion defines is met only as a theorem of `meets` says it.
+    """
+    defined = [claim for claim in given if _defines(claim)]
+    given = [claim for claim in given if not _defines(claim)]
     case: _Case = {}
     for claim in example:
         names = _names_in(claim.of.top)
@@ -259,6 +300,8 @@ def _case_for_example(
         raise ChemError("the example gives different values for the same jet entry at one point")
     if not _is_met(given, case):
         return None
+    if defined and not _met_by_theorems(defined, case):
+        return None
     if any(claim.of._has_partial for claim in example):
         # Check the derivative where the example puts it. A retained domain can involve
         # a coordinate that has disappeared from the normalized assignment.
@@ -280,6 +323,12 @@ def _instance_counterexample(
     case = _case_for_example(example, given)
     if case is None:
         return False, None
+    # A goal with a number that a motion defines holds at the example only as a theorem of
+    # `meets` says (ADR 126): no case can work such a number out.
+    defined = [claim for claim in goals if _defines(claim)]
+    if defined and not _met_by_theorems(defined, case):
+        return True, f"the example {_spoken(case)}, as no theorem of `meets` shows it there"
+    goals = [claim for claim in goals if not _defines(claim)]
     for claim in goals:
         for name in _all_names_in(claim.of.top, *(key.base for key in claim.of.below)):
             if (
