@@ -148,7 +148,7 @@ def _check_definitions(s: Statement) -> None:
        but the clock has one unknown w, whose rate is the change of x's rate as each such y moves
        at its w and the argument at 1, and whose start is the change of x's start as the argument
        moves. No rate of the base, nor `until`, has one in it. Each atom of their rates is in the
-       rates of the base or has a value whatever is true, as `_check_tangent` asks (ADR 116).
+       rates of the base or has a value whatever is true, as `_check_in_start` asks (ADR 125).
     5. **Fresh.** No unknown or argument of a definition is in any other part of the statement,
        nor in the arguments of a number. What is given speaks of no number that a motion defines.
 

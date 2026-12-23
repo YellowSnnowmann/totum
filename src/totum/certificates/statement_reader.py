@@ -54,7 +54,7 @@ from .polynomials import (
 )
 from .premises import _read_examples, _read_premises
 from .statements import Emergence, Ending, Says, Statement
-from .tangents import _check_tangent, _read_tangent
+from .tangents import _check_in_start, _read_in_start, _read_tangent
 from .words import _said
 
 _CLAIM_FIELDS = ("given", "always", "start", "throughout", "goal")
@@ -154,6 +154,7 @@ _FIELDS = {
         "by",
         "first",
         "tangent",
+        "in_start",
         "follows",
     },
     "reaches": {*_MOTION, "many", "most", "bits", "when", "gaps", "steps"},
@@ -174,8 +175,8 @@ _FIELDS = {
     "emerges": {*_MOTION, "clock", "until", "series", "errors", "remainders"},
     "comes_back": {*_MOTION, "back"},
     "handover": {"links"},
-    "tells": {*_MOTION, "endings", "method", "tangent", "follows"},
-    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent", "follows"},
+    "tells": {*_MOTION, "endings", "method", "tangent", "in_start", "follows"},
+    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent", "in_start", "follows"},
     "no_closed_orbit": {*_MOTION, "weight", "proofs"},
     "there_is": {"witness"},
     "there_is_by": {"terms", "proofs"},
@@ -870,19 +871,29 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         statement.everywhere = _read_premises(data.get("everywhere"), atoms)
         statement.examples = _read_examples(data.get("examples"), atoms)
         _ask(bool(statement.everywhere), "nothing holds at every point")
-    if statement.rule in _WHOLE_IN_MOTION:
-        _ask_wholes_fixed(statement)
-    if "tangent" in data:
-        statement.tangent = _read_tangent(data["tangent"], atoms)
+    if "tangent" in data or "in_start" in data:
+        # `tangent` is how ADR 116 wrote one direction of the first order; it is read as that.
+        _ask(
+            not ("tangent" in data and "in_start" in data),
+            "derivatives in the start are written once, in `in_start`",
+        )
+        statement.in_start = (
+            _read_tangent(data["tangent"], atoms)
+            if "tangent" in data
+            else _read_in_start(data["in_start"], atoms)
+        )
         _ask(
             all(
                 atoms[atom].kind != "follow"
-                for atom in _reachable(atoms, *(d for _, _, d in statement.tangent))
+                for move in statement.in_start.moves
+                for atom in _reachable(atoms, *(move.direction or ()))
             ),
             "a number that a motion defines is not in the direction of a derivative in the start, "
             "so far",
         )
-        _check_tangent(statement)
+        statement.in_start = _check_in_start(statement)
+    if statement.rule in _WHOLE_IN_MOTION:
+        _ask_wholes_fixed(statement)
     if statement.rule == "tells":
         _ask_what_it_tells(statement)
     if goes:

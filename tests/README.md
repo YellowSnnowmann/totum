@@ -29,6 +29,9 @@ One file per area. Tests are deterministic and offline.
 | `test_moving_results.py` | What the programs on errors and lost interference refuse. |
 | `test_named_laws.py` | Laws named after people: cases that their programs do not try, and what they refuse. |
 | `test_notation.py` | Reading SMILES and InChI, and writing SMILES. |
+| `test_derivatives_in_the_start.py` | `tangent` of the first order (ADR 116): what `joined`, `tells` and `goes` say of it, and files changed by hand that the second checker refuses. |
+| `test_higher_derivatives_in_the_start.py` | Derivatives of any order, along several directions and in moved numbers (ADR 125): their words, and what is refused, by the prover and by the second checker. |
+| `test_work_of_derivatives_in_the_start.py` | That the second checker's work for derivatives in the start is bounded: files that would hold it for minutes are refused, or taken, in seconds. |
 | `test_density.py` | Molecules from the density of their electrons: against PySCF, where bonds are refused, and what wrong input says. |
 | `test_dynamics.py` | What the programs on states that change in time refuse, and the bounds that they promise. |
 | `test_exactness.py` | Integer-only arithmetic helpers: exact products and sums, and refusal of floats or numeric fallbacks. |

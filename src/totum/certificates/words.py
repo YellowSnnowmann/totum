@@ -180,25 +180,93 @@ def _free(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
     return found
 
 
-def _tangent_in_words(s: Statement) -> str:
-    """What the derivatives in the start are, as `_check_tangent` showed: one line, after the start.
+def _in_start_in_words(s: Statement) -> str:
+    """What the derivatives in the start are, as `_check_in_start` showed: a line after the start.
 
-    The moment is held, and not moved with the start: "at the same time after the start".
+    The moment is held, and not moved with the start: "at the same time after a start". With a
+    moved number, the start that is moved is printed outright, from the one claim of each tracked
+    unknown at first, so that no other reading of "at first" can be taken for it.
     """
-    xs = ", ".join(s.atoms[x].name for x, _, _ in s.tangent)
-    vs = ", ".join(s.atoms[v].name for _, v, _ in s.tangent)
-    direction = ", ".join(_formula_in_words(s.atoms, d) for _, _, d in s.tangent)
-    if len(s.tangent) == 1:
+    found = s.in_start
+    assert found is not None
+    atoms = s.atoms
+    letter = _unused_letter(s)
+    many = len(found.moves) > 1
+    hs = [f"{letter}{i + 1}" if many else letter for i in range(len(found.moves))]
+    xs = ", ".join(atoms[x].name for x in found.tracked)
+
+    def direction(d: tuple[Polynomial, ...]) -> str:
+        text = ", ".join(_formula_in_words(atoms, one) for one in d)
+        return text if len(d) == 1 else f"({text})"
+
+    turns = [
+        f"by {h} times {direction(move.direction)}"
+        for h, move in zip(hs, found.moves, strict=True)
+        if move.direction is not None
+    ]
+    numbers = [
+        f"{atoms[move.parameter].name} moved by {h}"
+        for h, move in zip(hs, found.moves, strict=True)
+        if move.parameter is not None
+    ]
+    if numbers:
+        # The check kept the start that is moved, so that the words never work it out again.
+        moved = found.moved_start
+        assert moved is not None
+        at = ", ".join(
+            f"{atoms[x].name} = {_formula_in_words(atoms, start)}"
+            for x, start in zip(found.tracked, moved, strict=True)
+        )
+        start = f"a start {at} with {' and '.join(numbers)}, in the rates and in that start" + (
+            f", and then moved {' and '.join(turns)}" if turns else ""
+        )
+    else:
+        start = f"a start moved {' and '.join(turns)} from where it is"
+    blocks = []
+    for index, ws in found.blocks:
+        times = " and ".join(f"{_times_in(n)} in {h}" for n, h in zip(index, hs, strict=True) if n)
+        blocks.append(f"{', '.join(atoms[w].name for w in ws)} {times}")
+    return (
+        f"so, at each moment, these are derivatives at {' = '.join(hs)}"
+        f" = 0 of {xs} at the same time after {start}, with all else as it was: "
+        + "; ".join(blocks)
+    )
+
+
+def _derivative_rates_in_words(s: Statement) -> str:
+    """The one line that stands for the rates of the derivatives in the start, which are not
+    printed: `_check_in_start` showed that they are what the line after the start says."""
+    found = s.in_start
+    assert found is not None
+    ws = [s.atoms[w].name for w in found.derivatives()]
+    if len(ws) == 1:
         return (
-            f"so, at each moment, {vs} is how {xs} changes with its start along {direction}: the"
-            f" derivative of {xs}, at the same time after the start, as the start moves along"
-            f" {direction} from where it is, with all else as it was"
+            f"{ws[0]} changes at the rate that makes it the derivative that the line after the "
+            "start says (the checker works it out from the rates above)"
         )
     return (
-        f"so, at each moment, {vs} are how {xs} change with their start along ({direction}): the"
-        f" derivatives of {xs}, at the same time after the start, as the start moves along"
-        f" ({direction}) from where it is, with all else as it was"
+        f"{', '.join(ws)} change at the rates that make them the derivatives that the line after "
+        "the start says (the checker works them out from the rates above)"
     )
+
+
+def _times_in(count: int) -> str:
+    """How many times a block is differentiated in one h: once, twice, 3 times."""
+    return {1: "once", 2: "twice"}.get(count, f"{count} times")
+
+
+def _unused_letter(s: Statement) -> str:
+    """The letter of the numbers by which the start is moved: h, unless an atom, a field or a
+    motion that defines numbers (ADR 119) is named h, or h and digits; then hh, and so on, so that
+    the line names nothing else of the statement."""
+    names = {one.name for one in s.atoms if one.name} | {one.name for one in s.follows}
+    letter = "h"
+    while any(
+        name == letter or (name.startswith(letter) and name[len(letter) :].isdigit())
+        for name in names
+    ):
+        letter += "h"
+    return letter
 
 
 def _definitions_in_words(s: Statement) -> list[str]:
@@ -307,6 +375,14 @@ def _said(s: Statement) -> list[Polynomial]:
     if s.matrix_rank is not None:
         source, _ = s.matrix_rank
         said += [entry for row in source for entry in row]
+    if s.in_start is not None:
+        # The words of the derivatives in the start name the moves: each direction, and each
+        # number that is moved, so that a whole number or a fixed one there is asked and listed.
+        for move in s.in_start.moves:
+            said += [
+                *(move.direction or ()),
+                *([_atom(move.parameter)] if move.parameter is not None else []),
+            ]
     return said
 
 
@@ -586,10 +662,15 @@ def _words(
     lines += [_premise_in_words(s.atoms, premise) for premise in s.everywhere]
     if not wholes_said:
         lines += _wholes_in_words(s.atoms)
+    # The rates of derivatives in the start are not printed (ADR 125): one line stands for them.
+    hidden = set(s.in_start.derivatives()) if s.in_start is not None else set()
     lines += [
         f"{s.atoms[atom].name} changes at the rate {_formula_in_words(s.atoms, rate)}"
         for atom, rate in sorted(s.rates.items())
+        if atom not in hidden
     ]
+    if s.in_start is not None:
+        lines.append(_derivative_rates_in_words(s))
     lines += s.handed
     if s.section is not None:
         axis, level, low, high = s.section
@@ -771,8 +852,8 @@ def _words(
             if word == "given" and s.given_words:
                 text = " and ".join([*s.given_words, *([claims(above)] if above else [])])
             lines.append(f"{word}: {text}")
-        if word == "at first" and s.tangent:
-            lines.append(_tangent_in_words(s))
+        if word == "at first" and s.in_start is not None:
+            lines.append(_in_start_in_words(s))
     if s.matrix_rank is not None:
         source, rank = s.matrix_rank
         rows = [", ".join(_formula_in_words(s.atoms, entry) for entry in row) for row in source]

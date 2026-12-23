@@ -107,6 +107,10 @@ class Evidence:
     answers: list[str] = field(default_factory=list)
     """Each question that the claim answered with `whether`, and the side that it showed."""
 
+    derivatives: list[str] = field(default_factory=list)
+    """The rates of the derivatives in the start, as the prover worked them out. A statement does
+    not print them, as its words say what they are (ADR 125); they are here to be read."""
+
     def __str__(self) -> str:
         relied = ["measurements"] * self.measured + ["agreement"] * self.agreement
         relied += ["reductions"] * self.reduction
@@ -120,6 +124,7 @@ class Evidence:
         sources = [f"source: {one}" for one in sorted(self.sources, key=str)]
         contexts = [f"context: {one}" for one in sorted(self.contexts, key=str)]
         answers = [f"answer: {one}" for one in self.answers]
+        answers += [f"derivative in the start: {one}" for one in self.derivatives]
         return "\n    ".join(
             [
                 text,
@@ -216,6 +221,12 @@ def note_answer(said: str) -> None:
     """Record the side of a question that the claim being checked showed, if one is."""
     if _open:
         _open[-1].evidence.answers.append(said)
+
+
+def note_derivatives(rates: list[str]) -> None:
+    """Record the rates of the derivatives in the start that the claim being checked worked out."""
+    if _open:
+        _add(rates, _open[-1].evidence.derivatives)
 
 
 def mark_fixed_unknown(name: str) -> None:

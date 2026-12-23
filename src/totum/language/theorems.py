@@ -597,6 +597,15 @@ def _ask_said(
             f"{_names[wrong[0]].text} moves, or is where something settles, in what `show` says, "
             "so it is not one number of `same_for_all`, nor what one is made of"
         )
+    if inner.in_start is not None:
+        # As `_check_same_for_all` asks: a moved number moves with all else held (ADR 125).
+        moved = {number for _, number in inner.in_start.moves if number is not None}
+        if moved & numbered:
+            raise ChemError("a number the same for all is not a moved number")
+        if moved & listed:
+            raise ChemError(
+                "a moved number is not in the list of a number or a field the same for all"
+            )
     for _, claim in choice:
         if not any(claim is given for given in inner.given):
             raise ChemError(f"what `show` says does not take '{claim}' as given")
