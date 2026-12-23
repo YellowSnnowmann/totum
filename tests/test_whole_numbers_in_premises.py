@@ -586,7 +586,8 @@ def test_refuses_a_premise_that_has_a_value_only_for_the_example() -> None:
     ]
     statement["everywhere_defined"] = [[["given", ">", where, False]]]
     reader = _read_statement(copy.deepcopy(statement))
-    _check_examples(reader, statement, [], {y})
+    # No premise is claimed, and the example proofs may take all that is given (ADR 122).
+    _check_examples(reader, statement, [], {y}, open_ones=(), taken=reader.given)
     assert why(data) == (
         "holds_where_it_is_above_zero: a premise at every point may have no value where it "
         "holds: show that each of its parts has one, from what is given and where it holds"

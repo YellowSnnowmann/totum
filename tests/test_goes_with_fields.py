@@ -772,6 +772,8 @@ def _with_the_witness_premise(data: dict[str, Any], side: str, scale: str) -> No
         [name, alone(w, scale) if name == "W" else of] for name, of in statement["examples"]
     ]
     statement["examples_shown"].append([[["sum", "==", [], []]]])
+    # It has a value at every point with no step, as a polynomial in unknowns and a jet (ADR 123).
+    statement["everywhere_defined"].append([])
 
 
 @pytest.mark.parametrize(
