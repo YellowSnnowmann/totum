@@ -494,8 +494,9 @@ class _Table:
         other name has, and under a name that no other has. So a name of a sum or a product never
         comes from a hint, a helper of a proof, or another part. Only names of formulas made of the
         statement's atoms are taken: any other would print nowhere, and would only add atoms.
-        Where one formula has two names, the one that was given first is kept. Two formulas of the
-        statement with one name are refused: the program named two things alike.
+        Where the statement was built with two names of one formula, the one given first is kept.
+        Two formulas of the statement with one name are refused: the program named two things
+        alike.
         """
         formulas: dict[str, Polynomial] = {}
         given: dict[str, tuple[int, str]] = {}

@@ -63,9 +63,9 @@ denominator `r`, and a name never hides that.
    the code of its theorem before the statement, for an atom of the statement that no other name has, under a name
    that no other has: so a root that a law of the library writes, such as the distance in `interacting_bodies`,
    takes the program's name, though the program cannot build it with its own. Only formulas made of the statement's
-   atoms count. Where one formula has two names, the first that was given is kept. A name of a sum or a product
-   therefore never comes from a hint, a helper of a proof, or another part, and a name made in another theorem never
-   comes in at all.
+   atoms count. Where the statement was built with two names of one formula, the one given first is kept, and a name
+   from the code before it only names what no other name does. A name of a sum or a product therefore never comes
+   from a hint, a helper of a proof, or another part, and a name made in another theorem never comes in at all.
 3. **Where a name prints.** A name of one atom (a root, one over, an exponential, an integral) prints wherever that
    atom would, also inside other atoms and in formulas that the program never wrote, such as computed rates. Any
    other name prints where `_fold` finds its formula in a formula: the formula is divided by the name's formula,

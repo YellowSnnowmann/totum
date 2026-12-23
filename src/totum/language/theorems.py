@@ -108,9 +108,9 @@ def let(name: str, formula: object) -> Unknown:
     number or one unknown. It may not stand for a formula of what a part of the words binds, such as
     the parameter of an integral, a number that an ending says there is, the position of a sum over
     indices, or a number of `same_for_all`: a reader could take the name for a number fixed before.
-    Where one formula has two names, the first that was given is kept. The checker refuses each of
-    these with a message, and a rule whose words are made while it is checked (`partials`,
-    `handover`, and the rules that write their own words) takes no name.
+    Where a statement is built with two names of one formula, the first is kept. The checker
+    refuses each of these with a message, and a rule whose words are made while it is checked
+    (`partials`, `handover`, and the rules that write their own words) takes no name.
     """
     return _let(name, formula)
 
