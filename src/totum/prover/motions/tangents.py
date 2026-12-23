@@ -110,6 +110,8 @@ class Tangent(Motion):
                     f"when a number is moved, say the start of {x} once in `start`, as {x} == S, "
                     "and in no other claim at first"
                 )
+            if any(name.follow is not None for name in _all_names_in(*_parts_of(at))):
+                raise ChemError(_MOVED_START)
             found[number] = at
         return found
 
@@ -187,6 +189,19 @@ _NOT_SMOOTH = (
     "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
     "logs, atan, erf, Gamma of what never changes, and whole numbers"
 )
+
+_DEFINED_IN_A_DIRECTION = (
+    "a number that a motion defines is not in the direction of a derivative in the start, so far"
+)
+"""The second checker's words, as it refuses such a number in a direction (ADR 126)."""
+
+_MOVED_START = (
+    "the start of a tracked unknown, when a number is moved, is made of what never changes, with "
+    "sums, products, roots, one over, waves, e, logs, atan, erf, Gamma of what never changes, and "
+    "whole numbers"
+)
+"""The second checker's words, as it refuses a moved start with another atom, such as a number
+that a motion defines (ADR 125)."""
 
 
 def _smooth(name: _Name) -> bool:
@@ -440,6 +455,8 @@ def _direction(
         d = _formula(one)
         if d is None:
             raise ChemError(f"a direction is a number or a formula, not {one!r}")
+        if any(name.follow is not None for name in _all_names_in(*_parts_of(d))):
+            raise ChemError(_DEFINED_IN_A_DIRECTION)
         if _mentions(d, moving) or any(name.number in moving for name in _unknowns_in([d])):
             raise ChemError(f"a direction is made of what never changes, and {d} changes")
         if _mentions(d, moved):

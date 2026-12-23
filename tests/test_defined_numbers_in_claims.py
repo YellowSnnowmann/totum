@@ -2147,3 +2147,44 @@ def test_rule_two_asks_each_root_of_a_dag_once() -> None:
         f"it: {CHOSEN_INSIDE}"
     ]
     assert time.perf_counter() - start < 2
+
+
+IN_A_DIRECTION = """
+q, u, a, b, t = unknown("q"), unknown("u"), unknown("a"), unknown("b"), unknown("t")
+swing = tangent([(q, u), (u, -q), (t, 1)], along=[(q, a), (u, b)], direction=[top.end(y)(0, 1), 0])
+
+
+@theorem
+def a_direction_with_a_defined_number():
+    return joined([], swing, always=[a**2 + b**2 >= 0], start=[t == 0],
+                  using=[ends(top, at=[0, 1], first=where_it_turns, goes=it_turns_in_time)])
+"""
+
+IN_A_MOVED_START = """
+q, u, a, b, t = unknown("q"), unknown("u"), unknown("a"), unknown("b"), unknown("t")
+L = unknown("L")
+swing = tangent([(q, u), (u, -L * q), (t, 1)], along=[(q, a), (u, b)], moving=L)
+
+
+@theorem
+def a_moved_start_with_a_defined_number():
+    at_first = [q == top.end(y)(0, 1), u == 0, t == 0]
+    return joined([], swing, always=[a**2 + b**2 >= 0], start=at_first,
+                  using=[ends(top, at=[0, 1], first=where_it_turns, goes=it_turns_in_time)])
+"""
+
+
+def test_the_prover_refuses_such_a_number_in_a_direction_in_the_words_of_the_checker() -> None:
+    """Not as a start that no state meets, which it said when an example was given too."""
+    assert problem(TOP + IN_A_DIRECTION) == (
+        "a number that a motion defines is not in the direction of a derivative in the start, so "
+        "far"
+    )
+
+
+def test_the_prover_refuses_such_a_number_in_a_moved_start_in_the_words_of_the_checker() -> None:
+    assert problem(TOP + IN_A_MOVED_START) == (
+        "the start of a tracked unknown, when a number is moved, is made of what never changes, "
+        "with sums, products, roots, one over, waves, e, logs, atan, erf, Gamma of what never "
+        "changes, and whole numbers"
+    )
