@@ -560,6 +560,62 @@ def test_an_answer_from_later_says_no_first_moment_after_another(
     assert problems == ["it: an answer from later says no first moment of something, so far"]
 
 
+def _later(ending: str, so_far: str = "") -> str:
+    """The method of LATE, with `ending` for its one answer, given from later: a chain of two
+    moments that a hit waits for, each from the one before, from the method's moment on."""
+    program = (
+        LATE.replace("ENDING", ending)
+        .replace("WHEN", "")
+        .replace("SO_FAR", so_far)
+        .replace(
+            'x, w, s, a, h, t0 = (unknown(n) for n in ("x", "w", "s", "a", "h", "t0"))',
+            'x, w, s, a, h, t0, c = (unknown(n) for n in ("x", "w", "s", "a", "h", "t0", "c"))',
+        )
+        .replace(
+            "@theorem\ndef it():",
+            "@theorem\ndef it_passes():\n    return hits(x - c, moving, rising_by=1)\n\n\n"
+            "@theorem\ndef they_keep_apart():\n    return lasts(\n        moving, always=[], "
+            "never_falls=[w - x + 1 >= 0, x - w - 1 >= 0]\n    )\n\n\n"
+            "@theorem\ndef it():",
+        )
+    )
+    stretches = (
+        "[[they_keep_apart, it_passes.where([(c, t0)])], [it_passes.where([(c, t0 + 1)])], "
+        "[it_stays_late]]"
+    )
+    return program.replace(
+        "answers(late, [it_stays_late], later=True)", f"answers(late, {stretches}, later=True)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("always", "so_far", "last"),
+    [
+        ("", "", []),
+        ("always=[x - 2 >= 0]", "", ["from that moment on: x - 2 >= 0"]),
+        ("always=[x + 1 >= 0]", "so_far=[x + 1 >= 0], ", ["from that moment on: x + 1 >= 0"]),
+    ],
+)
+def test_an_answer_from_later_takes_moments_that_links_wait_for(
+    always: str, so_far: str, last: list[str]
+) -> None:
+    """From the method's moment, each moment is at that one or later, and so at the start or
+    later; `always` is so from the last one on, after the method's moment, and needs no proof
+    for the moments before it."""
+    ending = f"says(once=[x - 2 >= 0], then=[moment(once=[x - 3 >= 0])], {always})"
+    program = _later(ending, so_far)
+    if so_far:
+        program = program.replace("never_falls=[s >= 0]", "never_falls=[s >= 0, x + 1 >= 0]")
+    checked = certificates.check(written(program))
+    assert not checked.problems, checked.problems
+    [lines] = dict(checked.theorems)["it"]
+    assert lines[-2 - len(last) :] == [
+        "at the start or later, unless the motion ends first: x - 2 >= 0",
+        "then, at a moment, at that one or later, unless the motion ends first: x - 3 >= 0",
+        *last,
+    ]
+
+
 # --- The second checker asks the same of a file that was changed. ---
 
 

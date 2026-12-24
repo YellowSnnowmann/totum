@@ -393,14 +393,17 @@ class _Going:
         ]
         if not node.later:
             return Answered(tuple(known), which, node.some, tuple(named), tuple(shown))
-        # What it says from the start on is so before the method's moment by `so_far`.
+        # What it says from the start on is so before the method's moment by `so_far`. With
+        # moments, `always` is so from the last of them on, which is at the method's moment or
+        # later: it needs nothing for before then, as the second checker asks.
         before_known = [*known, *named, *self.so_far]
         before = []
         with _given(before_known):
             for part in parts:
                 why = f"{what}, it is so from the start on, so it has to follow from `so_far`"
+                from_the_start = not part.once and not part.moments
                 before.append(
-                    tuple(_need(claim, why) for claim in part.always) if not part.once else ()
+                    tuple(_need(claim, why) for claim in part.always) if from_the_start else ()
                 )
         return Answered(
             tuple(known),
