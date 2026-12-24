@@ -4,7 +4,7 @@ Atoms: hydrogen and one-electron ions, how electrons fill shells, the periodic t
 
 | Program | What it claims |
 | --- | --- |
-| [`atomic_spectra`](atomic_spectra.totum.py) | Screened Kα energies and sodium Rydberg levels, checked against spectroscopy, and the critical density above which collisions keep a forbidden line's levels thermal. |
+| [`atomic_spectra`](atomic_spectra.totum.py) | Screened Kα energies and sodium Rydberg levels, checked against spectroscopy, and the critical density above which collisions keep a forbidden line's levels thermal. Any Rydberg series from its quantum defect, and the isotope shift with King's straight line, checked on calcium ions. |
 | [`atomic_terms`](atomic_terms.totum.py) | LS levels and jj term multiplicities from occupied spin orbitals, Hund ordering, and the weak-field Landé factor. |
 | [`far_atoms`](far_atoms.totum.py) | Why any two atoms pull on each other: the constant for hydrogen from the Schroedinger equation, between two exact fractions, and that of three atoms. |
 | [`fine_structure`](fine_structure.totum.py) | The small splittings of hydrogen's levels: fine structure, the Lamb shift, hyperfine structure (the 21 cm line), Zeeman through Paschen–Back, and linear Stark splitting at n = 2. |

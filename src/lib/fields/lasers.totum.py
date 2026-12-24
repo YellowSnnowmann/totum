@@ -2,7 +2,8 @@
 
 An atom in a high level can drop by itself, or be pushed down by a photon that already has the
 right energy. The pushed atom adds a second photon, exactly in step with the first (Einstein).
-If more atoms are high than low, light grows as it passes: a laser.
+If more atoms are high than low, light grows as it passes: a laser. Tables give the strength of a
+line as an oscillator strength f; the rate of the glow fixes it.
 """
 
 from math import factorial as _factorial
@@ -18,6 +19,7 @@ _boltzmann, _hbar, _planck = (
 _hydrogen = use("hydrogen")
 _isotopes = use("isotopes")
 _light = use("light")
+_electron_mass = use("particles").electron.mass
 _statistical = use("statistical_mechanics")
 
 
@@ -41,6 +43,59 @@ def push_rate(glow, wavelength, light):
     This is Einstein's B times the light, with B found from the glow rate.
     """
     return glow * wavelength**3 / (8 * pi * _planck) * light
+
+
+def line_strength(rate, wavelength, lower, upper):
+    """The absorption oscillator strength f of a line, from its Einstein A coefficient `rate`.
+
+    f = (g_upper / g_lower) 2 pi eps0 m c^3 A / (omega^2 e^2), with omega = 2 pi c / wavelength and
+    g the numbers of states in the lower and upper levels (Hilborn 1982, eq. 33). The f value is
+    how tables of atomic lines give the strength of a line; this turns it into a rate.
+    """
+    if not (isinstance(lower, int) and isinstance(upper, int) and lower > 0 and upper > 0):
+        raise ChemError(f"the numbers of states must be whole and positive: {lower}, {upper}")
+    turning = 2 * pi * _c / wavelength
+    charge = _constants.elementary_charge
+    return (
+        exact(upper)
+        / lower
+        * 2
+        * pi
+        * _constants.vacuum_permittivity
+        * _electron_mass
+        * _c**3
+        * rate
+        / (turning**2 * charge**2)
+    )
+
+
+def _a_line_in_empty_space(strength, rate, wavelength, lower, upper, index):
+    """The atom is in empty space (refractive index 1), the rate and the wavelength are above zero,
+    and the numbers of states are whole and positive."""
+    return (
+        index == 1
+        and rate > 0 * rate
+        and wavelength > 0 * wavelength
+        and isinstance(lower, int)
+        and isinstance(upper, int)
+        and lower > 0
+        and upper > 0
+    )
+
+
+@law(
+    when=_a_line_in_empty_space,
+    source="Hilborn, Am. J. Phys. 50, 982 (1982), eq. 33, arXiv:physics/0202029",
+)
+def a_line_absorbs_as_strongly_as_it_glows(strength, rate, wavelength, lower, upper, index):
+    """The absorption oscillator strength of a line is fixed by its Einstein A coefficient,
+    `line_strength`, for an atom in empty space.
+
+    Hilborn takes the refractive index of the surroundings to be 1. Inside a glass or a crystal
+    (index above 1) the light around the atom has other modes, the rate of spontaneous emission
+    changes, and this conversion does not apply, so the law says nothing there.
+    """
+    return agrees(strength, line_strength(rate, wavelength, lower, upper))
 
 
 def heat_light(wavelength, temperature):
@@ -268,3 +323,54 @@ def growth_follows_from_a_steady_gain():
     # proportion to how much there is.
     slope = _calculus.slope(lambda x: _calculus.exponential(rate * x), at)
     return agrees(slope, rate * exp(rate * at))
+
+
+# NIST prints these with no uncertainty, so each stands for every number that rounds to it.
+_rounding = Quantity.bounded(exact(0), (0,) * 7, exact(1))
+
+
+def _printed(text, half_digit):
+    """A value printed by the NIST Atomic Spectra Database (5.12), good to half its last digit."""
+    return measured(text, "nist-asd-5.12") + half_digit * _rounding
+
+
+# The hydrogen line 1s - 2p (3/2), with 2 and 4 states.
+_nist_rate = _printed("6.2647(0)e8 s^-1", quantity("0.00005e8 s^-1"))
+_nist_strength = _printed("0.27760(0)", exact("0.000005"))
+_lyman = quantity("121.5668237310 nm")
+
+
+@theorem
+def hydrogens_tabulated_strength_follows_from_its_tabulated_rate():
+    """NIST gives A = 6.2647e8 per second and f = 0.27760 for 1s - 2p (3/2). The rate gives
+    0.2775992, which rounds to the printed strength."""
+    return agrees(
+        line_strength(_nist_rate, _lyman, 2, 4), _nist_strength
+    ) and a_line_absorbs_as_strongly_as_it_glows(_nist_strength, _nist_rate, _lyman, 2, 4, 1)
+
+
+@theorem
+def the_calculated_glow_of_2p_gives_hydrogens_measured_strength():
+    """The glow rate computed above for 2p (orbital states: 1 below, 3 above) gives the strength of
+    the whole 1s - 2 line, which NIST lists as 0.41641, within the 0.16 percent to which the rate
+    itself is claimed."""
+    found = line_strength(_glow, _blue, 1, 3)
+    return abs(found / _printed("0.41641(0)", exact("0.000005")) - 1) < exact("16/10000")
+
+
+@theorem
+def calcium_measured_strength_follows_from_its_lifetime():
+    """Calcium's 422.7 nm line (4 1S - 4 1P, 1 and 3 states): the upper level lives 4.5 ns and
+    decays almost only on this line, so A = 1/(4.5 ns), and the line strength comes out 1.79.
+    The measured value Hilborn quotes is 1.71 +- 0.20 (Parkinson, Reeves and Tomkins 1976). The
+    air wavelength is used; the vacuum one differs by 3 parts in 10^4."""
+    found = line_strength(1 / quantity("4.5 ns"), quantity("422.7 nm"), 1, 3)
+    return abs(found - measured("1.71(0)", "hilborn-1982")) < exact("0.20")
+
+
+@theorem
+def inside_a_glass_the_conversion_says_nothing():
+    """In empty space the law applies to hydrogen's line; in a glass of index 3/2 it does not."""
+    law = a_line_absorbs_as_strongly_as_it_glows
+    line = (_nist_strength, _nist_rate, _lyman, 2, 4)
+    return law.applies(*line, 1) and not law.applies(*line, exact("3/2"))

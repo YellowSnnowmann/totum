@@ -1,4 +1,5 @@
-"""Motion whose far future cannot be foretold: the logistic map, a double pendulum, a kicked rotor.
+"""Motion whose far future cannot be foretold: the logistic map, a double pendulum, a kicked rotor,
+and the Lorenz system.
 
 The logistic map is the simplest rule that doubles its period on the way to chaos, and at r = 4 it
 can be solved. A double pendulum is the same story for a real swinging thing: tiny swings are
@@ -765,3 +766,94 @@ def a_fixed_point_needs_a_kick_and_a_side():
         and not law.applies(exact(2), exact(0), 1)
         and not law.applies(exact(3), exact(1), 2)
     )
+
+
+# The Lorenz system: three modes of a layer of fluid heated from below,
+# x' = sigma (y - x), y' = x (r - z) - y, z' = x y - b z, with sigma the Prandtl number, r the
+# Rayleigh number over its critical value, and b a shape of the cell (Lorenz 1963, eqs. 25-27).
+# For r above 1 the fluid turns over steadily, in either direction, at x = y = +-sqrt(b (r - 1)),
+# z = r - 1.
+def lorenz_coefficients(sigma, r, b):
+    """The coefficients of lambda^2, lambda and 1 in the characteristic equation of a small
+    disturbance to steady convection: lambda^3 + (sigma + b + 1) lambda^2 + (r + sigma) b lambda
+    + 2 sigma b (r - 1) = 0 (Lorenz 1963, eq. 33)."""
+    return sigma + b + 1, (r + sigma) * b, 2 * sigma * b * (r - 1)
+
+
+def lorenz_critical(sigma, b):
+    """The Rayleigh number, in units of its critical value, at which steady convection becomes
+    unstable: sigma (sigma + b + 3) / (sigma - b - 1) (Lorenz 1963, eq. 34)."""
+    if not sigma > b + 1:
+        raise ChemError(
+            f"steady convection never loses its stability unless sigma > b + 1: {sigma}"
+        )
+    return sigma * (sigma + b + 3) / (sigma - b - 1)
+
+
+def _steady_convection(stable: bool, sigma, r, b):
+    """The fluid turns over steadily, so r is above 1; b is above zero; and sigma is above b + 1,
+    without which steady convection never loses its stability."""
+    return b > 0 and sigma > b + 1 and r > 1
+
+
+@law(
+    when=_steady_convection,
+    source=(
+        "Lorenz, Deterministic Nonperiodic Flow, J. Atmos. Sci. 20, 130 (1963), eqs. 33-34, "
+        "doi:10.1175/1520-0469(1963)020<0130:DNF>2.0.CO;2"
+    ),
+)
+def steady_convection_holds_below_the_critical_rayleigh_number(stable: bool, sigma, r, b):
+    """Steady convection in the Lorenz system is `stable` exactly when r is below
+    `lorenz_critical`.
+
+    A disturbance dies away when every root of the characteristic equation has a negative real
+    part. Its coefficients are all positive, so by Hurwitz's test that holds when the product of
+    the first two exceeds the third, and it fails past the r where they are equal: Lorenz's
+    eq. 34. Below r = 1 the fluid does not turn over at all, and the law says nothing.
+    """
+    first, second, third = lorenz_coefficients(sigma, r, b)
+    return stable == (first * second > third) and stable == (r < lorenz_critical(sigma, b))
+
+
+@theorem
+def lorenz_found_steady_convection_unstable_past_470_over_19():
+    """With sigma = 10 and b = 8/3, as Lorenz took from Saltzman, steady convection fails at
+    r = 470/19 = 24.74; at r = 28, where Lorenz followed his famous path, it is unstable, and at
+    r = 20 it is stable. At 470/19 the product of the first two coefficients equals the third."""
+    sigma, b = exact(10), exact("8/3")
+    critical = lorenz_critical(sigma, b)
+    first, second, third = lorenz_coefficients(sigma, critical, b)
+    return (
+        critical == exact("470/19")
+        and first * second == third
+        and steady_convection_holds_below_the_critical_rayleigh_number(False, sigma, exact(28), b)
+        and steady_convection_holds_below_the_critical_rayleigh_number(True, sigma, exact(20), b)
+    )
+
+
+@theorem
+def the_jacobian_at_lorenzs_steady_state_gives_his_characteristic_equation():
+    """At r = 28 Lorenz's steady state is (6 sqrt 2, 6 sqrt 2, 27). The matrix of the flow's
+    derivatives there has trace -(sigma + b + 1), principal minors summing to (r + sigma) b, and
+    determinant -2 sigma b (r - 1): the coefficients of eq. 33."""
+    sigma, r, b = exact(10), exact(28), exact("8/3")
+    x = sqrt(b * (r - 1))
+    jacobian = matrix([-sigma, sigma, 0], [r - (r - 1), -1, -x], [x, x, -b])
+    first, second, third = lorenz_coefficients(sigma, r, b)
+    minors = sigma * b + (b + x * x) + (sigma - sigma * (r - (r - 1)))
+    trace = -sigma - 1 - b
+    return (
+        agrees(x * x, exact(72))
+        and trace == -first
+        and agrees(minors, second)
+        and agrees(det(jacobian), -third)
+    )
+
+
+@theorem
+def below_the_onset_there_is_no_steady_convection_to_test():
+    """At r = 20 the law applies; at r = 1/2 the fluid does not turn over, and it does not."""
+    sigma, b = exact(10), exact("8/3")
+    law = steady_convection_holds_below_the_critical_rayleigh_number
+    return law.applies(True, sigma, exact(20), b) and not law.applies(True, sigma, exact("1/2"), b)

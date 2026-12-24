@@ -166,3 +166,32 @@ def test_entries_that_are_both_about_zero_are_held_against_the_whole_matrix() ->
     for vague in (m.Matrix([[1, wide], [wide, -1]]), m.Matrix([[tiny]])):
         with pytest.raises(ChemError, match="too uncertain"):
             m.same(vague, vague)
+
+
+def test_a_driven_junction_steps_by_whole_flux_quanta_times_the_frequency() -> None:
+    """At 70 GHz the second step is twice the first, a step and a half is not a step, and an
+    undriven junction has no steps at all."""
+    metals = use("superconductivity")
+    law, drive = metals.shapiro_steps, quantity("70 GHz")
+    first = metals.shapiro_step(1, drive)
+    assert law.applies(2 * first, 2, drive)
+    assert law(2 * first, 2, drive)
+    assert not law(3 * first / 2, 1, drive)
+    assert law(-first, -1, drive)
+    assert not law.applies(first, 1, quantity("0 Hz"))
+    with pytest.raises(ChemError, match="step is a whole number"):
+        metals.shapiro_step(exact("3/2"), drive)
+
+
+@pytest.mark.library_program("bulk/superconductivity")
+def test_the_pauli_field_breaks_the_pairs_only_when_there_is_a_gap() -> None:
+    """A gap of one meV breaks its pairs near 12 T; twice that field breaks them too, and a
+    metal with no gap has no pairs to break."""
+    metals = use("superconductivity")
+    law, gap = metals.clogston_chandrasekhar_limit, quantity("1 meV")
+    field = metals.pauli_field(gap)
+    assert quantity("12 T") < field < quantity("12.5 T")
+    assert law.applies(field, gap)
+    assert law(field, gap)
+    assert not law(2 * field, gap)
+    assert not law.applies(field, quantity("0 J"))

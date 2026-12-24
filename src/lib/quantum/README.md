@@ -13,7 +13,7 @@ Quantum mechanics: amplitudes, matter waves, the Schrödinger, Klein–Gordon an
 | [`feshbach_resonances`](feshbach_resonances.totum.py) | A magnetic field tunes how cold atoms scatter: the length runs to infinity at a resonance and vanishes a width away, compared with the crossings of lithium-6 and lithium-7. |
 | [`spin_orbit`](spin_orbit.totum.py) | The Rashba effect: electrons in a layer whose sides differ split into two spin bands, 2 alpha k apart, and their spins turn as they move. |
 | [`energy_slopes`](energy_slopes.totum.py) | The slope of a level with a setting of H is the average of the slope of H in its state (Hellmann and Feynman), shown for matrices, hydrogen, a swing, a box, and the force on a proton in H2+, with where it fails: a wrong state, crossing levels, and orbitals that move with the nuclei. |
-| [`geometric_phase`](geometric_phase.totum.py) | Phases that depend on the way taken: a spin led around a loop (Berry), and a charge that passes a hidden field (Aharonov and Bohm). |
+| [`geometric_phase`](geometric_phase.totum.py) | Phases that depend on the way taken: a spin led around a loop (Berry), and a charge that passes a hidden field (Aharonov and Bohm). The quantum metric of a family of states, and how it bounds the Berry curvature. |
 | [`identical_particles`](identical_particles.totum.py) | Fermions and bosons: exclusion, how many particles fill each state, and the area of two identical particles from their two waves. |
 | [`klein_gordon`](klein_gordon.totum.py) | The free scalar equation and its certified free Schrödinger limit. |
 | [`ladder_states`](ladder_states.totum.py) | Quanta added and taken away one at a time: why place and momentum do not commute, and steady and squeezed states. |
@@ -34,10 +34,10 @@ Quantum mechanics: amplitudes, matter waves, the Schrödinger, Klein–Gordon an
 | [`schrodinger`](schrodinger.totum.py) | The equation for slow quantum particles, checked point by point: stationary states, motion, and the flow of probability. |
 | [`semiclassical`](semiclassical.totum.py) | WKB transmission from a barrier action, Bohr-Sommerfeld quantization, Morse levels, the quantum virial theorem, the Wigner function of an oscillator level, and the Poisson and Moyal brackets. |
 | [`self_polarizing_beams`](self_polarizing_beams.totum.py) | Sokolov–Ternov spin flips, the 92.4% limit and build-up time, and comparisons with storage-ring measurements. |
-| [`spin_chains`](spin_chains.totum.py) | Small magnets solved: flips that travel, the order that is lost in a strong field, and the wire whose ends keep an operator free. The Yang-Baxter equation, and the six-vertex transfer matrices that commute because of it. |
+| [`spin_chains`](spin_chains.totum.py) | Small magnets solved: flips that travel, the order that is lost in a strong field, and the wire whose ends keep an operator free. The Yang-Baxter equation, and the six-vertex transfer matrices that commute because of it. Kitaev's honeycomb, gapless exactly inside the triangle of its three couplings. |
 | [`spin`](spin.totum.py) | Spin one half: measuring along any axis, the half-angle rule, and the local limit (CHSH) against the quantum limit. |
 | [`superposition`](superposition.totum.py) | The central rule: amplitudes add unless something records the alternative, then chances add. |
-| [`time_evolution`](time_evolution.totum.py) | States that change in time, with a proven error: constant Hamiltonians, ordered Dyson terms, the golden rule, and adiabatic sweeps. |
+| [`time_evolution`](time_evolution.totum.py) | States that change in time, with a proven error: constant Hamiltonians, ordered Dyson terms, the golden rule, adiabatic sweeps, and the quantum speed limits. |
 | [`trapped_condensates`](trapped_condensates.totum.py) | The size, density and energy of a cold repulsive cloud, with a radial Gross–Pitaevskii energy check and an in-trap sodium image comparison. |
 | [`wells`](wells.totum.py) | A particle in a box, a flat well, a harmonic well, or a spike, or at a barrier, in one dimension: energy levels, how many a well holds, tunnelling, and levels from the area that a swing goes around. |
 

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from totum import ChemError, H, Quantity, exact, exp, quantity, use
+from totum import ChemError, H, Quantity, exact, exp, quantity, sqrt, use
 from totum.checking.checker import check
 from totum.numbers.units import middle
 
@@ -1160,3 +1160,88 @@ def test_a_weaker_shock_gives_a_steeper_spectrum_than_a_strong_one() -> None:
     assert shock.energy_index(exact("25/7")) == exact("13/6")
     assert shock.energy_index(exact("25/7")) > shock.energy_index(exact(4))
     assert shock.radio_index(exact(4)) == exact("1/2")
+
+
+def test_the_pulsation_constant_fixes_the_density_only_for_delta_scuti_masses() -> None:
+    """A star of 2 solar masses and 3 solar radii has a density of 2/27 of the Sun's, so its
+    fundamental period is near 0.1212 days; 0.1 days is too short."""
+    oscillations = use("star_oscillations")
+    law = oscillations.fundamental_period_follows_the_density
+    period = quantity("0.1212 day")
+    assert law.applies(period, exact(2), exact(3))
+    assert law(period, exact(2), exact(3))
+    assert not law(quantity("0.1 day"), exact(2), exact(3))
+    assert not law.applies(period, exact("1.2"), exact(3))
+    assert not law.applies(period, exact(2), exact(0))
+    with pytest.raises(ChemError, match="mass is a share of the Sun's"):
+        oscillations.pulsation_constant(period, exact(-2), exact(3))
+
+
+@pytest.mark.library_program("astronomy/starlight")
+def test_the_quadratic_law_dims_the_disc_from_the_middle_out() -> None:
+    """A pair of 0.93 and -0.23 leaves the edge at 0.30 of the middle, as the arithmetic says."""
+    light = use("starlight")
+    first, second = exact("0.93"), exact("-0.23")
+    assert light.limb_brightness(exact(1), first, second) == exact(1)
+    assert light.limb_brightness(exact(0), first, second) == exact("0.30")
+    assert light.disc_brightness(first, second) == 1 - exact("0.31") + exact("0.23") / 6
+    assert light.a_darkened_disc_averages_a_third_and_a_sixth(first, second)
+
+
+@pytest.mark.library_program("astronomy/starlight")
+def test_a_disc_whose_edge_would_go_dark_is_refused() -> None:
+    """One is the limit: the law is refused at it and beyond, and holds just below it."""
+    light = use("starlight")
+    assert light.a_darkened_disc_averages_a_third_and_a_sixth.applies(exact("0.99"), exact(0))
+    for pair in ((exact(1), exact(0)), (exact("0.7"), exact("0.4"))):
+        assert not light.a_darkened_disc_averages_a_third_and_a_sixth.applies(*pair)
+        with pytest.raises(ChemError, match="the very edge of the star still shines"):
+            light.a_darkened_disc_averages_a_third_and_a_sixth(*pair)
+
+
+@pytest.mark.library_program("astronomy/starlight")
+def test_a_cloud_still_growing_has_no_stromgren_radius() -> None:
+    """The balance needs a settled edge, and a time between captures needs gas to capture in."""
+    light = use("starlight")
+    radius, rate = quantity("3e19 m"), quantity("1e49 s^-1")
+    gas, rate_of_capture = quantity("1e8 m^-3"), quantity("2.59e-19 m^3/s")
+    with pytest.raises(ChemError, match="its edge no longer moving"):
+        light.recombinations_spend_the_ionising_photons(radius, rate, gas, rate_of_capture, False)
+    with pytest.raises(ChemError, match="a density and a recombination coefficient above zero"):
+        light.recombination_time(0 * gas, rate_of_capture)
+
+
+def test_a_sun_like_star_that_barely_turns_is_hardly_flattened_or_darkened() -> None:
+    """The Sun turns once in 25.4 days, which flattens it by a part in 100,000 and leaves its
+    poles 3 mK hotter, so a sphere at one temperature still sits on its level surface."""
+    stars = use("stars")
+    pull, radius = stars.sun.pull, stars.sun.radius
+    rotation = 2 * quantity("3.14159265358979 rad") / (exact("25.4") * quantity("86400 s"))
+    flattening = rotation**2 * radius**3 / (2 * pull)
+    assert quantity("1e-5") < flattening < quantity("1.1e-5")
+    equatorial = radius * (1 + flattening)
+    assert stars.a_turning_star_sits_on_one_level_surface(pull, radius, equatorial, rotation)
+    hot = stars.polar_gravity(pull, radius)
+    cool = stars.equatorial_gravity(pull, equatorial, rotation)
+    assert hot > cool
+    warmer = stars.sun.temperature * sqrt(sqrt(hot / cool))
+    assert warmer - stars.sun.temperature < quantity("0.1 K")
+
+
+def test_a_star_with_no_size_and_one_spun_past_break_up_are_refused() -> None:
+    """Break-up needs a polar radius, and past it no level surface holds the gas."""
+    stars = use("stars")
+    pull, polar = stars.sun.pull, stars.sun.radius
+    with pytest.raises(ChemError, match="polar radius above zero"):
+        stars.break_up_rotation(pull, 0 * polar)
+    fastest = stars.break_up_rotation(pull, polar)
+    edge, hot = 3 * polar / 2, stars.sun.temperature
+    assert not stars.a_turning_star_sits_on_one_level_surface.applies(
+        pull, polar, edge, fastest * exact("101/100")
+    )
+    assert not stars.a_radiative_surface_darkens_with_its_gravity.applies(
+        pull, polar, edge, fastest * exact("101/100"), hot, hot
+    )
+    assert not stars.a_radiative_surface_darkens_with_its_gravity.applies(
+        pull, polar, edge, fastest / 2, hot, 0 * hot
+    )
