@@ -462,10 +462,25 @@ def _failing(
     each = _formulas(asked, atoms, part, way.some | assumed_some, entry.get("each", []))
 
     def put(claims: Sequence[Claim]) -> list[Claim]:
+        """The claims with the formulas of `each` put in where each number is a plain factor.
+
+        Each claim keeps every atom that it is made of, but those numbers: a formula that is 0, or
+        that cancels a term, could take a division or a log away, and the claim would then have a
+        value where what is asked has none. So E's claims are the asked ones, for those numbers,
+        wherever either has a value.
+        """
         made = [(kind, _put_atoms(of, each, keep=True)) for kind, of in claims]
         _ask(
             not _unknowns(atoms, *(of for _, of in made)) & part.each,
             "a number of a way is inside a formula that it cannot be put in for",
+        )
+        _spend(_TERM * sum(len(of) for _, of in claims))
+        _ask(
+            all(
+                _atoms_in(of) - each.keys() <= _atoms_in(after)
+                for (_, of), (_, after) in zip(claims, made, strict=True)
+            ),
+            _TAKEN_AWAY,
         )
         return made
 
@@ -514,8 +529,8 @@ def _failing(
     if form == "first":
         _ask(part.first is not None, "only the first moment of something fails as one")
         assert part.first is not None
+        _ask_a_value(atoms, part.first[1])
         kind, g = put([part.first])[0]
-        _ask_a_value(atoms, g)
         failed = put([part.goal[pick(part.goal, "claim")]])[0]
         reached = says([(">=", g)], by=by)
         if kind == "==":
@@ -661,7 +676,7 @@ def _failing_in_turn(
     failed = _not(put([one.goal[pick(one.goal, "claim")]])[0])
     if where > 0:
         return [(says([], moments=[*came, coming(one, [failed])]), True)]
-    _ask_a_value(asked.atoms, g)
+    _ask_a_value(asked.atoms, one.first[1])
     reached_part = says([(">", g) if one.after else (">=", g)], by=by)
     if one.after:
         levels.append(("leaves", g))
@@ -679,6 +694,13 @@ _ABOVE_THE_LEVEL = (
 )
 """Why a first moment of g == 0 is refused where g > 0 at the point, the start of the motion."""
 
+_TAKEN_AWAY = (
+    "a formula of `each` takes away what the claim is made of: give one that leaves each of its "
+    "atoms"
+)
+"""Why a formula put in for a number of a failing part is refused if it cancels an atom of the
+claim: the claim of E would then have a value where what is asked has none."""
+
 _FIRST_WITH_A_VALUE = (
     "the formula of a first moment that fails is a polynomial of unknowns, so far: one that may "
     "have no value at a moment may have no first moment at its level"
@@ -687,8 +709,9 @@ _FIRST_WITH_A_VALUE = (
 
 
 def _ask_a_value(atoms: Sequence[Atom], g: Polynomial) -> None:
-    """The formula of a first moment that E says comes, at its first part, and then speaks of: a
-    polynomial of unknowns alone, which has a value at every moment. With one that may have none,
+    """The formula of a first moment that E says comes, at its first part, and then speaks of, as
+    it is asked: a polynomial of unknowns alone, which has a value at every moment, and so does E's,
+    as `put` leaves each of its atoms. With one that may have none,
     g >= 0 may hold from a moment on but not at it, as 1 / (x - 1) >= 0 does from x = 1 on: there
     is no first such moment, and the second part of E, and the way, would say nothing. Only a
     proof of F asks that g has a value at every moment, and F may be stated."""

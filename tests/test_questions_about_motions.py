@@ -1516,3 +1516,122 @@ def test_a_first_moment_that_fails_is_of_a_formula_with_a_value_at_every_moment(
     with pytest.raises(certificates.Refused) as refused:
         _failing(asked, atoms, 1, None, Ending("e", set(), [part]), set(), entry, [])
     assert str(refused.value) == _FIRST_WITH_A_VALUE
+
+
+# --- A formula of `each` that takes away a division of what is asked. ---
+
+TAKEN_AWAY = """
+x, w, c, h, T = unknown("x"), unknown("w"), unknown("c"), unknown("h"), unknown("T")
+moving = [(x, w), (c, 1)]
+odd = ending("it is fast when it gets there", WAY)
+failing = [FAILS]
+side = other_side([odd], failing, clock=c)
+
+
+@theorem
+def the_other_side():
+    with stated("the motion from the point goes the other side"):
+        with given(w == 1):
+            return goes(moving, [x == 0, c == 0], [side])
+
+
+@theorem
+def it_goes_on():
+    with given(w == 1, h > 0):
+        return lasts_for(
+            h, moving, clock=c, box=[(x, 0, h)], at_end=[c >= h],
+            never_falls=[x - c >= 0, c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def not_fast():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [odd], by=by),
+            no=fails_at(
+                [(w, 1), (x, 0)], clock=c, fails=failing,
+                shown_by=the_other_side, lasting=it_goes_on,
+            ),
+        )
+"""
+
+_AT_FIRST = (
+    "says(first=x - 2 + T**2 * x >= 0, once=[w - 2 - T**2 >= 0], for_each=[T])",
+    'fails("first", claim=0, each=[(T, 0)])',
+)
+_COPIED = (
+    "says(first=x - 2 + T**2 * x >= 0, once=[w - 1 + T**2 >= 0], "
+    "then=[moment(first=x - 3 >= 0, once=[w - 2 - T**2 >= 0])], for_each=[T])",
+    'fails("first", moment=1, claim=0, each=[(T, 0)])',
+)
+_IN_WHEN = (
+    "says(so=[w - 2 - T**2 >= 0], when=[x - 2 + T**2 * x == 0], for_each=[T])",
+    'fails("moment", claim=0, each=[(T, 0)])',
+)
+
+
+def _first_of(part: Data) -> list[Any]:
+    found: list[Any] = part["first"]
+    return found
+
+
+def _first_of_the_first(part: Data) -> list[Any]:
+    found: list[Any] = part["moments"][0]["first"]
+    return found
+
+
+def _first_when(part: Data) -> list[Any]:
+    found: list[Any] = part["when"][0]
+    return found
+
+
+@pytest.mark.parametrize(
+    ("parts", "where", "kind", "message"),
+    [
+        (_AT_FIRST, _first_of, "inverse", "_FIRST_WITH_A_VALUE"),
+        (_AT_FIRST, _first_of, "log", "_FIRST_WITH_A_VALUE"),
+        (_COPIED, _first_of_the_first, "inverse", "_TAKEN_AWAY"),
+        (_IN_WHEN, _first_when, "inverse", "_TAKEN_AWAY"),
+    ],
+)
+def test_a_formula_of_each_takes_away_no_atom_of_what_is_asked(
+    parts: tuple[str, str], where: Callable[[Data], list[Any]], kind: str, message: str
+) -> None:
+    """The prover writes x - 2 + T^2 x; the file is changed so that T^2 x is T^2 / (x - 2), or
+    T^2 log(x - 2). Then what is asked has no value at x = 2 for any T, and no first moment, or no
+    moment of `when`, so the way says nothing and the question holds. With T := 0 the other side
+    would be x - 2, which has a value there: so a formula that takes away an atom is refused. A
+    first moment of the other side's own is asked first to be of a polynomial, as it is asked."""
+    from totum.certificates import motion_questions
+
+    way, failing = parts
+    data = written(TAKEN_AWAY.replace("WAY", way).replace("FAILS", failing))
+    question = data["statements"][number_of(data, "not_fast")]
+    names = [atom.get("name") for atom in question["atoms"]]
+    x, t = names.index("x"), names.index("T")
+    question["atoms"].append({kind: [["1", [[x, 1]]], ["-2", []]]})
+    made = len(question["atoms"]) - 1
+    claim = where(question["asked"]["ways"][0]["says"][0])
+    claim[1] = [
+        [number, [[t, 2], [made, 1]]]
+        if sorted(monomial) == [[x, 1], [t, 2]]
+        else [number, monomial]
+        for number, monomial in claim[1]
+    ]
+    assert certificates.check(data).problems == [f"not_fast: {getattr(motion_questions, message)}"]
+
+
+def test_a_formula_of_each_that_cancels_a_term_is_refused() -> None:
+    """With the way's numbers put in, a claim keeps each atom that it is made of: x + T x with
+    T := -1 would be 0, which has lost x."""
+    from totum.certificates.motion_questions import _TAKEN_AWAY, _failing
+
+    cancels: certificates.Polynomial = {((0, 1),): Fraction(1), ((0, 1), (2, 1)): Fraction(1)}
+    atoms = [certificates.Atom("unknown", name) for name in ("x", "c", "T")]
+    part = Says({2}, [], [(">=", cancels)])
+    asked = Statement("goes", atoms, [], [], [], [], [], {0: {(): Fraction(1)}}, set())
+    entry = {"part": 0, "form": "moment", "claim": 0, "each": [[2, [["-1", []]]]]}
+    with pytest.raises(certificates.Refused) as refused:
+        _failing(asked, atoms, 1, None, Ending("e", set(), [part]), set(), entry, [])
+    assert str(refused.value) == _TAKEN_AWAY
