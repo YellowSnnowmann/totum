@@ -88,7 +88,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `placed.py` | 352 | `Placed`: another statement, with formulas put in for its atoms, and what each atom may stand for |
 | `premises.py` | 351 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
+| `lets.py` | 342 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
 | `printing.py` | 472 | A formula in words, with the names that its statement has (`_Names`, folded by `folds`); each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `frees.py` | 184 | The unknowns that the words of formulas name freely, and the fields that they name, each atom of a list worked out once (`_Table`) |
@@ -96,7 +96,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `constructions.py` | 327 | The construction of each claim: the exact operations that make its formula from the atoms, rebuilt and held to the formula written, before any proof is read |
 | `endings.py` | 461 | The endings of `tells` and the ways and assumptions of `goes`, as read, and the moments that a part or a "joined" speaks of: by a deadline, the first of something, and one after another (ADR 130); what each has to be, whatever its proof is |
 | `statement_reader.py` | 906 | Reads a statement: how deep it nests, its fields, claims, construction (by `constructions`), endings and moments (by `endings`), and names |
-| `witnesses.py` | 271 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
+| `witnesses.py` | 272 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
 
@@ -104,23 +104,23 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 
 | Module | Lines | Rules |
 | --- | --- | --- |
-| `rules_numbers.py` | 519 | `numbers`, `partials` |
+| `rules_numbers.py` | 520 | `numbers`, `partials` |
 | `rules_cases.py` | 225 | `there_is`, `there_is_by`, `refutes`, `cases`, `each_n` |
 | `moments.py` | 318 | moments one after another in a `joined`: each stretch, its marker and its proofs (ADR 130) |
 | `rules_motion.py` | 1,058 | `lasts`, `eventually`, `happens`, `returns`, `hits`, `root`, `settles`, `settles_at`, `no_closed_orbit`, `repeats` |
 | `rules_joined.py` | 587 | `joined`, with what a link may assume of a `goes`, a moment by a deadline or the first of something, and moments one after another (by `moments`) |
 | `tubes.py` | 863 | `reaches`, `periodic_orbit`, with the `Tube` it follows |
-| `rounds.py` | 283 | `handover`, `comes_back` |
-| `questions.py` | 139 | `whether`: a question about numbers, and the earlier statement that shows its side |
-| `motion_questions.py` | 1,025 | `whether` about a motion: what it asks, a side yes that says it all, and a side no of a point, the motion from it that goes the other side, which is formed here, and how long it goes on (ADR 132) |
-| `rules_methods.py` | 773 | `tells`, with a method that follows the motion (`move_on`) |
+| `rounds.py` | 285 | `handover`, `comes_back` |
+| `questions.py` | 140 | `whether`: a question about numbers, and the earlier statement that shows its side |
+| `motion_questions.py` | 1,093 | `whether` about a motion: what it asks, a side yes that says it all, and a side no of a point, the motion from it that goes the other side, which is formed here, and how long it goes on (ADR 132) |
+| `rules_methods.py` | 774 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 220 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |
-| `same_for_all.py` | 603 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
-| `fields_chosen.py` | 265 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
+| `same_for_all.py` | 601 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
+| `fields_chosen.py` | 266 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
 | `encloses.py` | 237 | `encloses` |
 | `emerges.py` | 402 | `emerges` |
-| `laws.py` | 343 | Laws derived from other laws |
+| `laws.py` | 345 | Laws derived from other laws |
 | `finite_states.py` | 316 | `finite_states`, and the Markov and state-graph certificates |
 | `gene_reaction.py` | 115 | `gene_reaction` |
 | `lyapunov.py` | 310 | `hopf`, and the stability, instability, and Routh-Hurwitz certificates |
@@ -148,7 +148,7 @@ a JSON-safe record, and they replay it.
 | `files.py` | 201 | `check_file`: the bytes of a file, the on-disk cache of verdicts, and the budget of a whole file |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |
-| `__init__.py` | 115 | The package docstring (what a formula and a proof are, and how much work a check may do), and the public names |
+| `__init__.py` | 116 | The package docstring (what a formula and a proof are, and how much work a check may do), and the public names |
 
 ## Reading order
 
