@@ -46,6 +46,14 @@ and can keep a verdict on disk: the cache key holds the bytes of the file, the p
 source of every `*.py` in this folder (so any change to the checker drops old verdicts), and the
 Python version.
 
+Each statement may do 5,000,000 units of work, a unit being about 0.1 µs, and 10,000 more for each
+byte that it writes, and is refused past that (ADR 129). A site that checks files that anyone
+writes should also cap the whole file: `certificates.check(data, most_work=40_000_000)` and
+`certificates.check_file(path, most_work=...)` stop at the first statement refused, and the second
+pays for what it reads. `certificates.report(data)` gives what each statement spent and was allowed,
+and `with certificates.recording() as spent:` what each statement checked meanwhile did. The prover
+marks its own calls `with certificates.unbounded():`, which spend nothing.
+
 ## Modules
 
 Each module has a docstring that says what it checks and what it trusts. Imports only point to
@@ -56,12 +64,12 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | Module | Lines | What it is |
 | --- | --- | --- |
 | `core.py` | 155 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
-| `work.py` | 739 | The unit of work and the budgets: one for each statement, sized by its bytes, one for a file with `most_work`, a fresh one for a public call, `unbounded()` for the prover's own calls, and what a statement may keep (ADR 129) |
+| `work.py` | 766 | The unit of work and the budgets (ADR 129): one for each statement and each law, sized by its bytes, one for a file with `most_work`, a fresh one for a public call, `unbounded()` for the prover's own calls, what a statement may keep, the size of a statement, and a record of what each spent |
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
-| `stream.py` | 243 | Reading plain or gzip JSON as a stream, spooling motion steps, to as many levels as a statement may nest; `read` |
+| `stream.py` | 361 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
 | `atoms.py` | 172 | `Atom` and `Jet`: what an atom is, as data |
-| `intervals.py` | 220 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128) |
-| `polynomials.py` | 344 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; powers of at most 1,000 in what is read |
+| `intervals.py` | 219 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
+| `polynomials.py` | 506 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
 | `rational.py` | 99 | Exact rational lists and matrices for the standalone certificates |
 
 ### What a formula is and what is true of it
@@ -127,11 +135,11 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 242 | `check`, which goes through a file in order, and `_check`, the table of rules; `Checked` |
-| `files.py` | 177 | `check_file`: the bytes of a file, the on-disk cache of verdicts |
+| `driver.py` | 405 | `check`, which goes through a file in order with a `_Session`, each statement under its own budget, and `_check`, the table of rules; `Checked`; `report` |
+| `files.py` | 201 | `check_file`: the bytes of a file, the on-disk cache of verdicts, and the budget of a whole file |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |
-| `__init__.py` | 101 | The package docstring (what a formula and a proof are), and the public names |
+| `__init__.py` | 115 | The package docstring (what a formula and a proof are, and how much work a check may do), and the public names |
 
 ## Reading order
 

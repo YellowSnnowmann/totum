@@ -103,6 +103,17 @@ A file read by `check_file` nests at most 202 levels, as a statement is the thir
 variables of a `linear_program` is the width of its rows, and a `network_production` has one row of
 its program for each bound that its rule gives, which are counted before any is rebuilt.
 
+Under these caps, each statement may do 5,000,000 units of work, a unit being about 0.1 µs, and
+10,000 more for each byte of its compact JSON, with a number that names another statement counted
+as 6 bytes, and each law as much for its own bytes
+([ADR 129](../../adr/0129-bounded-work-for-every-check.md)). Each product, sum, power and pass is
+charged before it is done, with each sum of two large numbers by their size, and no formula may
+weigh more than 4,500,000 in terms and their factors while it is made, nor what a proof keeps with
+it. A statement past either is refused in words of its own, such as "the statement asks for more
+work than its size allows". No honest statement spends more than a nineteenth of what it may.
+A gzip file may unpack to at most 1,000 times its size, and 1 GiB, unless the caller gives the whole
+file a cap on its work (`most_work`), which then pays for what is read.
+
 ## The waves
 
 A sine and a cosine of the same angle are the two waves of that angle. Their squares add to one, and at a whole

@@ -53,6 +53,7 @@ from totum import (
 from totum import (
     theorem as check_theorem,
 )
+from totum.certificates.work import Spent, recording
 from totum.checking import library
 from totum.checking.checker import _allows_import, check, check_file
 from totum.checking.library import LIBRARY, check_once
@@ -814,6 +815,13 @@ def test_library_observations_combine_range_sides_across_workers() -> None:
     first.verify({0, 1}, expected)
 
 
+def assert_margin(spent: list[Spent]) -> None:
+    """The margin gate of ADR 129: no honest statement or law comes within ten times of what it
+    may spend, so that a charge added later, or a machine slower than this one, refuses none."""
+    near = [one for one in spent if 10 * one.units > one.allowance]
+    assert spent and not near, near[:5]
+
+
 def test_library_partition(
     library_partition: tuple[int, tuple[Path, ...]],
     tried_by_the_library: Tried,
@@ -822,10 +830,13 @@ def test_library_partition(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    """Check every root's claims, replay its proofs, and audit the checked declarations."""
+    """Check every root's claims, replay its proofs, and audit the checked declarations, and that
+    each statement checked spends at most a tenth of its allowance (ADR 129)."""
     part, roots = library_partition
     proofs = tmp_path / "proofs.json"
-    assert main(["--no-sorry", "--proofs", str(proofs), *map(str, roots)]) == 0
+    with recording() as spent:
+        assert main(["--no-sorry", "--proofs", str(proofs), *map(str, roots)]) == 0
+    assert_margin(spent)
     printed = capsys.readouterr().out.splitlines()
     assert all(any(line.startswith(f"{root}: ok (") for line in printed) for root in roots)
     assert any(line.startswith(f"{proofs}: ok (") and "checked again" in line for line in printed)

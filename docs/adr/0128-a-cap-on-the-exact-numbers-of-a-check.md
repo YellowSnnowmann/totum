@@ -98,7 +98,7 @@ No point witness, `emerges` or Krawczyk image is in these files. Their tests pas
 - **No proof of the library or of an example changes,** nor any of the 69 others above: each prints the same bytes
   before and after this change.
 - **A file whose check needs a larger number is refused, where it was taken,** as the 44 KB file above was. So is
-  one that the prover writes: `there_is(x**140000 > 2)` is shown at x = -1000, whose power has 1.4 million bits.
+  one that the prover writes: given `x**1000 > 0` with the case `x == 3**200`, whose power has 317,000 bits.
 - **A refusal does not depend on the machine.** It comes from the bits of a number, never from time, so CPython and
   Pyodide, and the prover's check and a later one, refuse the same files.
 
@@ -111,9 +111,10 @@ stability words call the checker's own functions. So it refuses what the cap ref
 and writes nothing.
 
 A witness is different. The prover finds a witness with its own exact quantities, which allow 2,000,000 bits
-(ADR 98), and the checker works it out at the witness only when the file is checked. So the prover can write a
-witness whose check passes the cap, as for `there_is(x**140000 > 2)` above. `--proofs` then reports the
-checker's refusal of the file that it wrote, and `--certified` says that the theorem is not certified.
+(ADR 98), and the checker works it out at the witness only when the file is checked. So the prover could write a
+witness whose check passes the cap, as the case `x == 3**200` above. Since
+[ADR 129](0129-bounded-work-for-every-check.md) it checks each statement as it writes it, and refuses such a
+witness first, in the checker's words.
 
 ## Decided against
 
