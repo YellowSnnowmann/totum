@@ -32,6 +32,13 @@ for motion and for steps, which the docstrings of `lasts`, `happens`, `settles`,
 `joined` argue, and here those of `_check_reaches`, `_turned`, and `_check_encloses`.
 And that the formulas written down are those of the program, which is up to
 `prover/witness/`. A claim says nothing of units, as the prover has checked those.
+
+**How much work a check may do** (`work.py`, ADR 129). Each statement may spend 5,000,000 units of
+work, a unit being about 0.1 µs, and 10,000 more for each byte that it writes; past that it is
+refused. `check(data, most_work=N)` and `check_file(path, most_work=N)` hold the whole file to N
+units. Every other public function and method takes a fresh allowance for its call when no budget
+is open, and `unbounded()` marks the prover's own calls, which spend none. `report(data)` gives what
+each statement spent, and `recording()` what each statement checked while it lasts spent.
 """
 
 from .atoms import Atom, Jet
@@ -39,7 +46,7 @@ from .box_roots import check_krawczyk_certificate
 from .cli import main
 from .core import FORMAT, Claim, Interval, Json, Monomial, Polynomial, Refused
 from .crystallographic import check_crystallographic_certificate
-from .driver import Checked, check
+from .driver import Checked, check, report
 from .emerges import Emerged
 from .exponentials import check_exponential_certificate, check_linear_motion_certificate
 from .files import check_file
@@ -58,6 +65,7 @@ from .steps import Key, Placed, Run
 from .stream import read
 from .tubes import Tube
 from .words import in_words
+from .work import Spent, bounded, bounded_by_size, recording, unbounded
 
 __all__ = [
     "FORMAT",
@@ -77,8 +85,11 @@ __all__ = [
     "Refused",
     "Run",
     "Says",
+    "Spent",
     "Statement",
     "Tube",
+    "bounded",
+    "bounded_by_size",
     "check",
     "check_crystallographic_certificate",
     "check_exponential_certificate",
@@ -98,4 +109,7 @@ __all__ = [
     "in_words",
     "main",
     "read",
+    "recording",
+    "report",
+    "unbounded",
 ]

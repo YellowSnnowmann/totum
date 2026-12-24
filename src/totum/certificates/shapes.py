@@ -46,7 +46,10 @@ class Shape:
     """What an atom or a formula is, as one value: equal only to itself (see the module).
 
     Only `_interned` makes one. A copy of a shape is the shape itself. It is not written down: its
-    number gives its place in the order of this process alone, so another works it out again.
+    number gives its place in the order of this process alone, so another works it out again. So
+    it prints without its number, the same in every process, and as short for the deepest atom:
+    the `repr` of an atom whose follow key holds shapes, or the text of an error that shows one,
+    is then the same whatever the process made before.
     """
 
     __slots__ = ("__weakref__", "serial")
@@ -59,7 +62,7 @@ class Shape:
         return self.serial < other.serial
 
     def __repr__(self) -> str:
-        return f"Shape({self.serial})"
+        return "Shape(...)"
 
     def __copy__(self) -> Shape:
         return self

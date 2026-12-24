@@ -286,7 +286,11 @@ def test_a_power_of_one_term_is_the_product_of_its_copies() -> None:
         assert list(_power(one, power)) == list(by_products(one, power))
     assert _power({((0, 1),): Fraction(0)}, 3) == {}
     assert _power({}, 0) == {(): 1}
-    assert _power({((0, 1),): Fraction(2)}, 10**6) == {((0, 10**6),): Fraction(2) ** 10**6}
+    # Its number is asked first whether it would pass the cap on exact numbers (ADR 128): 2 to
+    # the 100,000 has 100,001 bits, and 2 to the 1,000,000 a million, refused before it is made.
+    assert _power({((0, 1),): Fraction(2)}, 10**5) == {((0, 10**5),): Fraction(2) ** 10**5}
+    with pytest.raises(Refused, match="more than 131,072 bits"):
+        _power({((0, 1),): Fraction(2)}, 10**6)
 
 
 # --- Fields. ---------------------------------------------------------------------------------
@@ -362,9 +366,8 @@ def test_a_statement_may_nest_200_levels_deep_and_no_deeper(alone: Path) -> None
     assert refusal(_ask_shallow, statement) == DEEP
     assert certificates.check(file_of(statement)).problems == [f"t: {DEEP}"]
     assert checked_alone(alone, file_of(statement)) == [f"t: {DEEP}"]
-    assert checked_alone(alone, file_of(statement), stream=True) == [
-        f"cannot read proof file: {DEEP}"
-    ]
+    # The stream of `check_file` reads past the statement, and it is refused in the same words.
+    assert checked_alone(alone, file_of(statement), stream=True) == [f"t: {DEEP}"]
 
 
 def test_a_statement_nested_far_deeper_than_python_nests_calls_is_refused(alone: Path) -> None:
@@ -372,9 +375,7 @@ def test_a_statement_nested_far_deeper_than_python_nests_calls_is_refused(alone:
     refused by the same walk, which keeps a list of its own."""
     statement = numbers([{"name": "x"}], [["1", [[0, 2]]]], [[0, "1"]])
     statement["proofs"] = [nested(2000)]
-    assert checked_alone(alone, file_of(statement), stream=True) == [
-        f"cannot read proof file: {DEEP}"
-    ]
+    assert checked_alone(alone, file_of(statement), stream=True) == [f"t: {DEEP}"]
     statement["proofs"] = [nested(100_000)]
     assert certificates.check(file_of(statement)).problems == [f"t: {DEEP}"]
 

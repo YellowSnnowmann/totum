@@ -1,12 +1,14 @@
 """Checking a proof file: from bytes, with an optional cache of verdicts on disk.
 
 The cache keys on every input to replay: the exact bytes, the format, the source of every module
-of the checker, and the Python implementation and version. Only a successful replay is stored.
+of the checker, the Python implementation and version, and the most work allowed for the whole
+file, if any. Only a successful replay is stored. What a gzip file unpacks to is held to 1,000
+times its size and 1 GiB, unless the whole file has a budget (`most_work`, ADR 129), which then
+pays for each character read.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-import gzip
 import hashlib
 import io
 import json
@@ -19,30 +21,43 @@ from typing import Any
 from zlib import ZLIB_RUNTIME_VERSION, ZLIB_VERSION
 from zlib import error as ZlibError
 
-from .core import FORMAT
-from .driver import Checked, check
-from .stream import _JsonStream
+from .core import FORMAT, Refused
+from .driver import Checked, _checked_file, _most_work
+from .stream import _JsonStream, _unpacking
+from .work import _Budget, _current, _file_too_much, _opened
 
 
-def _check_stream(raw: Any) -> Checked:
-    """Check a proof stream, spooling motion steps so a long path need not fit in memory."""
+def _check_stream(raw: Any, most_work: int | None = None) -> Checked:
+    """Check a proof stream, spooling motion steps so a long path need not fit in memory.
+
+    With `most_work`, reading it and checking it spend from one budget of that many units for the
+    whole file, and the check stops at the first statement that is refused; without it, what a gzip
+    file unpacks to is held to 1,000 times its size and 1 GiB.
+    """
     try:
         with ExitStack() as stack:
+            if most_work is not None:
+                most = _most_work(most_work)
+                stack.enter_context(_opened(_Budget(most, _file_too_much(most), parent=_current())))
             spool = stack.enter_context(
                 tempfile.SpooledTemporaryFile(max_size=1_048_576, mode="w+t", encoding="utf-8")
             )
             compressed = raw.read(2) == b"\x1f\x8b"
+            size = raw.seek(0, io.SEEK_END)
             raw.seek(0)
             source = stack.enter_context(
                 io.TextIOWrapper(
-                    gzip.GzipFile(fileobj=raw, mode="rb") if compressed else raw,
+                    _unpacking(raw, size, most_work is None) if compressed else raw,
                     encoding="utf-8",
                 )
             )
             data = _JsonStream(source, spool).read()
-            return check(data)
+            return _checked_file(data, stop=most_work is not None)
     except (EOFError, OSError, RecursionError, ValueError, ZlibError) as error:
         return Checked(problems=[f"cannot read proof file: {error}"])
+    except Refused as error:
+        # The file asked for more work than it may, as it was read.
+        return Checked(problems=[str(error)])
 
 
 def _cache_identity() -> str:
@@ -144,31 +159,40 @@ def _write_cached_report(path: Path, report: Checked) -> None:
                 os.unlink(temporary)
 
 
-def check_file(path: str | Path, *, cache_dir: str | Path | None = None) -> Checked:
+def check_file(
+    path: str | Path, *, cache_dir: str | Path | None = None, most_work: int | None = None
+) -> Checked:
     """Check a proof file, optionally reusing its exact, successful certificate verdict.
 
+    Each statement may spend as `check` allows; with `most_work`, the whole file at most that many
+    units of work, every character read, statement and law of it together, and the check stops at
+    the first statement that is refused (ADR 129).
+
     The opt-in disk cache keys on every input to standalone replay: the exact compressed or plain
-    bytes, proof format, the source of every module of this checker, and the Python implementation
-    and version. Only a successful replay is stored. A miss is checked from the same byte snapshot
-    that was hashed.
+    bytes, proof format, the source of every module of this checker, the Python implementation
+    and version, and `most_work`. Only a successful replay is stored. A miss is checked from the
+    same byte snapshot that was hashed.
     """
     try:
+        if most_work is not None:
+            _most_work(most_work)
         if cache_dir is None:
             with Path(path).open("rb") as source:
-                return _check_stream(source)
+                return _check_stream(source, most_work)
         with tempfile.SpooledTemporaryFile(max_size=1_048_576, mode="w+b") as snapshot:
             digest = hashlib.sha256()
             with Path(path).open("rb") as source:
                 while chunk := source.read(1_048_576):
                     digest.update(chunk)
                     snapshot.write(chunk)
-            key = hashlib.sha256(f"{_cache_identity()}:{digest.hexdigest()}".encode()).hexdigest()
+            identity = f"{_cache_identity()}:{most_work}:{digest.hexdigest()}"
+            key = hashlib.sha256(identity.encode()).hexdigest()
             cache_path = Path(cache_dir) / f"{key}.json"
             cached = _cached_report(cache_path)
             if cached is not None:
                 return cached
             snapshot.seek(0)
-            report = _check_stream(snapshot)
+            report = _check_stream(snapshot, most_work)
             if not report.problems:
                 with suppress(OSError):
                     _write_cached_report(cache_path, report)

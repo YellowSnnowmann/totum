@@ -60,7 +60,9 @@ The group markers need pytest-xdist 3.9 or later.
 The tests also do what `uv run totum --no-sorry --proofs proofs.json src/lib examples` does. They check
 the library that way, and run each example once, with nothing unfinished and its proofs checked again.
 So CI does not run the command, and neither need you. Do not add a job that checks every example a
-second time.
+second time. As they check the proofs again they record the work of each statement, and fail if one
+comes within ten times of what it may spend ([ADR 129](docs/adr/0129-bounded-work-for-every-check.md)):
+a proof that dense needs more, smaller steps, not a larger allowance.
 
 CI splits the tests into four parts, each on its own machine, with `--shard 1/4` to `--shard 4/4`.
 The parts are made as alike in time as `tests/durations.json` says. A file of tests, or a group,

@@ -379,13 +379,18 @@ _RECORDED: ContextVar[list[Spent] | None] = ContextVar("_RECORDED", default=None
 @contextmanager
 def recording() -> Iterator[list[Spent]]:
     """The list of what each statement and law that is checked while this lasts spent, in the order
-    in which each was done with. Nothing is checked again for it."""
+    in which each was done with. Nothing is checked again for it. A recording inside another, as
+    `totum --proofs` opens one for its check, gives the other its rows too, in their place, when it
+    ends."""
     found: list[Spent] = []
+    outer = _RECORDED.get()
     token = _RECORDED.set(found)
     try:
         yield found
     finally:
         _RECORDED.reset(token)
+        if outer is not None:
+            outer.extend(found)
 
 
 def _record(kind: str, number: int, budget: _Budget) -> None:
@@ -400,7 +405,7 @@ def _record(kind: str, number: int, budget: _Budget) -> None:
 
 def _words(number: Fraction | int) -> int:
     """How many words of 64 bits a number takes: its top and its bottom together, and one more."""
-    if isinstance(number, int):
+    if type(number) is int:
         return 1 + (number.bit_length() + 1) // 64
     return 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
 
@@ -412,7 +417,10 @@ def _terms_work(a: Polynomial) -> int:
 
 def _numbers_words(a: Polynomial) -> int:
     """L: the words of all the numbers of a polynomial."""
-    return sum(map(_words, a.values()))
+    return sum(
+        1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+        for number in a.values()
+    )
 
 
 def _pass_work(a: Polynomial) -> int:

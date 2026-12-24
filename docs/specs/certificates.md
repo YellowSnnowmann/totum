@@ -307,6 +307,9 @@ What the file says is printed, so the checker reads all of it first. It refuses:
   wherever it is used ([ADR 127](../adr/0127-caps-as-a-proof-file-is-read.md)).
 - a name (`let`) that could read as something else, that stands for a number or one unknown, or whose formula
   reaches an unknown that the words bind after its line ([ADR 124](../adr/0124-names-in-the-printed-words.md)).
+- a statement whose check or words would ask for more work than its size allows, 5,000,000 units and 10,000 for
+  each of its bytes, or hold a formula of more than 4,500,000 terms and factors
+  ([ADR 129](../adr/0129-bounded-work-for-every-check.md)). The prover refuses to write such a statement first.
 
 ## Arithmetic construction records
 
