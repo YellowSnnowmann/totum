@@ -22,7 +22,7 @@ from totum.prover.core.cases import _a_case, _Case, _in_bounds, _is_met
 from totum.prover.core.claims import Claim, _chose, _is_totum, _not_shown, _placed_in, may_be_caught
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
-from totum.prover.core.placement import Usable, _builds_on_none, _help_from, _need, _put_into
+from totum.prover.core.placement import Help, Usable, _builds_on_none, _help_from, _need, _put_into
 from totum.prover.core.state import _Choice, _Name, _names, _now
 from totum.prover.core.unknowns import (
     Unknown,
@@ -126,6 +126,9 @@ def _proof_of(
     """
     before = len(_now.given)
     proof: Proof | None
+    helps = [one for one in using if isinstance(one, Help)] if isinstance(using, Sequence) else []
+    for one in helps:
+        one.unused = ""
     try:
         if sos is not None:
             if using:
@@ -144,6 +147,11 @@ def _proof_of(
             raise _not_shown(claim)
         if _now.proved is not None:
             _now.proved.append((claim, proof))
+    except ChemError as error:
+        unused = next((one.unused for one in helps if one.unused), "")
+        if not unused:
+            raise
+        raise ChemError(f"{error}{unused}") from error
     finally:
         del _now.given[before:]
     return proof

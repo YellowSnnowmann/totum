@@ -1196,6 +1196,10 @@ def _assume(
     forgotten. For a motion that ends first, nothing that it adds is used: a joined that waits has
     a goal, and that is met by the motion ending first. One that says only `always` cannot wait
     (`_check_joined`).
+
+    A part with `sure` is read as one without it, and nothing here looks at the flag. It says more
+    of each motion that is spoken of, so what is shown of all that meet the part without it is true
+    of all that meet it (ADR 133). A fact taken from the flag would need an argument of its own.
     """
     _only(link, _ASSUMED_LINK, "a link has a field that is not read")
     goal, always = _assumed_claims(s, link)
@@ -1301,7 +1305,8 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
             reached, always = _assume(s, link, at, settled, advanced)
             kept.add(_claims_weight(always) + (_claims_weight(reached) if reached else 0))
             if reached is not None:
-                # An assumed moment comes only unless the motion ends first, and has no deadline;
+                # As far as a proof knows, with `sure` or without (ADR 133), an assumed moment
+                # comes only unless the motion ends first, and has no deadline;
                 # and the first moment of something may come before it. ADR 109 argues for links
                 # that are theorems with a deadline, and for no link that waits with `first`.
                 _ask(
@@ -1314,7 +1319,7 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
                 )
                 begun, now = [], reached
                 waits = advanced = True
-                sure = False  # It comes only for a motion that goes on for ever.
+                sure = False  # No proof says that it comes, unless the motion goes on for ever.
             ever += always
             continue
         _only(link, _PARTS["joined"][1] - _ASSUMED_LINK, "a link has a field that is not read")

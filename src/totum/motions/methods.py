@@ -14,7 +14,7 @@ returns, `Method` and the places in it, are here.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from totum.certificates.statement_reader import _CHAIN_SO, _MOST_MOMENTS
+from totum.certificates.statement_reader import _CHAIN_SO, _MOST_MOMENTS, _SURE_OF_NOTHING
 from totum.errors import ChemError
 from totum.prover import (
     Claim,
@@ -60,6 +60,8 @@ class Says:
     from the start on without it."""
     when: tuple[Claim, ...] = ()
     """The moments at which `so` is said."""
+    sure: bool = False
+    """Only in what `goes` assumes: the motion gets to the moment of `once`."""
 
     def claims(self) -> tuple[Claim, ...]:
         """All that it says, also of its moment: its deadline, or what it is the first moment of,
@@ -136,6 +138,7 @@ def says(
     up_to: Sequence[object] = (),
     so: Sequence[object] = (),
     when: Sequence[object] = (),
+    sure: bool = False,
 ) -> Says:
     """One thing that an ending says of the motion from its start on.
 
@@ -173,6 +176,10 @@ def says(
     from what the theorems say from the moment of `once` on, and not from what is so at the start
     alone. It takes claims of every kind, and is not in what `goes` assumes, nor with `first`, nor
     with moments one after another, nor in an answer from later.
+
+    `sure=True` is for what `goes` assumes: the motion gets to the moment of `once`, so one that
+    ends first is not spoken of. "The puck is still on the table at t = 5" is
+    `says(once=[t >= 5], sure=True)`.
     """
     soon, later = _as_claims(once, "once"), _as_claims(always, "always")
     until = _as_claims(up_to, "up_to")
@@ -182,6 +189,8 @@ def says(
             "`so` and `when` go together, and neither is empty: say what is so, and at which "
             "moments, as in says(so=[v**2 - E == 0], when=[x == 0])"
         )
+    if not isinstance(sure, bool):
+        raise ChemError(f"`sure` is True or False, and not {sure!r}")
     if not soon and not later and not until and not at_them:
         raise ChemError("say what is then so, as in says(always=[x > 0])")
     # It is taken for true at its moments, as the `when` of `lasts` is (ADR 126).
@@ -223,6 +232,9 @@ def says(
             so=tuple(at_them),
             when=tuple(whens),
         )
+    if sure and (not made.once or made.moments):
+        raise ChemError(_SURE_OF_NOTHING)
+    made = replace(made, sure=sure)
     for number in numbers:
         if not any(_mentions(claim.of, {number}) for claim in made.claims()):
             raise ChemError(

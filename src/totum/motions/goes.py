@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import CodeType
 
+from totum.certificates.statement_reader import _SURE_IN_A_WAY
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.joins import (
@@ -331,7 +332,8 @@ class _Ways(_Going):
 def _ask_no_wait_for_assumed(part: Says, placed: Sequence[object], what: str) -> None:
     """With `by` or `first`, no link of a way waits for what is assumed, so far. An assumed moment
     comes only unless the motion ends first, by no deadline, and the first moment of something may
-    come before it. A part with only `always` is so at every moment, and may be taken."""
+    come before it. With `sure` the moment comes, but no proof takes that from it (ADR 133). A part
+    with only `always` is so at every moment, and may be taken."""
     if (part.by is not None or part.first is not None) and any(
         isinstance(one, Assumed) and one.once for one in placed
     ):
@@ -379,7 +381,8 @@ def goes(
     **What it shows.** For each motion that obeys the rates and begins as `start` says, and that
     goes as each of `assuming` says, one of `ways` is true. What it says of a later moment is so
     unless the motion ends first, as for `happens`. An assumption with `once` says nothing of a
-    motion that ends first.
+    motion that ends first. One with `sure=True` leaves such a motion out: it speaks only of those
+    that get to a moment at which `once` is so (ADR 133). A proof takes the same from both.
 
     **What it is not.** Nothing builds on it but another `goes`: no `joined`, `comes_back`, or
     `goes_by` takes it, as its ways are true only of the motions that meet its assumptions. An
@@ -410,6 +413,8 @@ def goes(
     if len({one.name.lower() for one in endings}) != len(endings):
         raise ChemError("two ways have the same name")
     _ask_moments_in_all(endings)
+    if any(part.sure for one in endings for part in one.parts):
+        raise ChemError(_SURE_IN_A_WAY)
     assumed = [_assumption(one) for one in _listed(assuming, "assuming", "assumptions")]
     if not isinstance(exact, bool):
         raise ChemError(f"`exact` is True or False, and not {exact!r}")

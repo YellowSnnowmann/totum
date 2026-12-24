@@ -531,6 +531,7 @@ _SAYS_CHANGED: dict[str, Any] = {
     "moments": [Moment([(">=", {((0, 1),): Fraction(1)})])],
     "so": [(">", {((0, 1),): Fraction(1)})],
     "when": [("==", {((0, 1),): Fraction(1)})],
+    "sure": True,
 }
 """For each field of a part, a value that it does not have in the part below."""
 

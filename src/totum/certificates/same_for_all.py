@@ -177,6 +177,10 @@ def _ask_numbers(s: Statement) -> None:
     # is so at every moment or at none, and a bad choice of number would make it so at none.
     for _, of in _whens(inner):
         _ask_moves(s, of, _AT_ITS_MOMENTS)
+    parts = [part for one in inner.assumed for part in one.says]
+    come = [of for part in parts if part.sure for _, of in part.goal]
+    why = _choosing_a_moment(inner.atoms, come, numbers, s.fields_chosen.keys())
+    _ask(why is None, why or "")
     firsts = [inner.first] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.says if part.first is not None]
     # So is the first moment of each moment of a chain (ADR 130).
@@ -256,6 +260,26 @@ def _losing_a_value(
         inside = _reachable(atoms, _atom(atom))
         if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
             return _DEFINED_AT_A_CHOICE if atoms[atom].kind == "follow" else _CHOSEN_INSIDE
+    return None
+
+
+def _choosing_a_moment(
+    atoms: Sequence[Atom], come: Sequence[Polynomial], chosen: Set[int], fields: Set[str]
+) -> str | None:
+    """Why a moment that is assumed to come may be put out of reach by a choice, or `None`.
+
+    `come` is what is so at each moment that a "goes" assumes to come, with `sure` (ADR 133). A
+    motion may end at a finite time, or be cut there by what holds at every moment. With `t >= C`
+    assumed to come, a C past every such end would leave no motion to speak of, and what is said
+    for some C would then say nothing. So no atom in `chosen`, and no jet of a field named in
+    `fields`, is in what is so then, at any depth. The prover asks it of its own table.
+    """
+    inside = _reachable(atoms, *come)
+    if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
+        return (
+            "a moment that is assumed to come names no number that is chosen: a choice could put "
+            "it past the end of every motion, and the goal would say nothing"
+        )
     return None
 
 

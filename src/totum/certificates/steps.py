@@ -55,7 +55,7 @@ from .formulas import (
     _wave_by_laws,
     _window_parts,
 )
-from .intervals import _fraction, _rational_log_bounds
+from .intervals import _fraction, _pi_bounds, _rational_log_bounds
 from .points import _ask_inherited, _at_point, _differentiated
 from .polynomials import (
     _add,
@@ -403,6 +403,21 @@ class Run:
         """A semicircle of unit radius has positive arc length."""
         self._exp_atom(atom, "pi")
         self.facts.append((">", _atom(atom)))
+
+    def _pi_between(self, atom: Json, side: Json) -> None:
+        """The exact angle pi is above a rational number L, and below another, U (ADR 135).
+
+        `lower` adds `pi - L > 0`, and `upper` adds `U - pi > 0`. The step names no number: L and U
+        are the ends that the checker works out itself (`_pi_bounds`), so a file cannot name a
+        wrong one.
+        """
+        self._exp_atom(atom, "pi")
+        _ask(side in ("lower", "upper"), "a bound on pi is lower or upper")
+        low, high = _pi_bounds()
+        if side == "lower":
+            self.facts.append((">", _add(_atom(atom), _number(low), -1)))
+        else:
+            self.facts.append((">", _add(_number(high), _atom(atom), -1)))
 
     def _check_complex_gamma_domain(self, atom: Json, reasons: Json) -> Atom:
         """Verify convergence or the domain of a complex Gamma value."""
@@ -1240,6 +1255,7 @@ _FOLLOWS = {"ends": _ends, "at_end": _at_end, "jet": _jet}
 
 _STEPS |= {
     "pi_positive",
+    "pi_between",
     "gamma_positive",
     "gamma_prime_sign",
     "complex_gamma_value",

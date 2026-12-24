@@ -922,6 +922,7 @@ def test_each_field_of_a_part_and_of_a_moment_is_keyed() -> None:
         "moments",
         "so",
         "when",
+        "sure",
     }
     x: certificates.Polynomial = {((0, 1),): Fraction(1)}
     claim: certificates.Claim = (">=", x)

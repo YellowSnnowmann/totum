@@ -16,7 +16,7 @@ from types import CodeType, FunctionType
 from typing import overload
 
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
-from totum.certificates.same_for_all import _losing_a_value
+from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -69,6 +69,7 @@ from totum.prover.motion import FIELDS_IN_MOTION, Shown
 from totum.prover.motions.follows import meeting
 from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
+from totum.prover.second_run import with_pi_bounds_if_needed
 
 
 @dataclass(frozen=True)
@@ -268,6 +269,7 @@ def same_for_all(
     )
     _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
+    _ask_no_chosen_moment(inner, numbered, fields)
     # A block opened inside `show` is in what it says too, and was not asked above.
     witnessed_premises = [premise for _, premise in field_choice]
     taken = [
@@ -583,6 +585,25 @@ def _ask_no_defined_numbers(
     chosen = {table._names[number] for number in numbered if number in table._names}
     named = {table._fields[one] for one in fields if one in table._fields}
     why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
+
+
+def _ask_no_chosen_moment(inner: Shown, numbered: set[int], fields: Sequence[Field]) -> None:
+    """What is so at a moment that "goes" assumes to come is made of nothing chosen (ADR 133).
+
+    It is asked as `_ask_no_defined_numbers` asks, of a table and with the checker's own function,
+    and after what `_ask_said` asks, as the checker does.
+    """
+    from totum.prover.witness.table import _Table
+
+    says = [part for one in inner.assuming for part in one.parts]
+    table = _Table()
+    table.premises = inner.everywhere
+    come = [table.formula(claim.of) for part in says if part.sure for claim in part.once]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
+    why = _choosing_a_moment(table.atoms, come, chosen, named)
     if why is not None:
         raise ChemError(why)
 
@@ -1152,7 +1173,11 @@ def theorem(
             raise ChemError(
                 f"a theorem is a plain function, so take the other decorator away from '{name}'"
             )
+        return with_pi_bounds_if_needed(
+            lambda: check_once(function, name, body), body, reached_by(function)
+        )
 
+    def check_once(function: Callable[[], bool], name: str, body: CodeType) -> Theorem:
         def wrong(result: object) -> str | None:
             if not isinstance(result, bool):
                 return f"theorem '{name}' must return True or False, not {result!r}"

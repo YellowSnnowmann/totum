@@ -66,6 +66,9 @@ class Says:
     together, or neither, and neither empty."""
     when: list[Claim] = field(default_factory=list)
     """The moments at which `so` is said."""
+    sure: bool = False
+    """Only in what "goes" assumes: the motion gets to the moment of `goal`, so one that ends first
+    is not spoken of (ADR 133). No step of a proof reads it."""
 
 
 @dataclass(frozen=True)

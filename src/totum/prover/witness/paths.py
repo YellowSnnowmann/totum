@@ -523,7 +523,8 @@ def _endings(table: _Table, endings: Iterable[Any], named: bool = True) -> list[
 def _part_of(table: _Table, part: Any) -> dict[str, Any]:
     """One thing that an ending says. With `by`, its goal ends with the claim that the clock is not
     past the deadline, as that of the joined that shows it does; and the clock and deadline are
-    written, and so is the comparison of `first`, and `so` and `when` where it has them."""
+    written, and so are the comparison of `first`, `so` and `when` where it has them, and `sure`,
+    by which the moment is assumed to come."""
     goal = [table.claim(claim) for claim in part.once]
     moment: dict[str, Any] = {}
     if part.by is not None:
@@ -539,6 +540,8 @@ def _part_of(table: _Table, part: Any) -> dict[str, Any]:
         # Together, and only when there are some, so that a part has one form in a file.
         moment["so"] = [table.claim(claim) for claim in part.so]
         moment["when"] = [table.claim(claim) for claim in part.when]
+    if part.sure:
+        moment["sure"] = True
     return {
         "each": [table.name(_names[n]) for n in part.for_each],
         "goal": goal,
