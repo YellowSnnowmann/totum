@@ -197,8 +197,8 @@ that the failing place fails. So G is false at K0, s0 and M0, and both sides can
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
 | a failing part chosen for each value of the way's numbers | one part for every value; formulas made of what is fixed, never of what moves |
 
-The tests in `tests/test_questions_about_motions.py` hold each of these, of files that the prover wrote and that were
-then changed, and each refusal of the prover.
+The tests in `tests/test_questions_about_motions.py` and `tests/test_questions_about_moments.py` hold each of these, of
+files that the prover wrote and that were then changed, and each refusal of the prover.
 
 ## Bounded work
 
