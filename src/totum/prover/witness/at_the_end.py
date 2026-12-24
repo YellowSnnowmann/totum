@@ -185,5 +185,5 @@ def _not_alike(claim: Claim) -> str:
     return (
         f"the second checker writes '{claim}' in another way at these arguments, and has no rule "
         "that the two are the same: show this for plain unknowns, and put the arguments in with "
-        "theorem.where([(a, ...)])"
+        "theorem.where([(a, ...)]), which takes none that is in the angle of a wave"
     )

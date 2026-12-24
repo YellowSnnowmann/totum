@@ -487,6 +487,22 @@ def test_a_derivative_whose_rate_is_written_in_another_way_is_not_used() -> None
     assert ANOTHER_WAY in problem
 
 
+@pytest.mark.parametrize("at", ["2 * b", "3 * b"])
+@pytest.mark.parametrize("wave", ["2 + cos({})", "2 + sin({})", "2 + cos(2 * {})"])
+def test_a_wave_is_used_at_a_multiple_of_an_unknown(wave: str, at: str) -> None:
+    """The second checker makes cos(2 b) of cos(b) and sin(b): both are in the file."""
+    there, here = wave.format("x1"), wave.format(f"({at})")
+    program = FLAT.format(more="x > 0", at=at)
+    given = program.replace("with given(x1 > 0):", f"with given(x1 > 0, {there} > 0):")
+    given = given.replace("with given(b > 0):", f"with given(b > 0, {here} > 0):")
+    assert given.count("given(x1 > 0, 2") == 3
+    assert problems(written(given)) == []
+
+
+def test_a_wave_in_what_is_so_at_the_end_is_used_at_twice_an_unknown() -> None:
+    assert problems(written(by_way_of("(2 + cos(x1))", "2 * b"))) == []
+
+
 def test_what_ends_rests_on_does_not_lean_on_what_ends_says() -> None:
     """That a + b is not zero follows from what is given, and also from the fact x1 > 0 at the
     argument 1 / (a + b). The step that gives that fact cannot be written from it."""
