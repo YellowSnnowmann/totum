@@ -317,7 +317,7 @@ refused (ADR 121).
 - **A side of a split matched by what its premises imply.** A side with a weaker premise (|F| <= 2 where here
   |F| <= 1) would be sound, but word for word is the strictest form that ADR 113 has, and the prover matches by the
   block.
-- **`goes` with premises but no field in its rates.** Half the use is a push in the rates.
+- **Premises in `goes` only when its rates hold no field.** Half the use is a push in the rates.
 
 ## What is not done
 
