@@ -28,6 +28,8 @@ MARKS = [
         "contexts",
         # The side a question was answered by: what was shown, not something the claim rests on.
         "answers",
+        # The rates of derivatives in the start: what was worked out, not what it rests on.
+        "derivatives",
     )
 ]
 DRIVER = Path(__file__).parent.parent / "site/src/lib/driver.py"

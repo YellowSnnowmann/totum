@@ -10,13 +10,15 @@ first says there. `certificates/follows.py` checks all of it again.
 """
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from fractions import Fraction
 from types import CodeType
 
 from totum.checking.evidence import use_theorem
 from totum.errors import ChemError
+from totum.prover.core.arithmetic import _multiply
 from totum.prover.core.claims import Claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
@@ -31,6 +33,7 @@ from totum.prover.core.unknowns import (
     _is_ordinary_name,
     _key,
     _named,
+    _one_over,
     _parts_of,
 )
 from totum.prover.motion import Shown
@@ -87,10 +90,13 @@ class Follow:
         until: Unknown,
         timed: bool,
         tangents: tuple[tuple[int, int, int], ...],
+        where: tuple[Claim, ...] = (),
     ) -> None:
         """Keep a definition that `follow` has checked."""
         self.name, self.rates, self.arguments, self.start = name, rates, arguments, start
         self.clock, self.until, self.timed, self.tangents = clock, until, timed, tangents
+        self.where = where
+        """What its start and time were built under, to differentiate them in an argument."""
         self.unknowns = tuple(_names[number] for number in rates)
         self._entries: dict[tuple[object, ...], _Name] = {}
         self._lock = threading.Lock()
@@ -111,9 +117,14 @@ class Follow:
         return motion([(_itself(one), self.rates[one.number]) for one in self.unknowns])
 
     def starts(self, *, tangents: bool = False) -> list[Claim]:
-        """Where each unknown starts, as claims: of the motion, or of it with its derivatives."""
+        """Where each unknown starts, as claims: of the motion, or of it with its derivatives.
+
+        Each is the unknown less its start as the definition writes it, as the second checker
+        reads the start of what `ends` cites word for word: one over what the start is over is one
+        atom, and is not multiplied out with the unknown, as z - 1/(1 + k2^2) == 0 would be.
+        """
         ones = self.unknowns if tangents else self.base()
-        return [_itself(one) == self.start[one.number] for one in ones]
+        return [_itself(one) == _as_written(self.start[one.number]) for one in ones]
 
     def end(self, unknown: object, by: object = None) -> Number:
         """The number of one unknown at the end, or with `by` its derivative in an argument."""
@@ -188,6 +199,106 @@ def _itself(name: _Name) -> Unknown:
     return Unknown({((name.number, 1),): Fraction(1)}, {}, name.dimension)
 
 
+def _as_written(value: Unknown) -> Unknown:
+    """A start as the definition writes it: what it is over above zero, as `1 + k2^2`, with a name
+    for one over it, the atom that the writer gives it, times what is over it. What is only not
+    zero has no such name, which says it is above zero, so it is left as it is."""
+    if not value.below or not all(key.signed for key in value.below):
+        return value
+    top = value.top
+    for key, power in value.below.items():
+        top = _multiply(top, {((_one_over(key.base, None), power),): Fraction(1)})
+    return Unknown(top, {}, value.dimension, needs=value.needs)
+
+
+@contextmanager
+def _built_where(where: Sequence[object], arguments: Sequence[_Name]) -> Iterator[None]:
+    """While a start or a time is built: `where` is taken for true, so that a root or one over
+    something of the arguments can be made. Nothing is assumed of a theorem by it (ADR 126)."""
+    claims = [one for one in _listed(where, "where", "claims")]
+    own = {one.number for one in arguments}
+    for claim in claims:
+        if not isinstance(claim, Claim) or any(
+            _is_ordinary_name(one) and one.number not in own
+            for one in _all_names_in(*_parts_of(claim.of))
+        ):
+            raise ChemError("`where` holds claims about the arguments of the motion alone")
+    before = _now.given[:]
+    _now.given.extend(claims)  # type: ignore[arg-type]
+    try:
+        yield
+    finally:
+        _now.given[:] = before
+
+
+def _own(name: _Name) -> bool:
+    """Whether a name is of a kind that a definition is made of, as the second checker takes it
+    (`follows._OWN`): an unknown, pi, a wave, a root, one over something, e, a log, atan or erf.
+    Gamma has poles, and no number that a motion defines is in another definition."""
+    return (
+        _smooth(name)
+        and name.follow is None
+        and (name.analytic is None or name.analytic in ("atan", "erf_integral"))
+    )
+
+
+def _of_the_arguments(value: Unknown, arguments: Sequence[_Name]) -> bool:
+    """Whether a start or a time is made of the arguments alone, by the kinds that the second
+    checker takes there (`_OWN`): roots, one over, waves, e, logs, atan and erf (ADR 126)."""
+    own = {one.number for one in arguments}
+    for one in _all_names_in(*_parts_of(value)):
+        if not _own(one):
+            return False
+        if _is_ordinary_name(one) and one.number not in own:
+            return False
+    return True
+
+
+def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
+    """What has to be so at the arguments for the start and the time to have a value (ADR 126).
+
+    Each root of what is above zero, each log of what is above zero, and each one over something
+    of what is not zero, in the start of each unknown and in the time, and in their derivatives in
+    each argument with derivatives. With derivatives, also that each root is above zero, for the
+    one over it that its derivative has. The second checker asks for one fact of each atom of its
+    own list (`_values_needed`); the writer picks those from these.
+
+    They are read from the formulas as written, as the checker reads its list, and the arguments
+    are put in each after: at k1 = 4, sqrt(k1) is 2, but its fact 4 > 0 is still asked. Two that
+    print alike are two facts when they are of other unknowns of the same name.
+    """
+    formulas = list(d.start.values())
+    if d.timed:
+        formulas.append(_itself(d.clock) - d.until)
+    for i in {i for _, i, _ in d.tangents}:
+        axis = d.arguments[i].number
+        moved = {axis: Unknown(constant(1), {}, _PLAIN)}
+        with _built_where(d.where, d.arguments):
+            for one in d.base():
+                formulas.append(d.start[one.number].change(moved))
+            if d.timed:
+                formulas.append((_itself(d.clock) - d.until).change(moved))
+    found: list[Claim] = []
+    for formula in formulas:
+        for key in formula.below:
+            found.append(Claim(Unknown(key.base, {}, _PLAIN), "!="))
+        for one in _all_names_in(*_parts_of(formula)):
+            if one.square is not None:
+                twice = tuple(2 * n for n in one.dimension)
+                found.append(Claim(Unknown(one.square, {}, twice), ">"))
+                if d.tangents:
+                    found.append(Claim(_itself(one), ">"))
+            elif one.log is not None and one.arg is not None:
+                found.append(Claim(one.arg, ">"))
+            elif one.inverse is not None:
+                found.append(Claim(Unknown(one.inverse, {}, _PLAIN), "!="))
+    unique: dict[tuple[object, ...], Claim] = {}
+    for claim in found:
+        here = Claim(_replaced(claim.of, at, True), claim.kind)
+        unique.setdefault((here.kind, _key(here.of.top), frozenset(here.of.below.items())), here)
+    return list(unique.values())
+
+
 def follow(
     name: str,
     rates: object,
@@ -198,6 +309,7 @@ def follow(
     until: object = None,
     at_time: object = None,
     along: Sequence[object] = (),
+    where: Sequence[object] = (),
 ) -> Follow:
     """A motion that defines numbers: what its unknowns are at the moment that it ends.
 
@@ -213,6 +325,14 @@ def follow(
     g rises there. `along=[(a, [(x, dx), ...])]` adds, for an argument a, how each unknown x but
     the clock changes with a; then `end(x, by=a)` is a derivative. The unknowns and arguments are
     the motion's own: a claim speaks of its numbers at other formulas.
+
+    The start and the time may have roots, one over something, waves, e, logs, atan and erf of the
+    arguments (ADR 126), such as the speed `sqrt(2 * e1)` at the bottom of a swing of energy e1.
+    Such a formula is built where it has a value: give `start` (or `at_time`) as a function of no
+    arguments, and `where` the claims about the arguments under which it is built, as in
+    `start=lambda: [(v, sqrt(2 * e1)), ...], where=[e1 > 0]`. Nothing rests on `where`: each
+    `ends` shows, at its own arguments, that each root and log there is of what is above zero,
+    and each one over something of what is not zero, and a number has a value only there.
     """
     if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
         raise ChemError(_NAME_OF)
@@ -236,6 +356,13 @@ def follow(
     rate = base[tick.number]
     if rate.below or dict(rate.top) != dict(constant(1)):
         raise ChemError(f"{tick.text} is the clock, so give it the rate 1")
+    built = _built_where(where, arguments)
+    if callable(start):
+        with built:
+            start = start()
+    if callable(at_time):
+        with _built_where(where, arguments):
+            at_time = at_time()
     begins: dict[int, Unknown] = {}
     for pair in _listed(start, "start", "pairs"):
         if not (isinstance(pair, tuple) and len(pair) == 2):
@@ -244,13 +371,10 @@ def follow(
         value = _formula(pair[1])
         if x.number not in base or x.number in begins or value is None:
             raise ChemError("say where each unknown that moves starts, once")
-        if value.below or any(
-            not (n.number in {a.number for a in arguments} or n.pi_symbol)
-            for n in _all_names_in(*_parts_of(value))
-        ):
+        if not _of_the_arguments(value, arguments):
             raise ChemError(
-                f"the start of {x.text} is a sum of products of the arguments, numbers and pi, so "
-                "far"
+                f"the start of {x.text} is made of sums, products, roots, one over, waves, e, "
+                "logs, atan and erf of the arguments"
             )
         begins[x.number] = value
     if begins.keys() != base.keys():
@@ -265,13 +389,16 @@ def follow(
         level, timed = until.of, False
     else:
         tau = _formula(at_time)
-        if tau is None or tau.below:
-            raise ChemError("at_time is a sum of products of the arguments")
+        if tau is None or not _of_the_arguments(tau, arguments):
+            raise ChemError(
+                "at_time is made of sums, products, roots, one over, waves, e, logs, atan and erf "
+                "of the arguments"
+            )
         level, timed = _itself(tick) - tau, True
     allowed = set(own)
     for formula in (*base.values(), level):
         for one in _all_names_in(*_parts_of(formula)):
-            if not _smooth(one) or one.follow is not None:
+            if not _own(one):
                 raise ChemError(
                     "a motion that defines numbers has rates made of sums, products, roots, one "
                     "over, waves, e, logs, atan and erf"
@@ -287,7 +414,7 @@ def follow(
         }:
             raise ChemError(f"{tick.text} is the clock, so it is in no other rate")
     if timed and tick.number not in {one.number for one in _all_names_in(level.top)}:
-        raise ChemError("at_time is a sum of products of the arguments")
+        raise ChemError("at_time is made of the arguments")
     rates_of = dict(base)
     tangents: list[tuple[int, int, int]] = []
     for pair in _listed(along, "along", "pairs"):
@@ -314,10 +441,12 @@ def follow(
         chain[axis.number] = Unknown(constant(1), {}, _PLAIN)
         for x, w in named:
             rates_of[w.number] = base[x.number].change(chain)
-            begins[w.number] = begins[x.number].change({axis.number: chain[axis.number]})
+            with _built_where(where, arguments):
+                begins[w.number] = begins[x.number].change({axis.number: chain[axis.number]})
             tangents.append((x.number, index, w.number))
     _ask_no_more_than_the_motion(list(base.values()), [rates_of[w] for _, _, w in tangents])
-    return Follow(name, rates_of, arguments, begins, tick, level, timed, tuple(tangents))
+    claims = tuple(one for one in _listed(where, "where", "claims") if isinstance(one, Claim))
+    return Follow(name, rates_of, arguments, begins, tick, level, timed, tuple(tangents), claims)
 
 
 # --- The steps. ---
@@ -367,8 +496,9 @@ def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:
     if shown.first[0].kind != ">=" or not _same(shown.first[0].of, definition.until):
         raise ChemError("what `ends` cites is about the first moment of another formula")
     moving = set(shown.rates or {})
+    # As the checker reads them: each start as the definition writes it.
     starts = [
-        _itself(one) - definition.start[one.number]
+        _itself(one) - _as_written(definition.start[one.number])
         for one in definition.unknowns
         if one.number in moving
     ]
@@ -377,7 +507,9 @@ def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:
         for claim in shown.start
     ):
         raise ChemError("what `ends` cites starts somewhere else than the motion")
-    if crossing:
+    # With `at_time`, the formula rises at the rate 1 wherever the time has a value, as the
+    # second checker takes it (`follows._clock_part`), so no claim says so.
+    if crossing and not definition.timed:
         rate = definition.until.change(
             {one.number: definition.rates[one.number] for one in definition.base()}
         )
@@ -405,6 +537,11 @@ class EndsStep:
     below: Proof
     facts: tuple[Claim, ...]
     """The clock above 0, not past the time of `goes`, and the claims of `first`."""
+    values: tuple[tuple[Claim, Proof], ...] = ()
+    """What makes the start and the time have a value at `at`, for `values` (ADR 126)."""
+    starts: tuple[Unknown, ...] = ()
+    """The start of each unknown at `at`, which the checker works out whole, so that each of its
+    atoms is one of the statement, also where no fact has it."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -492,6 +629,10 @@ class Ends(Help):
             _need(_put(claim, {**args, **starts}), "it holds at the start of what `goes` cites")
             for claim in goes.start[1:]
         )
+        values = tuple(
+            (claim, _need(claim, "the start, or the time, has a value at these arguments"))
+            for claim in _value_claims(d, args)
+        )
         level = _replaced(d.until, {**args, **starts}, True)
         below = _need(Claim(-level, ">"), "the formula at which it ends is below 0 at the start")
         end = {one.number: d._entry(k, None, at) for k, one in enumerate(d.unknowns)}
@@ -502,7 +643,19 @@ class Ends(Help):
             Claim(deadline - clock, ">="),
             *(_put(claim, {**args, **end}) for claim in first.goal),
         )
-        step = EndsStep(d, at, first, first_given, goes, goes_given, begins, below, facts)
+        step = EndsStep(
+            d,
+            at,
+            first,
+            first_given,
+            goes,
+            goes_given,
+            begins,
+            below,
+            facts,
+            values,
+            tuple(starts.values()),
+        )
         valued = frozenset(_alone(value).number for value in end.values())  # type: ignore[union-attr]
         shown = [claim.once_shown(Ended(step, n, valued)) for n, claim in enumerate(facts)]
         return shown + _jets(d, at, {**args, **end}, shown[0])
@@ -532,7 +685,8 @@ def _jets(d: Follow, at: tuple[Unknown, ...], end: dict[int, Unknown], ended: Cl
         x = d.unknowns[applied.unknown]
         if x is d.clock:
             crossing = d.until.change({one.number: d.rates[one.number] for one in base})
-            moves = d.until.change(along)
+            with _built_where(d.where, d.arguments):
+                moves = d.until.change(along)
             fact = jet * _replaced(crossing, end, True) + _replaced(moves, end, True)
             after: tuple[Claim, ...] = (ended,)
         else:
@@ -584,6 +738,38 @@ class AtEnd(Help):
 
 def _moment_value(d: Follow, at: tuple[Unknown, ...]) -> Unknown:
     return d._entry(list(d.rates).index(d.clock.number), None, at)
+
+
+@contextmanager
+def meeting(meets: Sequence[object], caller: CodeType | None) -> Iterator[None]:
+    """While a motion word asks for a start: what the theorems of `meets` show (ADR 126).
+
+    Each is a theorem that shows a claim about numbers, with no given: its claims are at exact
+    arguments, so they say that an example's start meets a claim with a number that a motion
+    defines, which no case can work out. `_case_for_example` compares them with each such claim
+    with the example's numbers put in, as written. Inside a theorem (`caller`), it is used by it;
+    the example of `@theorem` is checked once the theorem has run, and so is a stated theorem's,
+    which rests on nothing for it.
+    """
+    found: list[Claim] = []
+    for theorem in _listed(meets, "meets", "theorems"):
+        if not isinstance(theorem, Usable):
+            raise ChemError("`meets` takes theorems that show claims about numbers, by name")
+        shown = [one for one in theorem.shown if isinstance(one, Shown) and one.rule == "numbers"]
+        if not shown or any(one.given for one in shown):
+            raise ChemError(
+                f"theorem '{theorem.name}' in `meets` shows no claim about numbers with nothing "
+                "given, at the example's numbers"
+            )
+        if caller is not None:
+            use_theorem(theorem.name, theorem.evidence, caller, assumed=False)
+        found += [claim for one in shown for claim in one.always]
+    before = _now.meets
+    _now.meets = [*before, *found]
+    try:
+        yield
+    finally:
+        _now.meets = before
 
 
 def ends(definition: object, *, at: Sequence[object], first: object, goes: object) -> Ends:

@@ -13,8 +13,10 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
-from totum.certificates.formulas import _change, _window_parts
-from totum.certificates.polynomials import _made_of, _power, _times
+from totum.certificates.core import Refused
+from totum.certificates.follows import _VALUE_KINDS, _carried, _values_needed
+from totum.certificates.formulas import _change, _vanishes, _window_parts
+from totum.certificates.polynomials import _add, _made_of, _power, _times
 from totum.certificates.steps import _total_integral
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
@@ -47,9 +49,19 @@ from totum.prover.proofs import (
     _Fact,
     _Part,
 )
-from totum.prover.witness.table import _ONE, NotWritten, Polynomial, Step, _alone, _data, _Table
+from totum.prover.witness.table import (
+    _ONE,
+    NotWritten,
+    Polynomial,
+    Step,
+    _alone,
+    _data,
+    _definition_of,
+    _Table,
+)
 
 if TYPE_CHECKING:
+    from totum.prover.core.premises import Premise
     from totum.prover.witness.book import Book
 
 
@@ -373,7 +385,7 @@ class _Writer:
         elif isinstance(claim.shown_by, ByRates):
             fact = self.by_rates(claim)
         elif isinstance(claim.shown_by, AtPoint):
-            fact = self.at_point(claim.shown_by, given)
+            fact = self.at_point(claim.shown_by, given, claim)
         elif isinstance(claim.shown_by, Ended):
             fact = self.ended(claim.shown_by, given)
         else:
@@ -425,17 +437,24 @@ class _Writer:
             goes_given = [self.proof(one) for one in step.goes_given]
             begins = [self.proof(one) for one in step.begins]
             below = self.proof(step.below)
+            values = self.start_values(step, index, at)
         # Every number at the end is an atom here, and so is each atom of what is said of them.
         for k in range(len(d.unknowns)):
             self.table.formula(d._entry(k, None, step.at))
         for claim in step.facts:
             self.table.formula(claim.of)
+        if isinstance(step, EndsStep):
+            # And each atom of the start of each unknown at the arguments, which the checker
+            # works out whole, also where no fact has it: z - sqrt(k2) is 0 at a start sqrt(k2).
+            for value in step.starts:
+                self.table.formula(value)
         data = [_data(one) for one in at]
         if isinstance(step, EndsStep):
             self.steps.append(
                 [
                     *("ends", index, data, first, first_names, first_given),
                     *(goes, goes_names, goes_given, begins, below),
+                    *([values] if values else []),
                 ]
             )
         else:
@@ -448,11 +467,54 @@ class _Writer:
             self.exist |= self._closed(_atoms_in(self.table.formula(claim.of)))
         return start
 
-    def at_point(self, at: AtPoint, given: Sequence[Claim]) -> int:
-        """A premise at every point, at one point: with formulas for its points, all at once."""
+    def start_values(self, step: Any, index: int, at: Sequence[Polynomial]) -> list[int]:
+        """`values` of `ends`: a fact for each atom that the second checker lists (ADR 126).
+
+        The list is the checker's own (`_values_needed`), of the definition as it is written here.
+        Each fact is one that the prover showed (`EndsStep.values`), about what the atom is of, with
+        the arguments put in.
+        """
+        record = self.table.follows()[index]
+        n = len(self.table.atoms)
+        written = _definition_of(record, n)
+        needed = _values_needed(self.table.atoms, written)
+        if not needed:
+            return []
+        put = dict(zip(written.arguments, at, strict=True))
+        shown = [(claim, self.table.formula(claim.of)) for claim, _ in step.values]
+        facts = []
+        for atom in needed:
+            one = self.table.atoms[atom]
+            try:
+                wanted = _carried(self.table.atoms, self.table.atoms, one.of, put)
+            except Refused as error:
+                raise NotWritten(f"the start has no value at these arguments: {error}") from error
+            kinds = _VALUE_KINDS[one.kind]
+            found = next(
+                (
+                    k
+                    for k, (claim, formula) in enumerate(shown)
+                    if claim.kind in kinds
+                    and _vanishes(self.table.atoms, _add(formula, wanted, -1))
+                ),
+                None,
+            )
+            if found is None:
+                raise NotWritten("no proof was found that the start has a value at these arguments")
+            facts.append(self.proof(step.values[found][1]))
+        return facts
+
+    def at_point(self, at: AtPoint, given: Sequence[Claim], claim: Claim) -> int:
+        """A premise at every point, at one point: with formulas for its points, all at once.
+
+        The instance is a fact only once each of its atoms has a value. A jet has one where its
+        arguments have; e to a power of fixed numbers in it (ADR 123) is shown to have one first.
+        """
         number = next(n for n, one in enumerate(self.table.premises) if one is at.premise)
         values = [self.table.formula(value) for value in at.at]
         self.let_exist({atom for value in values for atom in _atoms_in(value)}, given)
+        made = _atoms_in(self.table.formula(claim.of))
+        self.let_exist({atom for atom in made if self.table.atoms[atom].kind != "jet"}, given)
         whys = [self.proof(proof) for proof in at.where]
         # The jets of the premise, differentiated, are atoms of the statement, as the checker asks.
         self.table.formula(at.derived)
@@ -1054,3 +1116,14 @@ def _proofs(shown: Shown) -> list[Proof]:
     if len(found) != len(shown.proofs):
         raise NotWritten(f"a proof is of a kind that `{shown.rule}` does not have")
     return found
+
+
+def _defined(book: Book, table: _Table, premise: Premise, given: Sequence[Claim]) -> list[Step]:
+    """That each atom of each claim of a premise has a value, from what is given and its `where`
+    alone, with its points as any numbers and its jets as they are (ADR 123). For a premise that
+    is a polynomial in unknowns, whole numbers and jets there is nothing to show."""
+    whole = [*given, *premise.where]
+    writer = _Writer(book, table, _one_of(whole))
+    atoms = {atom for claim in premise.claims for atom in _atoms_in(table.formula(claim.of))}
+    writer.let_exist(atoms, whole)
+    return writer.steps

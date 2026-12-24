@@ -64,9 +64,9 @@ from totum.prover import (
     _unknowns_in,
     _wholes_in,
 )
-from totum.prover.core.placement import _builds_on_none
+from totum.prover.core.placement import Help, _builds_on_none
 from totum.prover.core.premises import _taken_here
-from totum.prover.motions.tangents import _in_the_start
+from totum.prover.motions.tangents import _as_checked, _in_the_start
 
 
 @dataclass
@@ -349,9 +349,12 @@ class _Going:
                 f"{', '.join(missing or ['none'])}" + (f"; and not {', '.join(more)}" * bool(more))
             )
         named = []
+        # `ends` and the like say what they say at the state, at each moment of the motion: they
+        # help the proofs of what the ending says (ADR 126), and not those of the method.
+        helps = [one for one in node.using if isinstance(one, Help)]
         with _given(facts):
             # What helps may say why a number of the ending has a value.
-            known = self._with_help(node.using)
+            known = self._with_help([one for one in node.using if not isinstance(one, Help)])
             for number, value in node.some.items():
                 text = _names[number].text
                 self.has([value], f"{what}, {text} is '{value}'")
@@ -373,7 +376,7 @@ class _Going:
         _ask_from_later(node, what)
         start = self.place if node.later else self.begun
         shown = [
-            self._part(part, why, [*known, *named], what, frozenset(node.some), start)
+            self._part(part, why, [*known, *named], what, frozenset(node.some), start, helps)
             for part, why in zip(parts, each, strict=True)
         ]
         if not node.later:
@@ -412,6 +415,7 @@ class _Going:
         what: str,
         some: frozenset[int],
         start: Sequence[Claim],
+        helps: Sequence[Help] = (),
     ) -> Shown:
         """Show one thing that an ending says, from the theorems for it."""
         placed: list[Placed] = []
@@ -436,6 +440,8 @@ class _Going:
                     [],
                     by=_by_the_deadline(part.by, self.changing),
                     first=part.first,
+                    helps=helps,
+                    caller=self.caller,
                 )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
@@ -615,8 +621,9 @@ def tells(
     changing = _rates(rates)
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
-    begins_along, tangent = _in_the_start(rates)
-    begun = [*begins_along, *_as_claims(start, "start")]
+    given_start = _as_claims(start, "start")
+    begins_along, tangent = _in_the_start(rates, given_start)
+    begun = [*begins_along, *given_start]
     ways = [one for one in _listed(endings, "endings", "endings") if isinstance(one, Ending)]
     if not ways or len(ways) != len(list(endings)):
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
@@ -659,15 +666,17 @@ def tells(
     if open_why:
         assume(_said_of_fixed([_names[number] for number in sorted(exact)]), caller)
         keep_shown(
-            Shown(
-                "tells",
-                given=tuple(fixed),
-                rates=dict(changing),
-                fixed=frozenset(exact),
-                start=tuple(begun),
-                endings=tuple(ways),
-                open=open_why,
-                tangent=tangent,
+            _as_checked(
+                Shown(
+                    "tells",
+                    given=tuple(fixed),
+                    rates=dict(changing),
+                    fixed=frozenset(exact),
+                    start=tuple(begun),
+                    endings=tuple(ways),
+                    open=open_why,
+                    in_start=tangent,
+                )
             )
         )
         return True
@@ -716,27 +725,29 @@ def tells(
     names = [_names[number] for number in sorted(exact)]
     assume([*_said_of_fixed(names), *dict.fromkeys(going.waits)], caller)
     keep_shown(
-        Shown(
-            "tells",
-            given=tuple(fixed),
-            rates=dict(changing),
-            fixed=frozenset(exact),
-            start=tuple(begun),
-            endings=tuple(ways),
-            tangent=tangent,
-            method=Method(
-                first,
-                tuple(kept),
-                tuple(begin),
-                count,
-                sure,
-                tree,
-                tuple(going.place),
-                tuple(going.so_far),
-                going.tau,
-                tuple(placed),
-                tuple(placed_known),
-            ),
+        _as_checked(
+            Shown(
+                "tells",
+                given=tuple(fixed),
+                rates=dict(changing),
+                fixed=frozenset(exact),
+                start=tuple(begun),
+                endings=tuple(ways),
+                in_start=tangent,
+                method=Method(
+                    first,
+                    tuple(kept),
+                    tuple(begin),
+                    count,
+                    sure,
+                    tree,
+                    tuple(going.place),
+                    tuple(going.so_far),
+                    going.tau,
+                    tuple(placed),
+                    tuple(placed_known),
+                ),
+            )
         )
     )
     return True

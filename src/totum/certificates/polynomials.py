@@ -7,9 +7,12 @@ This is the only arithmetic that a claim is checked with.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from fractions import Fraction
+from heapq import heapify, heappop, heappush
 from itertools import product
+from math import isqrt
+from typing import Any
 
 from .atoms import _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
@@ -55,6 +58,23 @@ def _power(a: Polynomial, power: int) -> Polynomial:
     return total
 
 
+def _weight(a: Polynomial) -> int:
+    """The size of a formula as work on it goes: one for each term, and one for each factor of it.
+
+    A term of 300 atoms weighs 301, so a cap in weight bounds the work and the memory that a
+    formula takes, where a cap in terms alone would not.
+    """
+    return sum(1 + len(monomial) for monomial in a)
+
+
+def _product_work(a: Polynomial, b: Polynomial) -> int:
+    """The work of multiplying two formulas: each pair of their terms, with the factors of both.
+
+    It bounds the weight of the product too, before it is made: no product weighs more.
+    """
+    return len(a) * _weight(b) + len(b) * _weight(a)
+
+
 def _number(value: Fraction | int) -> Polynomial:
     return {(): Fraction(value)} if value else {}
 
@@ -76,6 +96,150 @@ def _partial_derivative(polynomial: Polynomial, axis: int) -> Polynomial:
             term = {reduced: coefficient * power}
             result = _add(result, term)
     return result
+
+
+_Order = tuple[int, tuple[tuple[int, int], ...]]
+"""Where a monomial is in the order of `_square_root`: by degree, and then by `_order`."""
+
+
+def _order(monomial: tuple[tuple[int, int], ...]) -> _Order:
+    """A key for the order of `_square_root`: by degree, and then by the power of each atom in
+    turn, the first atom first, as if each monomial listed every atom of the formula.
+
+    It is read from the monomial's own atoms, which are written in order. At the first atom at
+    which two monomials of one degree differ, either both have it, and the higher power is the
+    later; or one has it, and the other has only later atoms from there on, whose pairs
+    `(-atom, power)` are below its pair. So the key takes time by the monomial's own size, and not
+    by the number of atoms of the formula.
+    """
+    return sum(power for _, power in monomial), tuple((-atom, power) for atom, power in monomial)
+
+
+class _First:
+    """A monomial in a heap that gives the one first in the order of `_square_root` first."""
+
+    __slots__ = ("key", "monomial")
+
+    def __init__(self, key: _Order, monomial: tuple[tuple[int, int], ...]) -> None:
+        self.key, self.monomial = key, monomial
+
+    def __lt__(self, other: _First) -> bool:
+        return self.key > other.key
+
+
+def _square_root(a: Polynomial, spend: Callable[[int], None] | None = None) -> Polynomial | None:
+    """The polynomial q with q * q == a, as written, if there is one, or `None`.
+
+    It is the one whose first term, in the order of degree and then of atoms, is above zero. The
+    atoms are taken for names, as `_vanishes` takes them last, so a formula that is a square only
+    by what an atom is (as `sin^2 + cos^2` is 1), or only where atoms have a value, is not one: this
+    reads what is written, and searches for nothing. Each term of q follows from the first term of
+    what is left, as the square root of a number is worked out digit by digit: what is left is a
+    less the square of the terms found so far, its first term is twice the first term of q times
+    the next one, and it falls in that order at each step. What is left is kept from step to step,
+    less twice the terms found times the new one, and its square.
+
+    The work is bounded by the size of a. A square is first asked what each square has: its first
+    and last terms are squares, and at the points where every atom is 1, -1 or 2 its value is the
+    square of a fraction. A root of more terms than a has, plus one, is not looked for, and nor is
+    a term below the root of a's last term; each of these refuses only what is no square, or a
+    square whose root is longer than it is, which is the safe side. The answer is then asked
+    again whole: a less q times q is 0.
+
+    With `spend`, the work of each step is asked of it before it is done, in the units of a budget
+    (`formulas._Budget`): each pass over a counts its terms and their factors, and each product of
+    two terms counts one, and the factors of the two.
+    """
+    if not a:
+        return {}
+    size = sum(1 + len(monomial) for monomial in a)
+    if spend is not None:
+        # The first and last terms, the three points, what is left, and its heap.
+        spend(6 * size)
+    keys: dict[tuple[tuple[int, int], ...], _Order] = {}
+
+    def order(monomial: tuple[tuple[int, int], ...]) -> _Order:
+        if monomial not in keys:
+            keys[monomial] = _order(monomial)
+        return keys[monomial]
+
+    first, last = max(a, key=order), min(a, key=order)
+    lead, root = _half(first, a[first])
+    lowest, _ = _half(last, a[last])
+    if lead is None or lowest is None or root is None:
+        return None
+    for point in (1, -1, 2):
+        value = sum(
+            (number * point ** sum(power for _, power in one) for one, number in a.items()),
+            Fraction(0),
+        )
+        if value and _half((), value)[1] is None:
+            return None
+    floor = order(lowest)
+    found: Polynomial = {lead: root}
+    left = {monomial: number for monomial, number in a.items() if monomial != first}
+    waiting = [_First(order(monomial), monomial) for monomial in left]
+    heapify(waiting)
+    while left:
+        if len(found) > len(a):
+            return None
+        top = heappop(waiting).monomial
+        if top not in left:
+            continue
+        term = _divided(top, lead)
+        if term is None or order(term) < floor:
+            return None
+        number = left[top] / (2 * root)
+        pairs = [*found.items(), (term, number / 2)]
+        if spend is not None:
+            spend(sum(1 + len(monomial) + len(term) for monomial, _ in pairs))
+        for monomial, have in pairs:
+            made = _multiplied(monomial, term)
+            value = left.get(made, Fraction(0)) - 2 * have * number
+            if value:
+                left[made] = value
+                heappush(waiting, _First(order(made), made))
+            else:
+                left.pop(made, None)
+        found[term] = number
+    if spend is not None:
+        longest = max(len(monomial) for monomial in found)
+        spend(len(found) ** 2 * (1 + 2 * longest) + size)
+    if _add(a, _times(found, found), -1):
+        return None
+    return found
+
+
+def _half(monomial: tuple[tuple[int, int], ...], number: Fraction) -> tuple[Any, Any]:
+    """The term whose square is this one, with a number above zero, or `(None, None)`."""
+    if number <= 0 or any(power % 2 for _, power in monomial):
+        return None, None
+    root = Fraction(isqrt(number.numerator), isqrt(number.denominator))
+    if root * root != number:
+        return None, None
+    return tuple((atom, power // 2) for atom, power in monomial), root
+
+
+def _divided(
+    monomial: tuple[tuple[int, int], ...], by: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int], ...] | None:
+    """A monomial over another, if that is one."""
+    powers = dict(monomial)
+    for atom, power in by:
+        if powers.get(atom, 0) < power:
+            return None
+        powers[atom] -= power
+    return tuple(sorted((atom, power) for atom, power in powers.items() if power))
+
+
+def _multiplied(
+    one: tuple[tuple[int, int], ...], other: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int], ...]:
+    """The product of two monomials."""
+    powers = dict(one)
+    for atom, power in other:
+        powers[atom] = powers.get(atom, 0) + power
+    return tuple(sorted(powers.items()))
 
 
 def _by_power(a: Polynomial, atom: int) -> dict[int, Polynomial]:

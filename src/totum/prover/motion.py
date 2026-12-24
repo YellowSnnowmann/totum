@@ -32,11 +32,37 @@ def _everywhere_now() -> tuple[Premise, ...]:
     return tuple(_now.everywhere)
 
 
+def _lets_now() -> tuple[Unknown, ...]:
+    """The formulas that `let` named so far in the claim that runs now (ADR 124)."""
+    from totum.checking.evidence import lets_here
+    from totum.prover.core.unknowns import Unknown
+
+    return tuple(one for one in lets_here() if isinstance(one, Unknown))
+
+
 def _given_witness() -> _Case | None:
     """Capture the checked assignment of the active premise block."""
     from totum.prover.core.state import _now
 
     return _now.given_case
+
+
+@dataclass(frozen=True)
+class InStartShown:
+    """The derivatives in the start of a statement, by the numbers of its unknowns (ADR 125).
+
+    `tracked` are the unknowns whose start is moved; each move is a direction, a formula for each
+    of them, or the number of an unknown that is moved wherever it is; each block is a multi-index
+    and a derivative of each tracked unknown, in the same order.
+    """
+
+    tracked: tuple[int, ...]
+    moves: tuple[tuple[tuple[Unknown, ...] | None, int | None], ...]
+    blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+
+    def blocks_numbers(self) -> list[int]:
+        """The unknowns of the blocks, block by block."""
+        return [w for _, ws in self.blocks for w in ws]
 
 
 @dataclass(frozen=True)
@@ -164,8 +190,8 @@ class Shown:
     """Simultaneous polynomial witnesses for the bound unknowns of an existential claim."""
     refuted: Shown | None = None
     """For a refutation, the earlier statement the point makes false."""
-    tangent: tuple[tuple[int, int, Unknown], ...] = ()
-    """For "joined" of a `tangent`: each unknown, its derivative in the start, and the direction."""
+    in_start: InStartShown | None = None
+    """For "joined", "tells" and "goes" of a `tangent`: the derivatives in the start (ADR 125)."""
     inner: Shown | None = None
     """For `same_for_all`: the statement that its `show` made, with each formula given. Nothing
     builds on it, and its own fields say nothing: what it says is in this one."""
@@ -190,6 +216,10 @@ class Shown:
     side: str = ""
     """For "whether": "yes" or "no", the side of the question that the one statement in `parts`
     shows. Empty for a question that is stated and open."""
+    lets: tuple[Unknown, ...] = field(default_factory=_lets_now, compare=False, kw_only=True)
+    """The formulas that `let` named in the code of the claim that made this, before it was made
+    (ADR 124). Its words may print those names, beside the names of what it says. No proof reads
+    them."""
 
     def __post_init__(self) -> None:
         """Refuse a premise about partial derivatives under a rule that cannot write it down.
@@ -224,33 +254,72 @@ class Shown:
                 )
 
     def _ask_defined_numbers(self) -> None:
-        """Refuse a number that a motion defines outside a claim about numbers, or in what is given.
+        """Refuse a number that a motion defines where `certificates/` refuses it (ADRs 119-126).
 
-        `certificates/` asks the same (ADR 119): it is for claims about numbers alone, so far, and
-        the unknowns and arguments of its motion are in no other part of the statement.
+        It is in the claims of `show`; in the rates of the five rules of ADR 120, by its value; and
+        in what a motion says, rule by rule, as `follows._without_held` leaves it. Never in what is
+        given, and the unknowns and arguments of its motion are in no other part of the statement.
         """
+        from totum.prover.core.claims import Claim
         from totum.prover.core.unknowns import _all_names_in, _parts_of
 
-        said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal]
-        formulas = [*(self.rates or {}).values(), *(claim.of for claim in said)]
-        names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+        def names_in(*formulas: object) -> list[_Name]:
+            parts = [
+                part
+                for one in formulas
+                for part in _parts_of(one.of if isinstance(one, Claim) else one)  # type: ignore[arg-type]
+            ]
+            return _all_names_in(*parts)
+
+        parts = [
+            claim
+            for one in (*self.endings, *self.assuming)
+            for part in one.parts
+            for claim in part.claims()
+        ]
+        moments = [
+            *(self.by or ()),
+            *(self.first or ()),
+            *(
+                one
+                for ending in self.endings
+                for part in ending.parts
+                for one in (*(part.by or ()), *([part.first] if part.first is not None else []))
+            ),
+        ]
+        said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
+        rates = list((self.rates or {}).values())
+        names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
         if not defined:
             return
-        if self.rule not in ("numbers", *NUMBERS_IN_RATES):
+        if self.rule not in DEFINED_IN:
             raise ChemError(
                 "a number that a motion defines is only for a claim about numbers, with `show`, "
-                f"and the rates of {', '.join(NUMBERS_IN_RATES)}, so far, and not for the rule "
-                f"'{self.rule}'"
+                f"the rates of {', '.join(NUMBERS_IN_RATES)}, and what a motion, a way of goes or "
+                f"an ending of tells says, so far, and not for the rule '{self.rule}'"
             )
-        if self.rule != "numbers":
-            claims = [claim.of for claim in said] + [
-                one
-                for jump in self.events
-                for one in (*jump.steps.values(), *(c.of for c in jump.when))
-            ]
-            _refuse_numbers_said(claims)
-            if any(name.follow.by is not None for name in defined):  # type: ignore[union-attr]
+        if any(name.follow is not None for name in names_in(*self.given)):
+            raise ChemError(
+                "what is given speaks of no number that a motion defines, so say it in the claim, "
+                "with `ends` in `using`"
+            )
+        rest = _refused_here(self)
+        jumps = [
+            one
+            for jump in self.events
+            for one in (*jump.steps.values(), *(c.of for c in jump.when))
+        ]
+        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when)])
+        if self.rule == "lasts" and self.events:
+            _refuse_numbers_said([*self.start, *self.throughout])
+        if rates and any(name.follow is not None for name in names_in(*rates)):
+            if self.rule not in NUMBERS_IN_RATES:
+                raise ChemError(
+                    "a number that a motion defines is in the rates of "
+                    f"{', '.join(NUMBERS_IN_RATES)} alone, so far"
+                )
+            if any(name.follow.by is not None for name in names_in(*rates) if name.follow):
                 raise ChemError(
                     "a derivative of a number that a motion defines is in no rate: it needs a "
                     "motion of order 2, so far"
@@ -283,10 +352,16 @@ class Shown:
             for jump in self.events
             for one in (*jump.steps.values(), *(c.of for c in jump.when))
         ]
+        # And the ways of `tells` and `goes`, and what `goes` assumes (ADR 122), as
+        # `certificates/` reads them: their numbers are another for each motion.
+        ways = (*self.endings, *self.assuming)
+        formulas += [claim.of for one in ways for part in one.parts for claim in part.claims()]
+        numbers = {n for one in ways for n in one.some}
+        numbers |= {n for one in ways for part in one.parts for n in part.for_each}
         named = {
             name.number for name in _all_names_in(*(p for f in formulas for p in _parts_of(f)))
         }
-        named |= set(self.rates or {})
+        named |= set(self.rates or {}) | numbers
         if any(claim.of.has_field for claim in self.given):
             raise ChemError(
                 "with what holds at every point, what is given is about no field: say it in "
@@ -303,6 +378,12 @@ class Shown:
             }
             if (inside - points) & set(self.rates or {}):
                 raise ChemError("what holds at every point is about what never changes")
+            if (inside - points) & numbers:
+                raise ChemError(
+                    "what holds at every point names a number of an ending, a way, or an "
+                    "assumption, which may be another for each motion: it is about what never "
+                    "changes"
+                )
 
     def witness_assignments(self) -> list[str]:
         """Show each choice made by a witness, in the prover's notation."""
@@ -313,15 +394,29 @@ class Shown:
         return [f"{_names[n].text} = {term}" for n, term in self.witness_terms.items()]
 
 
-FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells")
+FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells", "goes")
 """The rules about a motion that take a field in their rates and claims, as `certificates/` does."""
 
 
-def _refuse_numbers_said(formulas: Iterable[object]) -> None:
-    """Refuse a number that a motion defines in what a motion statement says, as `certificates/`.
+def _refused_here(shown: Shown) -> list[Claim]:
+    """The claims that hold no number that a motion defines, by the rule, as `follows._without_held`
+    leaves them: by their fields. What is given, the moments of `by` and `first`, events and `when`
+    are asked apart."""
+    if shown.rule in ("numbers", "joined"):
+        return []
+    if shown.rule == "lasts":
+        return list(shown.goal)
+    if shown.rule in ("happens", "hits", "eventually"):
+        return [*shown.always, *shown.start, *shown.goal]
+    if shown.rule == "goes":
+        return [*shown.always, *shown.goal]
+    return [*shown.always, *shown.start, *shown.throughout, *shown.goal]
 
-    It may be in the rates (ADR 119, Decision 5), but not in a claim, a start, or an event: no
-    exact start can be worked out at which such a claim holds, and nothing argues for it yet.
+
+def _refuse_numbers_said(formulas: Iterable[object]) -> None:
+    """Refuse a number that a motion defines in a part of what a motion statement says that holds
+    none, as `certificates/` refuses it (ADR 126, Decision 1): what counts down, a level, an event,
+    `when`, the moment of `by` or `first`, and every part of a rule that `_refused_here` names.
     """
     from totum.prover.core.claims import Claim
     from totum.prover.core.unknowns import _all_names_in, _parts_of
@@ -333,13 +428,16 @@ def _refuse_numbers_said(formulas: Iterable[object]) -> None:
     ]
     if any(name.follow is not None for name in _all_names_in(*parts)):
         raise ChemError(
-            "a number that a motion defines is in the rates of a motion, and not in what is said "
-            "of it, so far"
+            "a number that a motion defines is not in this part of what the rule says, so far"
         )
 
 
 NUMBERS_IN_RATES = ("lasts", "happens", "hits", "eventually", "joined")
 """The rules whose rates may have numbers that a motion defines, as `certificates/` takes them."""
+
+
+DEFINED_IN = ("numbers", *NUMBERS_IN_RATES, "goes", "tells")
+"""The rules that may speak of numbers that a motion defines at all, as `certificates/` has it."""
 
 
 ABOUT_NUMBERS = ("numbers", "cases")
@@ -464,7 +562,8 @@ class Link:
     always: tuple[Claim, ...]
     goal: tuple[Claim, ...]
     known: tuple[Claim, ...] = ()
-    """What was true at every moment when it was reached."""
+    """What was true at every moment when it was reached, with what `ends` and the like said then:
+    what its placement was checked with, which the writer gives it where it has no proof."""
     first: bool = False
     """In a join with `first`: that what it takes for true at every moment is only that `g` is
     not above zero, which is so up to the first moment. So that is not shown."""

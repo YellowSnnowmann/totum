@@ -6,7 +6,7 @@ start in a box and for every case of the unknowns, and give each proof to `witne
 | Module | What it is |
 | --- | --- |
 | `system.py` | `Motion`, `motion`, its fixed points, and `change` |
-| `tangents.py` | `Tangent`, `tangent`: a motion with derivatives in its start |
+| `tangents.py` | `Tangent`, `tangent`: a motion with derivatives of any order in its start |
 | `eventually.py` | `eventually`, `happens`, `returns`, and the claims in proportion |
 | `lasting.py` | `lasts`, `gronwall`, `lift_angle`, `no_closed_orbit` |
 | `stretch.py` | `lasts_for`: a motion goes on for a time, in a box where its rates are smooth |

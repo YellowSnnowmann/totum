@@ -5,15 +5,33 @@ proofs and the laws that it rests on, as the JSON that `certificates.check` read
 which function writes each kind of statement. A proof that cannot be written is `NotWritten`.
 """
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
-from totum.certificates.polynomials import _atom
+from totum.certificates.core import Refused
+from totum.certificates.lets import (
+    _ALL_SIZE,
+    _ALL_TOO_LARGE,
+    _MOST,
+    _SIZE,
+    _STANDS,
+    _TAKEN,
+    _TOO_LARGE,
+    _TOO_MANY,
+    _ask_stands_for_enough,
+    _bound_name,
+)
+from totum.certificates.polynomials import _atom, _weight
+from totum.certificates.statement_reader import _constructed_bounds, _read_statement
+from totum.certificates.words import _free, _Frees, in_words
+from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
+from totum.prover.core.claims import Claim
 from totum.prover.core.placement import Usable
 from totum.prover.core.premises import _example_proofs, _examples_of
 from totum.prover.core.state import _names
@@ -61,6 +79,7 @@ from totum.prover.witness.statements import (
 )
 from totum.prover.witness.table import NotWritten, Step, _data, _Table
 from totum.prover.witness.writer import (
+    _defined,
     _one_of,
     _runner_number,
     _witness_names,
@@ -210,11 +229,16 @@ class Book:
         )
         return [number, binding, into, writer.steps]
 
-    def _everywhere(self, table: _Table, shown: Shown) -> dict[str, Any]:
+    def _everywhere(
+        self, table: _Table, shown: Shown, without: Sequence[Claim] = ()
+    ) -> dict[str, Any]:
         """What holds at every point, the example fields, and that they meet it (ADR 113).
 
-        A field that no premise speaks of meets each of them as 0 does, as well as any other.
+        A field that no premise speaks of meets each of them as 0 does, as well as any other. The
+        example proofs, and the proofs that a premise has a value, take what is given but
+        `without`: in the statement inside `same_for_all`, the formulas of its numbers (ADR 122).
         """
+        given = [claim for claim in shown.given if not any(claim is one for one in without)]
         premises = [
             {
                 "at": [table.name(point) for point in premise.at],
@@ -227,14 +251,21 @@ class Book:
         # What is claimed at every point of `same_for_all` is shown with the witness put in, or is
         # still to be shown in a stated one: it has no example proofs (ADR 121).
         held = [p for p in shown.everywhere if not p.claimed]
-        proved = iter(_example_proofs(held, shown.given))
+        proved = iter(_example_proofs(held, given))
         for premise in shown.everywhere:
             if premise.claimed:
                 shown_by.append([])
                 continue
             where, proofs = next(proved)
-            whole = _one_of([*shown.given, *where])
+            whole = _one_of([*given, *where])
             shown_by.append([_Writer(self, table, whole).end(proof) for proof in proofs])
+        # That each premise has a value wherever it holds, from what is given but `without`, as
+        # the example proofs, and its `where` (ADR 122, 123). One claimed of what `same_for_all`
+        # chooses has it from what is given of the lists alone, which `_write_same_for_all` writes.
+        defined = [
+            [] if premise.claimed else _defined(self, table, premise, given)
+            for premise in shown.everywhere
+        ]
         examples = _examples_of(shown.everywhere)
         written = {
             name: _data(table.formula(examples[id(field)])) if id(field) in examples else []
@@ -244,6 +275,7 @@ class Book:
             "everywhere": premises,
             "examples": [[name, of] for name, of in written.items()],
             "examples_shown": shown_by,
+            "everywhere_defined": defined,
         }
 
     def _remember_law(self, law: Law, record: dict[str, Any]) -> int:
@@ -273,25 +305,39 @@ class Book:
         if id(shown) not in self._numbers:
             table = _Table()
             table.premises = shown.everywhere
+            table.saying = True
             statement = self.record(table, shown)
+            if table.lets:
+                statement["let"] = _let_data(table, _moved_numbers(statement))
             if table.definitions:
-                statement["follows"] = table.follows()
+                # Numbers the same for all read them in the statement inside (ADR 126).
+                inside = statement.get("inner") if shown.rule == "same_for_all" else None
+                (statement if inside is None else inside)["follows"] = table.follows()
             statement["atoms"] = table.data()
             # Atoms that were found later have no entry there.
             _fill_places(statement, len(table.atoms))
+            if "let" in statement:
+                _printed_as_checked(statement)
             self.statements.append(statement)
             self.tables.append(table)
             self._numbers[id(shown)] = len(self.statements) - 1
             self._keep.append(shown)
         return self._numbers[id(shown)]
 
-    def record(self, table: _Table, shown: Shown) -> dict[str, Any]:
+    def record(self, table: _Table, shown: Shown, without: Sequence[Claim] = ()) -> dict[str, Any]:
         """One statement, written in the atoms of a table, but for the atoms themselves.
 
-        Numbers the same for all write the statement inside them with this, in their own table.
+        Numbers the same for all write the statement inside them with this, in their own table,
+        `without` the formulas of the numbers among what its example proofs take.
         """
         of = self.number(shown.refuted) if shown.refuted is not None else None
+        # The names are those of what the statement says, as `number` begins it, and not those of
+        # a statement inside it, which says the witness of a number too, nor those of a proof.
+        saying = table.saying
         _say(table, shown)
+        table.saying = False
+        if saying:
+            table.said_names(shown.lets)
         statement: dict[str, Any]
         if shown.open and shown.rule == "same_for_all":
             statement = {"rule": shown.rule, "open": shown.open}
@@ -351,12 +397,89 @@ class Book:
                 raise NotWritten("no exact case meets all the given claims")
             statement["witness"] = _write_witness(table, given_names, witness)
         if shown.everywhere:
-            statement.update(self._everywhere(table, shown))
+            statement.update(self._everywhere(table, shown, without))
         if shown.limits:
             statement["limits"] = [
                 [table.name(_names[n]), _data(table.formula(of))] for n, of in shown.limits.items()
             ]
         return statement
+
+
+def _let_data(table: _Table, moved: set[int]) -> list[Any]:
+    """The names of a statement as `json` can write them, each with its formula in atoms (ADR 124).
+
+    A name that the second checker would refuse for what the statement is, or for its formula, is
+    refused here, with the checker's message, rather than written: a word of the name of an atom
+    or of a motion that defines numbers, `d` before the name of the parameter of an integral, an
+    atom whose name has the word "stands", a name of a number or of one unknown, pi or a box root
+    alone, a formula of a number that derivatives in the start move (`moved`, ADR 125), more
+    than 256 names, and a formula, or all of them together, past the caps on their weight. What
+    else the words would refuse, `_printed_as_checked` asks, with the checker's own `in_words`.
+    """
+    if len(table.lets) > _MOST:
+        raise ChemError(_TOO_MANY)
+    for atom in table.atoms:
+        if "stands" in atom.name.split():
+            raise ChemError(_STANDS)
+    taken = {word for atom in table.atoms for word in atom.name.split()}
+    taken |= {definition.name for definition in table.definitions}
+    differentials = {
+        "d" + table.atoms[atom.by].name
+        for atom in table.atoms
+        if atom.kind in ("integral", "open") and atom.by is not None
+    }
+    weight = 0
+    frees = _Frees(table.atoms)
+    for name, formula in table.lets:
+        if name in taken:
+            raise ChemError(_TAKEN.format(name))
+        if reached := _free(table.atoms, formula, frees=frees) & moved:
+            raise ChemError(_bound_name(name, (table.atoms[n].name for n in sorted(reached))))
+        if name in differentials:
+            raise ChemError(
+                f"the name {name!r} reads as the differential of an integral; choose another"
+            )
+        try:
+            _ask_stands_for_enough(table.atoms, name, formula)
+        except Refused as error:
+            raise ChemError(str(error)) from error
+        if _weight(formula) > _SIZE:
+            raise ChemError(_TOO_LARGE)
+        weight += _weight(formula)
+    if weight > _ALL_SIZE:
+        raise ChemError(_ALL_TOO_LARGE)
+    return [[name, _data(formula)] for name, formula in table.lets]
+
+
+def _printed_as_checked(statement: dict[str, Any]) -> None:
+    """Print a statement with names once, as the second checker reads and prints it, and refuse it
+    with the checker's own words where the checker would (ADR 124), rather than write it.
+
+    It is read from its `json`, with the bounds that its constructions give, as the driver reads
+    it, and printed with `in_words`: so the budget of printing, and every refusal made while
+    printing, are the checker's. What only the check of a rule fills in before the words, such as
+    what each step of "repeats" has anew, is asked by the checker alone.
+    """
+    data = json.loads(json.dumps(statement))
+    try:
+        read = _read_statement(data)
+        read.bounds |= _constructed_bounds(read, data)
+        in_words(read)
+    except Refused as error:
+        raise ChemError(str(error)) from error
+
+
+def _moved_numbers(statement: dict[str, Any]) -> set[int]:
+    """The atoms that the derivatives in the start of a written statement move wherever they are
+    (ADR 125), in it or in the statement inside it, which the words bind."""
+    found: set[int] = set()
+    for one in (statement, statement.get("inner") or {}):
+        found |= {
+            move["unknown"]
+            for move in one.get("in_start", {}).get("moves", [])
+            if "unknown" in move
+        }
+    return found
 
 
 def _fill_places(statement: dict[str, Any], size: int) -> None:

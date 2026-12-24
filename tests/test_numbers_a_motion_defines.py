@@ -582,8 +582,9 @@ def test_the_second_checker_asks_what_a_definition_is(
     assert why(problems, "the_landing_height_does_not_change_with_the_throw") == message
 
 
-def test_the_second_checker_refuses_a_start_with_a_root(ball: Data) -> None:
-    """Review M1: from y = sqrt(a), the numbers have a value at a = 0 and no derivative there."""
+def test_the_second_checker_refuses_a_start_with_a_root_and_no_values(ball: Data) -> None:
+    """From y = sqrt(a), the numbers have a value at a = 0 and no derivative there. A
+    start with a root is read (ADR 126), and `ends` then shows `values`, which this file has not."""
 
     def change(statement: Data, _: Data) -> None:
         h1 = defined(statement)["of"][1]
@@ -593,7 +594,8 @@ def test_the_second_checker_refuses_a_start_with_a_root(ball: Data) -> None:
 
     problems = forged(ball, "the_flight_time", change)
     assert why(problems, "the_flight_time") == (
-        "the start of a motion that defines numbers is a sum of products of its arguments, so far"
+        "`values` has one fact for each root, one over something and log of the start and the "
+        "time, in their order"
     )
 
 
@@ -634,8 +636,9 @@ def test_the_second_checker_takes_these_numbers_only_in_claims_and_some_rates(ba
 
     problems = forged(ball, "it_is_down_in_time", change)
     assert why(problems, "it_is_down_in_time") == (
-        "a number that a motion defines is only for a claim about numbers, and the rates of "
-        "lasts, happens, hits, eventually, joined, so far"
+        "a number that a motion defines is only for a claim about numbers, the rates of lasts, "
+        "happens, hits, eventually, joined, and what a motion, a way of goes or an ending of tells "
+        "says, so far"
     )
     problems = forged(
         ball, "it_is_down_in_time", lambda statement, data: statement.update(follows=[])
@@ -812,15 +815,18 @@ def test_the_second_checker_compares_the_motion_as_written_at_each_moment(ball: 
     )
 
 
-def test_the_second_checker_takes_no_such_number_in_what_a_motion_says(ball: Data) -> None:
+def test_the_second_checker_takes_no_such_number_in_a_part_that_lasts_does_not_take(
+    ball: Data,
+) -> None:
+    """What a motion says may hold one, part by part (ADR 126): the goal of a lasts may not."""
+
     def change(statement: Data, _: Data) -> None:
         number = next(n for n, one in enumerate(statement["atoms"]) if "follow" in one)
-        statement["start"].append([">=", plain(("1", [[number, 1]]))])
+        statement["goal"].append([">=", plain(("1", [[number, 1]]))])
 
     problems = forged(ball, "the_time_in_the_air_adds_up", change)
     assert why(problems, "the_time_in_the_air_adds_up") == (
-        "a number that a motion defines is in the rates of a motion, and not in what is said of "
-        "it, so far"
+        "a number that a motion defines is not in this part of what the rule lasts says, so far"
     )
 
 
@@ -958,7 +964,8 @@ def test_the_second_checker_takes_no_such_number_in_the_level_of_an_event(ball: 
 
     problems = forged(ball, "the_time_in_the_air_adds_up", change)
     assert why(problems, "the_time_in_the_air_adds_up") == (
-        "a number that a motion defines is in the rates of a motion alone, so far"
+        "a number that a motion defines is not in what a rule reads beside its rates and claims, "
+        "such as what counts down, a share, the level of an event or when, so far"
     )
 
 
@@ -974,7 +981,8 @@ def test_the_second_checker_reads_an_argument_out_of_range_with_a_message(ball: 
     )
 
 
-def test_refuses_such_a_number_in_what_a_motion_says() -> None:
+def test_refuses_such_a_number_in_a_claim_with_no_start_that_meets_it() -> None:
+    """No case can work such a number out, so a claim with one needs `example` and `meets`."""
     program = (
         BALL
         + ADDS_UP
@@ -986,8 +994,8 @@ def test_refuses_such_a_number_in_what_a_motion_says() -> None:
         """)
     )
     assert problem(program) == (
-        "a number that a motion defines is in the rates of a motion, and not in what is said of "
-        "it, so far"
+        "no state was found that meets all claims of `always`, `never_falls`, and `throughout`. "
+        "If there is one, name it with example=[x == 2, ...]"
     )
 
 
@@ -1000,30 +1008,30 @@ def test_refuses_a_rate_without_facts_about_the_number() -> None:
     )
 
 
-def test_the_second_checker_takes_no_such_number_in_numbers_the_same_for_all(ball: Data) -> None:
-    """Nor in `goes`, `tells` or any rule beside numbers and the five: the same refusal."""
+def test_the_second_checker_takes_such_a_number_only_with_its_definition_inside(
+    ball: Data,
+) -> None:
+    """Numbers the same for all read the definitions in the statement inside (ADR 126)."""
 
     def change(statement: Data, data: Data) -> None:
         statement["atoms"].append(copy.deepcopy(numbers(data, "the_flight_time")["atoms"][-1]))
 
     problems = forged(ball, "one_number_for_every_height", change)
     assert why(problems, "one_number_for_every_height") == (
-        "a number that a motion defines is only for a claim about numbers, and the rates of "
-        "lasts, happens, hits, eventually, joined, so far"
+        "a number is defined by no motion of the statement"
     )
 
 
-def test_refuses_such_a_number_in_numbers_the_same_for_all() -> None:
+def test_takes_such_a_number_in_numbers_the_same_for_all() -> None:
+    """ADR 126: in a claim, a chosen number may be beside such a number."""
     program = BALL + dedent("""
         @theorem
         def it():
             with given(u >= 0, h > 0):
                 return same_for_all([(C, 1)], of=[h], show=lambda: show(T + C > 0, using=[down]))
         """)
-    assert problem(program) == (
-        "numbers the same for all are not said of what speaks of a number that a motion defines, "
-        "yet"
-    )
+    result = ran(program)
+    assert result.ok, result.problems
 
 
 # --- What the prover refuses. ---
@@ -1089,9 +1097,10 @@ def test_refuses_the_motion_s_own_unknowns_in_a_claim() -> None:
             "u is not of the motion",
         ),
         (
-            "follow('f', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, sqrt(u1**2 + 1)), (v, u1), "
+            "follow('f', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, u1 + v), (v, u1), "
             "(s, 0)], clock=s, until=-y >= 0)",
-            "the start of y is a sum of products of the arguments",
+            "the start of y is made of sums, products, roots, one over, waves, e, logs, atan and "
+            "erf of the arguments",
         ),
         (
             "follow('f', [(y, v), (v, -1), (s, 1)], of=[unknown('b', above=0)], start=[(y, 0), "

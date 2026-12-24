@@ -11,13 +11,15 @@ These are the arithmetic that has to be trusted. `certificates/` checks them aga
 this code.
 """
 
+import re
 from collections.abc import Container, Iterable, Mapping, Sequence
 from fractions import Fraction
 from functools import lru_cache
+from itertools import count
 from math import ceil, floor, isqrt
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from totum.checking.evidence import UnknownEvidence, note
+from totum.checking.evidence import UnknownEvidence, keep_let, note
 from totum.errors import ChemError
 from totum.numbers.dimensions import Dimension
 from totum.numbers.units import OwnArithmetic, Quantity, as_quantity
@@ -85,6 +87,7 @@ class Unknown(OwnArithmetic):
         "dimension",
         "everywhere",
         "made_of",
+        "named",
         "needs",
         "never_negative",
         "pieces",
@@ -137,6 +140,9 @@ class Unknown(OwnArithmetic):
         only loses time: everything that it finds is shown from the top and the bottom."""
         self._construction: Shape | None = None
         """An operation whose inputs the certificate can replay directly."""
+        self.named: tuple[int, str] | None = None
+        """The name that `let` gave this formula, with the order in which it was given (ADR 124).
+        Only the words of a statement read it, through `_Table.formula`: no proof does."""
 
     def as_quantity(self) -> Quantity | None:
         """There is no one number to give."""
@@ -549,17 +555,7 @@ class Unknown(OwnArithmetic):
                 if _is_plain_zero(rate) and not rate.needs:
                     continue
             elif name.follow is not None:
-                # A number that a motion defines is a function of its arguments, and how it
-                # changes as they move is not worked out yet (ADR 119).
-                if any(
-                    arg.change(rates, formal=formal, _field_partial=_field_partial).top
-                    for arg in name.follow.arguments
-                ):
-                    raise ChemError(
-                        f"{name.text} is a number that a motion defines, and has no rate yet, so "
-                        "what it is at may not move"
-                    )
-                rate = None
+                rate = _follow_change(name, rates, formal, _field_partial)
             elif name.trig is not None:
                 rate = _wave_change(name, rates, formal=formal, field_partial=_field_partial)
             elif name.square is not None:
@@ -760,6 +756,46 @@ def _slope(a: Polynomial, name: _Name) -> Polynomial:
     return total
 
 
+def _follow_change(
+    name: _Name, rates: Mapping[int, Unknown], formal: bool, field_partial: bool
+) -> Unknown | None:
+    """The chain rule for a number that a motion defines, as `certificates/` has it (ADR 126).
+
+    The sum, over each argument whose formula moves, of the derivative of the number in that
+    argument, with the moment at which it ends moving too, times the change of the formula. Each
+    derivative is a name of its own, which `ends` gives a value with its fact at the state.
+    """
+    applied = name.follow
+    assert applied is not None
+    d: Any = applied.definition
+    total: Unknown | None = None
+    for slot, arg in enumerate(applied.arguments):
+        slope = arg.change(rates, formal=formal, _field_partial=field_partial)
+        if not slope.top:
+            continue
+        if applied.by is not None:
+            raise ChemError(
+                f"{name.text} is a derivative of a number that a motion defines, and its change "
+                "is a second derivative: a definition has order 1, so far"
+            )
+        x = d.unknowns[applied.unknown]
+        if x not in d.base():
+            raise ChemError(
+                f"{name.text} is a number of a derivative of the motion {d.name}, and its change "
+                "is a second derivative: a definition has order 1, so far"
+            )
+        axis = d.arguments[slot]
+        if not any(i == slot for _, i, _ in d.tangents):
+            raise ChemError(
+                f"{name.text} changes as {axis.text} does here, and that needs its derivative in "
+                f"{axis.text}: give {d.name} its derivatives along it, as "
+                f"along=[({axis.text}, [(x, dx), ...])]"
+            )
+        term = d._entry(applied.unknown, slot, applied.arguments) * slope
+        total = term if total is None else total + term
+    return total
+
+
 def _parts_of(formula: Unknown) -> tuple[Polynomial, ...]:
     """What a formula is made of: its top, what it is divided by, and each root or log that it was
     made of, also one that cancelled."""
@@ -876,6 +912,48 @@ def _formula(value: object, *, partials: bool = False) -> Unknown | None:
     return Unknown(
         constant(number.value), {}, number.dimension, number.value >= 0, None, number.value >= 0
     )
+
+
+_LET_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+
+
+_LETS = count()
+"""The order in which names are given, which is the order of their lines in the words."""
+
+
+def _let(name: object, value: object) -> Unknown:
+    """The same formula, with a name that the words of a statement print for it (ADR 124).
+
+    It is a copy: the formula itself is not changed, and a proof reads the copy as it reads the
+    formula, as nothing but `_Table` looks at the name. A plain number, or one unknown alone, is
+    refused, as each prints as one word already, and so is a word that the printed lines are made
+    of, such as `n` or `so`.
+    """
+    if type(name) is not str or _LET_NAME.fullmatch(name) is None:
+        raise ChemError(
+            f"a name for a formula is one word of ASCII letters, digits and _, that begins with a "
+            f"letter, not {name!r}"
+        )
+    # Imported here: `certificates/` reads the names again, and refuses them in these words.
+    from totum.certificates.atoms import _FUNCTION_WORDS
+    from totum.certificates.lets import _A_NUMBER, _LINE_WORDS, _ONE_WORD
+
+    if name in _FUNCTION_WORDS or name in _LINE_WORDS:
+        raise ChemError(f"the name {name!r} is a word of the printed text; choose another")
+    formula = _formula(value)
+    if formula is None:
+        raise ChemError(f"a name stands for a formula of unknowns, not {value!r}")
+    if _number_alone(formula) is not None:
+        raise ChemError(_A_NUMBER.format(name))
+    alone = _alone(formula)
+    if alone is not None and _is_unknown(alone):
+        raise ChemError(_ONE_WORD.format(name))
+    named = Unknown.__new__(Unknown)
+    for slot in Unknown.__slots__:
+        setattr(named, slot, getattr(formula, slot))
+    named.named = (next(_LETS), name)
+    keep_let(named)
+    return named
 
 
 def _as_power(power: object) -> Unknown:

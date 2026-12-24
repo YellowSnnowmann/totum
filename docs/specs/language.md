@@ -61,7 +61,12 @@ It may choose a field too, with a witness that is a polynomial in the field's co
 field U, made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". Inside `show`,
 `claimed_everywhere(claims, at=[...], show=...)` says what is claimed of it at every point, which is shown with the
 witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
-[ADR 121](../adr/0121-fields-known-to-exist.md).
+[ADR 121](../adr/0121-fields-known-to-exist.md). A `with everywhere` block may stand around numbers alone too, as in
+"there is C, made of k alone, such that for every push F with |F| <= eps ...", if no premise names a number
+([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
+
+`let(name, formula)` names a formula for the printed words: `r stands for sqrt(x**2 + y**2)`, then `r` wherever that
+root is. See [names in the words](language/claims.md#names-in-the-printed-words).
 
 ## Measurements in proofs
 
@@ -198,49 +203,10 @@ Applications of the same field at the same evaluated point share every jet entry
 profile slope vanishes on a neighborhood, the theorem applies at every phase in that
 neighborhood. A premise about one point supplies only the jet at that point.
 
-### Fields in motions
-
-A field may be in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`, and
-`tells`. The claim is then about every motion, for every field of the declaration. Here the energy
-is kept in a potential `V` of any shape:
-
-```python totum
-@theorem
-def the_energy_in_any_potential_is_kept():
-    x, v, E, q = unknown("x"), unknown("v"), unknown("E"), unknown("q")
-    V = field("V", "1", of=[q], order=2)
-    falls = [(x, v), (v, -partial(V(x), x))]
-    return lasts(falls, [], never_falls=[E - v**2 / 2 - V(x) >= 0])
-```
-
-The proof says "field V of (q) through order 2, defined at every point". A field in a rate needs
-one order more than its derivatives there, so that there is one motion from each start: `V'` in a
-rate needs order 2. See [ADR 112](../adr/0112-fields-in-motions.md).
-
-### What holds at every point
-
-`with everywhere(claims, at=[y], where=[...], example=[(F, polynomial)]):` takes for true that
-the claims hold at every point `y` at which `where` holds, for the fields of the motion claims in
-the block. A decay with any push `F` that is never more than `eps` stays below `2 eps`:
-
-```python totum
-@theorem
-def a_decay_with_any_small_push_stays_small():
-    x, y, eps = unknown("x"), unknown("y"), unknown("eps")
-    F = field("F", "1", of=[y], order=1)
-    with given(eps > 0):
-        with everywhere([F(y) ** 2 <= eps**2], at=[y], example=[(F, 0)]):
-            return lasts([(x, -x + F(x))], [4 * eps**2 - x**2 > 0])
-```
-
-Each claim is a polynomial in unknowns and fields. The points are unknowns with no bound that the
-motion claim does not speak of; the other unknowns are fixed. The example gives each field a
-polynomial with which every claim holds, as `given` needs an example, so that the premise can be
-met. A proof uses a claim at the arguments of each application of the same field, such as `F(x)`.
-An equation where `where` is `>` or `!=` only is also used differentiated, so `H(a, b) ==
-K(P(a, b))` gives the slopes of `H` from those of `K` and `P`. A theorem that builds on one takes
-its premises too. See [ADR 113](../adr/0113-what-holds-at-every-point.md) and
-[ADR 114](../adr/0114-differentiate-an-identity-on-an-open-set.md).
+A field may be in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`,
+`tells`, and `goes`, and `with everywhere(...)` takes for true what holds of it at every point: see
+[fields in motions](language/claims.md#fields-in-motions) and
+[what holds at every point](language/claims.md#what-holds-at-every-point).
 
 ## First-order parts
 
@@ -312,10 +278,14 @@ def a_pendulum_let_go_higher_swings_at_most_e_to_the_time_as_far():
     )
 ```
 
-The written proof says that u and z are how q and w change with their start along (1, 0), at the
-same time after the start, and the second checker differentiates the rates again. This is first
-order, and the moment is held: see [joining theorems](every-case/joining.md#derivatives-in-the-start)
-and [ADR 116](../adr/0116-derivatives-in-the-start.md).
+The written proof says that u and z are the derivatives of q and w at the same time after a start
+moved along (1, 0), and the second checker differentiates the rates again. The words print one line
+for the rates of u and z, which `--evidence` lists. Give more unknowns for higher orders,
+`along=[(q, u, uu), (w, z, zz)]`, and `moving=L` in place of `direction` for the derivative in a
+number that never changes, moved wherever it is; a tangent of a tangent gives mixed derivatives. The
+moment is held: see [joining theorems](every-case/joining.md#derivatives-in-the-start),
+[ADR 116](../adr/0116-derivatives-in-the-start.md) and
+[ADR 125](../adr/0125-higher-derivatives-in-the-start.md).
 
 ## Numbers that a motion defines
 
@@ -324,9 +294,12 @@ first moment at which g >= 0, are numbers of its arguments: `flight.end(s)(u, h)
 from the height h is in the air. A claim of `show` may speak of them, with `ends(flight, at=[u, h], first=...,
 goes=...)` in `using`, which gives them a value from a `joined` with `first` and a `lasts_for` about the motion, as
 it is written. `along=[(u1, [(y, dy), ...])]` adds derivatives in an argument, and `flight.end(y, by=u1)(u, h)` is
-the derivative of the landing height, with the moment moving too. See
-[numbers that a motion defines](every-case/numbers-a-motion-defines.md) and
-[ADR 119](../adr/0119-numbers-a-motion-defines.md).
+the derivative of the landing height, with the moment moving too. Such numbers may be in the rates of a motion,
+in what it says, as `H - top.end(y)(p, w) >= 0` that lasts, and in `goes`, `tells` and `same_for_all`, with
+`example` and `meets=[...]` for a start; the start and the time may have roots of the arguments, built with
+`where=[...]`. See [numbers that a motion defines](every-case/numbers-a-motion-defines.md), and ADRs
+[119](../adr/0119-numbers-a-motion-defines.md), [120](../adr/0120-numbers-a-motion-defines-in-rates.md) and
+[126](../adr/0126-numbers-a-motion-defines-in-claims.md).
 
 ## Changing metric coordinates
 

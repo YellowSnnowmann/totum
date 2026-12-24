@@ -150,20 +150,31 @@ A nilpotent matrix uses rate zero by default.
 [`two_state_relaxation`](../markov.md#two-state-relaxation) needs nonnegative rates whose sum is
 provably positive. Rates share a unit and are unitless or in inverse time.
 
-[`follow`](../every-case/numbers-a-motion-defines.md) defines numbers for claims of `show` and the rates of
-`lasts`, `happens`, `hits`, `eventually` and `joined`, so far: not in what is given, not in what a motion says, not
-as a derivative in a rate, and not where something holds at every point. Only `lasts` takes `ends` in its `using`. Its
-start and its `at_time` are sums of products of the arguments and pi, its rates and `until` are smooth, and only
+[`follow`](../every-case/numbers-a-motion-defines.md) defines numbers for claims of `show`, the rates of `lasts`,
+`happens`, `hits`, `eventually` and `joined`, the parts of what a motion says that
+[ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md) lists for each rule, what a way of `goes` and an
+ending of `tells` say, and the statement inside `same_for_all`, so far: not in what is given, not as a derivative
+in a rate, not in the direction of a derivative in the start, not where something holds at every point, and not
+in `first`, `by`, an event, `when`, `either_fixed` or the formula of a number. `lasts`, `joined` and `answers`
+take `ends` in their `using`. Its start and its `at_time` are made of the arguments and pi, with roots, one over,
+waves and logs of them, built with `where=` where they have a value; its rates and `until` are smooth, and only
 first derivatives in an argument are given. `ends` takes a `lasts_for` as what shows that the motion goes on, and
 not `reaches` or a `joined` with `by`. A motion that starts on its level (`leaving`) is not taken.
 
-[`tangent`](../every-case/joining.md#derivatives-in-the-start) gives first derivatives in the start
-only, at a time held fixed: not second ones, and not the derivative at a return or a hit whose
-moment moves with the start. Its rates are made of sums, products, roots, one over, waves, e,
-logs, atan, erf and Gamma. An unknown that the start does not move may not lean on one that it
-does, nor be inside a root, a log, atan or Gamma. What the derivative divides by has to be in the motion's own
-rates: write `(1 + x**2) / sqrt(1 + x**2)` for `sqrt(1 + x**2)`. Only `joined`, `tells` and `goes` say what the tangents are. The
-rates of n unknowns have about n^2 terms, and nothing writes them more compactly.
+[`tangent`](../every-case/joining.md#derivatives-in-the-start) gives derivatives in the start up to
+order 12, along directions and in numbers that never change and are moved wherever they are, at a
+time held fixed: not the derivative at a return or a hit whose moment moves with the start. Its rates
+are made of sums, products, roots, one over, waves, e, logs, atan, erf, Gamma of what never changes
+and whole numbers; Gamma of what moves is refused, as the checker knows no derivative of Gamma'. No field is taken in
+its rates yet. An unknown that the start does not move may not lean on one that it does, nor on a
+moved number, nor be inside a root, a log, atan or Gamma. What the derivative divides by has to be
+in the motion's own rates: write `(1 + x**2) / sqrt(1 + x**2)` for `sqrt(1 + x**2)`. A direction
+holds no moved number, nothing taken for true ties a moved number to anything else, and a number
+of `same_for_all` is not moved and is not made of one. Only
+`joined`, `tells` and `goes` say what the derivatives are. The second checker works out at most
+500,000 products of terms for them: order 2 of 12 unknowns with three roots passes, and order 3
+does not, nor does a mixed second derivative of such a flow
+([ADR 125](../../adr/0125-higher-derivatives-in-the-start.md)).
 
 These limits are about what the prover can show for numbers that nobody has chosen. The prover also refuses a
 claim that it cannot show, with a case if it finds one.
@@ -226,22 +237,28 @@ claim that it cannot show, with a case if it finds one.
   into a `cases` statement.
   [ADR 105](../../adr/0105-fields-of-unknown-shape-and-first-order-parts.md) describes the jet rule
   and evaluation at zero.
-- A field is in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`, and
-  `tells` only. Every other motion word refuses it, and so does a `repeats` step, and what an event
+- A field is in the rates and claims of `lasts`, `happens`, `hits`, `eventually`, `joined`,
+  `tells`, and `goes` only. Every other motion word refuses it, and so does a `repeats` step, and what an event
   makes or when it happens. A field in a rate needs one order more than its derivatives there. A
   `joined` with a field in its rates never says that its goal is sure to come. `kept` and `rising`
   do not differentiate fields. See [ADR 112](../../adr/0112-fields-in-motions.md).
-- `everywhere` takes polynomials in unknowns and fields only, with no division, root, or other
-  function, and points that the motion claim does not speak of. It needs an example for each field
+- `everywhere` takes polynomials in unknowns, whole numbers and fields only, with no division, root,
+  or other function, and points that the motion claim does not speak of. A claim, and not `where`,
+  may also have e to a power and logs of fixed numbers and exact numbers alone, as `p ** (2 * N)`:
+  not of a point (`(C * y) ** N`), of a field, or of a root or a division, so far, and not
+  `C / N` or `sqrt(eps)` ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)). It needs an example for each field
   in it, and refuses a `given` about a field beside it. A claim about numbers takes none: show it
   outside the block. A stated method may take one, and its example is checked all the same. A
   method that goes by another takes the other's premises word for word. The prover uses a premise only at the arguments of a field application in
   what it proves, and only where `where` is quickly shown there. An equation is differentiated
   only where `where` is `>` or `!=`, and an inequality never. A premise about a derivative holds
   point by point: nothing integrates it, so `|F'| <= L` gives no bound on `F(a) - F(b)`. A field is
-  defined at every point. `goes` takes no field, in its rates or its ways, and no premise.
-  `same_for_all` takes no premise in the statement inside it, but for what it claims of a field that it chooses and
-  premises about other fields ([ADR 121](../../adr/0121-fields-known-to-exist.md)), and a premise takes no whole number. A
+  defined at every point. In `goes` a premise names no number of a way or of an assumption, each premise of a
+  side of a split is one here, word for word, and the number of a split is no point of one
+  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)). Around `same_for_all` with numbers alone, a
+  premise names no chosen number; a bound that a chosen delta puts on a field is said through one more fixed number d,
+  with the premise `F(y)^2 <= d` and `delta - d >= 0` given. With a field chosen, a premise that names what is chosen
+  is claimed of it ([ADR 121](../../adr/0121-fields-known-to-exist.md)). A
   `tangent` takes a premise about a field that its rates are without. `lasts_for` takes no whole number and no
   field, and a step that moves on takes no premise at every point and no field in its rates. See
   [ADR 113](../../adr/0113-what-holds-at-every-point.md) and
@@ -429,15 +446,36 @@ every other rule.
 - What is claimed of the numbers, and the bound of a number, is shown from what is given of the lists alone, with
   each number as a plain factor. What is taken for true at every moment, at first, or at an event, and names a
   number, has to name something that moves, and so does the comparison of `first`.
+- In the rates, and in what is taken for true at first, at every moment, or of each motion of `goes`, no root, one
+  over something, log, integral, or number that a motion defines is made of a number or a field that is chosen
+  ([ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md)): `sqrt(C - 2)` in a rate has no value at C = 0,
+  and then no motion is spoken of. A polynomial that a bad choice makes false is not caught. A root of what is
+  written as a square, as `abs(x - C)` is, is taken. `sqrt(1 + C**2)` and `1 / (1 + C**2)` have a value for every
+  C too, and are still refused, as only a square is read as written.
 - `show` says one claim, with `show`, `lasts`, `happens`, `hits`, `eventually`, `settles`, `joined`, `tells`, or
   `goes`. It takes no cases, and a comparison that it asks says a second claim, which is refused: ask it around the
   word. Around `goes`, what is assumed of each motion and names a number has to name something that moves, and with
   `exact` a formula is made so that each number is a fraction, as in `tells`.
 - No theorem can build on numbers the same for all yet, shown or stated. Only one around `show`, `tells`, or `goes`
   can be stated, as with `stated` alone.
+- Premises at every point may stand around numbers alone
+  ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)), but none may name a chosen number: a claim of
+  the numbers alone at every point is said in `given`. A bound on a field made of a chosen number, as
+  `F(y)^2 <= delta` in the epsilon-delta form, is said through one more fixed number d: the premise `F(y)^2 <= d` and
+  the given `delta - d >= 0`, which names delta and something outside its list, so it is taken for true with the rest,
+  as any such given is. Their example proofs take what is given but the formulas.
 - A field that is chosen ([ADR 121](../../adr/0121-fields-known-to-exist.md)) has a witness that is a polynomial in
   its coordinates and its list: a division, a root, a jet, or another function is refused, even of the list alone, and
-  so is a region on which the witness alone has a value. A list holds no number, field, or whole number. It is chosen
-  only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`, and not around `goes`. What is
-  claimed of it names nothing outside the lists and its points; a premise that names it and something else is
-  refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+  so is a region on which the witness alone has a value. It may have whole powers of exact numbers above zero made of
+  whole numbers of its list, as `2 ** -N`, and not `c ** N`, `2 ** (N / 2)` or `q ** N`
+  ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)). A list holds no number or field. It is chosen
+  only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
+  claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
+  that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+
+## Names in the printed words
+
+[`let`](claims.md#names-in-the-printed-words) names a formula for the words alone. What a name may be, what it
+may not stand for, and how much the names may cost are listed with it, under
+[the limits of names](claims.md#the-limits-of-names).
+[ADR 124](../../adr/0124-names-in-the-printed-words.md) says why each of these is so.

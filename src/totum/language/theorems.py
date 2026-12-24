@@ -15,6 +15,7 @@ from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from types import CodeType, FunctionType
 from typing import overload
 
+from totum.certificates.same_for_all import _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -47,7 +48,7 @@ from totum.prover.core.cases import _a_case
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
 from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
-from totum.prover.core.premises import Premise, _ask_polynomial, _met, _read_premise
+from totum.prover.core.premises import Premise, _ask_met, _ask_polynomial, _met, _read_premise
 from totum.prover.core.show import _witness_bounds
 from totum.prover.core.state import _Name, _names, _now
 from totum.prover.core.substitution import _replaced
@@ -58,11 +59,14 @@ from totum.prover.core.unknowns import (
     _is_ordinary_name,
     _is_plain_zero,
     _is_unknown,
+    _let,
     _names_in,
     _parts_of,
 )
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
+from totum.prover.motions.follows import meeting
+from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
 
@@ -87,6 +91,31 @@ class Theorem(Usable):
         """Use this theorem as a step of another claim."""
         use_theorem(self.name, self.evidence, sys._getframe(1).f_code)
         return True
+
+
+def let(name: str, formula: object) -> Unknown:
+    """Name a formula, so that the printed words of a theorem that says it are short (ADR 124).
+
+    `r = let("r", sqrt(x**2 + y**2))` is the formula itself: every proof, and the checker, read
+    it as written out. Only the words use the name. A theorem whose claims, rates or start were
+    built with it prints a line `r stands for sqrt(x**2 + y**2)` first, and then `r` wherever that
+    root is, and a name of a sum or a product wherever a formula is that sum or product times
+    something. A name of one atom, such as a root that a law writes, also names that atom in a
+    statement made after it in the theorem's code. A name stands for its formula wherever it is
+    printed: a statement about a motion says, above its names, that each stands for its formula at
+    each moment. The name is the program's, so a statement without one prints as before.
+
+    A name is one word of ASCII letters, digits and _, that begins with a letter. It is no word of
+    the name of an unknown or a field of the statement, no word that the printed lines are made of,
+    such as `n` or `so`, and no `d` before the parameter of an integral. It stands for more than a
+    number or one unknown. It may not stand for a formula of what a part of the words binds, such as
+    the parameter of an integral, a number that an ending says there is, the position of a sum over
+    indices, or a number of `same_for_all`: a reader could take the name for a number fixed before.
+    Where a statement is built with two names of one formula, the first is kept. The checker
+    refuses each of these with a message, and a rule whose words are made while it is checked
+    (`partials`, `handover`, and the rules that write their own words) takes no name.
+    """
+    return _let(name, formula)
 
 
 def sorry(why: str = "") -> bool:
@@ -193,16 +222,17 @@ def same_for_all(
     - What is given that names numbers, and nothing outside their lists, is said of the numbers,
       and so is the bound of a number. Each is shown with the formulas put in, from what is given
       of the lists alone. Write each number in it as a plain factor.
-    - A number, and what a list holds, is a plain unknown that does not move. A list holds no
-      number: write out what an earlier one is made of.
+    - A number is a plain unknown, and what a list holds a plain unknown or a whole number, that
+      does not move. A list holds no number: write out what an earlier one is made of.
     - What the theorem says cannot be used by another theorem yet.
 
     A field may be chosen too, paired with its witness, a polynomial in its coordinates and its
-    list (ADR 121): `same_for_all([(U, k * q**2 / 2)], of=[k], show=...)` says that there is a
-    field U, made of k alone besides its coordinates. While `show` runs, U is its witness at every
-    point, and what `claimed_everywhere` says of U inside `show` is claimed, and shown with the
-    witness put in. The witness is not in the words. Inside `stated`, `numbers` takes the field
-    alone, as `[U]`.
+    list (ADR 121), which may hold whole numbers, and whole powers of exact numbers made of them,
+    as `2 ** -N * q` (ADR 123): `same_for_all([(U, k * q**2 / 2)], of=[k], show=...)` says that
+    there is a field U, made of k alone besides its coordinates. While `show` runs, U is its
+    witness at every point, and what `claimed_everywhere` says of U inside `show` is claimed, and
+    shown with the witness put in. The witness is not in the words. Inside `stated`, `numbers`
+    takes the field alone, as `[U]`.
     """
     why = stating()
     if not callable(show):
@@ -231,20 +261,26 @@ def same_for_all(
             _ask_witness(chosen_field, witnesses[id(chosen_field)], field_lists[id(chosen_field)])
     _ask_values(order, formulas, listed)
     numbered = {one.number for one in order}
-    if fields and any(
-        any(_named_field(premise, chosen_field) for chosen_field in fields)
-        or any(_named(formula) & numbered for formula in premise.formulas())
-        for premise in _now.everywhere
-    ):
-        raise ChemError(
-            "a premise at every point around `same_for_all` names a field or a number that it "
-            "chooses: say what is claimed of them with `claimed_everywhere` inside `show`"
-        )
+    _ask_premises_around(_now.everywhere, fields, numbered)
     inner, choice, field_choice = _said_by(
         show, order, formulas, fields, witnesses, field_lists, lists
     )
-    _ask_no_defined_numbers(inner)
+    _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
+    # A block opened inside `show` is in what it says too, and was not asked above.
+    witnessed_premises = [premise for _, premise in field_choice]
+    taken = [
+        premise
+        for premise in inner.everywhere
+        if not premise.claimed and not any(premise is other for other in witnessed_premises)
+    ]
+    _ask_premises_around(taken, fields, numbered)
+    # The example of each premise meets it from what is given but the formulas, as
+    # `certificates/` asks (ADR 122). A block opened inside `show` was asked with them.
+    formula_claims = {id(claim) for _, claim in choice}
+    given = [claim for claim in inner.given if id(claim) not in formula_claims]
+    for premise in taken:
+        _ask_met(premise, given, without_formulas=True)
     chosen = tuple(
         (one.number, tuple(member.number for member in lists[one.number])) for one in order
     )
@@ -260,9 +296,9 @@ def same_for_all(
         open=why,
         fields_chosen=picked_fields,
         field_choice=field_choice,
-        # The premises around it are the inner statement's, if it chooses a field: else they are
-        # refused here, as before (ADR 113).
-        everywhere=() if fields else tuple(_now.everywhere),
+        # The premises around it are the inner statement's, which its proofs use (ADR 121, 122).
+        # The rule `same_for_all` is not a motion's, and takes nothing at every point itself.
+        everywhere=(),
     )
     proofs = () if why else _claimed(shown, order, formulas, listed)
     field_proofs = () if why else _claimed_premises(shown, formulas, witnesses)
@@ -287,7 +323,9 @@ def claimed_everywhere(
     the field, at every point at which all of `where` is true, from what is given of the lists
     alone. Then what `show` says may use them, as it may use what `everywhere` takes for true.
 
-    Each claim, and each of `where`, is a polynomial in unknowns and in fields applied to them. It
+    Each claim, and each of `where`, is a polynomial in unknowns, whole numbers and fields applied
+    to them, with e to a power of fixed numbers in a claim, as `everywhere` takes. A number that
+    `same_for_all` chooses is a plain factor of it, and not inside such a power. It
     names a field or a number that `same_for_all` chooses, and nothing else but its points, the
     numbers that it names, and what their lists hold. The points are distinct unknowns with no
     bound that the rest does not speak of. Inside `stated` the claims are not shown: they are what
@@ -355,10 +393,24 @@ def _claimed_premise(
     allowed |= {member for number in numbers for member in lists[number]}
     allowed |= {member for _, _, members in named_fields for member in members}
     for name in names:
-        if name.jet is None and name.number not in allowed:
+        if (
+            name.jet is None
+            and name.exp is None
+            and name.log is None
+            and name.number not in allowed
+        ):
             raise ChemError(
                 f"what is claimed at every point names {name.text}, which is not in the list of "
                 "what it is claimed of, nor one of its points"
+            )
+    # A number is put in for by its formula as a plain factor, as in what is claimed of numbers
+    # (ADR 110): so none is inside e to a power or a log there (ADR 123).
+    for name in names:
+        power = name.exp if name.exp is not None else name.log
+        if power is not None and any(part.number in lists for part in _all_names_in(power)):
+            raise ChemError(
+                f"what is claimed at every point has a number that `same_for_all` chooses inside "
+                f"{name.text}, so far: write each as a plain factor"
             )
     examples = tuple((one, witness) for one, witness, _ in named_fields if witness is not None)
     premise = Premise(points, inside, said, examples, claimed=True)
@@ -371,6 +423,30 @@ def _names_a_field(one: object) -> bool:
     return isinstance(one, Field) or (
         isinstance(one, tuple) and len(one) == 2 and isinstance(one[0], Field)
     )
+
+
+def _ask_premises_around(
+    premises: Iterable[Premise], fields: Sequence[Field], numbered: set[int]
+) -> None:
+    """Refuse a premise at every point that is taken for true and names what `same_for_all`
+    chooses. With a field chosen, what is claimed of them is said with `claimed_everywhere`. With
+    numbers alone, what is claimed of them is said in `given`, and a premise about a number and
+    a field would be a hypothesis about the number, which `certificates/` does not take."""
+    for premise in premises:
+        if any(_named_field(premise, chosen_field) for chosen_field in fields) or any(
+            _named(formula) & numbered for formula in premise.formulas()
+        ):
+            if fields:
+                raise ChemError(
+                    "a premise at every point around `same_for_all` names a field or a number "
+                    "that it chooses: say what is claimed of them with `claimed_everywhere` "
+                    "inside `show`"
+                )
+            raise ChemError(
+                "a premise at every point names a number that `same_for_all` chooses, and no "
+                "field is chosen: say what is claimed of the numbers in a `given` around it, as a "
+                "premise about a number and a field is not taken yet"
+            )
 
 
 def _named_field(premise: Premise, chosen: Field) -> bool:
@@ -415,17 +491,29 @@ def _ask_witness(chosen: Field, witness: Unknown, members: Sequence[_Name]) -> N
     """A witness is a polynomial in the field's coordinates and its list, in the field's unit.
 
     So it has a value, and every derivative, at every point, whatever the list is: it is a field
-    defined at every point, of any order (ADR 121). A division, a root, or another function waits
-    for a rule that shows where it has a value.
+    defined at every point, of any order (ADR 121). It may have whole powers of exact numbers above
+    zero, as `2 ** -N` for a whole N of the list, which is a fraction for each N (ADR 123). A
+    division, a root, or another function waits for a rule that shows where it has a value.
     """
     allowed = {one.number for one in (*chosen._coordinates, *members)}
     names = _all_names_in(*_parts_of(witness))
-    if witness.below or any(not _is_ordinary_name(one) or one.whole for one in names):
+    top = _names_in(witness.top)
+    if witness.below or any(not _is_unknown(one) and one.exp is None for one in top):
         raise ChemError(
             f"the witness of field {chosen._name} is a polynomial in its coordinates and its list, "
             f"so far, with no division, root, field, or other function, and not '{witness}'"
         )
+    wholes = {one.number for one in members if one.whole}
+    for one in top:
+        if one.exp is not None and not _whole_power_of_exact(one.exp, wholes):
+            raise ChemError(
+                f"a power in the witness of field {chosen._name} is of exact numbers above zero, "
+                f"to whole powers made of whole numbers of its list, as 2 ** -N, so far, and not "
+                f"'{witness}'"
+            )
     for one in names:
+        if one.log is not None or one.exp is not None:
+            continue
         if one.number not in allowed:
             raise ChemError(
                 f"'{witness}', the witness of field {chosen._name}, is made of {one.text}, which "
@@ -435,20 +523,65 @@ def _ask_witness(chosen: Field, witness: Unknown, members: Sequence[_Name]) -> N
         raise ChemError(f"field {chosen._name} has another unit than its witness '{witness}'")
 
 
-def _ask_no_defined_numbers(inner: Shown) -> None:
-    """Refuse a number that a motion defines in what numbers the same for all are said of.
+def _whole_power_of_exact(power: Polynomial, wholes: set[int]) -> bool:
+    """Whether e to this power is a product of exact numbers above zero, each to a power that is
+    a polynomial with whole coefficients in these whole numbers, as `certificates/` asks of a
+    witness (ADR 123): a sum of terms M log(b), one log in each, to the first power."""
+    for monomial, number in power.items():
+        logs = [(name, count) for name, count in monomial if _names[name].log is not None]
+        rest = [name for name, _ in monomial if _names[name].log is None]
+        if len(logs) != 1 or logs[0][1] != 1 or any(name not in wholes for name in rest):
+            return False
+        log = _names[logs[0][0]].log
+        assert log is not None
+        if set(log) != {()} or log[()] <= 0 or number.denominator != 1:
+            return False
+    return True
 
-    `certificates/` reads such a number in no statement of "same_for_all" (ADR 119): a number
-    that a list is made of would then rest on a motion, and nothing argues for that yet.
+
+def _ask_no_defined_numbers(
+    inner: Shown, numbered: set[int], listed: set[int], fields: Sequence[Field]
+) -> None:
+    """What `certificates/` asks of numbers that a motion defines in the statement inside, and of
+    what may have no value in what is taken for true of the motion (ADR 126).
+
+    No unknown or argument of a motion that defines numbers is a number or in a list. And in the
+    rates, what holds at first and at every moment, and what a "goes" assumes, no root, one over
+    something, log, or number that a motion defines is made of a chosen number or field: a bad
+    choice would leave it no value, and the statement would say nothing.
     """
     said = [*inner.given, *inner.always, *inner.start, *inner.throughout, *inner.goal]
+    said += [c for one in (*inner.endings, *inner.assuming) for p in one.parts for c in p.claims()]
     formulas = [*(inner.rates or {}).values(), *(claim.of for claim in said)]
     parts = [part for one in formulas for part in _parts_of(one)]
-    if any(name.follow is not None for name in _all_names_in(*parts)):
+    defined = [name for name in _all_names_in(*parts) if name.follow is not None]
+    own = {
+        one.number
+        for name in defined
+        for one in (*name.follow.definition.unknowns, *name.follow.definition.arguments)  # type: ignore[union-attr]
+    }
+    if own & (numbered | listed):
         raise ChemError(
-            "numbers the same for all are not said of what speaks of a number that a motion "
-            "defines, yet"
+            "an unknown or an argument of a motion that defines numbers is a number the same for "
+            "all, or in a list"
         )
+
+    # Each formula that is taken for true of the motion is written as the file will write it, and
+    # asked what the second checker asks of it (`same_for_all._losing_a_value`): so the two refuse
+    # the same atoms, of every kind. Imported here, as the writer imports the prover.
+    from totum.prover.witness.table import _Table
+
+    taken = [*(inner.rates or {}).values()]
+    taken += [claim.of for claim in (*inner.start, *inner.throughout)]
+    taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    table = _Table()
+    table.premises = inner.everywhere
+    written = [table.formula(one) for one in taken]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
+    why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
 
 
 def _ask_values(order: Sequence[_Name], formulas: Mapping[int, Unknown], listed: set[int]) -> None:
@@ -490,6 +623,15 @@ def _ask_said(
             f"{_names[wrong[0]].text} moves, or is where something settles, in what `show` says, "
             "so it is not one number of `same_for_all`, nor what one is made of"
         )
+    if inner.in_start is not None:
+        # As `_check_same_for_all` asks: a moved number moves with all else held (ADR 125).
+        moved = {number for _, number in inner.in_start.moves if number is not None}
+        if moved & numbered:
+            raise ChemError("a number the same for all is not a moved number")
+        if moved & listed:
+            raise ChemError(
+                "a moved number is not in the list of a number or a field the same for all"
+            )
     for _, claim in choice:
         if not any(claim is given for given in inner.given):
             raise ChemError(f"what `show` says does not take '{claim}' as given")
@@ -750,15 +892,9 @@ def _lists_of(
 
 
 def _ask_no_coordinate(chosen: Field, members: Sequence[_Name]) -> None:
-    """A field is made of its coordinates, always: its list holds what else it is made of. That
-    is plain unknowns, so far: an example of a field, which its witness is, is a polynomial in
-    its coordinates and plain unknowns that never change (ADR 113), so no whole number."""
+    """A field is made of its coordinates, always: its list holds what else it is made of, plain
+    unknowns and whole numbers that never change (ADR 123)."""
     for one in members:
-        if one.whole:
-            raise ChemError(
-                f"the list of field {chosen._name} holds {one.text}, a whole number: a field is "
-                "made of plain unknowns beside its coordinates, so far"
-            )
         if any(one.number == axis.number for axis in chosen._coordinates):
             raise ChemError(
                 f"the list of field {chosen._name} holds {one.text}, which is a coordinate of it: "
@@ -942,13 +1078,21 @@ def _witness_premise(chosen: Field, witness: Unknown) -> Premise:
 
 @overload
 def theorem(
-    claim: Callable[[], bool], *, example: Iterable[object] = (), example_time: object = None
+    claim: Callable[[], bool],
+    *,
+    example: Iterable[object] = (),
+    example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Theorem: ...
 
 
 @overload
 def theorem(
-    claim: None = None, *, example: Iterable[object] = (), example_time: object = None
+    claim: None = None,
+    *,
+    example: Iterable[object] = (),
+    example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Callable[[Callable[[], bool]], Theorem]: ...
 
 
@@ -957,6 +1101,7 @@ def theorem(
     *,
     example: Iterable[object] = (),
     example_time: object = None,
+    meets: Iterable[object] = (),
 ) -> Theorem | Callable[[Callable[[], bool]], Theorem]:
     """Check a claim, raising `TheoremError` unless it returns `True`.
 
@@ -975,8 +1120,14 @@ def theorem(
     For `happens` or `settles`, `example_time` gives the duration of a verified run from
     the exact start. `happens` checks its goal at the end. `settles` checks the direction
     of change and the floor or ceiling over the run.
+
+    A claim with a number that a motion defines cannot be worked out at an example (ADR 126):
+    `meets` holds shown theorems about numbers that say it there, with the example's numbers put
+    in, as for `lasts`.
     """
     examples = _as_claims(example, "example")
+    # Listed once: what gives them one at a time would be gone after the first statement.
+    meeting_theorems = _listed(meets, "meets", "theorems")
     if example_time is not None and not examples:
         raise ChemError("`example_time` needs an exact start in `example`")
 
@@ -1056,7 +1207,8 @@ def theorem(
                     goals = tuple(one.claim for one in statement.proofs if isinstance(one, Proof))
                 elif isinstance(statement, Shown) and statement.rule == "refutes":
                     goals = tuple(goal.opposite() for goal in statement.always)
-                matches, failure = _instance_counterexample(examples, givens, goals)
+                with meeting(meeting_theorems, None):
+                    matches, failure = _instance_counterexample(examples, givens, goals)
                 if not matches:
                     continue
                 checked = True

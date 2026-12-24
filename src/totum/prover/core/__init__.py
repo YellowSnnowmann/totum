@@ -18,7 +18,7 @@ above it in this list, except where a function says that it imports one below it
 | --- | --- |
 | `state.py` | the names that were made, and what a thread takes for true |
 | `arithmetic.py` | polynomials of names: products, powers, squares of roots, the circle |
-| `unknowns.py` | `Unknown`, a formula in unknown numbers, and how a formula is read |
+| `unknowns.py` | `Unknown`, a formula in unknown numbers, how one is read, and `_let` (ADR 124) |
 | `constructors.py` | `unknown`, `unknown_like`, `measured_unknown` |
 | `waves.py` | sines, cosines, and the functions that are known by name |
 | `cases.py` | single cases that meet what is given, to see that a claim can fail |

@@ -138,6 +138,16 @@ Sides are matched strictly, word for word: a side assumes exactly these assumpti
 one that assumes less is refused too; it has the same `throughout`, not fewer claims; and each of its ways is one here
 with its claims in the same order.
 
+## Fields and premises
+
+A rate or a way may have a field, and `goes` may stand in a `with everywhere(...)` block, as `tells` may: it then
+speaks of every motion of every field that meets the premises, and each way's `joined` takes them
+([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)). A premise names no number of a way or of an
+assumption, as that may be another for each motion, and no point of a premise is one of them. A side of a split takes
+for true only premises that are here, word for word: it is shown in the same block, or in none. The number of a split,
+and `after`, is no point of a premise, and `either_fixed` is not split by a field, as `F(0) >= 0`.
+[`test_goes_with_fields.py`](../../tests/test_goes_with_fields.py) has the programs and the refusals.
+
 ## Why it is so
 
 A way shown by `answers` is shown for all motions at once, by a [`joined`](every-case/joining.md) for each thing that
@@ -156,3 +166,5 @@ true of it. [ADR 111](../adr/0111-what-a-motion-does-for-the-rest-of-its-life.md
 - A number of `for_each` of an assumption is put in for only where it is not inside a root, a division, or another
   atom: the second checker refuses that. The prover asks more, that all of each such claim is made of plain unknowns.
 - No exact example checks a `goes`, as none follows a motion through time: a stated one stays a listed gap.
+- A field in the rates of a `tangent` is refused, as the tangent needs smooth rates. An assumption that names a field
+  and nothing that moves may leave no field, and then the claim says nothing, which is true.

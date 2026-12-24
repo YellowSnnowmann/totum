@@ -14,7 +14,7 @@ from fractions import Fraction
 
 from .atoms import _atoms_in
 from .core import _KINDS, _MOTIONS, _OPPOSITE, Claim, Json, Polynomial, _ask, _only
-from .follows import _ask_in_rates_alone
+from .follows import _ask_in_rates_alone, _ask_none_defined
 from .formulas import (
     _ask_held_still,
     _at,
@@ -76,6 +76,7 @@ def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     proofs = data["proofs"]
     _ask(len(proofs) == len(s.always), "each claim needs a proof")
     s.so_when = _claims_of(data.get("when", []), len(s.atoms), "`when`")
+    _ask_in_rates_alone(s.atoms, *(of for _, of in s.so_when))
     _ask(not s.so_when or bool(follows), "`when` says when what follows is true, and nothing does")
     # Read here, after `_ask_wholes_fixed`: a whole number in it is fixed, as in what is said.
     _ask(
@@ -87,6 +88,17 @@ def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     )
     events = data.get("events", [])
     listed = events if type(events) is list else []
+    # The exact witness of an event meets what is given, what holds at every moment, the start and
+    # when it happens (`_check_event`), and it cannot work such a number out (ADR 126).
+    _ask(
+        not listed
+        or all(
+            s.atoms[atom].kind != "follow"
+            for atom in _reachable(s.atoms, *(of for _, of in [*s.start, *s.throughout]))
+        ),
+        "a number that a motion defines is not in the start, or in what holds at every moment, of "
+        "a motion with events, so far",
+    )
     musts = [event for event in listed if isinstance(event, dict) and "first" in event]
     _ask(not musts or len(listed) == 1, "an event that has to happen is the only one of a motion")
     if musts:
@@ -176,7 +188,10 @@ def _check_values(
         run = _run(s, steps, before)
         _allow(run, [*always_so, *strict[:n]])
         _ask(
-            all(atom in run.exist or _has_a_value(s.atoms, atom) for atom in _atoms_in(goal)),
+            all(
+                atom in run.exist or _has_a_value(s.atoms, atom, s.values)
+                for atom in _atoms_in(goal)
+            ),
             "`values` does not show that a claim with > has a value at every moment",
         )
 
@@ -355,7 +370,7 @@ def _check_first(
     )
     valued = _atoms_in(level) | _atoms_in(change) | needed
     # Atoms that have a value whatever is true need no steps, as in `values`.
-    if data["value"] != [] or not all(_has_a_value(s.atoms, atom) for atom in valued):
+    if data["value"] != [] or not all(_has_a_value(s.atoms, atom, s.values) for atom in valued):
         run = _run(s, data["value"], before)
         _allow(run, [*s.given, *s.throughout])
         _shows(run, ">=", _times(level, level), valued)
@@ -1137,6 +1152,12 @@ def _assume(
     goal, always = _assumed_claims(s, link)
     early = s.limits.keys() - settled.keys()
     each = [_polynomial(of, len(s.atoms)) for _, of in link["each"]]
+    _ask_none_defined(
+        s.atoms,
+        "a number of an assumption is a formula of what never changes, and not of a number that "
+        "a motion defines, so far",
+        *each,
+    )
     _ask(
         _unknowns_and_wholes(s.atoms, *each) <= s.fixed - early,
         "a number of an assumption is put in for what may change",

@@ -70,6 +70,12 @@ not be said:
 - **`exact=True`** says that it speaks only of fractions for the fixed numbers, and prints as `tells` does. A side that
   says it is only for a `goes` that does too.
 - `goes` can be stated (`stated`), as `tells` can, without `by`.
+- **Fields and premises** ([ADR 122](0122-premises-around-numbers-and-in-goes.md)). Its rates and ways may have jets,
+  and it takes the premises at every point around it, with an example, which each way's `joined` takes too. A
+  premise names no number of a way or of an assumption, nor is one of them a point of it; each premise of a side of a
+  split is one here, word for word; and the number of a split is no point. An assumption that names a field and
+  nothing that moves, as `F(0) - 2 >= 0` beside `F(y)^2 <= 1`, may leave no field: the statement then says nothing,
+  which is true, as for an assumption that no motion meets.
 - Nothing reads a `goes` but `either` and `either_fixed`: it is not in `_MOTIONS`, so no `joined`, `comes_back`, or
   `goes_by` takes it, as its ways hold only of the motions that meet its assumptions.
 

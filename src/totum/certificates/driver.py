@@ -44,12 +44,12 @@ from .rules_motion import (
 from .rules_numbers import _check_numbers, _check_partials
 from .same_for_all import _check_open_same_for_all, _check_same_for_all
 from .spectral_certificates import _check_spectrum_statement
-from .statement_reader import _CLAIM_FIELDS, _EXPLICIT_WORDS, _read_construction, _read_statement
+from .statement_reader import _EXPLICIT_WORDS, _constructed_bounds, _read_statement
 from .statements import Statement, _Cited, _pi_twice
 from .stretches import _check_lasts_for
 from .tubes import _check_periodic_orbit, _check_reaches
 from .witnesses import _check_open, _check_witness
-from .words import in_words
+from .words import _ask_names_bind_nothing, in_words
 
 
 def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -113,6 +113,17 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
         or statement.inner is not None,
         "it says nothing",
     )
+
+
+def _printed(theorem: str, statement: Statement) -> list[str]:
+    """The words of a statement that a theorem shows, or why they cannot be printed, with its name.
+
+    Printing may refuse a statement whose names ask too much work (ADR 124).
+    """
+    try:
+        return in_words(statement)
+    except Refused as error:
+        raise Refused(f"{theorem}: {error}") from error
 
 
 @dataclass
@@ -192,16 +203,9 @@ def check(data: Json) -> Checked:
                     cited = _Cited(statements)
                     _check(statement, one, cited)
                     rest = frozenset().union(*(rests[n] for n in cited.read))
-                claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
-                if statement.rule == "each_n":
-                    claims.update(each=statement.each, large=statement.large)
-                _ask("construction" in one, "a claim is missing its construction")
-                statement.bounds |= _read_construction(
-                    statement.atoms,
-                    one["construction"],
-                    claims,
-                    variable_inverses=statement.rule in ("numbers", "partials"),
-                )
+                # Once it is checked, as some of what its words bind is known only then (ADR 124).
+                _ask_names_bind_nothing(statement)
+                statement.bounds |= _constructed_bounds(statement, one)
             except Exception as error:  # A file that cannot be read is refused, whatever is wrong.
                 why = error if isinstance(error, Refused) else f"it cannot be read: {error!r}"
                 problems.append(f"{names.get(number, 'a step')}: {why}")
@@ -217,12 +221,12 @@ def check(data: Json) -> Checked:
             known = all(type(n) is int and 0 <= n < len(statements) for n in one["shows"])
             _ask(known and bool(one["shows"]), f"{one['name']} shows nothing")
             if not problems:
-                shown = [in_words(statements[n]) for n in one["shows"]]
+                shown = [_printed(one["name"], statements[n]) for n in one["shows"]]
                 rest = frozenset().union(*(rests[n] for n in one["shows"]))
                 checked.rests.append(bool(rest))
                 if rest:
                     opened = [
-                        (names.get(n, ""), statements[n].open, in_words(statements[n]))
+                        (names.get(n, ""), statements[n].open, _printed(one["name"], statements[n]))
                         for n in sorted(rest)
                     ]
                     checked.resting.append((one["name"], shown, opened))

@@ -41,6 +41,7 @@ from .formulas import (
     _waves_added,
 )
 from .intervals import _fraction
+from .lets import _read_lets
 from .polynomials import (
     _add,
     _ask_fixed,
@@ -54,13 +55,15 @@ from .polynomials import (
 )
 from .premises import _read_examples, _read_premises
 from .statements import Emergence, Ending, Says, Statement
-from .tangents import _check_tangent, _read_tangent
+from .tangents import _check_in_start, _read_in_start, _read_tangent
 from .words import _said
 
 _CLAIM_FIELDS = ("given", "always", "start", "throughout", "goal")
 
 
-_CLAIMS = frozenset(("rule", "atoms", "witness", "construction", *_CLAIM_FIELDS))
+_CLAIMS = frozenset(("rule", "atoms", "witness", "construction", "let", *_CLAIM_FIELDS))
+"""The fields that every rule reads. `let` is the names that the words print (ADR 124), which no
+rule reads, and which `_read_statement` reads last, of the statement as a whole."""
 
 
 _WHOLE_IN_MOTION = (
@@ -97,8 +100,17 @@ smoothly on an open set, so rates with it are C^1 where they have a value. The o
 argued for yet, and `tells` works its numbers out exactly, which these are not."""
 
 
-_EVERYWHERE = frozenset(("everywhere", "examples", "examples_shown"))
-"""What holds at every point, and the example fields that meet it (ADR 113)."""
+_DEFINED_IN = ("numbers", *_IN_RATES, "goes", "tells")
+"""The rules whose statements may speak of numbers that a motion defines (ADRs 119, 120, 126).
+
+"goes" and "tells" show what their ways and endings say by a `joined` from the start, so they may
+say what a `joined` may (`follows._check_definitions` asks which part may hold one). Numbers the
+same for all may say there are numbers for a statement of one of these, by its rule."""
+
+
+_EVERYWHERE = frozenset(("everywhere", "examples", "examples_shown", "everywhere_defined"))
+"""What holds at every point, the example fields that meet it (ADR 113), and that it has a value
+wherever it holds (ADR 123)."""
 
 
 _GATED = _MOTION | _EVERYWHERE
@@ -145,6 +157,7 @@ _FIELDS = {
         "by",
         "first",
         "tangent",
+        "in_start",
         "follows",
     },
     "reaches": {*_MOTION, "many", "most", "bits", "when", "gaps", "steps"},
@@ -165,8 +178,8 @@ _FIELDS = {
     "emerges": {*_MOTION, "clock", "until", "series", "errors", "remainders"},
     "comes_back": {*_MOTION, "back"},
     "handover": {"links"},
-    "tells": {*_MOTION, "endings", "method", "tangent"},
-    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent"},
+    "tells": {*_MOTION, "endings", "method", "tangent", "in_start", "follows"},
+    "goes": {*_MOTION, "ways", "assuming", "exact", "by", "tangent", "in_start", "follows"},
     "no_closed_orbit": {*_MOTION, "weight", "proofs"},
     "there_is": {"witness"},
     "there_is_by": {"terms", "proofs"},
@@ -420,6 +433,22 @@ def _construction_wave(
     return waves[0 if kind == "sin" else 1]
 
 
+def _constructed_bounds(statement: Statement, data: Json) -> set[int]:
+    """The bounds that a statement's construction gives, read as the driver reads them once the
+    statement is checked: its claims, and for "each_n" what holds for each n and for n large
+    enough. The prover reads them so too, to print a statement with names as the checker does."""
+    claims = {field: getattr(statement, field) for field in _CLAIM_FIELDS}
+    if statement.rule == "each_n":
+        claims.update(each=statement.each, large=statement.large)
+    _ask("construction" in data, "a claim is missing its construction")
+    return _read_construction(
+        statement.atoms,
+        data["construction"],
+        claims,
+        variable_inverses=statement.rule in ("numbers", "partials"),
+    )
+
+
 def _read_construction(
     atoms: Sequence[Atom], records: Json, claims: dict[str, list[Claim]], *, variable_inverses: bool
 ) -> set[int]:
@@ -602,7 +631,19 @@ def _determinant_construction(matrix: list[list[Polynomial]]) -> Polynomial:
 
 
 def _read_statement(data: Json) -> Statement:
-    """Read one statement of a file, and for "same_for_all" the statement inside it too."""
+    """Read one statement of a file, and for "same_for_all" the statement inside it too.
+
+    The names that its words print (`let`, ADR 124) are read last, of the statement that was read
+    without them: so what every rule reads is the same with them or without.
+    """
+    statement = _read_parts(data)
+    if "let" in data:
+        statement.lets = _read_lets(data["let"], statement, _EXPLICIT_WORDS)
+    return statement
+
+
+def _read_parts(data: Json) -> Statement:
+    """Read all of a statement but its names."""
     _read_fields(data)
     atoms = _read_atoms(data["atoms"])
     if data["rule"] != "same_for_all":
@@ -610,6 +651,10 @@ def _read_statement(data: Json) -> Statement:
     inner = data.get("inner")
     _ask(isinstance(inner, dict), "numbers the same for all are said of one statement, in `inner`")
     _ask("atoms" not in inner, "the statement inside has the atoms of the one around it")
+    _ask(
+        "let" not in inner,
+        "names are given to the statement around the one inside, whose words they print",
+    )
     _read_fields(inner)
     _ask(
         inner["rule"] in _SAME_FOR_ALL,
@@ -625,13 +670,9 @@ def _read_statement(data: Json) -> Statement:
     statement.chosen = _read_chosen(data.get("chosen"), atoms)
     statement.fields_chosen = _read_chosen_fields(data.get("chosen_fields", []), atoms, statement)
     # The driver checks what holds at every point of a statement that it is given, and not of
-    # one inside it. `_check_same_for_all` checks it of one inside that says there is a field,
-    # as the witness of the field is such a premise there (ADR 121), and only then.
-    _ask(
-        not statement.inner.everywhere or bool(statement.fields_chosen),
-        "numbers the same for all are not said of what takes something for true at every point, "
-        "yet",
-    )
+    # one inside it. `_check_same_for_all` and `_check_open_same_for_all` check it of the one
+    # inside, with numbers alone too (ADR 122); the one around takes nothing at every point, as
+    # its rule is not a motion's.
     _ask("construction" in inner, "a claim is missing its construction")
     statement.inner.bounds |= _read_construction(
         atoms,
@@ -674,7 +715,8 @@ def _read_chosen_fields(
 ) -> dict[str, list[int]]:
     """The fields of "same_for_all", in order, each with the list of what it is made of beside
     its coordinates (ADR 121). Each is a field of the statement inside, which is about a motion.
-    With no number, there is at least one field."""
+    A list holds plain unknowns and whole numbers (ADR 123), each fixed in the motion, as
+    `_ask_numbers` asks. With no number, there is at least one field."""
     _ask(isinstance(data, list), "the fields of numbers the same for all are not a list")
     inner = statement.inner
     assert inner is not None
@@ -690,10 +732,12 @@ def _read_chosen_fields(
         _ask(name not in fields, "a field is named twice")
         _ask(
             all(
-                type(atom) is int and 0 <= atom < len(atoms) and atoms[atom].kind == "unknown"
+                type(atom) is int
+                and 0 <= atom < len(atoms)
+                and atoms[atom].kind in ("unknown", "whole")
                 for atom in members
             ),
-            "each unknown that a field is made of is a plain unknown",
+            "each unknown that a field is made of is a plain unknown or a whole number",
         )
         _ask(len(set(members)) == len(members), "a list names an unknown twice")
         _ask(
@@ -728,15 +772,18 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         "fixed number of a motion by these rules: " + ", ".join(_WHOLE_IN_MOTION),
     )
 
+    # The rule the atoms fit: inside "same_for_all", that of the statement inside, which holds the
+    # definitions. The one around it reads them there, as the atoms are one list (ADR 126).
     _ask(
-        data["rule"] in ("numbers", *_IN_RATES) or all(atom.kind != "follow" for atom in atoms),
-        "a number that a motion defines is only for a claim about numbers, and the rates of "
+        about in _DEFINED_IN or all(atom.kind != "follow" for atom in atoms),
+        "a number that a motion defines is only for a claim about numbers, the rates of "
         + ", ".join(_IN_RATES)
-        + ", so far",
+        + ", and what a motion, a way of goes or an ending of tells says, so far",
     )
+    around = data["rule"] == "same_for_all"
     follows = _read_definitions(data["follows"], atoms) if "follows" in data else []
     _ask(
-        bool(follows) or all(atom.kind != "follow" for atom in atoms),
+        around or bool(follows) or all(atom.kind != "follow" for atom in atoms),
         "a number is defined by no motion of the statement",
     )
 
@@ -861,11 +908,29 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         statement.everywhere = _read_premises(data.get("everywhere"), atoms)
         statement.examples = _read_examples(data.get("examples"), atoms)
         _ask(bool(statement.everywhere), "nothing holds at every point")
+    if "tangent" in data or "in_start" in data:
+        # `tangent` is how ADR 116 wrote one direction of the first order; it is read as that.
+        _ask(
+            not ("tangent" in data and "in_start" in data),
+            "derivatives in the start are written once, in `in_start`",
+        )
+        statement.in_start = (
+            _read_tangent(data["tangent"], atoms)
+            if "tangent" in data
+            else _read_in_start(data["in_start"], atoms)
+        )
+        _ask(
+            all(
+                atoms[atom].kind != "follow"
+                for move in statement.in_start.moves
+                for atom in _reachable(atoms, *(move.direction or ()))
+            ),
+            "a number that a motion defines is not in the direction of a derivative in the start, "
+            "so far",
+        )
+        statement.in_start = _check_in_start(statement)
     if statement.rule in _WHOLE_IN_MOTION:
         _ask_wholes_fixed(statement)
-    if "tangent" in data:
-        statement.tangent = _read_tangent(data["tangent"], atoms)
-        _check_tangent(statement)
     if statement.rule == "lasts":
         _ask_events_move_what_has_a_rate(statement)
     if statement.rule == "tells":

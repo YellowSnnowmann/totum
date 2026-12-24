@@ -163,7 +163,7 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
         "a rate here is made of unknowns, roots, one over, e, logs, and waves only",
     )
     _ask(
-        all(atom in smooth.exist or _has_a_value(s.atoms, atom) for atom in found),
+        all(atom in smooth.exist or _has_a_value(s.atoms, atom, s.values) for atom in found),
         "a rate may have no value in the box",
     )
     for atom in sorted(found):

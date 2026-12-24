@@ -7,7 +7,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from itertools import chain
 
@@ -133,8 +133,11 @@ def _law_theorem(
     claim = _law_claim(entry["claim"], atoms)
     _shows(run, *claim)
     kind, of = claim
+    # Without the theorem's names (ADR 124): its words go beside formulas of the law's own atoms,
+    # in which a name of the theorem could be the name of an unknown of the law.
+    said = in_words(replace(statements[number], lets=()))
     return claim, [
-        f"from theorem {theorem['name']}: " + "; ".join(in_words(statements[number])),
+        f"from theorem {theorem['name']}: " + "; ".join(said),
         f"as {_formula_in_words(atoms, of)} {kind} 0",
     ]
 

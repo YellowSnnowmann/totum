@@ -14,19 +14,35 @@ from fractions import Fraction
 from typing import Any
 
 from totum.certificates import Atom, Jet
-from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS
+from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, _atoms_in
 from totum.certificates.atoms import Follow as FollowAtom
-from totum.certificates.formulas import _vanishes
-from totum.certificates.polynomials import _add, _power, _times
+from totum.certificates.core import Refused
+from totum.certificates.follows import _key as _definition_key
+from totum.certificates.formulas import _vanishes, _window_parts
+from totum.certificates.polynomials import _add, _polynomial, _power, _times
+from totum.certificates.statements import Definition
+from totum.certificates.words import _lone_atom
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _Below
 from totum.prover.core.claims import Claim
 from totum.prover.core.fields import Field
 from totum.prover.core.state import _PLAIN, _Name, _names
 from totum.prover.core.substitution import _replaced
-from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _key, _names_in
+from totum.prover.core.unknowns import (
+    Unknown,
+    _all_names_in,
+    _is_unknown,
+    _key,
+    _names_in,
+)
 from totum.prover.core.unknowns import _alone as _alone_in
-from totum.prover.core.waves import _exact_wave, _term_unknown, _wave_atoms, _wave_base
+from totum.prover.core.waves import (
+    _analytic_slope,
+    _exact_wave,
+    _term_unknown,
+    _wave_atoms,
+    _wave_base,
+)
 
 Polynomial = dict[tuple[tuple[int, int], ...], Fraction]
 
@@ -60,6 +76,12 @@ def _alone(atom: int) -> Polynomial:
     return {((atom, 1),): Fraction(1)}
 
 
+def _given_when(one: Unknown) -> tuple[int, str]:
+    """When `let` gave a formula its name, and the name: the order of the lines of the names."""
+    assert one.named is not None
+    return one.named
+
+
 class _Table:
     """The atoms of one statement, and how the formulas of the prover are written in them.
 
@@ -83,6 +105,13 @@ class _Table:
         self.definitions: list[Any] = []
         """The motions that define the numbers of the statement, as `follow` made them."""
         self._follows: list[dict[str, Any]] = []
+        self.saying = False
+        """Whether what is written now is what the statement says, before any proof (`_say`)."""
+        self._named: dict[int, Unknown] = {}
+        self._walked: dict[int, Unknown] = {}
+        self.lets: list[tuple[str, Polynomial]] = []
+        """The names that `let` gave to formulas that the statement says, each with its formula,
+        in the order in which they were given (ADR 124). `Book.number` writes them down."""
 
     def _place(self, name: _Name) -> _Place:
         """Where a name goes among others: unknowns as they were made, then what is made of them.
@@ -183,6 +212,16 @@ class _Table:
                 return index
         unknowns = [self.name(one) for one in definition.unknowns]
         arguments = [self.name(one) for one in definition.arguments]
+        # The checker differentiates the rates of the motion itself and `until`, the time too,
+        # along each unknown and each argument (`_check_motion`), and with tangents each start
+        # along its argument (`_check_tangents`, ADR 126). Each atom that such a change asks for
+        # is put in, whether or not the definition has tangents.
+        changed = [definition.rates[one.number] for one in definition.base()]
+        changed.append(definition.until)
+        if definition.tangents:
+            changed += list(definition.start.values())
+        for one in changed:
+            self.for_its_change(self.formula(one))
         record = {
             "name": definition.name,
             "unknowns": unknowns,
@@ -202,6 +241,38 @@ class _Table:
         self._follows.append(record)
         return len(self.definitions) - 1
 
+    def ready_for_change(self, atom: int) -> None:
+        """Put in the atoms that the checker's change of one atom asks for (`_change`), which may
+        be in no other formula of the statement: the other wave of its angle, the derivative of
+        atan, erf and Gamma, and one over a root, or over what a log is of."""
+        one, made = self.atoms[atom], self.made_of[atom]
+        if one.kind in ("sin", "cos"):
+            assert isinstance(made, _Name) and made.partner is not None
+            self.name(_names[made.partner])
+        elif one.kind in ("atan", "erf_integral", "gamma"):
+            self.formula(_analytic_slope(made))
+        elif one.kind == "root":
+            self.inverse({((made.number, 1),): Fraction(1)})
+        elif one.kind == "log":
+            self.inverse(made.log)
+
+    def for_its_change(self, formula: Polynomial) -> None:
+        """Ready each atom of a formula, at any depth, for the checker's change of it."""
+        waiting, seen = list(_atoms_in(formula)), set()
+        while waiting:
+            atom = waiting.pop()
+            if atom in seen:
+                continue
+            seen.add(atom)
+            one = self.atoms[atom]
+            if one.kind == "integral":
+                waiting += [*_atoms_in(one.value), *(_window_parts(one) if one.opaque else [])]
+            elif one.kind in (*_COMPLEX_GAMMA, "jet", "follow"):
+                waiting += [part for arg in one.members for part in _atoms_in(arg)]
+            else:
+                waiting += _atoms_in(one.of)
+            self.ready_for_change(atom)
+
     def follows(self) -> list[dict[str, Any]]:
         """The motions that define numbers, as `json` can write them."""
         return self._follows
@@ -214,7 +285,16 @@ class _Table:
                 index = self.definition(applied.definition)
                 args = tuple(self.formula(arg) for arg in applied.arguments)
                 x = applied.definition.unknowns[applied.unknown]
-                place = FollowAtom(index, applied.unknown, applied.by)
+                # The key that the second checker gives it when it reads the statement
+                # (`follows._key`), so that `_change` here reads the same definition there.
+                written = _definition_of(self._follows[index], len(self.atoms))
+                try:
+                    whole: tuple[object, ...] = _definition_key(self.atoms, written)
+                except Refused:
+                    # A kind that a definition does not take: the file is written, and the second
+                    # checker refuses the definition when it reads it, with its own words.
+                    whole = ()
+                place = FollowAtom(index, applied.unknown, applied.by, key=whole)
                 label = f"{applied.definition.name}.{x.text}"
                 self._names[name.number] = self._new(
                     Atom("follow", label, members=args, follow=place), name
@@ -437,11 +517,79 @@ class _Table:
 
     def formula(self, one: Unknown) -> Polynomial:
         """A formula as a polynomial: what it is divided by becomes a product of atoms."""
+        if self.saying:
+            self._note_names(one)
         total = self.polynomial(one.top)
         self._bases(one.below)
         for key, power in one.below.items():
             total = _times(total, _power(_alone(self.inverse(key.base)), power))
         return total
+
+    def _note_names(self, one: Unknown) -> None:
+        """Note each formula with a name that `one` was built of, as the program wrote it.
+
+        These are the names of the statement as it was built, which `said_names` takes. Each
+        object that is walked is kept until the statement is written, so that no other object can
+        take its id while it is.
+        """
+        waiting: list[object] = [one]
+        while waiting:
+            item = waiting.pop()
+            if isinstance(item, tuple | list):
+                waiting.extend(item)
+            elif isinstance(item, Unknown) and id(item) not in self._walked:
+                self._walked[id(item)] = item
+                if item.named is not None:
+                    self._named[id(item)] = item
+                waiting += [item.shape, item._construction, item.made_of]
+
+    def _known(self, one: Unknown) -> bool:
+        """Whether a formula is made of atoms that the table has already, so it adds none."""
+        numbered = {name.number for name in self.made_of if isinstance(name, _Name)}
+        return all(name.number in numbered for name in _names_in(one.top)) and all(
+            _key(key.base) in self._inverses for key in one.below
+        )
+
+    def said_names(self, made: Iterable[Unknown]) -> None:
+        """Write down each name of the statement, once all that it says is written (ADR 124).
+
+        A name of any formula comes from how the statement was built: the formulas that what it
+        says was made of (`_note_names`). A name of one atom may also come from the code of its
+        claim before it (`made`), as for a root that a law of the library writes, which the program
+        cannot build with its own name: it is taken only for an atom of the statement that no
+        other name has, and under a name that no other has. So a name of a sum or a product never
+        comes from a hint, a helper of a proof, or another part. Only names of formulas made of the
+        statement's atoms are taken: any other would print nowhere, and would only add atoms.
+        Where the statement was built with two names of one formula, the one given first is kept.
+        Two formulas of the statement with one name are refused: the program named two things
+        alike.
+        """
+        formulas: dict[str, Polynomial] = {}
+        given: dict[str, tuple[int, str]] = {}
+        named: set[frozenset[tuple[Any, Fraction]]] = set()
+
+        def take(one: Unknown, atom_alone: bool) -> None:
+            assert one.named is not None
+            name = one.named[1]
+            formula = self.formula(one)
+            if atom_alone and (name in formulas or _lone_atom(formula) is None):
+                return
+            if formulas.get(name, formula) != formula:
+                raise ChemError(
+                    f"two formulas of one statement are named {name!r}; give each a name of its own"
+                )
+            key = frozenset(formula.items())
+            if name not in formulas and key not in named:
+                formulas[name], given[name] = formula, one.named
+                named.add(key)
+
+        for one in sorted(self._named.values(), key=_given_when):
+            if self._known(one):
+                take(one, False)
+        for one in sorted((one for one in made if one.named is not None), key=_given_when):
+            if self._known(one):
+                take(one, True)
+        self.lets = sorted(formulas.items(), key=lambda pair: given[pair[0]])
 
     def sum(self, one: Unknown) -> Polynomial:
         """A formula as the sum that it was written as, which has smaller terms than one fraction.
@@ -691,3 +839,18 @@ class _Table:
             else:
                 found.append({atom.kind: _data(atom.of)})
         return found
+
+
+def _definition_of(record: Mapping[str, Any], n: int) -> Definition:
+    """A definition as the file writes it, read as the second checker reads it."""
+    return Definition(
+        record["name"],
+        tuple(record["unknowns"]),
+        tuple(record["of"]),
+        tuple(_polynomial(rate, n) for rate in record["rates"]),
+        tuple(_polynomial(at, n) for at in record["start"]),
+        record["clock"],
+        _polynomial(record["until"], n),
+        record.get("timed", False),
+        tuple((x, i, w) for x, i, w in record.get("tangents", [])),
+    )

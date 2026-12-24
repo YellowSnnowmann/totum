@@ -242,8 +242,12 @@ clock there is above 0 and at most the time of the `lasts_for`, and each claim o
 derivative: `J (G . f) + G . w + dg/da == 0` for the clock, `J - w_x - f_x J_s == 0` for another unknown. In `use`,
 such an atom stands only for one of a definition with the same key. See
 [ADR 119](../../adr/0119-numbers-a-motion-defines.md). `lasts`, `happens`, `hits`, `eventually` and `joined` may have
-`follows` too, with such a number by its value in their rates alone, and the steps in their proofs at a moment
-([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
+`follows` too, with such a number by its value in their rates, and the steps in their proofs at a moment
+([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)). It may also be in what a motion says, part by
+part, and in `goes`, `tells`, and the statement inside `same_for_all`, which reads `follows` there. `_change`
+differentiates it by the chain rule with the atoms of `[jet ...]` at the same arguments. A start or a time with
+roots, one over something or logs gives `ends` a twelfth part, `values`: one fact for each such atom of what is
+written, at `at` ([ADR 126](../../adr/0126-numbers-a-motion-defines-in-claims.md)).
 
 ## One induction that rests on another
 
@@ -332,6 +336,11 @@ A `goes` statement has `ways`, endings as `tells` has them, and `assuming`, each
 | `either_fixed` | a claim of the fixed numbers, `value` that it has one, and the numbers of two `goes` statements before it in `sides`, given the claim and its other side, each with the same assumptions as this one |
 | `either` | a claim, its `form` (`always`, `bounded`, or `for_good`), the `number`, `clock`, and `after` of the form or null, `value` that the claim has a value at every moment (empty for one of plain unknowns), and two `sides`, each of which assumes all of this one's assumptions and the one that the checker makes |
 
+A `goes` may have a field and `everywhere` ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)). The
+`some` and `each` numbers of its ways and assumptions are no points of a premise, and a premise names none. Each
+premise of a side is one of this one's, word for word; the `number` and `after` of `either` are no points; and the
+claim of `either_fixed` has no jet.
+
 A part of an assumption with `goal` may wait only while the joined has waited for nothing: after that it gives only
 its `always`, and what was so at the moment reached is forgotten. A forged file that puts such a part after a link that
 waits, to show `t >= 5` and `t <= 1` at one moment, is refused ([test](../../../tests/test_goes.py)).
@@ -382,12 +391,19 @@ numbers, and nothing outside their lists, is claimed. Any other is taken for tru
 
 It may say that there are fields too, in `chosen_fields`, each made of its coordinates and its own list alone
 ([ADR 121](../../adr/0121-fields-known-to-exist.md)). The checker then asks that the witness of each, in
-`field_choice`, is a polynomial in its coordinates and its list; that the premise at its place in `inner` has no
+`field_choice`, is a polynomial in its coordinates and its list, with whole powers of exact numbers above zero made
+of whole numbers of the list ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)); that the premise at its place in `inner` has no
 `where`, is at fresh points, one for each coordinate, and says that the field there less the witness there is 0; that
 the example of the field is the witness; that each premise that names a chosen field or number names nothing else
-but its points and their lists, and is shown in `field_claimed` with the witnesses and formulas put in, from what is
-given of the lists alone; that the premises of `inner` are met by their examples, as for any statement with
+but its points and their lists, has each chosen number as a plain factor, has a value from its `where` and what is
+given of the lists, and nothing else, and is shown in `field_claimed` from the same, with the witnesses and
+formulas put in, in its `where` too; that the premises of `inner` are met by their examples, as for any statement with
 `everywhere`; and that what `inner` takes for true of the motion, if it names a chosen field, names what moves.
+
+With numbers alone, `inner` may have `everywhere` too ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)),
+and the statement around has none. No premise of `inner` names a chosen number, and the checker asks that its
+premises are met by their examples and have a value where they hold, by proofs that, with or without a field, take
+what `inner` is given but the formulas.
 
 An open one has no `choice`, `defined`, or `claimed`, and the statement inside is open too: the checks that are not
 about a proof are made. No rule reads a statement of `same_for_all`: each that reads another names the rules that it

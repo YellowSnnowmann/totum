@@ -8,14 +8,14 @@ names this one.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import replace
 from fractions import Fraction
 
-from .atoms import _atoms_in
+from .atoms import Atom, _atoms_in
 from .core import _SAME_FOR_ALL, Claim, Json, Polynomial, _ask
 from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _check_field_choice
-from .formulas import _reachable, _unknowns, _vanishes
+from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
 from .polynomials import _add, _atom, _polynomial, _put_atoms
 from .premises import _check_premises
 from .statements import Statement
@@ -96,6 +96,9 @@ def _ask_numbers(s: Statement) -> None:
     """
     inner = s.inner
     assert inner is not None
+    if inner.follows:
+        _ask_defined_numbers(s)
+    _ask_hypotheses_keep_a_value(s)
     outside = (s.given, s.always, s.start, s.throughout, s.goal, s.rates, s.fixed, s.witness)
     _ask(
         not any(outside) and not s.limits and not s.at_once,
@@ -110,6 +113,15 @@ def _ask_numbers(s: Statement) -> None:
     _ask(
         not top & inner.limits.keys(), "a number, or what it is made of, is where something settles"
     )
+    if inner.in_start is not None:
+        # A moved number moves while all else is as it was, so a number made of it would be
+        # held while it moves, and the words would not say so (ADR 125).
+        moved = inner.in_start.parameters()
+        _ask(not moved & numbers, "a number the same for all is not a moved number")
+        _ask(
+            not moved & _all_listed(s),
+            "a moved number is not in the list of a number or a field the same for all",
+        )
     for one in inner.atoms:
         if one.kind in ("integral", "open"):
             _ask(
@@ -132,6 +144,18 @@ def _ask_numbers(s: Statement) -> None:
             "a field that the statement never names, beside its witness",
         )
         _ask_premises_claimed(s)
+    else:
+        # With numbers alone nothing is claimed at every point (ADR 122): such a premise would be
+        # printed among what the numbers do, with no proof of it and no example. What is claimed
+        # of the numbers is said in `given`, and a premise about a number and a field would be a
+        # hypothesis about the number, which is not taken.
+        claimed_here, _ = _premises_split(s)
+        _ask(
+            not claimed_here,
+            "with numbers alone, a premise at every point names a number that is chosen: say what "
+            "is claimed of the numbers in `given`, as a premise about a number and a field is not "
+            "taken yet",
+        )
     # An assumption of "goes" is taken for true of each motion that it speaks of, as `throughout`
     # is: with only numbers in it, `always c <= 0` with a hidden c = 1 would leave no motion.
     assumed = [of for one in inner.assumed for part in one.says for _, of in part.goal]
@@ -159,6 +183,87 @@ def _ask_numbers(s: Statement) -> None:
             "what is claimed of the numbers has one inside a root, a division, or another atom, "
             "so far: write each as a plain factor",
         )
+
+
+def _ask_defined_numbers(s: Statement) -> None:
+    """Numbers that a motion defines in the statement inside are fresh (ADR 126).
+
+    No unknown or argument of a definition is a number, or in a list: the definitions are closed,
+    made of their own unknowns and arguments, so they read no number that is chosen.
+    """
+    inner = s.inner
+    assert inner is not None
+    own = {x for d in inner.follows for x in (*d.unknowns, *d.arguments)}
+    _ask(
+        not own & (s.chosen.keys() | _all_listed(s)),
+        "an unknown or an argument of a motion that defines numbers is a number the same for "
+        "all, or in a list",
+    )
+
+
+_DEFINED_AT_A_CHOICE = (
+    "a number that a motion defines, in what is taken for true of the motion, is at a number or a "
+    "field that is chosen: a bad choice would leave it no value, and the statement would say "
+    "nothing. Say it in what is shown"
+)
+_CHOSEN_INSIDE = (
+    "a root, one over something, a log, or another atom that may have no value, in the rates or in "
+    "what is taken for true of the motion, is of a number or a field that is chosen: a bad choice "
+    "would leave it no value, and the statement would say nothing. Say it in what is shown"
+)
+
+
+def _losing_a_value(
+    atoms: Sequence[Atom],
+    formulas: Sequence[Polynomial],
+    chosen: Set[int],
+    fields: Set[str],
+    known: dict[int, bool] | None = None,
+) -> str | None:
+    """Why one of these formulas may have no value for some choice, or `None` (ADR 126).
+
+    That is an atom of them, at any depth, that may have no value whatever is true
+    (`_has_a_value`), and that is made of an atom in `chosen` or of a jet of a field named in
+    `fields`. The prover asks it of its own table before it writes the statement down, so the
+    two refuse the same atoms. `known` is a record of which atoms have a value, as
+    `_has_a_value` keeps it; without one, this call keeps its own.
+    """
+    known = {} if known is None else known
+    for atom in sorted(_reachable(atoms, *formulas)):
+        if _has_a_value(atoms, atom, known):
+            continue
+        inside = _reachable(atoms, _atom(atom))
+        if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
+            return _DEFINED_AT_A_CHOICE if atoms[atom].kind == "follow" else _CHOSEN_INSIDE
+    return None
+
+
+def _ask_hypotheses_keep_a_value(s: Statement) -> None:
+    """What is taken for true of the motion has a value whatever the numbers are (ADR 126).
+
+    That is its rates, what holds at first and at every moment, and what a "goes" assumes; in
+    `lasts` the claims that last are its start. No atom of them that may have no value, such as a
+    root, one over something, a log, or a number that a motion defines, is made of a number or a
+    field that is chosen, at any depth (`_losing_a_value`). A motion obeys its rates only where
+    they have a value, and the motion is cut where what holds at every moment fails, so else a
+    solver could choose C at which `sqrt(C - 2)` in a rate, or `climb.s(C)` in
+    `x + climb.s(C) > 5`, has no value: then no motion is spoken of, and the statement says nothing
+    for any claim. A claim that is shown may read one: its proof gives it its value, as by `ends`.
+    The root of what is written as a square, as `abs(x - C)` is, has a value wherever what it is
+    the square of has one, so it is taken; `sqrt(1 + C^2)` and `1 / (1 + C^2)` have one for every
+    C too, and are still refused, as only a square is read as written (ADR 126, What is not done).
+
+    A moving unknown pinned to C by what holds at every moment (`y - C == 0` with y of rate 0),
+    or a polynomial that C makes false, is not caught: that is the known limit of ADR 110 for any
+    formula, as with `start: y - 3 == 0`.
+    """
+    inner = s.inner
+    assert inner is not None
+    taken = [*inner.rates.values(), *(of for _, of in [*inner.start, *inner.throughout])]
+    taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
+    taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
+    why = _losing_a_value(inner.atoms, taken, s.chosen.keys(), s.fields_chosen.keys(), inner.values)
+    _ask(why is None, why or "")
 
 
 def _moves(s: Statement, of: Polynomial) -> bool:
@@ -340,16 +445,29 @@ def _check_same_for_all(
             formulas,
             lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
         )
-        # The premises of the statement inside, the witnesses among them, can be met: the example
-        # of each chosen field is its witness, and of another field what the file gives.
-        # What is claimed was shown just now from what is given of the lists alone, which asks
-        # more than its example proof would, so it is not shown again.
-        claimed_here, _ = _premises_split(s)
-        _check_premises(inner, data["inner"], before, open_ones=set(claimed_here))
     else:
         _ask(
             "field_choice" not in data and "field_claimed" not in data,
             "a proof gives a field a witness, and no field is chosen",
+        )
+    if inner.everywhere:
+        # The premises of the statement inside, the witnesses among them, can be met: the example
+        # of each chosen field is its witness, and of another field what the file gives. The
+        # driver checks only the statement around, so this is the one check of them, with
+        # numbers alone too (ADR 122). What is claimed was shown just now from what is given of
+        # the lists alone, which asks more than its example proof would, so it is not shown
+        # again. The example proofs take what is given but the formulas: so they pass where the
+        # numbers are any that meet what is claimed of them, as a stated goal is checked too.
+        claimed_here, _ = _premises_split(s)
+        unwitnessed = [claim for n, claim in enumerate(inner.given) if n not in s.witnessed]
+        _check_premises(
+            inner,
+            data["inner"],
+            before,
+            open_ones=set(claimed_here),
+            taken=unwitnessed,
+            about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+            witnessed=s.fields_chosen.keys(),
         )
     rules[inner.rule](inner, data["inner"], before)
     _ask(bool(inner.always or inner.goal or inner.endings), "it says nothing")
@@ -386,5 +504,14 @@ def _check_open_same_for_all(s: Statement, data: Json, before: Sequence[Statemen
     if inner.everywhere:
         # What is claimed at every point is open with the rest. What is taken for true there is
         # checked with its example, as for a shown one, so it can be met.
+        # What is claimed has a value where it holds, from what is given of the lists alone, as
+        # for a shown one: here that is all that is checked of it (ADR 123).
         claimed, _ = _premises_split(s)
-        _check_premises(inner, data, before, open_ones=set(claimed))
+        lists, _, _ = _numbers_givens(s)
+        _check_premises(
+            inner,
+            data,
+            before,
+            open_ones=set(claimed),
+            about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+        )

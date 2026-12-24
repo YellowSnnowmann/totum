@@ -27,7 +27,7 @@ motions. Partial derivatives can be replayed in comparisons of closed-form expre
 including the Gaussian heat equation. [Fields of unknown shape](language.md#fields-of-unknown-shape)
 also let the prover check pointwise identities for arbitrary profiles, such as d'Alembert's
 solutions of the one-dimensional wave equation. A field can be in the rates of a motion, with
-[what holds at every point](language.md#what-holds-at-every-point) taken for true, as the energy
+[what holds at every point](language/claims.md#what-holds-at-every-point) taken for true, as the energy
 kept in a potential of any shape. The library also checks the two-species Turing
 condition.
 Totum checks roots in rational polynomial boxes, explicit Boolean graphs, linear program
@@ -73,7 +73,7 @@ These names are available to every program:
 
 `handed_over`, `hits`, `hopf_at`, `increases`, `integer`, `integral`, `integral_substitution`, `ion`, `joined`, `kept`, `lasts`, `lasts_for`.
 
-`law`, `least`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
+`law`, `least`, `let`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
 
 `measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `partial`, `phase`, `pulled_back`.
 

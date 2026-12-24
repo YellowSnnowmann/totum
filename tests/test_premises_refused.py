@@ -274,28 +274,8 @@ def _prover_says(source: str) -> str:
     return _problem("from totum import *\n" + source)
 
 
-def test_a_way_of_goes_takes_no_field_in_the_prover_as_in_the_checker() -> None:
-    """`goes` is not among the rules that take a field: neither its rates nor what it says."""
-    program = (
-        DECAY
-        + """
-w = unknown("w")
-stays = ending("it stays", says(always=[F(x)**2 - eps**2 <= 0]))
-
-@theorem
-def st():
-    with stated("todo"):
-        return goes([(x, w)], [x == 0], [stays])
-"""
-    )
-    assert _prover_says(program) == (
-        "a field is not taken in a motion under the rule 'goes' yet; only lasts, happens, hits, "
-        "eventually, joined, tells take one"
-    )
-
-
-def test_a_goes_with_a_field_is_refused_by_the_checker() -> None:
-    """A stated `tells` with a field in its ending, written as a `goes`."""
+def test_a_way_of_goes_takes_a_field_in_the_prover_as_in_the_checker() -> None:
+    """`goes` is among the rules that take a field (ADR 122): its rates and what it says."""
     data = _written(
         "from totum import *\n"
         + DECAY
@@ -306,16 +286,12 @@ stays = ending("it stays", says(always=[F(x)**2 - eps**2 <= 0]))
 @theorem
 def st():
     with stated("todo"):
-        return tells([(x, w)], [x == 0], [stays])
+        return goes([(x, w)], [x == 0], [stays])
 """
     )
-    [statement] = [one for one in data["statements"] if one["rule"] == "tells"]
-    statement["rule"] = "goes"
-    statement["ways"] = statement.pop("endings")
-    assert _refused(data) == (
-        "st: a field is only for a claim about numbers or partials that `show` makes, and for the "
-        "motions of lasts, happens, hits, eventually, joined, tells"
-    )
+    [statement] = [one for one in data["statements"] if one["rule"] == "goes"]
+    assert any("jet" in one for one in statement["atoms"])
+    assert not certificates.check(data).problems
 
 
 SPRING_TANGENT = """
@@ -347,9 +323,8 @@ def test_a_tangent_takes_a_premise_about_a_field_that_its_rates_are_without() ->
         "at every point y: eps**2 - F(y)**2 >= 0",
     ]
     assert lines[-2:] == [
-        "so, at each moment, dx, dv are how x, v change with their start along (1, 0): the "
-        "derivatives of x, v, at the same time after the start, as the start moves along (1, 0) "
-        "from where it is, with all else as it was",
+        "so, at each moment, these are derivatives at h = 0 of x, v at the same time after a start "
+        "moved by h times (1, 0) from where it is, with all else as it was: dx, dv once in h",
         "so, from then on: -k + k * dx**2 + dv**2 >= 0",
     ]
 
@@ -369,7 +344,7 @@ def kept():
     )
     assert _prover_says(program) == (
         "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-        "logs, atan, erf, and Gamma"
+        "logs, atan, erf, Gamma of what never changes, and whole numbers"
     )
 
 
@@ -393,36 +368,15 @@ def one_bound():
 """
 
 
-def test_numbers_the_same_for_all_take_no_premise_inside() -> None:
+def test_numbers_the_same_for_all_check_a_premise_inside() -> None:
     """The driver checks the premises of the statement that it is given, and not of one inside
-    it, so a premise there would never be checked: it could be one that no field meets."""
+    it, so `_check_same_for_all` checks them (ADR 122): here a point that is the state."""
     data = _written(SAME)
     [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
     statement["inner"]["everywhere"] = [{"at": [0], "claims": [[">", [["-1", []]]]]}]
     statement["inner"]["examples"] = []
     statement["inner"]["examples_shown"] = [[]]
-    assert _refused(data) == (
-        "one_bound: numbers the same for all are not said of what takes something for true at "
-        "every point, yet"
-    )
-
-
-def test_a_premise_takes_no_whole_number_yet() -> None:
-    program = """
-x, y = unknown("x"), unknown("y")
-n = unknown("n", whole=True)
-F = field("F", "1", of=[y], order=1)
-
-@theorem
-def decays():
-    with given(n > 0):
-        with everywhere([F(y)**2 <= n], at=[y], example=[(F, 0)]):
-            return lasts([(x, -x + F(x))], [4 * n - x**2 > 0])
-"""
-    assert _prover_says(program) == (
-        "what holds at every point is a polynomial in unknowns and fields, with no division, root "
-        "or other function, and not 'n - F(y)^2'"
-    )
+    assert _refused(data) == "one_bound: a point of a premise is in no other part of the statement"
 
 
 def test_a_point_of_a_premise_is_not_in_the_when_of_so() -> None:

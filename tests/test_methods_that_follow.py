@@ -1193,7 +1193,7 @@ def it_gets_through_a_while():
     )
     assert problem(timed.replace("RATE", "-x * (1 + F(x)**2)")) == (
         "a field is not taken in a motion under the rule 'lasts_for' yet; only lasts, happens, "
-        "hits, eventually, joined, tells take one"
+        "hits, eventually, joined, tells, goes take one"
     )
 
 

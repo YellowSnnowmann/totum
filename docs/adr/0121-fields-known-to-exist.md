@@ -76,7 +76,9 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
   of the lists alone: not from another premise, nor from what is taken for true of the motion.
 - **Any other premise is taken for true,** as in ADR 113, around the word, with its example. It names no chosen
   field. A premise that names a chosen field and something outside its list would be a hypothesis about the field,
-  and is refused.
+  and is refused. With numbers alone and no field, nothing is claimed at every point: a premise that names a chosen
+  number is refused ([ADR 122](0122-premises-around-numbers-and-in-goes.md)), and the example proofs take what is
+  given but the formulas, with a field chosen too.
 - **What is taken for true of the motion** (`throughout`, `start`, an event's `when`, the moment of `first`) and
   names a chosen field also names something that moves, as for a number. Otherwise `throughout=[U(0) - 1 > 0]` with
   U = 0 would make the statement say nothing. This guards only the plain case, as ADR 110's rule for numbers does:
@@ -100,7 +102,8 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
 ## The file
 
 The statement has `chosen_fields`: a list of `[name, list]`, each a field of the statement inside, which is about a
-motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`. With a field, `chosen` may be empty, and
+motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or, since [ADR
+122](0122-premises-around-numbers-and-in-goes.md), `goes`. With a field, `chosen` may be empty, and
 the statement inside may have `everywhere`. A shown one has `field_choice`, a `[witness, index]` for each field (the
 witness as a polynomial, the place of its premise in the `everywhere` of `inner`), and `field_claimed`, for each
 claimed premise in order, a proof of each of its claims. The example of a chosen field in `inner` is its witness.
@@ -168,18 +171,19 @@ It does not guard against a goal that says little through a hypothesis, as ADR 1
   and a step that lets W's atoms exist at a point shown in the region. None of it is built, so a witness is a
   polynomial, and `where` of the witness premise is empty.
 - **Witnesses made of numbers that a motion defines, or of roots of a formula** (Decision 3 of the design).
-- **A list that holds a number, a field, or a whole number.** A number's list may hold a whole number; a field's
-  may not, as its witness is its example, which ADR 113 makes a polynomial in plain unknowns. A field cannot be
-  made of an earlier chosen number, of another field, or of a whole n: so "for each N there is S(t), made of N,
-  ..." cannot be said yet.
-- **A whole power in a premise,** as |R| <= C p^n: a premise takes no whole number (ADR 113).
+- **A list that holds a number or a field.** A field cannot be made of an earlier chosen number or of another
+  field. A list held no whole number either, as the witness is the field's example, which ADR 113 made a polynomial
+  in plain unknowns; [ADR 123](0123-whole-numbers-in-premises.md) takes one, with whole powers of exact numbers in
+  the witness, so "for each N there is S(t), made of N, ..." can be said.
+- **A whole power in a premise,** as |R| <= C p^n, was refused, as a premise took no whole number (ADR 113). ADR 123
+  takes a whole power of a fixed number, and not yet one of a point.
 - **Existence by an argument:** a fixed point by contraction, an implicit function in several dimensions, an
   invariant curve or manifold, a change of variables built by n steps for every n.
 - **A field for a claim about numbers.** The witness premise is a premise at every point, which only a motion takes,
-  so a field is chosen only for `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`, and not around
-  `goes`, which takes no field and no premise.
-- **Stated goals** inherit ADR 110's limit: `stated` takes `show` and `tells` only, and `show` takes no premise, so a
-  goal with a chosen field is stated as a `tells`.
+  so a field is chosen only for `lasts`, `happens`, `hits`, `eventually`, `joined`, or `tells`, and, since [ADR
+  122](0122-premises-around-numbers-and-in-goes.md), `goes`.
+- **Stated goals** inherit ADR 110's limit: `stated` takes `show`, `tells`, and `goes`, and `show` takes no premise,
+  so a goal with a chosen field is stated as a `tells` or a `goes`.
 - **Near a region.** The words say "defined at every point", with the claims on the set that `where` says. A text
   that asks a map only near a band says a little less; a goal written so says that in its header.
 

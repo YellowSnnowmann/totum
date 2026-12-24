@@ -36,9 +36,9 @@ _UNIVERSAL_NUMBERS = ("numbers", "cases", "partials")
 _NUMBERS = (*_UNIVERSAL_NUMBERS, "there_is", "there_is_by", "refutes", "whether")
 
 
-_FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells")
+_FIELDS_IN_MOTION = ("lasts", "happens", "hits", "eventually", "joined", "tells", "goes")
 """The rules about a motion that take a field in their rates and claims (ADR 112), and what holds
-of a field at every point (ADR 113).
+of a field at every point (ADR 113); "goes" since ADR 122.
 
 Each argues for every motion of its rates, and a field in them is one function at every point, so
 the argument holds for every field of its declaration. Every other rule refuses a field until it

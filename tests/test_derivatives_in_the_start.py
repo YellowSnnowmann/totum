@@ -1,4 +1,8 @@
-"""Derivatives in the start: `tangent`, and what `joined` then says and the second checker asks."""
+"""Derivatives in the start: `tangent`, and what `joined` then says and the second checker asks.
+
+ADR 116 made them; ADR 125 writes them as `in_start` and prints one line for their rates. The
+higher orders and the moved numbers are tested in `test_higher_derivatives_in_the_start.py`.
+"""
 
 import copy
 import json
@@ -96,6 +100,24 @@ def last(data: dict[str, Any]) -> dict[str, Any]:
     return statement
 
 
+def along(statement: dict[str, Any]) -> list[Any]:
+    """The pairs of the one direction of a statement: each tracked unknown and its formula."""
+    found: list[Any] = statement["in_start"]["moves"][0]["along"]
+    return found
+
+
+def pairs(statement: dict[str, Any]) -> list[Any]:
+    """The pairs of the one block of the first order: each tracked unknown and its derivative."""
+    found: list[Any] = statement["in_start"]["blocks"][0][1]
+    return found
+
+
+RATES_LINE = (
+    "change at the rates that make them the derivatives that the line after the start says (the "
+    "checker works them out from the rates above)"
+)
+
+
 # --- What it says. ---
 
 
@@ -106,14 +128,12 @@ def test_the_tangent_of_a_spring_obeys_the_spring_and_is_said_to_be_a_derivative
     assert lines == [
         "x changes at the rate v",
         "v changes at the rate -x * k",
-        "dx changes at the rate dv",
-        "dv changes at the rate -k * dx",
+        f"dx, dv {RATES_LINE}",
         "k never changes",
         "given: k > 0",
         "at first: dx - 1 == 0 and dv == 0",
-        "so, at each moment, dx, dv are how x, v change with their start along (1, 0): the"
-        " derivatives of x, v, at the same time after the start, as the start moves along (1, 0)"
-        " from where it is, with all else as it was",
+        "so, at each moment, these are derivatives at h = 0 of x, v at the same time after a start"
+        " moved by h times (1, 0) from where it is, with all else as it was: dx, dv once in h",
         "so, from then on: -k + k * dx**2 + dv**2 == 0",
     ]
 
@@ -122,32 +142,33 @@ def test_a_pendulum_changes_with_its_start_at_most_as_e_to_the_time(
     swing: dict[str, Any],
 ) -> None:
     lines = said(swing)["sensitivity"]
-    assert lines[:5] == [
+    assert lines == [
         "q changes at the rate w",
         "w changes at the rate -sin(q)",
         "t changes at the rate 1",
-        "u changes at the rate z",
-        "z changes at the rate -u * cos(q)",
-    ]
-    assert lines[5:] == [
+        f"u, z {RATES_LINE}",
         "at first: u - 1 == 0 and z == 0 and t == 0",
-        "so, at each moment, u, z are how q, w change with their start along (1, 0): the"
-        " derivatives of q, w, at the same time after the start, as the start moves along (1, 0)"
-        " from where it is, with all else as it was",
+        "so, at each moment, these are derivatives at h = 0 of q, w at the same time after a start"
+        " moved by h times (1, 0) from where it is, with all else as it was: u, z once in h",
         "so, from then on: -u**2 - z**2 + exp(2 * t) >= 0",
     ]
+    # The rates that are not printed are in the file, as the prover worked them out.
+    statement = last(swing)
+    assert len(rate(statement, atom(statement, "z"))) == 1
 
 
 def test_only_joined_says_what_the_tangent_is(swing: dict[str, Any]) -> None:
     lines = said(swing)["grows_at_most"]
-    assert not any("with their start" in line for line in lines)
-    assert "tangent" not in swing["statements"][0]
+    assert not any("derivatives at h = 0" in line for line in lines)
+    assert "in_start" not in swing["statements"][0]
+    assert "z changes at the rate -u * cos(q)" in lines
 
 
 def test_the_same_rates_written_out_say_the_same_but_not_that_they_are_derivatives(
     swing: dict[str, Any],
 ) -> None:
-    """A motion written out by hand prints as before: the line is the only thing added."""
+    """A motion written out by hand prints its rates: the derivatives' print one line instead,
+    and the line after the start is added."""
     by_hand = SWING.replace(
         "swing = tangent([(q, w), (w, -sin(q)), (t, 1)], along=[(q, u), (w, z)], direction=[1, 0])",
         "swing = [(q, w), (w, -sin(q)), (t, 1), (u, change(w, [(q, u), (w, z)])),"
@@ -155,8 +176,10 @@ def test_the_same_rates_written_out_say_the_same_but_not_that_they_are_derivativ
     ).replace("start=[t == 0]", "start=[u == 1, z == 0, t == 0]")
     plain = said(written(by_hand))["sensitivity"]
     lines = said(swing)["sensitivity"]
-    assert "tangent" not in last(written(by_hand))
-    assert plain == [line for line in lines if "with their start" not in line]
+    assert "in_start" not in last(written(by_hand))
+    assert [line for line in plain if not line.startswith(("u changes", "z changes"))] == [
+        line for line in lines if "derivatives" not in line
+    ]
 
 
 def test_a_decay_with_a_root_has_the_tangent_that_the_checker_works_out() -> None:
@@ -173,9 +196,13 @@ def test_a_decay_with_a_root_has_the_tangent_that_the_checker_works_out() -> Non
         """
     )
     lines = said(data)["it_is_a_derivative"]
-    assert lines[3].startswith("dy changes at the rate 3 * x**2 * (1 / (sqrt(x**2 + 1)))**5 * dx")
-    assert lines[4] == "at first: dx == 0 and dy - 1 == 0"
-    assert "along (0, 1)" in lines[5]
+    assert lines[2] == f"dx, dy {RATES_LINE}"
+    assert lines[3] == "at first: dx == 0 and dy - 1 == 0"
+    assert "by h times (0, 1)" in lines[4]
+    statement = last(data)
+    assert ["3", [[0, 2], [3, 5], [atom(statement, "dx"), 1]]] in rate(
+        statement, atom(statement, "dy")
+    )
 
 
 def test_one_pair_is_said_alone() -> None:
@@ -189,10 +216,14 @@ def test_one_pair_is_said_alone() -> None:
             return joined([], decay, always=[dx**2 >= 0])
         """
     )
-    assert said(data)["it_is_a_derivative"][3] == (
-        "so, at each moment, dx is how x changes with its start along 2: the derivative of x, at"
-        " the same time after the start, as the start moves along 2 from where it is, with all"
-        " else as it was"
+    lines = said(data)["it_is_a_derivative"]
+    assert lines[1] == (
+        "dx changes at the rate that makes it the derivative that the line after the start says"
+        " (the checker works it out from the rates above)"
+    )
+    assert lines[3] == (
+        "so, at each moment, these are derivatives at h = 0 of x at the same time after a start"
+        " moved by h times 2 from where it is, with all else as it was: dx once in h"
     )
 
 
@@ -210,9 +241,9 @@ def test_a_forced_spring_has_the_free_tangent_and_its_clock_starts_as_before() -
             return joined([], forced, always=[dx**2 >= 0])
         """
     )
-    lines = said(data)["it_is_a_derivative"]
-    assert "dv changes at the rate -dx" in lines
-    assert any(one.get("sin") is not None for one in last(data)["atoms"])
+    statement = last(data)
+    assert rate(statement, atom(statement, "dv")) == [["-1", [[atom(statement, "dx"), 1]]]]
+    assert any(one.get("sin") is not None for one in statement["atoms"])
 
 
 # --- What the second checker refuses. ---
@@ -232,14 +263,14 @@ def test_a_false_tangent_rate_is_refused(swing: dict[str, Any]) -> None:
 
 def test_a_tangent_that_starts_elsewhere_is_refused(swing: dict[str, Any]) -> None:
     data = copy.deepcopy(swing)
-    last(data)["tangent"][0][2] = [["2", []]]
+    along(last(data))[0][1] = [["2", []]]
     assert why(data) == "sensitivity: a derivative in the start does not start at its direction"
 
 
 def test_a_direction_that_moves_is_refused(swing: dict[str, Any]) -> None:
     data = copy.deepcopy(swing)
     statement = last(data)
-    statement["tangent"][1][2] = [["1", [[atom(statement, "t"), 1]]]]
+    along(statement)[1][1] = [["1", [[atom(statement, "t"), 1]]]]
     assert why(data) == "sensitivity: a direction is made of what never changes"
 
 
@@ -290,6 +321,7 @@ def p(*terms: tuple[int, dict[int, int]]) -> list[Any]:
 def by_hand(
     atoms: list[Any], rates: list[Any], fixed: list[int], tangent: list[Any], start: list[Any]
 ) -> dict[str, Any]:
+    """`tangent` is in the form of ADR 116, `[[x, vx, d], ...]`, which is still read."""
     """A `joined` with no links that shows `0 >= 0`, written by hand, with each start as given."""
     construction: list[Any] = [["always", 0, [["number", "0"]]]]
     for n, (_, made) in enumerate(start):
@@ -364,7 +396,7 @@ def test_a_tangent_rate_with_an_integral_that_holds_a_missing_derivative_is_refu
     data = by_hand(atoms, rates, [a, b], [[x, v, p((1, {}))]], start)
     assert why(data) == (
         "it: a derivative in the start needs rates made of sums, products, roots, one over, "
-        "waves, e, logs, atan, erf, and Gamma"
+        "waves, e, logs, atan, erf, Gamma of what never changes, and whole numbers"
     )
     # With a fixed unknown for the integral, its derivative is missing, and it is refused so.
     rates[2] = [v, p((1, {a: 1, r: 2}), (-1, {a: 1, o: 1}))]
@@ -422,7 +454,7 @@ def test_a_direction_made_of_a_limit_is_refused(spring: dict[str, Any]) -> None:
     w = len(statement["atoms"]) - 1
     statement["fixed"].append(w)
     statement["limits"] = [[w, [["1", [[atom(statement, "k"), 1]]]]]]
-    statement["tangent"][0][2] = [["1", [[w, 1]]]]
+    along(statement)[0][1] = [["1", [[w, 1]]]]
     assert why(data) == "it_swings_as_the_spring: a direction is made of what never changes"
 
 
@@ -430,21 +462,22 @@ def test_a_pair_of_an_atom_that_is_no_unknown_is_refused(swing: dict[str, Any]) 
     data = copy.deepcopy(swing)
     statement = last(data)
     wave = next(n for n, one in enumerate(statement["atoms"]) if "sin" in one)
-    statement["tangent"][0][0] = wave
+    pairs(statement)[0][0] = wave
     assert why(data) == "sensitivity: a derivative in the start is of an unknown"
 
 
 def test_a_pair_that_names_an_unknown_twice_is_refused(swing: dict[str, Any]) -> None:
     data = copy.deepcopy(swing)
     statement = last(data)
-    statement["tangent"][1][1] = statement["tangent"][0][1]
+    pairs(statement)[1][1] = pairs(statement)[0][1]
     assert why(data) == "sensitivity: a derivative in the start names an unknown twice"
 
 
 def test_a_tangent_of_what_has_no_rate_is_refused(spring: dict[str, Any]) -> None:
     data = copy.deepcopy(spring)
     statement = last(data)
-    statement["tangent"][0][0] = atom(statement, "k")
+    pairs(statement)[0][0] = atom(statement, "k")
+    along(statement)[0][0] = atom(statement, "k")
     assert why(data) == (
         "it_swings_as_the_spring: a derivative in the start is of an unknown that moves"
     )
@@ -452,7 +485,7 @@ def test_a_tangent_of_what_has_no_rate_is_refused(spring: dict[str, Any]) -> Non
 
 def test_a_tangent_on_what_lasts_is_refused(swing: dict[str, Any]) -> None:
     data = copy.deepcopy(swing)
-    data["statements"][0]["tangent"] = last(data)["tangent"]
+    data["statements"][0]["in_start"] = last(data)["in_start"]
     assert why(data) == "grows_at_most: a statement has a field that its rule does not read"
 
 
@@ -464,48 +497,75 @@ def test_a_tangent_on_what_lasts_is_refused(swing: dict[str, Any]) -> None:
         ([[0, 99, []]], "a derivative in the start is of an unknown"),
     ],
 )
-def test_a_tangent_that_cannot_be_read_is_refused(
+def test_a_tangent_in_the_old_form_that_cannot_be_read_is_refused(
     swing: dict[str, Any], tangent: list[Any], message: str
 ) -> None:
     data = copy.deepcopy(swing)
+    del last(data)["in_start"]
     last(data)["tangent"] = tangent
     assert why(data) == f"sensitivity: {message}"
+
+
+def test_the_old_form_and_the_new_together_are_refused(swing: dict[str, Any]) -> None:
+    data = copy.deepcopy(swing)
+    statement = last(data)
+    statement["tangent"] = [
+        [x, w, d] for (x, w), (_, d) in zip(pairs(statement), along(statement), strict=True)
+    ]
+    assert why(data) == "sensitivity: derivatives in the start are written once, in `in_start`"
+
+
+def test_a_file_in_the_old_form_is_read_as_one_direction_and_prints_the_new_words(
+    swing: dict[str, Any],
+) -> None:
+    """ADR 116 wrote `tangent`, `[[x, vx, d], ...]`: it is one direction with the block (1)."""
+    data = copy.deepcopy(swing)
+    statement = last(data)
+    statement["tangent"] = [
+        [x, w, d] for (x, w), (_, d) in zip(pairs(statement), along(statement), strict=True)
+    ]
+    del statement["in_start"]
+    assert said(data) == said(swing)
+    z = atom(statement, "z")
+    for coefficient in rate(statement, z):
+        coefficient[0] = str(-int(coefficient[0]))
+    assert why(data) == (
+        "sensitivity: the rate of a derivative in the start is not the derivative of the rates "
+        "along it"
+    )
 
 
 # --- What the prover takes and refuses. ---
 
 
-def test_a_named_motion_and_a_tangent_of_a_tangent_are_taken() -> None:
+def test_a_named_motion_is_taken_and_a_tangent_of_a_tangent_only_as_a_whole() -> None:
     data = written(
         """
-        x, dx, ddx = unknown("x"), unknown("dx"), unknown("ddx")
+        x, dx = unknown("x"), unknown("dx")
         decay = motion([(x, -x)])
-        inner = tangent([(x, sin(x))], along=[(x, dx)], direction=[1])
-        outer = tangent(inner, along=[(dx, ddx)], direction=[1])
 
         @theorem
         def of_a_named_motion():
             return joined([], tangent(decay, along=[(x, dx)], direction=[1]), always=[dx**2 >= 0])
-
-        @theorem
-        def of_a_tangent():
-            return joined([], outer, always=[ddx**2 >= 0])
         """
     )
-    lines = said(data)
-    assert lines["of_a_named_motion"][:3] == [
+    assert said(data)["of_a_named_motion"][:3] == [
         "x changes at the rate -x",
-        "dx changes at the rate -dx",
+        "dx changes at the rate that makes it the derivative that the line after the start says"
+        " (the checker works it out from the rates above)",
         "at first: dx - 1 == 0",
     ]
-    assert lines["of_a_tangent"][:5] == [
-        "x changes at the rate sin(x)",
-        "dx changes at the rate dx * cos(x)",
-        "ddx changes at the rate cos(x) * ddx",
-        "at first: ddx - 1 == 0",
-        "so, at each moment, ddx is how dx changes with its start along 1: the derivative of dx, at"
-        " the same time after the start, as the start moves along 1 from where it is, with all"
-        " else as it was",
+    # ADR 116 took the outer pairs alone, as first derivatives of the bigger state; a tangent of a
+    # tangent now moves the start again, and pairs all of it (ADR 125).
+    assert refused(
+        """
+        x, dx, ddx = unknown("x"), unknown("dx"), unknown("ddx")
+        inner = tangent([(x, sin(x))], along=[(x, dx)], direction=[1])
+        outer = tangent(inner, along=[(dx, ddx)], direction=[1])
+        """
+    ) == [
+        "a motion with derivatives in its start is moved again only as a whole: pair each "
+        "tracked unknown and each derivative of it"
     ]
 
 
@@ -529,6 +589,12 @@ def test_a_root_whose_one_over_is_in_the_motion_is_taken() -> None:
     assert lines[2] == "at first: dx - 1 == 0"
 
 
+PAIR_EACH = (
+    "pair each unknown with its derivatives in the start, as (x, dx), or (x, dx, ddx) for two "
+    "orders"
+)
+
+
 @pytest.mark.parametrize(
     ("words", "message"),
     [
@@ -542,15 +608,15 @@ def test_a_root_whose_one_over_is_in_the_motion_is_taken() -> None:
         ),
         (
             "tangent([(x, v), (v, -x)], along=[x, v], direction=[1, 0])",
-            "pair each unknown with its derivative in the start, as (x, dx)",
+            PAIR_EACH,
         ),
         (
             "tangent([(x, v), (v, -x)], along=[(x, 1), (v, dv)], direction=[1, 0])",
-            "pair each unknown with its derivative in the start, as (x, dx)",
+            PAIR_EACH,
         ),
         (
             "tangent([(x, v), (v, -x)], along=[(x, 2 * dx), (v, dv)], direction=[1, 0])",
-            "a derivative in the start pairs two single unknowns, not x and 2 dx",
+            "a derivative in the start pairs single unknowns, not x and 2 dx",
         ),
         (
             "tangent([(x, v), (v, -x)], along=[(x, dx), (v, dv)], direction=['a', 0])",
@@ -585,7 +651,7 @@ def test_a_root_whose_one_over_is_in_the_motion_is_taken() -> None:
         (
             "tangent([(x, least(x, 1))], along=[(x, dx)], direction=[1])",
             "a derivative in the start needs rates made of sums, products, roots, one over, "
-            "waves, e, logs, atan, erf, and Gamma",
+            "waves, e, logs, atan, erf, Gamma of what never changes, and whole numbers",
         ),
         (
             "tangent([(x, v), (v, -x), (t, x)], along=[(x, dx), (v, dv)], direction=[1, 0])",
@@ -646,6 +712,32 @@ def test_the_prover_refuses_a_tangent_of_another_unit(
     assert problems == [message]
 
 
+def test_the_prover_takes_a_tangent_along_a_move_with_a_unit() -> None:
+    """x in m and v in m/s, moved by h metres along (1, 0): dx has no unit, and dv is in s^-1."""
+    data = written(
+        """
+        x, v = unknown("x", "m"), unknown("v", "m/s")
+        dx, dv = unknown("dx"), unknown("dv", "s^-1")
+        k = unknown("k", "s^-2", above=0)
+        spring = tangent([(x, v), (v, -k * x)], along=[(x, dx), (v, dv)], direction=[1, 0])
+
+        @theorem
+        def kept():
+            return lasts(
+                spring,
+                always=[],
+                never_falls=[k * dx**2 + dv**2 - k >= 0, k - k * dx**2 - dv**2 >= 0],
+            )
+
+        @theorem
+        def it_swings_as_the_spring():
+            return joined([kept], spring, always=[k * dx**2 + dv**2 - k == 0])
+        """
+    )
+    lines = said(data)["it_swings_as_the_spring"]
+    assert lines[-1] == "so, from then on: -k + k * dx**2 + dv**2 == 0"
+
+
 def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
     page = (Path(__file__).parent.parent / "docs/specs/every-case/joining.md").read_text(
         encoding="utf-8"
@@ -654,7 +746,7 @@ def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
     [program] = re.findall(r"^```python totum\n(.*?)^```", part, re.M | re.S)
     [shown] = re.findall(r"^```text\n(.*?)^```", part, re.M | re.S)
     lines = said(written(program))["a_spring_is_as_far_from_its_start_as_it_was"]
-    assert shown.splitlines() == lines[-2:]
+    assert shown.splitlines() == [lines[2], *lines[-2:]]
 
 
 # --- In how a motion goes, and in a method (`goes`, `tells`) ---------------------------------
@@ -677,9 +769,8 @@ def a_method_to_find():
 )
 
 TANGENT_LINE = (
-    "so, at each moment, dx, dv are how x, v change with their start along (1, 0): the derivatives "
-    "of x, v, at the same time after the start, as the start moves along (1, 0) from where it is, "
-    "with all else as it was"
+    "so, at each moment, these are derivatives at h = 0 of x, v at the same time after a start "
+    "moved by h times (1, 0) from where it is, with all else as it was: dx, dv once in h"
 )
 
 
@@ -691,12 +782,12 @@ def test_goes_and_tells_say_what_the_tangents_are() -> None:
     assert not checked.problems, checked.problems
     shown = {name: lines for name, [lines] in checked.theorems}
     resting = {name: lines for name, [lines], _ in checked.resting}
-    assert shown["how_it_goes"][5:8] == [
+    assert shown["how_it_goes"][4:7] == [
         "given: k > 0",
         "at first: dx - 1 == 0 and dv == 0 and x - a == 0 and v == 0",
         TANGENT_LINE,
     ]
-    assert resting["a_method_to_find"][4:8] == [
+    assert resting["a_method_to_find"][3:7] == [
         "k, a are exact numbers, fractions such as 3/7, and never change",
         "given: k > 0",
         "at first: dx - 1 == 0 and dv == 0 and x - a == 0 and v == 0",
@@ -710,7 +801,7 @@ def test_the_checker_asks_the_tangents_of_goes_and_tells_when_it_reads_them(rule
     the rates and the start alone, whether it is shown or stated."""
     data = written(AROUND)
     [statement] = [one for one in data["statements"] if one["rule"] == rule]
-    statement["tangent"][0][2] = [["2", []]]
+    along(statement)[0][1] = [["2", []]]
     assert why(data).endswith("a derivative in the start does not start at its direction")
     data = written(AROUND)
     [statement] = [one for one in data["statements"] if one["rule"] == rule]
@@ -755,9 +846,22 @@ def test_a_direction_may_be_made_of_a_whole_number_that_is_fixed() -> None:
     assert why(data) == "it: a whole number of a motion is fixed: it never changes"
 
 
-def test_a_tangent_takes_no_whole_number_in_its_rates() -> None:
-    program = WHOLE_DIRECTION.replace("(v, -x)", "(v, -(n**2) * x)")
-    assert refused(program)[0] == (
-        "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
-        "logs, atan, erf, and Gamma"
+def test_a_tangent_takes_a_whole_number_in_its_rates() -> None:
+    """A whole number of a motion is fixed (ADR 108), and `_change` passes over it (ADR 125)."""
+    program = (
+        WHOLE_DIRECTION.replace("(v, -x)", "(v, -(n**2) * x)")
+        .replace(
+            "never_falls=[dx**2 + dv**2 - n**2 >= 0]",
+            "never_falls=[n**2 * dx**2 + dv**2 - n**4 >= 0]",
+        )
+        .replace("always=[dx**2 + dv**2 - n**2 >= 0]", "always=[n**2 * dx**2 + dv**2 - n**4 >= 0]")
     )
+    data = written(program)
+    lines = said(data)["it"]
+    assert "v changes at the rate -x * n**2" in lines
+    statement = last(data)
+    dx = atom(statement, "dx")
+    n = next(i for i, one in enumerate(statement["atoms"]) if one.get("whole") == "n")
+    assert rate(statement, atom(statement, "dv")) == [["-1", [[n, 2], [dx, 1]]]]
+    statement["fixed"] = [one for one in statement["fixed"] if one != n]
+    assert why(data) == "it: a whole number of a motion is fixed: it never changes"

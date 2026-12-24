@@ -14,7 +14,7 @@ A new word goes in a module here, in `totum/__init__.py`, in `prelude.pyi`, and 
 | --- | --- |
 | `chemistry.py` | `molecule`, `ion`, `formula`, `same_bonds`, `reaction`, `balanced`, `balance`, `mass`, `charge`, `count`, `amount`, `conserved`, `simulate`, `describe` |
 | `values.py` | `exact`, `pulled_back` |
-| `theorems.py` | `theorem`, `Theorem`, `sorry`, `stated`, `same_for_all`, `claimed_everywhere`, and the reading of a theorem's code for what it speaks of |
+| `theorems.py` | `theorem`, `Theorem`, `sorry`, `stated`, `same_for_all`, `claimed_everywhere`, `let`, and the reading of a theorem's code for what it speaks of |
 | `biology.py` | `show_gene_reaction` |
 | `programs.py` | `main`, `Main` |
 | `laws.py` | `law`, `Law`, `in_range` |

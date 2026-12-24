@@ -46,3 +46,13 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 118](0118-either-side-of-a-question.md) adds `whether`, a question about numbers that prints the same words whichever side is shown, with the side in a last line.
 
 [ADR 121](0121-fields-known-to-exist.md) lets `same_for_all` choose a field, with a polynomial witness in the proof file, and `claimed_everywhere` say what is claimed of it at every point.
+
+[ADR 122](0122-premises-around-numbers-and-in-goes.md) lets premises at every point stand around `same_for_all` with numbers alone, checked in the statement inside, and lets `goes` take fields and premises, with each side of a split taking only premises that are here.
+
+[ADR 123](0123-whole-numbers-in-premises.md) lets a premise at every point hold whole numbers and whole powers of fixed numbers, as `p ** (2 * N)`, with a proof that it has a value where it holds, and a chosen field be made of whole numbers, with whole powers of exact numbers in its witness.
+
+[ADR 124](0124-names-in-the-printed-words.md) adds `let`, a name for a formula that only the printed words use, with a line `name stands for ...` first, and refuses a name over what the words bind after its line.
+
+[ADR 125](0125-higher-derivatives-in-the-start.md) gives `tangent` derivatives of any order in the start, along several directions and in numbers that are moved, and prints one line for their rates.
+
+[ADR 126](0126-numbers-a-motion-defines-in-claims.md) lets a number that a motion defines be in what a motion says, differentiated along it by the chain rule, and in `goes`, `tells` and `same_for_all`, with starts and times that have roots.

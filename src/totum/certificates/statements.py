@@ -1,8 +1,8 @@
 """What a statement is once it is read: its atoms, claims, endings, and the statements it rests on.
 
-These are the dataclasses `Statement`, `Ending`, `Says`, and `Emergence`, and `_Cited`, which
-notes each earlier statement that a proof reads, so that a theorem knows what it rests on. They
-carry data and check nothing themselves.
+These are the dataclasses `Statement`, `Ending`, `Says`, `Emergence`, `Move`, `InStart` and
+`Let`, and `_Cited`, which notes each earlier statement that a proof reads, so that a theorem
+knows what it rests on. They carry data and check nothing themselves.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -85,6 +85,66 @@ class Definition:
     def begins(self, x: int) -> Polynomial:
         """The start of one of the unknowns."""
         return self.start[self.unknowns.index(x)]
+
+
+@dataclass(frozen=True)
+class Move:
+    """One way in which the start of a motion is moved by a number h (ADR 125).
+
+    Either a direction, one formula of what never changes for each tracked unknown, so that the
+    start is moved by h times it, or a `parameter`: an unknown that never changes, moved by h
+    wherever it is, in the rates and in the start.
+    """
+
+    direction: tuple[Polynomial, ...] | None = None
+    parameter: int | None = None
+
+
+@dataclass(frozen=True)
+class InStart:
+    """Derivatives of any order in the start (ADR 125): `_check_in_start` argues why they are so.
+
+    `tracked` are the unknowns of the motion whose start the moves move, in one order. Each block
+    is a multi-index, one whole number for each move, and one unknown for each tracked unknown, in
+    that order: at each moment, the derivative at h = 0 of that unknown at the same time, that many
+    times in each h.
+    """
+
+    tracked: tuple[int, ...]
+    moves: tuple[Move, ...]
+    blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+    moved_start: tuple[Polynomial, ...] | None = None
+    """When a number is moved: the start S of each tracked unknown, in the order of `tracked`, from
+    its one claim `x - S == 0` at first, as `_check_in_start` found it. The words print it."""
+
+    def derivatives(self) -> list[int]:
+        """The unknowns of the blocks, block by block, each in the order of `tracked`."""
+        return [w for _, ws in self.blocks for w in ws]
+
+    def parameters(self) -> set[int]:
+        """The unknowns that are moved wherever they are."""
+        return {move.parameter for move in self.moves if move.parameter is not None}
+
+    def order(self) -> int:
+        """The largest order of a block: how many times it is differentiated in all."""
+        return max(sum(index) for index, _ in self.blocks)
+
+
+@dataclass(frozen=True)
+class Let:
+    """A name that the words of a statement print for a formula (ADR 124).
+
+    `expansion` is the formula in atoms alone, with every earlier name put in for its formula. No
+    rule reads a name: each sees the formulas of the statement as they are written, expanded. Only
+    `in_words` prints the name, in a line `name stands for ...` before all others, and wherever a
+    formula of the words is the name's formula times something, or the name's atom.
+
+    `expansion` holds the atom numbers of the file. A caller that numbers the atoms of a statement
+    again must number them here too, or leave the names out, with `replace(s, lets=())`.
+    """
+
+    name: str
+    expansion: Polynomial
 
 
 @dataclass
@@ -290,10 +350,10 @@ class Statement:
     first: Claim | None = None
     """For "joined" with `first`: `g >= 0` or `g == 0`. `goal` is about the first moment at which
     it is true, if there is one. Nothing builds on that, as the moment may never come."""
-    tangent: list[tuple[int, int, Polynomial]] = field(default_factory=list)
-    """For "joined": each unknown x, its derivative vx in the start, and the direction there.
-    At each moment vx is the derivative at h = 0 of x at the same time after a start moved by h
-    times the direction, with all else as it was. `_check_tangent` argues why."""
+    in_start: InStart | None = None
+    """For "joined", "tells" and "goes": derivatives of any order in the start. At each moment each
+    unknown of a block is a derivative at h = 0 of its tracked unknown at the same time after a
+    start moved as the moves say, with all else as it was. `_check_in_start` argues why."""
     inner: Statement | None = None
     """For "same_for_all": the statement that is so with the numbers, with the same atoms."""
     chosen: dict[int, list[int]] = field(default_factory=dict)
@@ -320,6 +380,17 @@ class Statement:
     follows: list[Definition] = field(default_factory=list)
     """The motions that define the numbers that its claims, or its rates, speak of: for "numbers"
     (ADR 119), and for the rates of lasts, happens, hits, eventually and joined (ADR 120)."""
+    lets: tuple[Let, ...] = ()
+    """The names that its words print for formulas, in order (ADR 124). Nothing but `in_words`
+    reads them, so the statement is the same, to every rule, as the one without them. For
+    "same_for_all" they are here, and not on `inner`, whose words they print too. They hold the
+    atom numbers of the file: `replace(s, lets=())` is the statement without them, whose words are
+    the words of the file with `let` deleted."""
+    values: dict[int, bool] = field(default_factory=dict, compare=False, repr=False)
+    """Which of its atoms have a value whatever is true, by their place, as `_has_a_value` finds
+    each once: every rule that asks of the statement's atoms gives it this, so that an atom is
+    not asked again by the next. It is a record of the atoms alone, which do not change, so a
+    copy of the statement with the same atoms keeps it."""
 
 
 @dataclass

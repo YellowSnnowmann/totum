@@ -20,6 +20,7 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - reactions checked for balance, and a solver that finds coefficients
 - stoichiometric simulation
 - theorems and assertions checked by exact computation
+- [names for formulas in the printed words](docs/specs/language/claims.md#names-in-the-printed-words), so a large statement prints short
 - opt-in reuse of [program verdicts](docs/specs/command.md) across runs
 - [optional search for sums of squares](docs/specs/every-case.md#finding-a-sum-of-squares), with exact replay for polynomial inequalities
 - [ranks and kernels of formula matrices](docs/specs/vectors.md#rank-and-kernels-of-formula-matrices) with replayable matrix identities
@@ -92,9 +93,11 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   `moves_on` follows it there, as a damped spring with a cubic force is followed in steps until it swings past 1
 - [numbers the same for all](docs/specs/language.md#numbers-the-same-for-all) cases (`same_for_all`),
   [derivatives in the start](docs/specs/language.md#derivatives-in-the-start) of a motion (`tangent`), and
-  [numbers that a motion defines](docs/specs/every-case/numbers-a-motion-defines.md) (`follow`)
-- [fields in motions](docs/specs/language.md#fields-in-motions), [what holds at every point](docs/specs/language.md#what-holds-at-every-point),
-  and [fields that are known to exist](docs/specs/language/claims.md#fields-that-are-known-to-exist)
+  [numbers that a motion defines](docs/specs/every-case/numbers-a-motion-defines.md) (`follow`), in rates, in what a
+  motion says, and in `goes`, `tells` and `same_for_all`
+- [fields in motions](docs/specs/language/claims.md#fields-in-motions), [what holds at every point](docs/specs/language/claims.md#what-holds-at-every-point),
+  and [fields that are known to exist](docs/specs/language/claims.md#fields-that-are-known-to-exist), with premises
+  around numbers the same for all and in [how a motion goes](docs/specs/goes.md#fields-and-premises)
 - [events that have to happen, and clocks that start again](docs/specs/every-case/lasts.md#events-that-have-to-happen-and-clocks-that-start-again),
   [whole numbers in motions](docs/adr/0108-whole-numbers-in-motions.md), and [questions answered by either
   side](docs/specs/language/claims.md#questions) (`whether`)

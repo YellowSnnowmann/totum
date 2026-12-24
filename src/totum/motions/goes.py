@@ -48,8 +48,12 @@ from totum.prover import (
     _said_of_fixed,
     _unknowns_in,
 )
+from totum.prover.core.placement import Help
+from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _wholes_in
-from totum.prover.motions.tangents import _in_the_start
+from totum.prover.motion import InStartShown
+from totum.prover.motions.follows import meeting
+from totum.prover.motions.tangents import _as_checked, _in_the_start
 
 # --- How the motions are split. ---
 
@@ -202,6 +206,7 @@ class _Ways(_Going):
         what: str,
         some: frozenset[int],
         start: Sequence[Claim],
+        helps: Sequence[Help] = (),
     ) -> Shown:
         """Show one thing that a way says, from theorems, and from what is assumed.
 
@@ -234,6 +239,8 @@ class _Ways(_Going):
                     [],
                     by=_by_the_deadline(part.by, self.changing),
                     first=part.first,
+                    helps=helps,
+                    caller=self.caller,
                 )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
@@ -316,6 +323,7 @@ def goes(
     by: object = None,
     exact: bool = False,
     example: Sequence[object] = (),
+    meets: Sequence[object] = (),
 ) -> bool:
     """Show that each motion from a start goes one of some ways, for the rest of its life.
 
@@ -351,14 +359,21 @@ def goes(
     the same of fewer motions, as a text often does.
 
     Inside `stated` it has no `by`: it says only what is so, and shows nothing.
+
+    **Numbers that a motion defines** (ADR 126) may be in `start`, `throughout`, and what the ways
+    and assumptions say, not in a way's `by` or `first`, nor in a number of `some` or `for_each`.
+    The ways are shown by `joined`, so `answers(..., using=[ends(...)])` gives each of their
+    proofs what `ends` says at the state. `example` names the start, and `meets` the theorems
+    that show its claims there, as for `lasts`.
     """
     caller = sys._getframe(1).f_code
     open_why = stating()
     changing = _rates(rates)
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
-    begins_along, tangent = _in_the_start(rates)
-    begun = [*begins_along, *_as_claims(start, "start")]
+    given_start = _as_claims(start, "start")
+    begins_along, tangent = _in_the_start(rates, given_start)
+    begun = [*begins_along, *given_start]
     nature = _as_claims(throughout, "throughout")
     found = _listed(ways, "ways", "endings")
     endings = [one for one in found if isinstance(one, Ending)]
@@ -379,9 +394,10 @@ def goes(
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
     still = _fixed_numbers(changing, [*begun, *nature], [*endings, *assumed], fixed, not_exact)
     what = "all claims of `start` and `throughout`"
-    _ask_for_a_start(
-        [*begun, *nature], _as_claims(example, "example"), not_exact, what, checked_later=False
-    )
+    with meeting(meets, caller):
+        _ask_for_a_start(
+            [*begun, *nature], _as_claims(example, "example"), not_exact, what, checked_later=False
+        )
     names = [_names[number] for number in sorted(still)]
     here = _Here(
         changing, tuple(fixed), tuple(begun), tuple(nature), endings, assumed, exact, tangent
@@ -390,7 +406,7 @@ def goes(
         if by is not None:
             raise ChemError("a stated `goes` has no `by`: say only how it goes, and show it later")
         assume(_said_of_fixed(names), caller)
-        keep_shown(here.shown(still, open=open_why))
+        keep_shown(_as_checked(here.shown(still, open=open_why)))
         return True
     waits: list[str] = []
     was_moving = _now.moving
@@ -430,7 +446,7 @@ def goes(
     finally:
         _now.moving = was_moving
     assume([*_said_of_fixed(names), *dict.fromkeys(waits)], caller)
-    keep_shown(here.shown(still, method=record))
+    keep_shown(_as_checked(here.shown(still, method=record)))
     return True
 
 
@@ -445,7 +461,7 @@ class _Here:
     endings: list[Ending]
     assumed: list[Ending]
     exact: bool
-    tangent: tuple[tuple[int, int, Unknown], ...] = ()
+    tangent: InStartShown | None = None
 
     def shown(self, still: set[int], method: object = None, open: str = "") -> Shown:
         """What is kept of it, with its proof or what is still to be shown."""
@@ -461,7 +477,7 @@ class _Here:
             exact=self.exact,
             method=method,
             open=open,
-            tangent=self.tangent,
+            in_start=self.tangent,
         )
 
 
@@ -580,6 +596,12 @@ def _side(
         raise ChemError(f"theorem '{name}' assumes something else than this side")
     if shown.exact and not here.exact:
         raise ChemError(f"theorem '{name}' speaks only of fractions, so say `exact=True` here too")
+    # A side is true of the fields that meet its premises: each is taken here, as for `goes_by`.
+    if not all(_taken_here(premise) for premise in shown.everywhere):
+        raise ChemError(
+            f"theorem '{name}' takes for true what holds at every point, which is not taken here: "
+            "put this claim in the same `everywhere` block"
+        )
     use_theorem(name, theorem.evidence, caller, assumed=False)
     return shown
 
@@ -607,7 +629,10 @@ def _same_endings(one: list[Ending], other: list[Ending]) -> bool:
 
 def _split_fixed(by: EitherFixed, here: _Here, still: set[int], caller: CodeType) -> SplitFixed:
     claim = by.claim
-    if any(one.number not in still for one in [*_unknowns_in([claim.of]), *_wholes_in([claim.of])]):
+    # A field at fixed numbers, as F(0), is not a fixed number: it would split each field.
+    if claim.of.has_field or any(
+        one.number not in still for one in [*_unknowns_in([claim.of]), *_wholes_in([claim.of])]
+    ):
         raise ChemError(
             f"`either_fixed` splits by '{claim}', which is not about fixed numbers alone"
         )
@@ -623,8 +648,10 @@ def _split_fixed(by: EitherFixed, here: _Here, still: set[int], caller: CodeType
 def _split(by: Either, here: _Here, still: set[int], spoken: set[int], caller: CodeType) -> Split:
     claim = by.claim
     fresh = [n for n in (by.number, by.after) if n is not None]
+    # Nor a point of a premise at every point, which a side would speak of as a number (ADR 122).
+    points = {name.number for premise in _now.everywhere for name in premise.at}
     for number in fresh:
-        if number in spoken or number in still:
+        if number in spoken or number in still or number in points:
             raise ChemError(f"{_names[number].text} is spoken of here, so it cannot be split by")
     _ask_unbounded(fresh)
     if by.after is not None and by.after == by.number:

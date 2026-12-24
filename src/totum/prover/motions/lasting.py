@@ -7,7 +7,8 @@ Dulac that a planar motion has none in a region.
 """
 
 import sys
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from fractions import Fraction
 from types import CodeType
@@ -41,6 +42,7 @@ from totum.prover.core.waves import wave
 from totum.prover.events import Event, _after, _events, _keep_through
 from totum.prover.motion import Jump, Shown, _about_motion, _refuse_numbers_said
 from totum.prover.motions.eventually import InProportion, _in_proportion
+from totum.prover.motions.follows import meeting
 from totum.prover.motions.system import _rates, _said_of_fixed, _taken_as_fixed
 from totum.prover.proofs import ByRates, Proof
 
@@ -55,6 +57,7 @@ def lasts(
     events: Sequence[object] = (),
     so: Sequence[object] = (),
     when: Sequence[object] = (),
+    meets: Sequence[object] = (),
 ) -> bool:
     """Show that something true at the start stays true for as long as the motion goes on.
 
@@ -156,6 +159,14 @@ def lasts(
     `when`, each is said only at the moments at which all of `when` is true, and shown from it too,
     as in `so=[speed >= launch - pull * 2], when=[clock <= 2]`. It does not then help an event.
 
+    A claim may speak of a number that a motion defines, such as `H - top.y(y, v) >= 0` with `top`
+    made by `follow` (ADR 126), but not with events, nor in `when`. Its proofs at a moment get
+    facts about it from `ends(...)` and `at_end(...)` in `using`, at the state; its change, as its
+    arguments move, needs its derivatives in them, which `follow(..., along=...)` gives. No case
+    can work such a number out, so `example` names the start, and `meets` holds theorems about
+    numbers that show each such claim at that start, with its numbers put in, as
+    `show(1 - top.y(0, 1) >= 0, using=[ends(top, at=[0, 1], ...)])`.
+
     The evidence of the theorem says what has to be true at the start, what is assumed, and which
     unknowns are taken to be fixed.
     """
@@ -170,10 +181,29 @@ def lasts(
         events,
         so,
         when,
+        meets,
     )
 
 
 _LASTS = "all claims of `always`, `never_falls`, and `throughout`"
+
+
+@contextmanager
+def _told_at_this_moment(helps: Sequence[Help], caller: CodeType) -> Iterator[str]:
+    """While a claim is shown at a moment: what `ends` and the like say of the numbers at the
+    state then, from what is so then. Each may build on those before it, as `at_end` does on
+    `ends`. Gives why one does not fit, for the message; all they said is gone after."""
+    here = len(_now.given)
+    missing = ""
+    for help_ in helps:
+        try:
+            _now.given.extend(help_.facts(caller))
+        except ChemError as error:
+            missing = f"; `ends` does not fit there: {error}"
+    try:
+        yield missing
+    finally:
+        del _now.given[here:]
 
 
 def _lasts(
@@ -187,6 +217,7 @@ def _lasts(
     events: Sequence[object] = (),
     so: Sequence[object] = (),
     when: Sequence[object] = (),
+    meets: Sequence[object] = (),
 ) -> bool:
     """`lasts`, for the theorem that `caller` is in: a rule that is built on it asks in its name."""
     changing = _rates(rates)
@@ -195,9 +226,11 @@ def _lasts(
         raise ChemError("`always` takes claims with > or <, and `never_falls` those with >= or <=")
     if not strict and not weak:
         raise ChemError("say what lasts, as in always=[x > 0]")
-    _refuse_numbers_said([*_as_claims(always, "always"), *_as_claims(never_falls, "never_falls")])
-    _refuse_numbers_said([*_as_claims(throughout, "throughout"), *_as_claims(so, "so")])
     _refuse_numbers_said(_as_claims(when, "when"))
+    if events:
+        _refuse_numbers_said(
+            [*strict, *weak, *_as_claims(throughout, "throughout"), *_as_claims(so, "so")]
+        )
     helps = [one for one in _listed(using, "using", "claims") if isinstance(one, Help)]
     using = [one for one in _listed(using, "using", "claims") if not isinstance(one, Help)]
     nature, helpers = _as_claims(throughout, "throughout"), _as_claims(using, "using")
@@ -213,9 +246,10 @@ def _lasts(
     below = [] if level is None else [Claim(-level, ">=")]
     flight = [*nature, *below]
     started = [] if level is None else [Claim(-level, ">")]
-    _ask_for_a_start(
-        [*nature, *strict, *weak, *started], _as_claims(example, "example"), changing, _LASTS
-    )
+    with meeting(meets, caller):
+        _ask_for_a_start(
+            [*nature, *strict, *weak, *started], _as_claims(example, "example"), changing, _LASTS
+        )
     starts = [f"at the start: '{claim}'" for claim in [*strict, *weak, *started]]
     starts += [f"at every moment: '{claim}'" for claim in nature]
     event_claims = [
@@ -271,7 +305,9 @@ def _lasts(
         if level is not None:
             value = _has_a_level(level, jumps[0], fixed, nature, helpers)
         _now.given.extend([*nature, *strict, *weak, *started])
-        if not _has_a_case(_as_claims(example, "example")):
+        with meeting(meets, caller):
+            met = _has_a_case(_as_claims(example, "example"))
+        if not met:
             raise ChemError(
                 "no state was found that meets all claims of `always`, `never_falls`, and "
                 "`throughout`. If there is one, name it with example=[x == 2, ...]"
@@ -285,18 +321,9 @@ def _lasts(
         proofs: list[Proof | InProportion] = []
         for claim in weak:
             rate = Claim(claim.of.change(changing, _field_partial=True), ">=")
-            # What `ends` says of the numbers at the state, from what is so at this moment. It
-            # may need a claim that comes later, and then it helps a later one.
-            told: list[Claim] = []
-            missing = ""
-            for help_ in helps:
-                try:
-                    told += help_.facts(caller)
-                except ChemError as error:
-                    missing = f"; `ends` does not fit there: {error}"
-            _now.given.extend(told)
-            proof = _proof_with(rate, helpers) if _is_defined(claim.of) else None
-            del _now.given[len(_now.given) - len(told) :]
+            # A help may need a claim that comes later, and then it helps a later one.
+            with _told_at_this_moment(helps, caller) as missing:
+                proof = _proof_with(rate, helpers) if _is_defined(claim.of) else None
             if not proof:
                 raise ChemError(
                     f"cannot show that '{claim}' does not fall: its change is {rate.of}{missing}"
@@ -355,17 +382,21 @@ def _lasts(
                     "why not"
                 )
         for claim in follows:
-            if not _is_defined(claim.of):
-                raise ChemError(
-                    f"'{claim}' may divide by zero, so say in `always` or `throughout` why not"
-                )
-            proof = _proof_with(claim, helpers)
-            if not proof:
-                case = _a_case([*_now.given, claim.opposite()])
-                raise ChemError(
-                    f"cannot show that '{claim}' follows at every moment"
-                    + (f": it fails for {_spoken(case)}" if case else "")
-                )
+            # What lasts is so at each moment, and so is what the helps say of it then.
+            with _told_at_this_moment(helps, caller) as missing:
+                if not _is_defined(claim.of):
+                    raise ChemError(
+                        f"'{claim}' may divide by zero, so say in `always` or `throughout` why not"
+                        + missing
+                    )
+                proof = _proof_with(claim, helpers)
+                if not proof:
+                    case = _a_case([*_now.given, claim.opposite()])
+                    raise ChemError(
+                        f"cannot show that '{claim}' follows at every moment"
+                        + (f": it fails for {_spoken(case)}" if case else "")
+                        + missing
+                    )
             proofs.append(proof)
             _now.given.append(claim.once_shown(proof))
         if not moments:
