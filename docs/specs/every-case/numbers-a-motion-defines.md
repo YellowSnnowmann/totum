@@ -124,6 +124,56 @@ A rate of `lasts`, `happens`, `hits`, `eventually` or `joined` may be such a num
 `ends` there, from what is so at that moment: `lasts` takes `ends(...)` in its `using`. It is a value there, not a
 derivative ([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
 
+## Rates that divide
+
+A rate, or the formula at which the motion ends, may divide by the unknowns or take a root of them. Give it as a
+function of no arguments, with what is so where it has a value in `where`:
+
+```python totum
+x, v, s, x1, a = (unknown(n) for n in ("x", "v", "s", "x1", "a"))
+rise = follow(
+    "rise",
+    lambda: [(x, 1 / x), (s, 1)],
+    of=[x1],
+    start=[(x, x1), (s, 0)],
+    clock=s,
+    until=x - 2 * x1 >= 0,
+    where=[x > 0],
+)
+kept = [x**2 - 2 * s - x1**2 >= 0, x1**2 + 2 * s - x**2 >= 0]
+
+
+@theorem
+def it_grows():
+    with given(x1 > 0):
+        return lasts(rise.motion, always=[x > 0], never_falls=[x - x1 >= 0, *kept])
+
+
+@theorem
+def where_it_has_doubled():
+    with given(x1 > 0):
+        return joined(
+            [it_grows],
+            rise.motion,
+            start=rise.starts(),
+            first=x - 2 * x1 >= 0,
+            once=[x > 0, rise.rises(), 2 * s - 3 * x1**2 == 0],
+        )
+```
+
+- **The motion ends where a rate has no value**, such as where x gets to 0. Nothing rests on `where`: it only lets
+  `1 / x` be written. Take care that it is right, though. Under `x > 0`, `max(x, -x)` is written x, and that is then
+  the rate, also where x is below 0. The second checker prints the rate as it is.
+- **`rise.rises()`** is the claim that the formula of `until` rises, which `once` of `first` needs.
+- **A sign that `where` gives has to be so at the end too.** Say it in `once`, as `x > 0` here.
+- **A rate that may have no derivative where it has a value is refused**: `sqrt(1 + x**2)`, `abs(x)`, `atan(x)`,
+  `log(1 + x**2)` and `sin(1 / x)` are, and `1 / x`, `exp(1 / x)` and `(1 + x**2) / sqrt(1 + x**2)` are not. The rule
+  asks that what a derivative needs is in the rates.
+- **Around a centre**, a box holds a place where `1 / r` has no value. A polynomial in `never_falls` of `lasts_for`,
+  such as `x**2 + v**2 - x1**2 - v1**2 >= 0`, keeps the motion away from it.
+
+[ADR 134](../../adr/0134-definitions-whose-rates-divide.md) says why this is right, and what is not done.
+
 ## In what a motion says
 
 A claim of a motion may speak of such a number at formulas of the state

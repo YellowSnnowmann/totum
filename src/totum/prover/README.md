@@ -85,6 +85,7 @@ where it imports. A folder's `__init__.py` has its own table and a longer accoun
 
 | Module | What it is |
 | --- | --- |
+| `witness/definitions.py` | asks the second checker's rule for the definition of a number that a motion defines |
 | `witness/table.py` | `_Table`: the atoms of one statement, and formulas written in them |
 | `witness/writer.py` | `_Writer`, `_Inside`: the steps of one proof, each fact before its use |
 | `witness/motions.py` | writers of statements about motions |

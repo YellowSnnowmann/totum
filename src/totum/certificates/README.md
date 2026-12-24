@@ -83,7 +83,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `atom_reader.py` | 957 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
 | `statements.py` | 458 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
-| `follows.py` | 1,169 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
+| `follows.py` | 1,185 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,582 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
@@ -106,7 +106,7 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `rounds.py` | 281 | `handover`, `comes_back` |
 | `questions.py` | 129 | `whether`: a question about numbers, and the earlier statement that shows its side |
 | `rules_methods.py` | 710 | `tells`, with a method that follows the motion (`move_on`) |
-| `stretches.py` | 195 | `lasts_for` |
+| `stretches.py` | 220 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |
 | `same_for_all.py` | 540 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
 | `fields_chosen.py` | 263 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |

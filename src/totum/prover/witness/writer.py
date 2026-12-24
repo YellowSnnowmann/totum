@@ -24,7 +24,7 @@ from totum.prover.core.placement import _itself, _number_conclusions, _number_pr
 from totum.prover.core.search import _not_zero, _shown
 from totum.prover.core.state import _Name, _names, _now
 from totum.prover.core.substitution import _one_put_in, _put_in
-from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _mentions
+from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _key, _mentions
 from totum.prover.integrals.records import _between_given, _ends_gap, _ordered_ends
 from totum.prover.intervals import Increase
 from totum.prover.motion import Shown
@@ -85,6 +85,8 @@ class _Writer:
         self.claims: dict[int, int] = {}
         self.proofs: dict[int, int] = {}
         self.signs: dict[tuple[int, str], int] = {}
+        self.ending: set[int] = set()
+        """The steps of `ends`, `at_end` and derivatives that are being written now, by `id`."""
         self.keep: list[object] = []
         """What the numbers in the tables above are the `id` of, so that none is used again."""
 
@@ -172,7 +174,7 @@ class _Writer:
             self.exist |= self._closed(self.moves)
             return True
         if why is None:
-            return False
+            return self.had_a_value(atom, given)
         fact = self.add("exists", atom, why)
         self.exist.add(atom)
         if one.kind == "root":
@@ -180,6 +182,21 @@ class _Writer:
         if one.kind == "log":
             self.signs[atom, "log"] = fact
         return True
+
+    def had_a_value(self, atom: int, given: Sequence[Claim]) -> bool:
+        """Take the fact of `ends`, `at_end` or a derivative that gives a root, a log, or one over
+        something its value, if one of those given does (ADR 134)."""
+        for claim in given:
+            step = claim.shown_by
+            if (
+                isinstance(step, Ended)
+                and step.defined
+                and id(step.step) not in self.ending
+                and atom in self._closed(_atoms_in(self.table.formula(claim.of)))
+            ):
+                self.claim(claim, given)
+                return atom in self.exist
+        return False
 
     def complex_gamma_reasons(self, atom: int, given: Sequence[Claim]) -> list[int]:
         """Write the domain proof for each argument of a complex Gamma rule."""
@@ -254,8 +271,12 @@ class _Writer:
     def positive(self, atom: int, given: Sequence[Claim]) -> int | None:
         """That what an atom is one over is above zero."""
         if (atom, "base") not in self.signs:
-            given = self.without(atom, given)
             base, squared = self.table.made_of[atom]
+            ended = self.sign_at_the_end(base, given)
+            if ended is not None:
+                self.signs[atom, "base"] = ended
+                return ended
+            given = self.without(atom, given)
             with self.within(given):
                 found = _shown(base, True)
                 why = _not_zero(squared) if not found and squared is not None else None
@@ -267,6 +288,16 @@ class _Writer:
                 return None
             self.signs[atom, "base"] = fact
         return self.signs[atom, "base"]
+
+    def sign_at_the_end(self, base: Polynomial, given: Sequence[Claim]) -> int | None:
+        """That a divisor of a fact of `ends`, `at_end` or a derivative is above zero, by the proof
+        that the step keeps for it, if one of them has it (ADR 134)."""
+        for claim in given:
+            if isinstance(claim.shown_by, Ended):
+                proof = claim.shown_by.signs.get(_key(base))
+                if proof is not None:
+                    return self.polynomial_proof(proof, given)
+        return None
 
     def above_zero(self, atom: int, power: int, given: Sequence[Claim]) -> list[int]:
         """Facts whose product is a power of one over something, and that are all above zero."""
@@ -402,6 +433,7 @@ class _Writer:
 
         step = why.step
         if id(step) not in self.proofs:
+            self.ending.add(id(step))
             if isinstance(step, JetStep):
                 for one in step.after:
                     self.claim(one, given)
@@ -412,6 +444,7 @@ class _Writer:
             else:
                 assert isinstance(step, EndsStep | AtEndStep)
                 first = self.end_step(step, given)
+            self.ending.discard(id(step))
             self.proofs[id(step)] = first
             self.keep.append(step)
         return self.proofs[id(step)] + why.which

@@ -135,6 +135,48 @@ def _read_definitions(data: Json, atoms: list[Atom]) -> list[Definition]:
     return found
 
 
+def _check_definition(
+    atoms: Sequence[Atom],
+    definition: Definition,
+    names: set[str],
+    seen: set[int],
+    known: dict[int, bool],
+) -> None:
+    """What `_check_definitions` asks of one definition by itself: its name, its unknowns and
+    arguments, and its motion (steps 1 to 4 there).
+
+    `names` and `seen` are the names, and the unknowns and arguments, of the definitions before it
+    in the statement, and this one's are added. `known` is the statement's record of which atoms
+    have a value whatever is true. The prover's `follow` runs this too, on the definition as it
+    writes it, so that it refuses what is refused here, in the same words (ADR 134).
+    """
+    _ask(
+        type(definition.name) is str
+        and _NAME.fullmatch(definition.name) is not None
+        and definition.name not in _FUNCTION_WORDS,
+        "a motion that defines numbers has a plain name of letters, digits and _",
+    )
+    _ask(definition.name not in names, "two motions that define numbers have one name")
+    names.add(definition.name)
+    own = (*definition.unknowns, *definition.arguments)
+    _ask(
+        all(0 <= atom < len(atoms) and atoms[atom].kind == "unknown" for atom in own),
+        "the unknowns and arguments of a motion that defines numbers are unknowns",
+    )
+    _ask(len(set(own)) == len(own), "a motion that defines numbers names an unknown twice")
+    _ask(not set(own) & seen, "two motions that define numbers share an unknown")
+    seen |= set(own)
+    _ask(
+        all(
+            atoms[atom].above is None and atoms[atom].below is None and atoms[atom].range is None
+            for atom in own
+        ),
+        "an unknown or an argument of a motion that defines numbers has no bound: say it in "
+        "what is given",
+    )
+    _check_motion(atoms, definition, known)
+
+
 def _check_definitions(s: Statement) -> None:
     """Ask what makes each number that a definition gives one number, wherever it has a value.
 
@@ -163,35 +205,9 @@ def _check_definitions(s: Statement) -> None:
     when a number has a value, and `_jet` for its derivative.
     """
     atoms, seen = s.atoms, set[int]()
-    names = set()
+    names = set[str]()
     for definition in s.follows:
-        _ask(
-            type(definition.name) is str
-            and _NAME.fullmatch(definition.name) is not None
-            and definition.name not in _FUNCTION_WORDS,
-            "a motion that defines numbers has a plain name of letters, digits and _",
-        )
-        _ask(definition.name not in names, "two motions that define numbers have one name")
-        names.add(definition.name)
-        own = (*definition.unknowns, *definition.arguments)
-        _ask(
-            all(0 <= atom < len(atoms) and atoms[atom].kind == "unknown" for atom in own),
-            "the unknowns and arguments of a motion that defines numbers are unknowns",
-        )
-        _ask(len(set(own)) == len(own), "a motion that defines numbers names an unknown twice")
-        _ask(not set(own) & seen, "two motions that define numbers share an unknown")
-        seen |= set(own)
-        _ask(
-            all(
-                atoms[atom].above is None
-                and atoms[atom].below is None
-                and atoms[atom].range is None
-                for atom in own
-            ),
-            "an unknown or an argument of a motion that defines numbers has no bound: say it in "
-            "what is given",
-        )
-        _check_motion(atoms, definition, s.values)
+        _check_definition(atoms, definition, names, seen, s.values)
     outside = [*_said(s), *s.rates.values(), *(_atom(x) for x in (*s.rates, *s.fixed))]
     outside += [member for atom in atoms if atom.follow is not None for member in atom.members]
     _ask(

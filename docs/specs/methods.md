@@ -274,9 +274,12 @@ method finds its answer is not in the words.
   changes, the new claims are shown from the old ones. `tau` changes only at `moves_on`.
 - **Why `lasts_for` is right.** A motion that ends at a finite time leaves every closed and bounded
   set on which its rates are smooth. The box is one: each claim of the start shows, without the
-  motion, that the state is in it, and the motion stays in it until the clock is `h`. So it goes on past then. A root or a log in the rates has to be of what is above zero in the
-  box, and a division of what is not zero there. Every unknown in the rates that does not move is
-  fixed. [ADR 115](../adr/0115-methods-that-follow-the-motion.md) has the argument.
+  motion, that the state is in it, and the motion stays in it until the clock is `h`. So it goes on
+  past then. A root or a log in the rates has to be of what is above zero in the box, and a division
+  of what is not zero there. What lasts holds there too: each claim of it that is a polynomial, read
+  as `>=`, may help to show that. Every unknown in the rates that does not move is fixed.
+  [ADR 115](../adr/0115-methods-that-follow-the-motion.md) has the argument, and
+  [ADR 134](../adr/0134-definitions-whose-rates-divide.md) that for what lasts.
 - An example with more in it: a damped spring with a cubic force, `x'' = -x^3 - c x'`, kicked hard
   enough, swings past 1. The method keeps a box for the state, follows the motion in steps of a
   hundredth with one `lasts_for` that bounds the force on a bigger box, and answers when the box

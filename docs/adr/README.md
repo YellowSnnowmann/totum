@@ -63,4 +63,6 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 
 [ADR 129](0129-bounded-work-for-every-check.md) gives each statement and each law a budget of work sized by its bytes, which the arithmetic of the checker spends before it works, holds what a statement keeps and makes, lets a caller cap the whole file, and has the prover refuse first what the checker would refuse for work or size.
 
-[ADR 135](0135-bounds-on-the-exact-pi.md) lets a proof use a rational bound below and above the exact pi, which the checker works out itself, and has the prover look for a proof without them first.
+[ADR 134](0134-definitions-whose-rates-divide.md) lets the rates of a motion that defines numbers divide by its unknowns, has `follow` ask the second checker's own rule for a definition, and lets `lasts_for` use the polynomials that last to show that no divisor is zero.
+
+[ADR 135](0135-bounds-on-the-exact-pi.md) lets a proof use a rational bound below and above the exact pi, which the checker works out itself, and has the prover use them only in a second run of a claim that is not shown without them.
