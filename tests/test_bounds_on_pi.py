@@ -284,7 +284,8 @@ def test_the_second_run_does_not_make_a_long_search_again(monkeypatch: pytest.Mo
 
 
 def test_a_rule_that_searches_for_itself_has_the_bounds_too() -> None:
-    written("""
+    """Each needs a bound of pi, and the second checker takes the steps that give it."""
+    data = written("""
         x = unknown("x")
 
         @theorem
@@ -295,6 +296,13 @@ def test_a_rule_that_searches_for_itself_has_the_bounds_too() -> None:
         def in_proportion():
             return lasts([(x, x * (pi_angle - 3) + 4 - pi_angle)], always=[x > 0])
         """)
+    checked = certificates.check(data)
+    assert not checked.problems
+    assert [name for name, _ in checked.theorems] == ["it", "in_proportion"]
+    by_theorem = {one["name"]: one["shows"] for one in data["theorems"]}
+    for name in ("it", "in_proportion"):
+        statements = [data["statements"][n] for n in by_theorem[name]]
+        assert '"pi_between"' in json.dumps(statements), name
 
 
 # --- One whole turn inside a definition. ---
