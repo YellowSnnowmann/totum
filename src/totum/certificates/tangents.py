@@ -25,8 +25,9 @@ from .formulas import (
     _unknowns_and_wholes,
     _vanishes,
 )
-from .polynomials import _add, _atom, _by_power, _number, _polynomial
+from .polynomials import _add, _atom, _by_power, _number, _polynomial, _weight
 from .statements import InStart, Move, Statement
+from .work import _keeping, _Kept, _pass_work, _spend, _within
 
 _MOST_ORDER = 12
 """The largest order of a block: the sum of its multi-index."""
@@ -45,10 +46,11 @@ _NOT_SMOOTH = (
     "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
     "logs, atan, erf, Gamma of what never changes, and whole numbers"
 )
-_TOO_LARGE = (
-    "derivatives in the start too large to check: the checker would work out more than "
-    f"{_MOST_WORK:,} products of terms"
-)
+_IN_START = "derivatives in the start too large to check"
+"""The words of `_MOST_WORK` as a cap of its own (`work._within`): when the statement's own budget
+runs out in the check of its derivatives in the start, its refusal says these first, and then its
+own words."""
+_TOO_LARGE = f"{_IN_START}: the checker would work out more than {_MOST_WORK:,} products of terms"
 _MOTION_ITSELF = (
     "the rates may have no derivative where the motion goes: what that needs is not in the rates "
     "of the motion itself"
@@ -313,7 +315,19 @@ def _check_in_start(s: Statement) -> InStart:
     wherever the rates of B have a value. The system is triangular: the rate of w_a is Df w_a and
     terms of lower blocks, with coefficients that are continuous along the motion, so by induction
     on the order each block is the one solution from its start, and it goes on as long as B's.
+
+    **Work.** All of it is spent from the statement's budget too (ADR 129), as the walks and the
+    primitives spend it, and the index of the atoms that `_MOST_WORK`'s budget holds is spent as a
+    pass over them. A refusal of the statement's budget in here says `_IN_START` first, then its
+    own words; `_MOST_WORK` itself refuses with `_TOO_LARGE` alone. The derivatives that the check
+    keeps from one block to the next count as kept (`work._keeping`).
     """
+    with _within(_IN_START), _keeping() as kept:
+        return _checked_in_start(s, kept)
+
+
+def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
+    """`_check_in_start`, with what it keeps counted in `kept`."""
     found = s.in_start
     assert found is not None
     atoms: Sequence[Atom] = s.atoms
@@ -392,6 +406,8 @@ def _check_in_start(s: Statement) -> InStart:
                 "a direction holds no moved number: move the number on its own",
             )
     order = found.order()
+    # The index of the budget is made of every atom, by its kind and what it is made of.
+    _spend(sum(_pass_work(one.of) for one in atoms))
     budget = _Budget(_MOST_WORK, _TOO_LARGE, atoms)
     # From here on the atoms are the budget's tuple of them, whose index `_change` reads.
     assert budget.atoms is not None
@@ -443,6 +459,7 @@ def _check_in_start(s: Statement) -> InStart:
         of_p[index] = [
             _change(atoms, one, {number: _number(1)}, needed_start, budget) for one in lower
         ]
+        kept.add(sum(map(_weight, of_p[index])))
         for w, expected in zip(ws, of_p[index], strict=True):
             starts = [
                 (n, value)
@@ -504,6 +521,7 @@ def _check_in_start(s: Statement) -> InStart:
             "a derivative in the start is of a block that has no block above it",
         )
         worked[index] = [_change(atoms, one, slopes[i], needed, budget) for one in lower]
+        kept.add(sum(map(_weight, worked[index])))
         for w, expected in zip(table[index], worked[index], strict=True):
             _ask(
                 _vanishes(atoms, _add(s.rates[w], expected, -1), budget),

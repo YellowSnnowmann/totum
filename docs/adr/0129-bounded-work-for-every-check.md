@@ -126,6 +126,69 @@ deeper than 200 levels.
 checked again (`work.recording`), with no second check, and fail if any comes within ten times of its allowance.
 A denser honest proof must take more steps.
 
+## The formulas
+
+`formulas.py` decides whether two formulas are the same (`_vanishes`), works out how a formula changes along a motion
+(`_change`) and what it is at an end (`_at`), and walks what atoms are made of. Every rule leans on it.
+
+**No call in a call.** Each of the three went down nested atoms with a call for each, so a chain of 4,096 atoms,
+which a file may write, met Python's limit on nested calls. `_change` keeps what it has still to work out on a list
+of its own: a formula asks for the rate of each of its atoms, and an atom for the change of what it is made of.
+`_vanishes` keeps the even part of each root waiting while it asks the odd part, and `_at` the atoms still to
+rebuild, once one walk has found which atoms the unknown at the end is in. Each takes its steps in the order in
+which calls took them, so it gives the same values, adds the same atoms to those needed, and is refused first for
+the same reason. The tests hold each to the code before it, copied into them, on 10,000 random lists of atoms with
+every kind of atom and every refusal of `_change`, and work out chains 4,096 deep with 300 calls to spare.
+
+**What they spend.** 10 for each atom that a walk visits (`_change`, `_reachable`, `_unknowns`, `_is_smooth`,
+`_has_a_value`, `_at`), 10 for each atom of a pass over the atoms of a statement (the other wave of an angle, one
+over a root, the next jet, the atom at an end, the parts of a wave of a multiple), and 10 and words times words for
+each operation on two numbers that they work out themselves; `polynomials` spends for their products, sums, powers
+and passes over a formula. The take-down of sines, which writes sin^(2m) as the m + 1 terms of (1 - cos^2)^m,
+worked each binomial out from the start; it makes each from the one before now, with its products and sums spent.
+On the 75 smaller honest files these charges add 3.9% to what the statements spend in all. The statement nearest
+its allowance is still a `partials` of `cosmos`, which spends 23.5 million of 412.8 million with them, against 21.2
+million without: 17.5 times less than it may.
+
+**What they keep.** The rate of each atom that `_change` works out, each atom that `_at` rebuilds, each even part
+that `_vanishes` holds while it asks an odd one, and the derivatives that the check of derivatives in the start
+keeps from one block to the next count against what the statement may keep. What a caller gives them, as the
+rates of a motion, does not.
+
+**Indexes.** ADR 125's index of a statement's atoms, by kind and what each is made of, is read only for the tuple
+of atoms that it was made of, so a run over the atoms of a statement that this one cites never reads it, and never
+pairs a sine with another angle's cosine. Every other look-up is a pass over the atoms, spent first, or belongs to
+one call and ends with it: the pairs of waves are worked out once for a call of `_vanishes`, and only when a sine
+is to be taken down. No index is kept from one call or one statement to the next.
+
+**ADR 125's cap.** The check of derivatives in the start keeps its 500,000 products, and its words when they run
+out. It spends from the statement's budget too, and when that runs out inside the check the refusal names the check
+first: "derivatives in the start too large to check; the statement asks for more work than its size allows: ...".
+
+**A root, cleared.** `_vanishes` clears a root by its square, so each even power of the root is a power of what it is
+the root of. A refusal of the statement's budget while it does so says first "a root is cleared by powers of what it
+is the root of: write a square of the root as what the root is of", and then the statement's own words: so is the
+true statement about r^20 u of the next section refused.
+
+**A wave at an end.** `_at` makes the wave of an angle at an end that has no atom of its own by the laws of waves,
+one use of the addition law for each time that an angle of the list goes into it, each use larger than the one
+before: a sine at 10^9 times an angle would take 10^9 of them. A wave of more than 1,000 times an angle is refused: "a
+wave at an end is more than 1,000 times an angle of the list of atoms: give the wave an atom of its own". No proof
+of the library or the examples makes a wave at an end by these laws, and the prover gives a wave of more than ten
+times an angle an atom of its own.
+
+Measured with a2d22974 and with this part, each alone in a process, in CPU time:
+
+| Written by hand | Size | Before | Now |
+| --- | --- | --- | --- |
+| sin(x)^40000, taken down to waves of x | | 96 s | 0.3 s |
+| given sin(x)^1000 != 0, squared four times, against 1 > 0 | 608 B | refused, 7.7 s | refused, 0.15 s |
+| `lasts` of a claim on e of e of ... of a fixed x1, 4,096 atoms deep | 110 KB | "it cannot be read: RecursionError" | refused for its empty proof, 0.07 s |
+| a definition whose rate is a chain of 17 atoms one over 1 + c + c^2 | 31.8 KB | 7.5 s, 722 MB | refused for its size, 2.7 s, 560 MB |
+
+The walks' charges cost the checker 0.1% of its CPU time in all on the 75 smaller honest files, the best of three
+runs of each against the change without them, and at most 3% on one file.
+
 ## What changes for files
 
 No proof that the prover writes changes. The proof files of the 58 examples and of the 18 layers of `src/lib`
@@ -246,9 +309,9 @@ and 350 to 540 MB for the files above and the product of 13 atoms, of 22 to 635 
 
 ## What is not done
 
-- **The charges of `formulas`, `lets` and printing.** The passes and visits of `formulas`, and the numbers of `lets`
-  and of printing, come in parts of their own; until then their work is bounded by the caps of ADR 127 and ADR 128
-  and by the polynomials they make. Those of the other modules are in
-  [Charges outside the primitives](#charges-outside-the-primitives).
+- **An index of each statement's atoms that every rule reads.** The rules pass lists of atoms, which the reader of
+  definitions changes in place once they are read, so an index of a list could be read for atoms that are no longer
+  the ones it was made of. It needs the driver to make one of a tuple after reading, and the rules to pass that
+  tuple. Until then each look-up of `formulas` is a pass over the atoms, spent.
 - **The prover's check of a law as it is written**, with the check of one law alone (`laws._check_law`).
 - **Pyodide** was not measured: none is installed here.

@@ -5,47 +5,56 @@ waves and by reducing atoms that can be reduced. `_change` is the rate of a form
 `_at` is a formula at a time or an end, and `_reachable` is what must have a value for a claim to
 mean anything. These are the checker's decision procedures, so every rule leans on them.
 
+**The work they do is bounded (ADR 129).** Each spends from the current budget (`work`) before it
+works: the primitives of `polynomials` spend for their products, sums, powers and passes, and these
+functions for what they do themselves. A walk spends 10 for each atom that it visits (`_change`,
+`_reachable`, `_has_a_value`, `_at`), a pass over a list of atoms 10 for each atom (the other wave
+of an angle, the next jet, the atom at an end), and an operation on two numbers the words of the
+one times the words of the other, as each binomial of a take-down of sines does. A walk keeps no
+call waiting on another: `_change` and `_at` keep what is still to be worked out on a list of their
+own, and `_vanishes` the even parts still to be asked, so atoms nested to any depth are worked out
+a few calls deep, in the order in which calls would take them. What they keep while they go on, the
+rate of each atom, each atom at an end, and each even part, counts against what a statement may
+keep (`work._keeping`).
+
+An index of atoms (`work._Budget`, ADR 125) is read only for the tuple of atoms that it was made of.
+Every other lookup is a pass, spent first, or a lookup that belongs to one call and ends with it.
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from fractions import Fraction
-from math import comb, isqrt
+from math import isqrt
 
 from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in, _jet_dependencies
 from .core import Monomial, Polynomial, Refused, _ask
-from .polynomials import _add, _atom, _by_power, _number, _power, _put_atoms, _square_root, _times
+from .polynomials import (
+    _add,
+    _atom,
+    _by_power,
+    _number,
+    _power,
+    _put_atoms,
+    _square_root,
+    _times,
+    _weight,
+)
+from .work import (
+    _TERM,
+    _add_numbers,
+    _divide_numbers,
+    _keeping,
+    _Kept,
+    _multiply_numbers,
+    _number_work,
+    _pass_work,
+    _spend,
+    _within,
+)
 
-
-class _Budget:
-    """How much work a check may still do, and what to say past that.
-
-    `_change` and `_vanishes` spend from it before each product of two polynomials, each sum that
-    copies one, and each pass over a polynomial, so that a check that is given one is refused,
-    and not held, by a file that asks for much work: a high order of a large motion, or a high
-    power of a root in a rate (ADR 125). They spend nothing when no budget is given, as every other
-    rule calls them.
-
-    It also holds an index of the statement's atoms, by kind and what each is made of, so that
-    `_change` finds the other wave of an angle and one over a root, a log, or what atan, erf and
-    Gamma need without a pass over the whole list for each of them: that is work it would not
-    count. The index is of a tuple of the atoms that it is given, which nothing can change in
-    place, and it is read only for that tuple: a check that wants it passes `atoms`, the tuple, to
-    `_change`. For any other list, even the one that the tuple was made from, a pass finds the
-    atom, so the index cannot be read for atoms that are no longer the ones it was made of.
-    """
-
-    def __init__(self, left: int, why: str, atoms: Sequence[Atom] | None = None) -> None:
-        self.left, self.why = left, why
-        self.atoms: tuple[Atom, ...] | None = None if atoms is None else tuple(atoms)
-        self.first: dict[tuple[str, frozenset[tuple[Monomial, Fraction]]], int] = {}
-        for number, one in enumerate(self.atoms or ()):
-            self.first.setdefault((one.kind, frozenset(one.of.items())), number)
-
-    def spend(self, work: int) -> None:
-        """Take this much work from what is left, and refuse if it is more."""
-        self.left -= work
-        _ask(self.left >= 0, self.why)
+# ADR 125's budget of work, which `work` now holds: named here too for those that took it from here.
+from .work import _Budget as _Budget
 
 
 def _first_atom(
@@ -54,8 +63,23 @@ def _first_atom(
     """The first atom of this kind made of exactly this, as a pass over the list finds it: from the
     index of a budget when `atoms` is the budget's own tuple of them, and else by that pass."""
     if budget is not None and budget.atoms is not None and atoms is budget.atoms:
+        _spend(_pass_work(of))
         return budget.first.get((kind, frozenset(of.items())))
-    return next((n for n, b in enumerate(atoms) if b.kind == kind and b.of == of), None)
+    return _first_of(atoms, kind, of)
+
+
+def _first_of(atoms: Sequence[Atom], kind: str, of: Polynomial) -> int | None:
+    """The first atom of this kind made of exactly this, by a pass over the list. The pass is spent
+    first, 10 for each atom, and so is each formula that is compared with `of`: one of the same
+    kind and as many terms."""
+    _spend(_TERM * len(atoms))
+    size = len(of)
+    for number, one in enumerate(atoms):
+        if one.kind == kind and len(one.of) == size:
+            _spend(_TERM + size)
+            if one.of == of:
+                return number
+    return None
 
 
 def _times_within(a: Polynomial, b: Polynomial, budget: _Budget | None) -> Polynomial:
@@ -108,33 +132,52 @@ def _unknowns_and_wholes(atoms: Sequence[Atom], *formulas: Polynomial) -> set[in
     }
 
 
+def _parts_reached(atoms: Sequence[Atom], atom: int) -> list[int]:
+    """What an atom depends on, as `_reachable` goes down from it, in the order it takes them."""
+    one = atoms[atom]
+    if one.kind == "open" or (one.kind == "integral" and one.against is not None):
+        # Its value is not known, so it depends on all it is made of: the integrand, the
+        # antiderivative and the ends, except what it binds. A moving end moves it.
+        return list(_open_free_all(atoms, one))
+    if one.kind == "integral" and one.between:
+        # Its value may not hold, so it depends on all that it is made of. Its parameter is
+        # counted too, which only refuses more.
+        return _between_parts(one)
+    if one.kind == "integral":
+        # Only the value is a formula in the state; the rest is how it was checked.
+        parts = list(_atoms_in(one.value))
+        return parts + _window_parts(one) if one.opaque else parts
+    if one.kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
+        return [a for member in one.members for a in _atoms_in(member)]
+    return list(_atoms_in(one.of))
+
+
 def _reachable(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
-    """Every atom in some formulas, and in what each of them is made of, all the way down."""
-    found, waiting = set(), [atom for one in formulas for atom in _atoms_in(one)]
+    """Every atom in some formulas, and in what each of them is made of, all the way down.
+
+    Each atom that the walk visits is spent first, 10 for each, as it is put on the list.
+    """
+    found: set[int] = set()
+    waiting = [atom for one in formulas for atom in _atoms_in(one)]
+    _spend(_TERM * len(waiting))
     while waiting:
         atom = waiting.pop()
         if atom not in found:
             found.add(atom)
-            if atoms[atom].kind == "open" or (
-                atoms[atom].kind == "integral" and atoms[atom].against is not None
-            ):
-                # Its value is not known, so it depends on all it is made of: the integrand, the
-                # antiderivative and the ends, except what it binds. A moving end moves it.
-                waiting += _open_free_all(atoms, atoms[atom])
-            elif atoms[atom].kind == "integral" and atoms[atom].between:
-                # Its value may not hold, so it depends on all that it is made of. Its parameter
-                # is counted too, which only refuses more.
-                waiting += _between_parts(atoms[atom])
-            elif atoms[atom].kind == "integral":
-                # Only the value is a formula in the state; the rest is how it was checked.
-                waiting += _atoms_in(atoms[atom].value)
-                if atoms[atom].opaque:
-                    waiting += _window_parts(atoms[atom])
-            elif atoms[atom].kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
-                waiting += [a for one in atoms[atom].members for a in _atoms_in(one)]
-            else:
-                waiting += _atoms_in(atoms[atom].of)
+            parts = _parts_reached(atoms, atom)
+            if parts:
+                _spend(_TERM * len(parts))
+                waiting += parts
     return found
+
+
+_CLEARING_A_ROOT = (
+    "a root is cleared by powers of what it is the root of: write a square of the root as what the "
+    "root is of"
+)
+"""What a refusal of the statement's budget says first while `_vanishes` clears a root
+(`work._within`): each even power of the root is a power of what it is the root of, which may be
+much work, and a proof that writes the square of the root as that does less."""
 
 
 def _vanishes(atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = None) -> bool:
@@ -149,53 +192,63 @@ def _vanishes(atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = Non
       It is zero if it has no terms. That e^x e^y and e^(x + y) are one is not seen: a "no" is safe.
       A least is taken for an unknown here: a formula that is zero for any number in its place is
       zero for it.
+
+    B is asked first and then A, as a call for B would. While B is asked, A waits on a list and not
+    in a call, so roots inside roots need no call in a call, and A counts as kept while it waits.
+    A refusal for work while a root is cleared says `_CLEARING_A_ROOT` first.
     """
-    a = _settle_waves(atoms, a, budget)
-    while a:
-        if budget is not None:
-            budget.spend(len(a))
-        last = max(_atoms_in(a), default=None)
-        if last is None or _is_opaque(atoms[last]):
-            # All that are left are unknowns, e, and logs, which are only themselves. Another atom
-            # may be below them in the order, as each is after what it is made of.
-            others = [atom for atom in _atoms_in(a) if not _is_opaque(atoms[atom])]
-            if not others:
-                return False
-            last = max(others)
-        parts, of = _by_power(a, last), atoms[last].of
-        if atoms[last].kind == "integral":
-            # The fundamental theorem makes the atom its value at the ends.
-            a = {}
-            for power, part in parts.items():
-                a = _add_within(
-                    a,
-                    _times_within(part, _power_within(atoms[last].value, power, budget), budget),
-                    budget,
-                )
-            continue
-        if atoms[last].kind == "inverse":
-            highest, a = max(parts), {}
-            for power, part in parts.items():
-                a = _add_within(
-                    a,
-                    _times_within(part, _power_within(of, highest - power, budget), budget),
-                    budget,
-                )
-        else:
+    waves = _WavePairs(atoms)
+    with _keeping() as kept:
+        waiting: list[Polynomial] = []
+        a = _settled(atoms, a, budget, waves)
+        while True:
+            if not a:
+                if not waiting:
+                    return True
+                a = waiting.pop()
+                kept.drop(_weight(a))
+                continue
+            if budget is not None:
+                budget.spend(len(a))
+            last = max(_atoms_in(a), default=None)
+            if last is None or _is_opaque(atoms[last]):
+                # All that are left are unknowns, e, and logs, which are only themselves. Another
+                # atom may be below them in the order, as each is after what it is made of.
+                others = [atom for atom in _atoms_in(a) if not _is_opaque(atoms[atom])]
+                if not others:
+                    return False
+                last = max(others)
+            parts, of = _by_power(a, last), atoms[last].of
+            if atoms[last].kind == "integral":
+                # The fundamental theorem makes the atom its value at the ends.
+                a = {}
+                for power, part in parts.items():
+                    value = _power_within(atoms[last].value, power, budget)
+                    a = _add_within(a, _times_within(part, value, budget), budget)
+                continue
+            if atoms[last].kind == "inverse":
+                highest, a = max(parts), {}
+                for power, part in parts.items():
+                    lifted = _power_within(of, highest - power, budget)
+                    a = _add_within(a, _times_within(part, lifted, budget), budget)
+                continue
             _ask(atoms[last].kind == "root", "an atom of an unknown kind")
             even: Polynomial = {}
             odd: Polynomial = {}
-            for power, part in parts.items():
-                whole = _times_within(part, _power_within(of, power // 2, budget), budget)
-                even, odd = (
-                    (even, _add_within(odd, whole, budget))
-                    if power % 2
-                    else (_add_within(even, whole, budget), odd)
-                )
-            if odd and not _vanishes(atoms, odd, budget):
-                return False
-            a = even
-    return True
+            with _within(_CLEARING_A_ROOT):
+                for power, part in parts.items():
+                    whole = _times_within(part, _power_within(of, power // 2, budget), budget)
+                    even, odd = (
+                        (even, _add_within(odd, whole, budget))
+                        if power % 2
+                        else (_add_within(even, whole, budget), odd)
+                    )
+            if odd:
+                waiting.append(even)
+                kept.add(_weight(even))
+                a = _settled(atoms, odd, budget, waves)
+            else:
+                a = even
 
 
 _OPAQUE = frozenset(
@@ -257,6 +310,7 @@ def _exact_angle_wave(atoms: Sequence[Atom], kind: str, angle: Polynomial) -> Fr
         return Fraction(0 if kind == "sin" else 1)
     if atoms[base].kind != "pi" or number.denominator not in (1, 2):
         return None
+    _spend(_number_work(number, 2))
     quarter = number % 2
     if quarter == 0:
         return Fraction(0 if kind == "sin" else 1)
@@ -275,6 +329,34 @@ def _exact_wave(atoms: Sequence[Atom], atom: int) -> Fraction | None:
     return _exact_angle_wave(atoms, one.kind, one.of)
 
 
+class _WavePairs:
+    """The sine and the cosine of each angle among a list of atoms, as `_settle_waves` pairs them:
+    for each angle, in the order in which the angles first come, its last sine and its last cosine.
+
+    It belongs to one call, and is worked out at most once in it, and only once a sine is to be
+    taken down, by a pass over the atoms that is spent first. Nothing changes it after.
+    """
+
+    __slots__ = ("atoms", "found")
+
+    def __init__(self, atoms: Sequence[Atom]) -> None:
+        """Pair nothing yet."""
+        self.atoms = atoms
+        self.found: list[tuple[int | None, int | None]] | None = None
+
+    def pairs(self) -> list[tuple[int | None, int | None]]:
+        """The sine and the cosine of each angle, either `None` if the list has none."""
+        if self.found is None:
+            _spend(_TERM * len(self.atoms))
+            by_angle: dict[object, dict[str, int]] = {}
+            for atom, one in enumerate(self.atoms):
+                if one.kind in ("sin", "cos"):
+                    _spend(_pass_work(one.of))
+                    by_angle.setdefault(frozenset(one.of.items()), {})[one.kind] = atom
+            self.found = [(pair.get("sin"), pair.get("cos")) for pair in by_angle.values()]
+        return self.found
+
+
 def _settle_waves(
     atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = None
 ) -> Polynomial:
@@ -283,10 +365,13 @@ def _settle_waves(
     A sine squared is one less the cosine squared, so a sine that is left has power zero or one.
     A wave of a whole turn is 0 or 1, and a wave of a whole or half number of pi is known too.
     """
-    pairs: dict[object, dict[str, int]] = {}
-    for atom, one in enumerate(atoms):
-        if one.kind in ("sin", "cos"):
-            pairs.setdefault(frozenset(one.of.items()), {})[one.kind] = atom
+    return _settled(atoms, a, budget, _WavePairs(atoms))
+
+
+def _settled(
+    atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None, waves: _WavePairs
+) -> Polynomial:
+    """`_settle_waves`, with the pairs of waves of one call."""
     while True:
         if budget is not None:
             budget.spend(len(a))
@@ -300,12 +385,14 @@ def _settle_waves(
                 break
         else:
             # The highest power of each atom, in one pass, for each sine to be asked of.
+            _spend(_pass_work(a))
             highest: dict[int, int] = {}
             for monomial in a:
                 for atom, power in monomial:
                     highest[atom] = max(highest.get(atom, 0), power)
-            for pair in pairs.values():
-                sine, cosine = pair.get("sin"), pair.get("cos")
+            if not any(atoms[atom].kind == "sin" and highest[atom] >= 2 for atom in present):
+                return a
+            for sine, cosine in waves.pairs():
                 if sine is None or cosine is None or sine not in present:
                     continue
                 if highest[sine] < 2:
@@ -319,24 +406,47 @@ def _settle_waves(
 
 
 def _take_down_sines(a: Polynomial, sine: int, cosine: int) -> Polynomial:
-    """Replace `sin^2` by `1 - cos^2` wherever it appears."""
+    """Replace `sin^2` by `1 - cos^2` wherever it appears.
+
+    A term with the sine to the power 2 m or 2 m + 1 becomes the m + 1 terms of (1 - cos^2)^m, with
+    the odd sine left. Each binomial is made from the one before it, as
+    C(m, t) = C(m, t - 1) (m - t + 1) / t, and not each from the start: the binomials of sin^40000
+    took over a minute so. The terms that it makes, and each product and sum of two numbers, are
+    spent first.
+    """
     total: Polynomial = {}
     for monomial, number in a.items():
         powers = dict(monomial)
         power = powers.pop(sine, 0)
         if power < 2:
-            total[monomial] = total.get(monomial, Fraction(0)) + number
+            _spend(_TERM + len(monomial))
+            _merge(total, monomial, number)
             continue
-        for taken in range(power // 2 + 1):
+        half = power // 2
+        _spend((half + 1) * (_TERM + len(monomial) + 1))
+        binomial = 1
+        for taken in range(half + 1):
             made = dict(powers)
             if power % 2:
                 made[sine] = 1
             if taken:
                 made[cosine] = made.get(cosine, 0) + 2 * taken
+                binomial = _divide_numbers(
+                    _multiply_numbers(binomial, half - taken + 1), taken
+                ).numerator
             key = tuple(sorted(made.items()))
-            size = number * comb(power // 2, taken) * (-1) ** taken
-            total[key] = total.get(key, Fraction(0)) + size
+            _merge(total, key, _multiply_numbers(number, -binomial if taken % 2 else binomial))
     return {monomial: number for monomial, number in total.items() if number}
+
+
+def _merge(total: Polynomial, monomial: Monomial, number: Fraction | int) -> None:
+    """Add a number to the term of a monomial in a sum that is being made, as
+    `total.get(monomial, Fraction(0)) + number` does: the sum of two numbers is spent first."""
+    have = total.get(monomial)
+    if have is None:
+        total[monomial] = number if type(number) is Fraction else Fraction(number)
+    else:
+        total[monomial] = _add_numbers(have, number)
 
 
 def _wave_partner(atoms: Sequence[Atom], atom: int, budget: _Budget | None = None) -> int | None:
@@ -368,35 +478,235 @@ def _open_free(atoms: Sequence[Atom], one: Atom) -> set[int]:
     return {atom for atom in found - bound if atoms[atom].kind not in ("sin", "cos")}
 
 
-def _jet_change(
+_Asked = tuple[Polynomial, _Budget | None]
+"""What a step of `_change` asks for: the change of a formula, spent from this budget, if one."""
+
+
+_Steps = Generator[_Asked, Polynomial, Polynomial]
+"""A step of `_change` (`_run_change`): it asks for the change of each formula that it needs, is
+given it, and gives what it works out at the end."""
+
+
+class _Changes:
+    """What one change works out as it goes on: its atoms and the rates of its unknowns, the atoms
+    that have to have a value for it to hold, which it adds to, the rate of each atom once it is
+    known, and the atoms whose rates are being worked out. Each rate that it works out, and not
+    the rates that it is given, counts as kept."""
+
+    __slots__ = ("atoms", "busy", "kept", "known", "needed", "rates")
+
+    def __init__(
+        self,
+        atoms: Sequence[Atom],
+        rates: dict[int, Polynomial],
+        needed: set[int],
+        kept: _Kept,
+    ) -> None:
+        """Know no rate yet."""
+        self.atoms, self.rates, self.needed, self.kept = atoms, rates, needed, kept
+        self.known: dict[int, Polynomial] = {}
+        self.busy: set[int] = set()
+
+
+def _run_change(
     atoms: Sequence[Atom],
-    one: Atom,
     rates: dict[int, Polynomial],
     needed: set[int],
-    budget: _Budget | None = None,
-    changes: dict[int, Polynomial] | None = None,
+    first: Callable[[_Changes], _Steps],
 ) -> Polynomial:
-    """Replay the multi-index chain rule at exactly the recorded argument formulas."""
+    """What a step of `_change` gives, with each change that it asks for worked out first.
+
+    A formula asks for the rate of each atom in it, and an atom for the change of each formula that
+    it is made of. Each ask waits on a list here, and not as a call in a call, so atoms nested to
+    any depth are differentiated a few calls deep. The steps are taken in the order in which calls
+    would take them, so the rates, the atoms needed and the first refusal are those of calls. The
+    rate of each atom is worked out once in it, as atoms may share parts: a wave of a wave of two
+    waves, or a root of the square of two roots, is reached by many ways.
+    """
+    with _keeping() as kept:
+        run = _Changes(atoms, rates, needed, kept)
+        waiting: list[_Steps] = []
+        step = first(run)
+        given: Polynomial | None = None
+        while True:
+            try:
+                asked = next(step) if given is None else step.send(given)
+            except StopIteration as done:
+                found: Polynomial = done.value
+                if not waiting:
+                    return found
+                step, given = waiting.pop(), found
+                continue
+            waiting.append(step)
+            formula, budget = asked
+            step = _formula_change(run, formula, budget)
+            given = None
+
+
+def _formula_change(run: _Changes, a: Polynomial, budget: _Budget | None) -> _Steps:
+    """The change of a formula, as a step of `_change`: each atom in it is visited, and spent first,
+    10 for each, and the rate of each that is not known yet is worked out."""
+    total: Polynomial = {}
+    present = _atoms_in(a)
+    _spend(_TERM * len(present))
+    for atom in present:
+        rate = run.known.get(atom)
+        if rate is None:
+            kind = run.atoms[atom].kind
+            if kind == "unknown":
+                rate = run.rates.get(atom, {})
+            elif kind in ("pi", "whole", "whole_turn"):
+                rate = {}
+            else:
+                _ask(atom not in run.busy, "an atom is made of itself")
+                run.busy.add(atom)
+                rate = yield from _atom_rate(run, atom, budget)
+                run.busy.discard(atom)
+                run.kept.add(_weight(rate))
+            run.known[atom] = rate
+        if rate:
+            if budget is not None:
+                budget.spend(len(a))
+            slope: Polynomial = {}
+            for power, part in _by_power(a, atom).items():
+                if power:
+                    rest = _times_within(part, _power(_atom(atom), power - 1), budget)
+                    slope = _add_within(slope, rest, budget, power)
+            total = _add_within(total, _times_within(slope, rate, budget), budget)
+    run.needed |= _atoms_in(a) | _atoms_in(total)
+    return total
+
+
+def _atom_rate(run: _Changes, atom: int, budget: _Budget | None) -> _Steps:
+    """The rate of one atom, as a step of `_change`, by the chain rule: from the change of what it
+    is made of, which it asks for. See `_change` for each kind."""
+    atoms, rates, needed = run.atoms, run.rates, run.needed
+    one = atoms[atom]
+    _ask(one.kind != "floor", "a floor does not move")
+    if one.kind in ("pi", "whole", "whole_turn"):
+        return {}
+    if one.kind in ("sin", "cos"):
+        rate = yield one.of, budget
+        if rate:
+            partner = _wave_partner(atoms, atom, budget)
+            _ask(partner is not None, "the change of a wave needs the other one")
+            assert partner is not None
+            rate = _times_within(_atom(partner), rate, budget)
+            if one.kind == "cos":
+                rate = _times(_number(-1), rate)
+            needed.add(partner)
+        return rate
+    if one.kind == "unknown":
+        return rates.get(atom, {})
+    if one.kind == "jet":
+        return (yield from _jet_steps(run, one, budget))
+    if one.kind == "follow":
+        return (yield from _follow_steps(run, one, budget))
+    if one.kind == "integral" and one.opaque:
+        # A window has no value to differentiate, so none of its ends may move.
+        for end in (*one.at_from.values(), *one.at_to.values(), one.factor):
+            moves = yield end, None
+            _ask(not moves, "a window cannot move with its ends or its factor")
+        return {}
+    if one.kind in _COMPLEX_GAMMA:
+        moving = False
+        for argument in one.members:
+            if (yield argument, None):
+                moving = True
+                break
+        _ask(not moving, "rates of complex Gamma and its integrals are not supported")
+        return {}
+    if one.kind == "least":
+        raise Refused("the least of some numbers has no rate")
+    if one.kind == "integral" and one.between:
+        # Its value was shown for the ends as they are, so nothing that it is made of may move.
+        assert one.by is not None
+        free = _unknowns(atoms, *(_atom(part) for part in _between_parts(one))) - {one.by}
+        _ask(
+            all(not rates.get(part) for part in free),
+            "an integral with a log, a root, or one over something depends on a name that "
+            "changes in this motion",
+        )
+        return {}
+    if one.kind == "integral" and one.against is None:
+        # Its value may still depend on names that move in this motion.
+        return (yield one.value, budget)
+    if one.kind in ("open", "integral"):
+        # Nothing is known of how it changes, so it may only be in a motion that leaves it be.
+        _ask(
+            all(not rates.get(free) for free in _open_free(atoms, one)),
+            "an open integral depends on a name that changes in this motion",
+        )
+        return {}
+    rate = yield one.of, budget
+    if rate and one.kind == "inverse":
+        rate = _times(_number(-1), _times_within(_power(_atom(atom), 2), rate, budget))
+    elif rate and one.kind == "exp":
+        rate = _times_within(_atom(atom), rate, budget)
+    elif rate and one.kind in _ANALYTIC:
+        if one.kind == "atan":
+            kind = "inverse"
+            of = _add(_number(1), _power_within(one.of, 2, budget))
+        elif one.kind == "erf_integral":
+            kind = "exp"
+            of = _times(_number(-1), _power_within(one.of, 2, budget))
+            if not of:
+                kind = ""
+        else:
+            _ask(one.kind == "gamma", "higher derivatives of gamma are not supported")
+            kind, of = "gamma_prime", one.of
+        if kind:
+            sibling = _first_atom(atoms, kind, of, budget)
+            _ask(sibling is not None, "the derivative needs an atom which was not written")
+            assert sibling is not None
+            rate = _times_within(_atom(sibling), rate, budget)
+            needed.add(sibling)
+    elif rate and one.kind == "log":
+        over = _first_atom(atoms, "inverse", one.of, budget)
+        _ask(over is not None, "the change of a log needs one over what it is the log of")
+        assert over is not None
+        rate = _times_within(_atom(over), rate, budget)
+        needed.add(over)
+    elif rate:
+        _ask(one.kind == "root", "an atom of an unknown kind")
+        over = _first_atom(atoms, "inverse", _atom(atom), budget)
+        _ask(over is not None, "the change of a root needs one over that root")
+        assert over is not None
+        rate = _times_within(_times(_number(Fraction(1, 2)), _atom(over)), rate, budget)
+        needed.add(over)
+    return rate
+
+
+def _members_work(one: Atom) -> int:
+    """The work of comparing the arguments of an atom with another's: 10, and their terms."""
+    return _TERM + sum(map(len, one.members))
+
+
+def _next_jet(atoms: Sequence[Atom], one: Atom, index: tuple[int, ...]) -> int | None:
+    """The first jet of the same field at the same arguments with this index, by a pass over the
+    atoms that is spent first, as is each comparison of arguments."""
+    _spend(_TERM * len(atoms))
+    for number, part in enumerate(atoms):
+        if part.jet is not None and part.name == one.name and part.jet.index == index:
+            _spend(_members_work(one))
+            if part.members == one.members:
+                return number
+    return None
+
+
+def _jet_steps(run: _Changes, one: Atom, budget: _Budget | None) -> _Steps:
+    """`_jet_change`, as a step of `_change`."""
+    atoms, needed = run.atoms, run.needed
     jet = one.jet
     assert jet is not None
     total: Polynomial = {}
     for slot, argument in enumerate(one.members):
-        slope = _change(atoms, argument, rates, needed, budget, changes=changes)
+        slope = yield argument, budget
         if not slope or _vanishes(atoms, slope, budget):
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
         _ask(sum(index) <= jet.order, "a partial derivative exceeds the field's declared order")
-        higher = next(
-            (
-                n
-                for n, part in enumerate(atoms)
-                if part.jet is not None
-                and part.name == one.name
-                and part.jet.index == index
-                and part.members == one.members
-            ),
-            None,
-        )
+        higher = _next_jet(atoms, one, index)
         _ask(higher is not None, "a field derivative needs the next jet at the same arguments")
         assert higher is not None
         needed.add(higher)
@@ -404,30 +714,44 @@ def _jet_change(
     return total
 
 
-def _follow_change(
+def _jet_change(
     atoms: Sequence[Atom],
     one: Atom,
     rates: dict[int, Polynomial],
     needed: set[int],
     budget: _Budget | None = None,
-    changes: dict[int, Polynomial] | None = None,
 ) -> Polynomial:
-    """The chain rule for a number that a motion defines, as its arguments move (ADR 126, 2b).
+    """Replay the multi-index chain rule at exactly the recorded argument formulas."""
+    return _run_change(atoms, rates, needed, lambda run: _jet_steps(run, one, budget))
 
-    F is a function of its arguments alone (ADR 119), C^1 where it has a value. So its rate is the
-    sum, over each argument slot i whose formula moves, of J_i times the change of that formula,
-    where J_i is the derivative of the same number of the same definition in argument i, with the
-    moment at which it ends moving too (`follows._jet`), at the same argument formulas as
-    polynomials. Each J_i used is added to `needed`, so a proof that uses the rate shows that it
-    has a value. A derivative J has no rate here: its change is a second derivative, and a
-    definition has order 1. Nor has a number of a derivative of the motion (a tangent), whose
-    derivative in an argument is not given.
-    """
+
+def _derivative_of(atoms: Sequence[Atom], one: Atom, slot: int) -> int | None:
+    """The first atom that is the derivative in argument `slot` of the same number of the same
+    definition at the same arguments, by a pass over the atoms that is spent first, as is each
+    comparison of a definition and of arguments."""
+    follow = one.follow
+    assert follow is not None
+    _spend(_TERM * len(atoms))
+    for number, part in enumerate(atoms):
+        if (
+            part.follow is not None
+            and part.follow.definition == follow.definition
+            and (part.follow.unknown, part.follow.by) == (follow.unknown, slot)
+        ):
+            _spend(_members_work(one) + len(follow.key))
+            if part.follow.key == follow.key and part.members == one.members:
+                return number
+    return None
+
+
+def _follow_steps(run: _Changes, one: Atom, budget: _Budget | None) -> _Steps:
+    """`_follow_change`, as a step of `_change`."""
+    atoms, needed = run.atoms, run.needed
     follow = one.follow
     assert follow is not None
     total: Polynomial = {}
     for slot, argument in enumerate(one.members):
-        slope = _change(atoms, argument, rates, needed, budget, changes=changes)
+        slope = yield argument, budget
         if not slope or _vanishes(atoms, slope, budget):
             continue
         _ask(
@@ -439,18 +763,7 @@ def _follow_change(
         # claim is differentiated, and the prover's writer gives it the same one.
         _ask(bool(follow.key), "a number that a motion defines has no definition yet")
         tangents: tuple[tuple[int, int, int], ...] = follow.key[-1]  # type: ignore[assignment]
-        jet = next(
-            (
-                n
-                for n, part in enumerate(atoms)
-                if part.follow is not None
-                and part.follow.definition == follow.definition
-                and part.follow.key == follow.key
-                and (part.follow.unknown, part.follow.by) == (follow.unknown, slot)
-                and part.members == one.members
-            ),
-            None,
-        )
+        jet = _derivative_of(atoms, one, slot)
         if jet is None:
             # The reader asks that a jet is of the motion itself, and has its tangents
             # (`follows._check_definitions`), so a jet that is there is the derivative. Without
@@ -476,14 +789,33 @@ def _follow_change(
     return total
 
 
+def _follow_change(
+    atoms: Sequence[Atom],
+    one: Atom,
+    rates: dict[int, Polynomial],
+    needed: set[int],
+    budget: _Budget | None = None,
+) -> Polynomial:
+    """The chain rule for a number that a motion defines, as its arguments move (ADR 126, 2b).
+
+    F is a function of its arguments alone (ADR 119), C^1 where it has a value. So its rate is the
+    sum, over each argument slot i whose formula moves, of J_i times the change of that formula,
+    where J_i is the derivative of the same number of the same definition in argument i, with the
+    moment at which it ends moving too (`follows._jet`), at the same argument formulas as
+    polynomials. Each J_i used is added to `needed`, so a proof that uses the rate shows that it
+    has a value. A derivative J has no rate here: its change is a second derivative, and a
+    definition has order 1. Nor has a number of a derivative of the motion (a tangent), whose
+    derivative in an argument is not given.
+    """
+    return _run_change(atoms, rates, needed, lambda run: _follow_steps(run, one, budget))
+
+
 def _change(
     atoms: Sequence[Atom],
     a: Polynomial,
     rates: dict[int, Polynomial],
     needed: set[int],
     budget: _Budget | None = None,
-    *,
-    changes: dict[int, Polynomial] | None = None,
 ) -> Polynomial:
     """How fast a formula changes, if each unknown changes at its rate, and others not at all.
 
@@ -494,132 +826,13 @@ def _change(
     (log p)' is p' / p, where p is above zero and one over p is an atom. An integral changes as the
     formula of its value does.
 
-    The rate of each atom is worked out once in a call (`changes`), as atoms may share parts: a
-    wave of a wave of two waves, or a root of the square of two roots, is reached by many ways, and
-    each would else be worked out again for each, with nothing spent when the rate is 0.
+    The rate of each atom is worked out once in a call, as atoms may share parts: a wave of a wave
+    of two waves, or a root of the square of two roots, is reached by many ways, and each would
+    else be worked out again for each, with nothing spent when the rate is 0. What is still to be
+    worked out waits on a list, not in a call (`_run_change`), so atoms nested to any depth are
+    differentiated.
     """
-    changes = {} if changes is None else changes
-    total: Polynomial = {}
-    for atom in _atoms_in(a):
-        if atom in changes:
-            rate = changes[atom]
-        else:
-            one = atoms[atom]
-            _ask(one.kind != "floor", "a floor does not move")
-            if one.kind in ("pi", "whole", "whole_turn"):
-                changes[atom] = {}
-                continue
-            if one.kind in ("sin", "cos"):
-                rate = _change(atoms, one.of, rates, needed, budget, changes=changes)
-                if rate:
-                    partner = _wave_partner(atoms, atom, budget)
-                    _ask(partner is not None, "the change of a wave needs the other one")
-                    assert partner is not None
-                    rate = _times_within(_atom(partner), rate, budget)
-                    if one.kind == "cos":
-                        rate = _times(_number(-1), rate)
-                    needed.add(partner)
-            elif one.kind == "unknown":
-                rate = rates.get(atom, {})
-            elif one.kind == "jet":
-                rate = _jet_change(atoms, one, rates, needed, budget, changes)
-            elif one.kind == "follow":
-                rate = _follow_change(atoms, one, rates, needed, budget, changes)
-            elif one.kind == "integral" and one.opaque:
-                # A window has no value to differentiate, so none of its ends may move.
-                for end in (*one.at_from.values(), *one.at_to.values(), one.factor):
-                    _ask(
-                        not _change(atoms, end, rates, needed, changes=changes),
-                        "a window cannot move with its ends or its factor",
-                    )
-                rate = {}
-            elif one.kind in _COMPLEX_GAMMA:
-                _ask(
-                    all(
-                        not _change(atoms, arg, rates, needed, changes=changes)
-                        for arg in one.members
-                    ),
-                    "rates of complex Gamma and its integrals are not supported",
-                )
-                rate = {}
-            elif one.kind == "least":
-                raise Refused("the least of some numbers has no rate")
-            elif one.kind == "integral" and one.between:
-                # Its value was shown for the ends as they are, so nothing that it is made of may
-                # move.
-                assert one.by is not None
-                free = _unknowns(atoms, *(_atom(part) for part in _between_parts(one))) - {one.by}
-                _ask(
-                    all(not rates.get(part) for part in free),
-                    "an integral with a log, a root, or one over something depends on a name that "
-                    "changes in this motion",
-                )
-                rate = {}
-            elif one.kind == "integral" and one.against is None:
-                # Its value may still depend on names that move in this motion.
-                rate = _change(atoms, one.value, rates, needed, budget, changes=changes)
-            elif one.kind in ("open", "integral"):
-                # Nothing is known of how it changes, so it may only be in a motion that leaves it
-                # be.
-                _ask(
-                    all(not rates.get(free) for free in _open_free(atoms, one)),
-                    "an open integral depends on a name that changes in this motion",
-                )
-                rate = {}
-            else:
-                rate = _change(atoms, one.of, rates, needed, budget, changes=changes)
-                if rate and one.kind == "inverse":
-                    rate = _times(_number(-1), _times_within(_power(_atom(atom), 2), rate, budget))
-                elif rate and one.kind == "exp":
-                    rate = _times_within(_atom(atom), rate, budget)
-                elif rate and one.kind in _ANALYTIC:
-                    if one.kind == "atan":
-                        kind = "inverse"
-                        of = _add(_number(1), _power_within(one.of, 2, budget))
-                    elif one.kind == "erf_integral":
-                        kind = "exp"
-                        of = _times(_number(-1), _power_within(one.of, 2, budget))
-                        if not of:
-                            kind = ""
-                    else:
-                        _ask(one.kind == "gamma", "higher derivatives of gamma are not supported")
-                        kind, of = "gamma_prime", one.of
-                    if kind:
-                        sibling = _first_atom(atoms, kind, of, budget)
-                        _ask(
-                            sibling is not None,
-                            "the derivative needs an atom which was not written",
-                        )
-                        assert sibling is not None
-                        rate = _times_within(_atom(sibling), rate, budget)
-                        needed.add(sibling)
-                elif rate and one.kind == "log":
-                    over = _first_atom(atoms, "inverse", one.of, budget)
-                    _ask(
-                        over is not None, "the change of a log needs one over what it is the log of"
-                    )
-                    assert over is not None
-                    rate = _times_within(_atom(over), rate, budget)
-                    needed.add(over)
-                elif rate:
-                    _ask(one.kind == "root", "an atom of an unknown kind")
-                    over = _first_atom(atoms, "inverse", _atom(atom), budget)
-                    _ask(over is not None, "the change of a root needs one over that root")
-                    assert over is not None
-                    rate = _times_within(_times(_number(Fraction(1, 2)), _atom(over)), rate, budget)
-                    needed.add(over)
-            changes[atom] = rate
-        if rate:
-            if budget is not None:
-                budget.spend(len(a))
-            slope: Polynomial = {}
-            for power, part in _by_power(a, atom).items():
-                if power:
-                    rest = _times_within(part, _power(_atom(atom), power - 1), budget)
-                    slope = _add_within(slope, rest, budget, power)
-            total = _add_within(total, _times_within(slope, rate, budget), budget)
-    needed |= _atoms_in(a) | _atoms_in(total)
-    return total
+    return _run_change(atoms, rates, needed, lambda run: _formula_change(run, a, budget))
 
 
 def _ask_held_still(
@@ -663,7 +876,8 @@ def _has_a_value(
     or roots of roots may, are not asked again for each way down to them. `known` keeps the
     answers of one list of atoms. A statement keeps one for all that ask of its atoms
     (`Statement.values`); without it, one call keeps its own. With a budget, the work of
-    `_square_root` is spent from it.
+    `_square_root` is spent from it. Each atom that is asked of, and each of its parts, is spent
+    from the current budget first, 10 for each.
     """
     known = {} if known is None else known
     parts: dict[int, list[int]] = {}
@@ -674,11 +888,13 @@ def _has_a_value(
             waiting.pop()
             continue
         if one not in parts:
+            _spend(_TERM)
             found = _parts_for_a_value(atoms, one, budget)
             if isinstance(found, bool):
                 known[one] = found
                 waiting.pop()
                 continue
+            _spend(_TERM * len(found))
             # The first part last, to be taken off first.
             parts[one] = sorted(found, reverse=True)
         left = parts[one]
@@ -718,31 +934,41 @@ def _is_smooth(atoms: Sequence[Atom], a: Polynomial) -> bool:
     and a log are. Where each has a value, and where the root and one over something are not zero,
     they are differentiable, and `_change` gives the derivative by the chain rule. A log has a
     value only where what it is the log of is above zero, and it is differentiable there. A floor,
-    a whole number, a whole turn, a least, and an integral are not taken here.
+    a whole number, a whole turn, a least, and an integral are not taken here. Each atom that the
+    walk visits is spent first, 10 for each.
     """
     seen: set[int] = set()
     waiting = list(_atoms_in(a))
+    _spend(_TERM * len(waiting))
     while waiting:
         atom = waiting.pop()
         if atom not in seen:
             seen.add(atom)
             if atoms[atom].kind not in _SMOOTH:
                 return False
-            waiting += _atoms_in(atoms[atom].of)
+            parts = _atoms_in(atoms[atom].of)
+            _spend(_TERM * len(parts))
+            waiting += parts
     return True
 
 
 def _exact_square_root(a: Polynomial) -> Fraction | None:
-    """The root that is not below zero of a number that is the square of a fraction, or `None`."""
-    if set(a) != {()} or a[()] < 0:
+    """The root that is not below zero of a number that is the square of a fraction, or `None`.
+
+    The roots of its top and its bottom, and their squares, are spent first, as the products of
+    two numbers of its size."""
+    if len(a) != 1 or () not in a or a[()] < 0:
         return None
     number = a[()]
+    _spend(_number_work(number, number))
     top, bottom = isqrt(number.numerator), isqrt(number.denominator)
-    return (
-        Fraction(top, bottom)
-        if top * top == number.numerator and bottom**2 == number.denominator
-        else None
-    )
+    if (
+        _multiply_numbers(top, top) != number.numerator
+        or _multiply_numbers(bottom, bottom) != number.denominator
+    ):
+        return None
+    _spend(_number_work(top, bottom))
+    return Fraction(top, bottom)
 
 
 _AT_AN_END = ("sin", "cos", "root", "inverse", "exp", "log", *_ANALYTIC)
@@ -761,58 +987,142 @@ def _at(atoms: Sequence[Atom], a: Polynomial, by: int, end: Polynomial) -> Polyn
     atom of that number, if the list has one. A wave of an angle that has no atom of its own is
     made from the waves that are in the list, by the laws of `_wave_by_laws`. A formula that is not
     about `by` is as it was.
+
+    Which atoms are about `by` is found in one walk for them all (`_holding`), and each is rebuilt
+    after what it is made of, on a list of its own and not in a call in a call, in the order in
+    which calls would take them, so atoms nested to any depth are rebuilt. Each atom rebuilt is
+    kept until the formula is.
     """
+    holding = _holding(atoms, by, a)
     put: dict[int, Polynomial] = {by: end}
+    with _keeping() as kept:
+        for atom in _atoms_in(a):
+            _rebuild(atoms, atom, put, holding, kept)
+        return _put_atoms(a, put, keep=True)
 
-    def rebuilt(atom: int) -> Polynomial:
-        if atom in put:
-            return put[atom]
-        if by not in _unknowns(atoms, _atom(atom)):
-            return _atom(atom)
-        one = atoms[atom]
-        _ask(one.kind in _AT_AN_END, "an atom of this kind has no end")
-        of = _put_atoms(one.of, {x: rebuilt(x) for x in _atoms_in(one.of)}, keep=True)
-        found: Polynomial
-        exact = _exact_angle_wave(atoms, one.kind, of) if one.kind in ("sin", "cos") else None
-        if exact is not None:
-            found = _number(exact)
-        elif one.kind == "inverse" and set(of) == {()}:
-            _ask(of[()] != 0, "one over zero has no value at an end")
-            found = _number(1 / of[()])
-        elif one.kind == "root" and (_square := _exact_square_root(of)) is not None:
-            found = _number(_square)
-        elif one.kind == "root" and not of:
-            found = _number(0)
-        elif one.kind in ("atan", "erf_integral") and not of:
-            found = {}
-        elif (one.kind == "gamma" and of in (_number(1), _number(2))) or (
-            one.kind == "exp" and not of
-        ):
-            found = _number(1)
-        elif one.kind == "log" and of == _number(1):
-            found = _number(0)
-        else:
-            same = next((n for n, b in enumerate(atoms) if b.kind == one.kind and b.of == of), None)
-            if same is None and one.kind in ("sin", "cos"):
-                found = _settle_waves(atoms, _wave_by_laws(atoms, one.kind, of))
+
+def _holding(atoms: Sequence[Atom], unknown: int, *formulas: Polynomial) -> set[int]:
+    """The atoms in some formulas, or in what they are made of all the way down, whose unknowns
+    hold this one, as `unknown in _unknowns(atoms, _atom(atom))` says of each: in one walk down
+    from them all (`_reachable`), and one walk back up from the unknown. Each atom that either walk
+    visits is spent first, 10 for each."""
+    found: set[int] = set()
+    above: dict[int, list[int]] = {}
+    waiting = [atom for one in formulas for atom in _atoms_in(one)]
+    _spend(_TERM * len(waiting))
+    while waiting:
+        atom = waiting.pop()
+        if atom not in found:
+            found.add(atom)
+            parts = _parts_reached(atoms, atom)
+            _spend(_TERM * len(parts))
+            for part in parts:
+                above.setdefault(part, []).append(atom)
+            waiting += parts
+    if unknown not in found or atoms[unknown].kind != "unknown":
+        return set()
+    holding, waiting = {unknown}, [unknown]
+    while waiting:
+        ups = above.get(waiting.pop(), [])
+        _spend(_TERM * len(ups))
+        for up in ups:
+            if up not in holding:
+                holding.add(up)
+                waiting.append(up)
+    return holding
+
+
+_Rebuilding = tuple[int, Iterator[int], dict[int, Polynomial]]
+"""An atom of `_at` that is being rebuilt: the parts of its formula still to come, and what each
+part before them is at the end."""
+
+
+def _rebuild(
+    atoms: Sequence[Atom],
+    top: int,
+    put: dict[int, Polynomial],
+    holding: set[int],
+    kept: _Kept,
+) -> None:
+    """Rebuild an atom where the unknown is at the end, and first each part that it is made of that
+    is about the unknown, unless it is in `put`, to which each is added once it is made."""
+    if top in put or top not in holding:
+        return
+    _ask(atoms[top].kind in _AT_AN_END, "an atom of this kind has no end")
+    rebuilding: list[_Rebuilding] = [(top, iter(_atoms_in(atoms[top].of)), {})]
+    while rebuilding:
+        atom, parts, given = rebuilding[-1]
+        part = next(parts, None)
+        if part is not None:
+            _spend(_TERM)
+            if part in put:
+                given[part] = put[part]
+            elif part not in holding:
+                given[part] = _atom(part)
             else:
-                _ask(same is not None, "an atom at an end is not in the list of atoms")
-                assert same is not None
-                found = _atom(same)
+                _ask(atoms[part].kind in _AT_AN_END, "an atom of this kind has no end")
+                rebuilding.append((part, iter(_atoms_in(atoms[part].of)), {}))
+            continue
+        rebuilding.pop()
+        found = _at_an_end(atoms, atoms[atom], _put_atoms(atoms[atom].of, given, keep=True))
         put[atom] = found
-        return found
+        kept.add(_weight(found))
+        if rebuilding:
+            rebuilding[-1][2][atom] = found
 
-    for atom in _atoms_in(a):
-        rebuilt(atom)
-    return _put_atoms(a, put, keep=True)
+
+def _at_an_end(atoms: Sequence[Atom], one: Atom, of: Polynomial) -> Polynomial:
+    """An atom of a kind of `_AT_AN_END` made of `of`, the formula that it is made of at the end:
+    its exact value, or the atom of the list of that kind made of that, or a wave by its laws."""
+    exact = _exact_angle_wave(atoms, one.kind, of) if one.kind in ("sin", "cos") else None
+    if exact is not None:
+        return _number(exact)
+    if one.kind == "inverse" and len(of) == 1 and () in of:
+        _ask(of[()] != 0, "one over zero has no value at an end")
+        return _number(_divide_numbers(1, of[()]))
+    if one.kind == "root" and (square := _exact_square_root(of)) is not None:
+        return _number(square)
+    if one.kind == "root" and not of:
+        return _number(0)
+    if one.kind in ("atan", "erf_integral") and not of:
+        return {}
+    if (one.kind == "gamma" and of in (_number(1), _number(2))) or (one.kind == "exp" and not of):
+        return _number(1)
+    if one.kind == "log" and of == _number(1):
+        return _number(0)
+    same = _first_of(atoms, one.kind, of)
+    if same is None and one.kind in ("sin", "cos"):
+        return _settle_waves(atoms, _wave_by_laws(atoms, one.kind, of, most=_MOST_TIMES))
+    _ask(same is not None, "an atom at an end is not in the list of atoms")
+    assert same is not None
+    return _atom(same)
 
 
 _Waves = tuple[Polynomial | None, Polynomial | None]
 """The sine and the cosine of one angle. One that is `None` is not in the list of atoms."""
 
 
+_MOST_TIMES = 1_000
+"""The most times an angle of the list that `_at` makes the wave of an angle at an end from. Each
+time is one more use of the addition law, and the waves grow with each: a sine at 10^9 times an
+angle would take 10^9 of them. The proofs of the library and the examples make no wave at an end
+by these laws (ADR 129), and the prover gives a wave of more than ten times an angle an atom of
+its own."""
+
+
+_TOO_MANY_TIMES = (
+    f"a wave at an end is more than {_MOST_TIMES:,} times an angle of the list of atoms: give "
+    "the wave an atom of its own"
+)
+
+
 def _wave_by_laws(
-    atoms: Sequence[Atom], kind: str, angle: Polynomial, *, budget: int | None = None
+    atoms: Sequence[Atom],
+    kind: str,
+    angle: Polynomial,
+    *,
+    budget: int | None = None,
+    most: int | None = None,
 ) -> Polynomial:
     """The sine or cosine of an angle that has no atom of its own, from waves that are in the list.
 
@@ -823,14 +1133,16 @@ def _wave_by_laws(
     of this angle, whichever way the prover wrote it. If the prover wrote it another way, the two
     differ as formulas only by the circle, which `same` settles.
 
-    Every wave that a law needs has to be an atom in the list, or to have an exact value.
+    Every wave that a law needs has to be an atom in the list, or to have an exact value. With
+    `budget`, an angle has at most that many terms, and only waves of at most that many times an
+    angle of the list are made; with `most`, a wave of more than that many times one is refused.
     """
     missing = "an atom at an end is not in the list of atoms"
     # A term with zero in front adds nothing, and is no multiple of any angle.
     angle = {monomial: share for monomial, share in angle.items() if share}
     _ask(budget is None or len(angle) <= budget, "too many terms in a wave expansion")
     terms = [
-        _waves_of_term(atoms, monomial, share, max_multiple=budget)
+        _waves_of_term(atoms, monomial, share, max_multiple=budget, most=most)
         for monomial, share in sorted(angle.items())
     ]
     if len(terms) == 1:
@@ -857,22 +1169,35 @@ def _waves_added(
 
 
 def _waves_of_term(
-    atoms: Sequence[Atom], monomial: Monomial, share: Fraction, *, max_multiple: int | None = None
+    atoms: Sequence[Atom],
+    monomial: Monomial,
+    share: Fraction,
+    *,
+    max_multiple: int | None = None,
+    most: int | None = None,
 ) -> _Waves:
     """The sine and cosine of one term of an angle: `share` times a product of atoms.
 
     It is exact where the term is a known angle. Otherwise it is made from the two waves of a part
     of the term: an angle in the list that the term is a whole number of times, with either sign.
     Of several such parts, the one that takes the fewest steps is used, and the term itself first.
+    The pass over the atoms for those parts is spent first, 10 for each atom, and so is each
+    quotient of two numbers, as each addition of the laws is spent by its products and sums.
     """
     term = {monomial: share}
     exact = _exact_angle_wave(atoms, "sin", term), _exact_angle_wave(atoms, "cos", term)
     if exact[0] is not None and exact[1] is not None:
         return _number(exact[0]), _number(exact[1])
     parts: dict[Fraction, dict[str, int]] = {}
+    _spend(_TERM * len(atoms))
     for number, one in enumerate(atoms):
-        if one.kind in ("sin", "cos") and set(one.of) == {monomial} and one.of[monomial]:
-            times = share / one.of[monomial]
+        if (
+            one.kind in ("sin", "cos")
+            and len(one.of) == 1
+            and monomial in one.of
+            and one.of[monomial]
+        ):
+            times = _divide_numbers(share, one.of[monomial])
             if (
                 times.denominator == 1
                 and times
@@ -882,6 +1207,7 @@ def _waves_of_term(
     if not parts:
         return None, None
     times = min(parts, key=lambda times: (abs(times), times < 0))
+    _ask(most is None or abs(times) <= most, _TOO_MANY_TIMES)
     found = parts[times]
     sine = _atom(found["sin"]) if "sin" in found else None
     cosine = _atom(found["cos"]) if "cos" in found else None
