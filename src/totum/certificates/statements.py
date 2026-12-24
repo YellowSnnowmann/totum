@@ -434,6 +434,9 @@ class Statement:
     answer: str = ""
     """For "whether": the side that the statement it names shows, in words. It is the last line
     that the question prints, and the only one that depends on the side. Empty while it is open."""
+    asked: Statement | None = None
+    """For "whether" about a motion: what it asks, an open "goes" with the same atoms, which no
+    rule takes for true (ADR 132). The question's own claims are then empty."""
     follows: list[Definition] = field(default_factory=list)
     """The motions that define the numbers that its claims, or its rates, speak of: for "numbers"
     (ADR 119), and for the rates of lasts, happens, hits, eventually and joined (ADR 120)."""

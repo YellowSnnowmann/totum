@@ -1104,6 +1104,10 @@ def _field_in_words(inner: Statement, name: str, members: Sequence[int]) -> str:
     )
 
 
+_ASKED = "the question, whether all that follows, up to the answer, is so"
+"""The first line of a question about a motion, which no other statement prints (ADR 132)."""
+
+
 def _side_in_words(side: Statement, yes: bool, given: bool) -> str:
     """The last line of a question: which side the statement `side` shows, and, for no, where."""
     if yes:
@@ -1169,7 +1173,7 @@ def _names_header(s: Statement) -> list[str]:
     as the unknowns in it do. Without this line, a reader who took a name for one number fixed
     where its line is would read "at every moment: room > 0" as a claim about one number.
     """
-    about = s.inner if s.inner is not None else s
+    about = s.inner if s.inner is not None else s.asked if s.asked is not None else s
     if about.rule == "no_closed_orbit":
         return ["each name stands for its formula at each place"]
     if about.rates:
@@ -1198,7 +1202,9 @@ def _bound(s: Statement) -> set[int]:
     what the statement inside binds, and its numbers too.
     """
     found: set[int] = set()
-    for one in (s, *([s.inner] if s.inner is not None else [])):
+    # What a question about a motion asks binds what it binds (ADR 132).
+    inside = [one for one in (s.inner, s.asked) if one is not None]
+    for one in (s, *inside):
         for ending in (*one.endings, *one.assumed):
             found |= ending.some
             for part in ending.says:
@@ -1282,6 +1288,12 @@ def _words(
     are still the statement's, so no letter that the words make up is one of their names."""
     if s.explicit_words:
         return s.explicit_words
+    if s.asked is not None:
+        # A question about a motion: one line that says where what it asks begins and ends, the
+        # words of what it asks, which are the same whichever side is shown, and the side.
+        asked = _words(s.asked, leave, wholes_said, fields, naming, frees, definitions_said)
+        lines = [_ASKED, *asked]
+        return [*lines, s.answer] if s.answer else lines
 
     def claims(found: Sequence[Claim]) -> str:
         return _claims_in_words(s.atoms, found, naming)

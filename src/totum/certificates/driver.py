@@ -125,6 +125,7 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
     # statement inside them says, which `_check_same_for_all` asks.
     _ask(
         bool(statement.always or statement.goal or statement.endings or statement.moments)
+        or statement.asked is not None
         or statement.rule == "encloses"
         or bool(statement.explicit_words)
         or statement.section is not None
@@ -278,7 +279,8 @@ class _Session:
                 _check_open_same_for_all(statement, one["inner"], cited)
                 rest = rest.union(*(rests[n] for n in cited.read))
             else:
-                _check_open(statement)
+                # A question about a motion says what it asks (ADR 132), and nothing itself.
+                _check_open(statement if statement.asked is None else statement.asked)
             if statement.rule == "whether":
                 _ask_question(statement)
             if statement.everywhere:

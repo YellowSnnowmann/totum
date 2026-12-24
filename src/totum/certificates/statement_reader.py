@@ -203,7 +203,7 @@ _FIELDS = {
         "field_choice",
         "field_claimed",
     },
-    "whether": {"answer"},
+    "whether": {"answer", "asked"},
 }
 """The fields of a statement that each rule reads, beside those in `_CLAIMS` and `_GATED`."""
 
@@ -685,6 +685,8 @@ def _read_parts(data: Json) -> Statement:
     """Read all of a statement but its names."""
     _read_fields(data)
     atoms = _read_atoms(data["atoms"])
+    if data["rule"] == "whether" and "asked" in data:
+        return _read_question(data, atoms)
     if data["rule"] != "same_for_all":
         return _read_claims(data, atoms, data["rule"])
     inner = data.get("inner")
@@ -718,6 +720,35 @@ def _read_parts(data: Json) -> Statement:
         inner["construction"],
         {field: getattr(statement.inner, field) for field in _CLAIM_FIELDS},
         variable_inverses=inner["rule"] in ("numbers", "partials"),
+    )
+    return statement
+
+
+def _read_question(data: Json, atoms: list[Atom]) -> Statement:
+    """A question about a motion, and what it asks, read by its own rule (ADR 132).
+
+    What it asks shares its atoms, which are asked to fit `goes`: so no floor, no least and no
+    field of a claim about numbers is let in by the question's rule. It has no names of its own
+    (the question holds them), no proof, and is not open: the question is open, or answered.
+    """
+    asked = data["asked"]
+    _ask(isinstance(asked, dict), "what a question asks is written as its fields")
+    _ask("atoms" not in asked, "what a question asks has the atoms of the question")
+    _ask("let" not in asked, "names are given to the question, whose words they print")
+    _read_fields(asked)
+    _ask(asked["rule"] == "goes", "a question about a motion asks how it goes, so far")
+    _ask(
+        "open" not in asked and "by" not in asked,
+        "what a question asks has no proof, and is not open itself",
+    )
+    statement = _read_claims(data, atoms, "goes")
+    statement.asked = _read_claims(asked, atoms, "goes")
+    _ask("construction" in asked, "a claim is missing its construction")
+    statement.asked.bounds |= _read_construction(
+        atoms,
+        asked["construction"],
+        {field: getattr(statement.asked, field) for field in _CLAIM_FIELDS},
+        variable_inverses=False,
     )
     return statement
 
@@ -819,7 +850,9 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         + ", ".join(_IN_RATES)
         + ", and what a motion, a way of goes or an ending of tells says, so far",
     )
-    around = data["rule"] == "same_for_all"
+    # Around a statement inside it, which holds the definitions: one that a question asks, or
+    # that numbers the same for all are said of.
+    around = data["rule"] == "same_for_all" or (data["rule"] == "whether" and "asked" in data)
     if isinstance(data.get("follows"), list):
         # The name of a motion is printed before the name of each number that it defines, and
         # those names are made as its definitions are read: so it is held to the length of a name
