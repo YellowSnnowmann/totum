@@ -26,13 +26,13 @@ from .follows import _key
 from .formulas import _change, _has_a_value, _reachable, _unknowns
 from .intervals import _exact, _exact_power
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms
+from .printing import _number_text, _shown_name
 from .rules_cases import _other_side as _not
 from .rules_methods import _claim_keys, _ending_key
 from .shapes import Shape, _Keys
 from .statements import Ending, Moment, Says, Statement
 from .steps import Key
 from .witnesses import _check_open, _in_declared_bounds
-from .words import _number_text, _shown_name
 from .work import _TERM, _add_numbers, _multiply_numbers, _spend
 
 _FORMS = ("moment", "never", "never_when", "again", "then_never", "first")

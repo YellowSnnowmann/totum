@@ -320,7 +320,7 @@ than 4,300 digits, which the folds of names can compute, failed on the interpret
 The folds of names did their arithmetic outside any budget, and a name's formula was read with `Fraction`, with no
 cap on its powers: names A0 = 2 x and Ai = A(i-1)^64, 509 bytes, ran for a minute and took 1.8 GB.
 
-**Each atom once in a print.** `in_words` makes one print (`words._Print`): the words of each atom are made once for
+**Each atom once in a print.** `in_words` makes one print (`printing._Print`): the words of each atom are made once for
 each set of names that may be used in them, and given again wherever the atom is reached, with its names marked
 used as printing it again would. So the words, the names that they use, and what is spent of the names' own cap
 are as before, and a print costs what it prints. A print keeps at most 16,000,000 characters of the words of its

@@ -24,10 +24,10 @@ from .polynomials import (
     _times,
     _weight,
 )
+from .printing import _formula_in_words
 from .statements import Statement
 from .steps import Run, _lone_atom
 from .witnesses import _allow, _run, _shows
-from .words import _formula_in_words
 from .work import _keeping, _Kept
 
 

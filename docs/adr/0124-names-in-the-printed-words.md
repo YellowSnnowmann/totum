@@ -135,7 +135,7 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   all the names weigh at most 50,000 together; and working them out takes at most a million in work. An atom to a
   power is one factor, and the power is at most 1,000, as in every formula of a file
   ([ADR 127](0127-caps-as-a-proof-file-is-read.md)), which the prover holds a name to as well. Printing is held to
-  two million in work in all (`words._WORK`), for the look of the fold through each formula, its divisions, and the
+  two million in work in all (`folds._WORK`), for the look of the fold through each formula, its divisions, and the
   check that each form is its formula, which puts back the names alone and leaves each atom's power as it is. A file
   that asks for more is refused, with the name of its theorem. That bounds what the names add; the printing of the
   formulas themselves is as it is without names.
@@ -154,7 +154,7 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   worked out once for a statement, from the first atom up (`words._Frees`), as an atom refers only to atoms before
   it: so the check is linear in the atoms, however many paths lead to one, and however many names there are.
 - **Printing, and what names add, refuse nothing for how deeply atoms nest.** Printing makes each formula and
-  each atom a step on a list (`words._run_words`), not a call inside a call, and each walk of the names over the
+  each atom a step on a list (`printing._run_words`), not a call inside a call, and each walk of the names over the
   atoms keeps a list of its own: so no file ends there at Python's limit on nested calls. Before names, two calls
   for each level stopped a plain `joined` at 495 sines nested in each other; now 20,000 print, in 0.6 s of CPU.
   `_fold` calls itself at most `_FOLD_DEPTH` (8) times, whatever the file.

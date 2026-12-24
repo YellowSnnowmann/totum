@@ -26,8 +26,9 @@ from totum import ChemError, certificates
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.folds import _fold, _named, _put_names, _Work
 from totum.certificates.polynomials import _times
+from totum.certificates.printing import _formula_in_words, _Names
 from totum.certificates.statement_reader import _read_statement
-from totum.certificates.words import _formula_in_words, _Names, in_words
+from totum.certificates.words import in_words
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
 from totum.prover.witness.table import NotWritten
@@ -1073,7 +1074,7 @@ def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_prin
 ) -> None:
     """The words hold each form with names to be the formula exactly, as a polynomial. r**2 is
     x**2 + y**2 only where the root has a value, and could print another claim elsewhere."""
-    from totum.certificates import words
+    from totum.certificates import printing
     from totum.certificates.polynomials import _add
 
     statement = kepler["statements"][0]
@@ -1089,13 +1090,18 @@ def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_prin
     def loose(a: Any, names: Any, work: Any, known: Any = None, depth: int = 0) -> Any:
         return _add(a, nothing)
 
-    monkeypatch.setattr(words, "_fold", loose)
+    monkeypatch.setattr(printing, "_fold", loose)
     assert certificates.check(kepler).problems == [
         "the_eccentricity_vector_stays_put: a name does not stand for its formula"
     ]
 
 
 # --- No other line reads as the line of a name. ---
+
+
+_WORDS = ("words.py", "printing.py")
+"""`words.py`, and `printing.py`, which was split from it: every string that the words print is in
+one of them."""
 
 
 def _printed(path: Path) -> list[str]:
@@ -1123,22 +1129,28 @@ def _printed(path: Path) -> list[str]:
 
 def test_no_template_of_the_words_but_the_lines_of_names_has_the_word_stands() -> None:
     """A line of a name opens with `<name> stands for `, one word and then "stands". Every line of
-    a statement that takes a name is made in `words.py`: the rules whose words are made elsewhere
+    a statement that takes a name is made in `_WORDS`: the rules whose words are made elsewhere
     take none (`_NO_NAMES` and the rules that write their own words). There, "stands" is in no
     text but the line of a name and the line above the names, which opens with two words, "each
     name"; no name of an atom has it beside names, and no name is it, nor "each". So no other line
     opens as the line of a name does."""
-    found = [text for text in _printed(CERTIFICATES / "words.py") if re.search(r"\bstands\b", text)]
+    found = [
+        text
+        for name in _WORDS
+        for text in _printed(CERTIFICATES / name)
+        if re.search(r"\bstands\b", text)
+    ]
     headers = [text for text in found if text != " stands for "]
     assert found.count(" stands for ") == 1
     assert headers and all(text.startswith("each name stands for its formula ") for text in headers)
 
 
 def _template_words() -> set[str]:
-    """Every word of every string that `words.py` prints."""
+    """Every word of every string that `_WORDS` print."""
     return {
         word
-        for text in _printed(CERTIFICATES / "words.py")
+        for name in _WORDS
+        for text in _printed(CERTIFICATES / name)
         for word in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text)
     }
 
@@ -1676,7 +1688,7 @@ def test_the_prover_refuses_what_the_checker_would_refuse_for_names() -> None:
 def _free_as_it_was(atoms: Any, *formulas: Any) -> set[int]:
     """`_free` as it was before it kept what each atom names: walked once for each path."""
     from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
-    from totum.certificates.words import _by_parts
+    from totum.certificates.printing import _by_parts
 
     found: set[int] = set()
     for atom in {a for one in formulas for a in _atoms_in(one)}:
@@ -2100,9 +2112,9 @@ def test_names_that_take_too_much_work_to_print_are_refused(
     kepler: Data, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """All that the names of one statement do to print is spent from one budget."""
-    from totum.certificates import words
+    from totum.certificates import printing
 
-    monkeypatch.setattr(words, "_WORK", 10)
+    monkeypatch.setattr(printing, "_WORK", 10)
     assert certificates.check(kepler).problems == [
         "the_eccentricity_vector_stays_put: the names of this statement take too much work to "
         "print; name fewer or smaller formulas"
