@@ -65,8 +65,8 @@ no floor, least or field of a claim about numbers comes in with it. The question
 without `asked` reads and prints as before.
 
 **A side yes** is an earlier `goes` that says all that is asked. One predicate, `_says_what_is_asked`, compares every
-field that the words of a `goes` read, by the keys of its formulas, as a side of a split is compared: what is given,
-the start, what holds at every moment, the rates, what is fixed, the ways in order, the assumptions, `exact`, the motions
+field that the words of a `goes` read, by the keys of its formulas, as a side of a split is compared: what is given, the
+start, what holds at every moment, the rates, what is fixed, the ways in order, the assumptions, `exact`, the motions
 that define numbers, and that it takes no premise and no derivative in the start. Each bound that its proofs took is a
 bound of what is asked, of an unknown that is the same there, bound and all. A test holds the two lists of
 `motion_questions.py`, of fields compared and fields that the words do not read, to every field of a statement, and
@@ -97,11 +97,13 @@ D a deadline made of what is fixed, and T a fresh unknown:
 | at the first moment g >= 0 (or == 0): O | `first` | `once [g >= 0]`, by D or not; first g: `once [not o]`; with `==`, g <= 0 at the point | until D, or for ever |
 
 For each number that the failing part is said for each of, `each` gives a formula of what is fixed and of the numbers
-that the way and what is assumed say there are, put in where it is a plain factor. The way's own numbers become numbers
-that E's parts are said for each of, so the part fails for every value of them, and such a part needs the motion to go
-on for ever, as its moment may be later for each value. `never_when` uses `so` and `when`
-([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no number that a motion defines in the
-rest of O, as `when` takes none.
+that the way and what is assumed say there are, put in where it is a plain factor, and each claim keeps every atom that
+it is made of but those numbers: a formula that is 0, or cancels a term, could take a division or a log away, and E's
+claim would then have a value where the asked one has none. So E's claims are the asked ones, for those numbers,
+wherever either has a value. The way's own numbers become numbers that E's parts are said for each of, so the part fails
+for every value of them, and such a part needs the motion to go on for ever, as its moment may be later for each value.
+`never_when` uses `so` and `when` ([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no
+number that a motion defines in the rest of O, as `when` takes none.
 
 **Moments one after another** ([ADR 130](0130-moments-one-after-another.md)). `moment` names the moment of a chain that
 fails, by its place, or is left out for what is so from the last moment on. Each moment before the failing place is a
@@ -118,13 +120,14 @@ that a link waits for, is some moment, and E would fail only the one that F's li
 | the first moment, one that a link waits for, at it O | `never_when` | `so [not o]` at the moments of the rest of O | for ever |
 
 With `after` on the first moment, g leaves the level at the point: `-g > 0`, or `-g >= 0` and `-g' > 0`, worked out
-exactly. Otherwise g could come back to zero at moments that close in on the start, there would be no first moment of
-g after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. With `==`,
-and no `after`, g <= 0 at the point, worked out exactly: from a start above the level, g may never come back to it, E's
-first part holds at the start and its second says nothing. That is what F says, and not only what a proof of it asks,
-as F may be stated. For the same reason g is a polynomial of unknowns alone, which has a value at every moment: of
-one that may have none, as 1 / (x - 1), g >= 0 may hold from a moment on but not at it, and there is no first such
-moment. A moment that comes is one that F says comes, which says that it is there.
+exactly. Otherwise g could come back to zero at moments that close in on the start, there would be no first moment of g
+after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. With `==`, and
+no `after`, g <= 0 at the point, worked out exactly: from a start above the level, g may never come back to it, E's
+first part holds at the start and its second says nothing. That is what F says, and not only what a proof of it asks, as
+F may be stated. For the same reason the formula of what is asked, and so E's, as each formula put in leaves it one, is
+a polynomial of unknowns alone, which has a value at every moment: of one that may have none, as 1 / (x - 1), g >= 0 may
+hold from a moment on but not at it, and there is no first such moment. A moment that comes is one that F says comes,
+which says that it is there.
 
 **How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
 goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
@@ -133,16 +136,17 @@ its start. Then H holds at the point for every h > 0, so the motion goes on for 
 
 **Refused, so far.** A way with a deadline, or with `so` after a moment of `once`, has no other side yet; nor has a
 part whose first moment is by a deadline, or says what is so up to it, a failing place after a moment that is not a
-first moment, a first moment with `==` that would have to come, or `never` of a moment that comes one after another. What holds at
-every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first or
-at every moment, which the point and H work out. No premise at every point, no derivative in the start, nothing that
+first moment, a first moment with `==` that would have to come, or `never` of a moment that comes one after another.
+What holds at every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first
+or at every moment, which the point and H work out. No premise at every point, no derivative in the start, nothing that
 moves with a bound of its own, and the atoms that ADR 118 refuses: a root of a box, an unknown named pi, a bound below,
 a range. Claims at the point are polynomials in what the point gives.
 
-**The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=, moment=)` says how one way fails, `fails_at(point,
-clock=, fails=, shown_by=, lasting=)` is the side no, and `other_side(ways, fails, clock=, assuming=)` forms E for the
-theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will have them, and
-checks it with the checker's own session (`Book`): what the checker refuses, the prover refuses, in its words.
+**The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=, moment=)` says how one way fails,
+`fails_at(point, clock=, fails=, shown_by=, lasting=)` is the side no, and `other_side(ways, fails, clock=, assuming=)`
+forms E for the theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will
+have them, and checks it with the checker's own session (`Book`): what the checker refuses, the prover refuses, in its
+words.
 
 ## Why it cannot let a false claim be checked
 
@@ -158,13 +162,13 @@ keeps the rates smooth there, and goes on at least until its clock is h0, or for
 at every moment, so it is not cut before. F speaks of every motion from s0 with K = K0, and the same cut; its clock is
 fresh, starts at 0, has the rate 1 and is in no other rate, so F speaks of M0, and M0 goes the way E. So M0 meets each
 assumption, and for each way the parts of E that make it false: a moment by D comes, as M0 goes on past D; one with no
-deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at
-each moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
+deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at each
+moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
 `then_never` makes a fail at t*, and o fail from t* on; `first` makes g >= 0 come, and g has no jump and is not above
-zero at the start (for `==`, as the point shows), and is a polynomial, so g comes to its level, at a first moment,
-and o fails there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
-the same in what is asked and in E: E says that each comes, as M0 goes on for ever, with what is so at it as asked,
-and then that the failing place fails. So G is false at K0, s0 and M0, and both sides cannot be shown.
+zero at the start (for `==`, as the point shows), and is a polynomial, so g comes to its level, at a first moment, and o
+fails there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion, the
+same in what is asked and in E: E says that each comes, as M0 goes on for ever, with what is so at it as asked, and then
+that the failing place fails. So G is false at K0, s0 and M0, and both sides cannot be shown.
 
 | attack | what stops it |
 | --- | --- |
@@ -176,7 +180,8 @@ and then that the failing place fails. So G is false at K0, s0 and M0, and both 
 | a chain failed at the moment that F's link chose, after some moment | each moment before the failing place is a first moment |
 | a first moment after the start that the motion never has | g leaves the level at the point, or F says that it comes |
 | a first moment of g == 0 that a stated F says nothing of, from a start above the level | g <= 0 at the point |
-| a first moment of a g that has no value at its level, so that there is none | g is a polynomial of unknowns |
+| a first moment of a g that has no value at its level, so that there is none | the asked g is a polynomial of unknowns |
+| a formula of `each` that takes a division away, so that E's claim has a value where the asked one has none | each claim keeps its atoms |
 | F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
 | H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
