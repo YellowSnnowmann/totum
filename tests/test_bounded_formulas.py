@@ -8,11 +8,13 @@ nest them, with few calls left; then to files that held the checker for long, ea
 its own, within 2 s of CPU and 100 MB.
 """
 
+import copy
 import json
 import random
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -22,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import add_normalized_construction
 
 from totum import certificates
 from totum.certificates import formulas
@@ -1207,16 +1210,16 @@ def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return folder
 
 
-def checked_alone(alone: Path, data: Data) -> list[str]:
+def checked_alone(alone: Path, data: Data, seconds: float = 2, megabytes: int = 100) -> list[str]:
     """What the checker alone refuses of a file, in a process of its own, which it refuses within
-    2 s of CPU and 100 MB."""
+    2 s of CPU and 100 MB, or what is given."""
     path = alone / "hostile.json"
     path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path)]
     done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
     found = json.loads(done.stdout)
-    assert found["seconds"] < 2, found
-    assert found["peak"] < 100 * 2**20, found
+    assert found["seconds"] < seconds, found
+    assert found["peak"] < megabytes * 2**20, found
     problems: list[str] = found["problems"]
     return problems
 
@@ -1314,3 +1317,104 @@ def test_a_claim_over_e_atoms_nested_as_deep_as_a_file_may_is_differentiated(alo
         more.append({"exp": [["1", [[3 + len(more), 1]]]]})
     claim = [["1", [[0, 1]]], ["1", [[3 + len(more), 1]]]]
     assert checked_alone(alone, file_of(lasts(claim, more))) == ["t: a proof has no steps"]
+
+
+DEFINED: Data = {
+    "rule": "numbers",
+    "proofs": [[]],
+    "given": [[">=", [["-1", []], ["1", [[0, 1]]]]]],
+    "always": [["==", [["-1", [[0, 2]]], ["1", [[5, 2]]], ["-2", [[6, 1]]]]]],
+    "witness": [[0, "10"]],
+    "follows": [
+        {
+            "name": "rise",
+            "unknowns": [1, 2],
+            "of": [3],
+            "rates": [[["1", [[4, 1]]]], [["1", []]]],
+            "start": [[["1", [[3, 1]]]], []],
+            "clock": 2,
+            "until": [["1", [[2, 1]]], ["-1", [[3, 1]]]],
+            "timed": True,
+        }
+    ],
+    "atoms": [
+        {"name": "a"},
+        {"name": "x"},
+        {"name": "s"},
+        {"name": "x1"},
+        {"inverse": [["1", [[1, 1]]]]},
+        {"follow": [0, 0, [[["1", [[0, 1]]]]], None]},
+        {"follow": [0, 1, [[["1", [[0, 1]]]]], None]},
+    ],
+}
+"""A number that the motion `rise` defines, with x' = 1/x, read and then refused for its empty
+proof."""
+
+
+def defined_by_a_chain(depth: int, padding: int) -> Data:
+    """`DEFINED` with the rate of x c_depth: c_0 is x, and c_j is 1 / (1 + c + c^2) of the one
+    before. `padding` unknowns that nothing uses, with names of 990 letters, add 1 KB each."""
+    statement = json.loads(json.dumps(DEFINED))
+    atoms = statement["atoms"]
+    last = 1
+    for _ in range(depth):
+        atoms.append({"inverse": [["1", []], ["1", [[last, 1]]], ["1", [[last, 2]]]]})
+        last = len(atoms) - 1
+    statement["follows"][0]["rates"][0] = [["1", [[last, 1]]]]
+    atoms += [{"name": f"p{n}" + "q" * 990} for n in range(padding)]
+    theorem = {"name": "t", "file": "", "shows": [0]}
+    data = {"format": 2, "theorems": [theorem], "statements": [statement]}
+    return add_normalized_construction(data)
+
+
+def test_a_definition_whose_rate_is_a_long_chain_is_refused_for_what_its_change_keeps(
+    alone: Path,
+) -> None:
+    """A rate c_17, in a file padded to 31.8 KB: its change has 2^16 terms, and the rate of each
+    atom of the chain, which the change keeps, would take more than a statement may keep. It ran
+    on for 7.5 s and 722 MB, and its allowance would have let it run for a minute; it is refused
+    for what it keeps, in the memory that the cap on what is kept allows."""
+    data = defined_by_a_chain(17, 30)
+    assert len(json.dumps(data, separators=(",", ":"))) > 31_000
+    assert checked_alone(alone, data, seconds=10, megabytes=650) == [f"t: {_KEPT_TOO_LARGE}"]
+
+
+def test_a_statement_that_uses_another_reads_its_atoms_by_a_pass_not_by_its_own_index() -> None:
+    """A statement with derivatives in the start holds an index of its own atoms while they are
+    checked, and uses a statement whose waves of the same angle come in the other order: its
+    cosine where this one has its sine. Each statement's waves are found among its own atoms, so
+    both are taken by `check` and by `check_file`, with the same words; the use that would put
+    the sine for the cosine is refused, as before."""
+    circle = [["-1", []], ["1", [[1, 2]]], ["1", [[2, 2]]]]
+    shown: Data = {
+        "rule": "numbers",
+        "proofs": [[["sum", "==", circle, []]]],
+        "given": [],
+        "always": [["==", circle]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [],
+        "atoms": [{"name": "y"}, {"cos": [["1", [[0, 1]]]]}, {"sin": [["1", [[0, 1]]]]}],
+    }
+    used = springs_derivative()
+    used["atoms"] += [{"name": "y"}, {"sin": [["1", [[4, 1]]]]}, {"cos": [["1", [[4, 1]]]]}]
+    entries = [[["1", [[4, 1]]]], [["1", [[6, 1]]]], [["1", [[5, 1]]]]]
+    used["proofs"] = [[["use", 0, 0, entries, [], []], ["sum", ">=", [], []]]]
+    theorems = [
+        {"name": "circle", "file": "", "shows": [0]},
+        {"name": "spring", "file": "", "shows": [1]},
+    ]
+    data = add_normalized_construction(
+        {"format": 2, "theorems": theorems, "statements": [shown, used]}
+    )
+    checked = certificates.check(copy.deepcopy(data))
+    assert not checked.problems and [name for name, _ in checked.theorems] == ["circle", "spring"]
+    assert checked.theorems[0][1] == [["so: cos(y)**2 + sin(y)**2 - 1 == 0"]]
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "proofs.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        assert certificates.check_file(path).theorems == checked.theorems
+    swapped = copy.deepcopy(data)
+    swapped["statements"][1]["proofs"][0][0][3] = [entries[0], entries[2], entries[1]]
+    assert certificates.check(swapped).problems == ["spring: a cosine may stand only for itself"]
