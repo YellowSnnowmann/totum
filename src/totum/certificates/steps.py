@@ -19,7 +19,6 @@ allowance of its own (`work.bounded`).
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-import weakref
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
 
@@ -76,29 +75,22 @@ from .wave_integrals import _nonnegative_factor, _wave_angle_atoms
 from .work import _TERM, _Kept, _spend, bounded
 
 
-def _release(kept: _Kept) -> None:
-    """Keep none of it any more: what held it is gone."""
-    kept.drop(kept.weight)
-
-
-def _held_for(owner: object) -> _Kept:
-    """What `owner` keeps, against the current budget, from now until it is gone."""
-    kept = _Kept()
-    weakref.finalize(owner, _release, kept)
-    return kept
-
-
 class _Facts(list[Claim]):
-    """The facts of a run, in their order, each kept by its weight (`polynomials._weight`) for as
-    long as the run lasts. A fact is only ever added at the end."""
+    """The facts of a run, in their order, each kept by its weight (`polynomials._weight`), against
+    the budget current when they began, for as long as the list lasts: a run that is done, or that
+    is given other facts, keeps none of them. A fact is only ever added at the end."""
 
     __slots__ = ("kept",)
 
-    def __init__(self, kept: _Kept, claims: Iterable[Claim] = ()) -> None:
-        """Begin with these facts, kept in `kept`."""
+    def __init__(self, claims: Iterable[Claim] = ()) -> None:
+        """Begin with these facts."""
         super().__init__()
-        self.kept = kept
+        self.kept = _Kept()
         self.extend(claims)
+
+    def __del__(self) -> None:
+        """Keep none of them any more: the list is gone."""
+        self.kept.drop(self.kept.weight)
 
     def append(self, claim: Claim, /) -> None:
         """Add a fact, once its weight is kept."""
@@ -116,10 +108,14 @@ class _Formulas(list[Polynomial | None]):
 
     __slots__ = ("kept",)
 
-    def __init__(self, kept: _Kept) -> None:
-        """Begin with none, kept in `kept`."""
+    def __init__(self) -> None:
+        """Begin with none."""
         super().__init__()
-        self.kept = kept
+        self.kept = _Kept()
+
+    def __del__(self) -> None:
+        """Keep none of them any more: the list is gone."""
+        self.kept.drop(self.kept.weight)
 
     def append(self, formula: Polynomial | None, /) -> None:
         """Add what an atom stands for, once its weight is kept."""
@@ -147,8 +143,7 @@ class Run:
         _spend(_TERM * len(atoms))
         self.exist = {n for n, atom in enumerate(atoms) if atom.kind in _VALUED}
         self._waves_follow()
-        self._held = _held_for(self)
-        self._facts = _Facts(self._held)
+        self._facts = _Facts()
         self.whole: list[Claim] = []
         """What was taken for true, and with it that all in it has a value."""
         self.taken: list[Claim] = []
@@ -182,8 +177,9 @@ class Run:
     @facts.setter
     def facts(self, claims: list[Claim]) -> None:
         # The facts before are no longer this run's, and the new ones are kept as they are added.
-        _release(self._held)
-        self._facts = _Facts(self._held, claims)
+        before = self._facts
+        before.kept.drop(before.kept.weight)
+        self._facts = _Facts(claims)
 
     def _waves_follow(self) -> None:
         """A wave has a value wherever its angle has one, so it is there with the angle.
@@ -1358,7 +1354,7 @@ class Placed:
         _ask(len(into) == len(other.atoms), "each atom needs an entry")
         # A visit of each atom there, and a pass for the whole numbers that a turn counts.
         _spend(2 * _TERM * len(other.atoms))
-        self.by: list[Polynomial | None] = _Formulas(_held_for(self))
+        self.by: list[Polynomial | None] = _Formulas()
         # A whole number that a whole turn counts may stand only for itself, as the turn is fixed.
         turn_counts = {
             n for one in other.atoms if one.kind == "whole_turn" for n in _atoms_in(one.of)

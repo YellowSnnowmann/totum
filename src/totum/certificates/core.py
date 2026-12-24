@@ -142,14 +142,19 @@ _TOO_DEEP = f"a statement nests at most {_DEEPEST} levels deep"
 def _ask_shallow(data: Json) -> None:
     """Refuse a statement whose lists and objects nest more than `_DEEPEST` levels.
 
-    A text or a number adds no level. The walk keeps a list of its own, and makes no call for a
-    level, so that a statement nested deeper than Python nests calls is refused, and no walk that
-    later follows its nesting by calls, as the steps of a proof inside a step do, goes deep.
+    A text or a number adds no level. The walk goes down one level at a time, with a list of its
+    own for each, and makes no call for a level, so that a statement nested deeper than Python
+    nests calls is refused, and no walk that later follows its nesting by calls, as the steps of a
+    proof inside a step do, goes deep.
     """
-    waiting: list[tuple[Json, int]] = [(data, 1)] if isinstance(data, dict | list) else []
-    while waiting:
-        item, level = waiting.pop()
-        _ask(level <= _DEEPEST, _TOO_DEEP)
-        for value in item.values() if isinstance(item, dict) else item:
-            if isinstance(value, dict | list):
-                waiting.append((value, level + 1))
+    level = [data] if isinstance(data, dict | list) else []
+    depth = 0
+    while level:
+        depth += 1
+        _ask(depth <= _DEEPEST, _TOO_DEEP)
+        level = [
+            value
+            for item in level
+            for value in (item.values() if isinstance(item, dict) else item)
+            if isinstance(value, (dict, list))
+        ]
