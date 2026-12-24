@@ -160,9 +160,9 @@ The point, H's start and given, and each deadline are worked out exactly with th
 statement's budget ([ADR 129](0129-bounded-work-for-every-check.md)): a power is asked by its size before it is made,
 and each product and sum after. Each atom, claim and part that is compared or formed is charged too. A point that makes
 w^1000 at w = 3^200, in a file of 10 KB, is refused for the size of its number in 0.01 s and 35 MB; sixty powers near
-w^1000 at w = 2^120, in 13 KB, are refused for work in 0.01 s and 28 MB, each checked alone in a process. The question
-of the puck, with its sides, costs 36,386 units of work, under 1% of a statement's allowance. F and H are checked by
-their own rules, as any statement.
+w^1000 at w = 2^120, in 13 KB, are refused for work in 0.01 s and 28 MB, each checked alone in a process. The file of
+the puck, with the open question, the answered one and their sides, costs 36,386 units of work in all, and no
+statement of it comes within 1% of its allowance. F and H are checked by their own rules, as any statement.
 
 ## Decided against
 
