@@ -17,7 +17,6 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from fractions import Fraction
 from typing import TYPE_CHECKING
 
 from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
@@ -34,6 +33,7 @@ from .formulas import (
     _wave_by_laws,
 )
 from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times
+from .shapes import Shape, _AsWritten
 from .statements import Definition, Ending, Statement
 from .words import _said
 
@@ -198,11 +198,15 @@ def _check_definitions(s: Statement) -> None:
         "what is given speaks of no number that a motion defines: say it in the claim",
     )
     _ask_where_they_are(s)
+    # Each definition's key is worked out once, however many numbers it defines.
+    keys: dict[int, tuple[object, ...]] = {}
     for number, atom in enumerate(atoms):
         if atom.follow is not None:
             # Read across statements as the whole definition (`steps._atom_key`), as in `Placed`.
-            key = _key(atoms, s.follows[atom.follow.definition])
-            atoms[number] = atom = replace(atom, follow=replace(atom.follow, key=key))
+            index = atom.follow.definition
+            if index not in keys:
+                keys[index] = _key(atoms, s.follows[index])
+            atoms[number] = atom = replace(atom, follow=replace(atom.follow, key=keys[index]))
         follow = atom.follow
         if follow is None or follow.by is None:
             continue
@@ -510,36 +514,23 @@ def _check_tangents(
 
 # --- As written. ---
 
-_Shape = tuple[object, ...]
 
-
-def _shape(atoms: Sequence[Atom], a: Polynomial, names: Mapping[int, object]) -> _Shape:
-    """A formula, with each unknown named by `names` and each other atom by what it is.
+def _written(atoms: Sequence[Atom], names: Mapping[int, object]) -> _AsWritten:
+    """The shapes of the formulas of a list of atoms as written, with each unknown named by
+    `names` and each other atom by what it is (`shapes._AsWritten`), each atom worked out once.
 
     Two formulas of two statements have one shape exactly when they are the same as written: the
     same atoms, with the same polynomial in them. A formula that is the same only where both have
-    a value has another shape, as `1` and `(v - 5) / (v - 5)` do.
+    a value has another shape, as `1` and `(v - 5) / (v - 5)` do. Only the kinds of `_OWN` are
+    taken.
     """
-    terms: dict[tuple[object, ...], Fraction] = {}
-    for monomial, number in a.items():
-        powers: dict[object, int] = {}
-        for atom, power in monomial:
-            key = _atom_shape(atoms, atom, names)
-            powers[key] = powers.get(key, 0) + power
-        term = tuple(sorted(powers.items(), key=repr))
-        terms[term] = terms.get(term, Fraction(0)) + number
-    return tuple(sorted(((term, n) for term, n in terms.items() if n), key=repr))
+    return _AsWritten(atoms, names, _OWN)
 
 
-def _atom_shape(atoms: Sequence[Atom], atom: int, names: Mapping[int, object]) -> object:
-    one = atoms[atom]
-    if one.kind == "unknown":
-        _ask(atom in names, "it speaks of an unknown that is not of the motion")
-        return names[atom]
-    if one.kind == "pi":
-        return ("pi",)
-    _ask(one.kind in _OWN, "it speaks of an atom of a kind that the motion does not take")
-    return (one.kind, _shape(atoms, one.of, names))
+def _shape(atoms: Sequence[Atom], a: Polynomial, names: Mapping[int, object]) -> Shape:
+    """A formula, with each unknown named by `names` and each other atom by what it is: see
+    `_written`, for many formulas of one list."""
+    return _written(atoms, names).formula(a)
 
 
 def _places(d: Definition) -> dict[int, object]:
@@ -550,17 +541,20 @@ def _places(d: Definition) -> dict[int, object]:
 
 
 def _key(atoms: Sequence[Atom], d: Definition) -> tuple[object, ...]:
-    """The whole of a definition, as written: two definitions are one exactly if this is one."""
-    named = _places(d)
+    """The whole of a definition, as written: two definitions are one exactly if this is one.
+
+    Its last part is the derivatives in arguments, by place (`formulas._change` reads them).
+    """
+    written = _written(atoms, _places(d))
     places = {x: k for k, x in enumerate(d.unknowns)}
     return (
         d.name,
         len(d.unknowns),
         len(d.arguments),
-        tuple(_shape(atoms, rate, named) for rate in d.rates),
-        tuple(_shape(atoms, at, named) for at in d.start),
+        tuple(written.formula(rate) for rate in d.rates),
+        tuple(written.formula(at) for at in d.start),
         places[d.clock],
-        _shape(atoms, d.until, named),
+        written.formula(d.until),
         d.timed,
         tuple(sorted((places[x], i, places[w]) for x, i, w in d.tangents)),
     )
@@ -797,11 +791,10 @@ def _cited(
         other.rates.keys() == {which[x] for x in moving},
         f"what `{word}` cites is about another motion: it has other unknowns that move",
     )
-    places = _places(d)
+    there, here = _written(other.atoms, named), _written(run.atoms, _places(d))
     for x in moving:
         _ask(
-            _shape(other.atoms, other.rates[which[x]], named)
-            == _shape(run.atoms, d.rate(x), places),
+            there.formula(other.rates[which[x]]) == here.formula(d.rate(x)),
             f"what `{word}` cites is about another motion, as written: the rate of "
             f"{run.atoms[x].name} is another",
         )
@@ -849,21 +842,22 @@ def _ask_first(run: Run, d: Definition, other: Statement, named: dict[int, objec
     )
     assert other.first is not None
     mine = _places(d)
+    theirs, ours = _written(other.atoms, named), _written(run.atoms, mine)
     _ask(
-        _shape(other.atoms, other.first[1], named) == _shape(run.atoms, d.until, mine),
+        theirs.formula(other.first[1]) == ours.formula(d.until),
         "what `ends` cites is about the first moment of another formula",
     )
     moving = [x for x in d.unknowns if mine[x] in named.values()]
     sides = [
         (
-            _shape(run.atoms, _add(_atom(x), d.begins(x), -1), mine),
-            _shape(run.atoms, _add(d.begins(x), _atom(x), -1), mine),
+            ours.formula(_add(_atom(x), d.begins(x), -1)),
+            ours.formula(_add(d.begins(x), _atom(x), -1)),
         )
         for x in moving
     ]
     begun: set[int] = set()
     for kind, of in other.start:
-        found = _shape(other.atoms, of, named)
+        found = theirs.formula(of)
         which = [k for k, pair in enumerate(sides) if found in pair]
         _ask(
             kind == "==" and bool(which), "what `ends` cites starts somewhere else than the motion"
@@ -937,10 +931,10 @@ def _ends(run: Run, step: Sequence[Json]) -> None:
     assert lasting.stretch is not None
     clock, time = lasting.stretch
     _ask(clock == lasting_which[d.clock], "the clock of what `goes` cites is the clock")
+    theirs, ours = _written(lasting.atoms, lasting_named), _written(run.atoms, _places(d))
     _ask(
         any(
-            kind == ">="
-            and _shape(lasting.atoms, of, lasting_named) == _shape(run.atoms, d.until, _places(d))
+            kind == ">=" and theirs.formula(of) == ours.formula(d.until)
             for kind, of in lasting.goal
         ),
         "what `goes` cites says that the formula at which the motion ends is not below zero when "
