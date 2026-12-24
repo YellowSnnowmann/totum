@@ -41,6 +41,7 @@ _HANDLERS = {
     ("driver", "_printed"): (2, "a refused print is raised again, with the theorem's name"),
     ("driver", "add"): (1, "a statement that cannot be read is refused, and the next is checked"),
     ("driver", "_checked_file"): (1, "a file that cannot be read is a problem of the file"),
+    ("formulas", "_run_change"): (1, "a step of a change that is done gives its rate"),
     ("files", "_check_stream"): (2, "a file that cannot be read, or asks too much, is refused"),
     ("files", "_cached_report"): (1, "a verdict on disk that cannot be read is not used"),
     ("files", "_write_cached_report"): (2, "a verdict that cannot be written is not kept"),
@@ -167,11 +168,6 @@ def _combined() -> set[tuple[str, str, str]]:
 
 
 _STILL_UNCHARGED = {
-    (
-        "formulas",
-        "_take_down_sines",
-        "a term's number",
-    ): "the take-down of sines, made step by step",
     ("lets", "_expanded", "a term's number"): "a name's formula, under the names' own cap",
     ("words", "_divided", "a term's number"): "the words' division, under the words' own cap",
     ("words", "_put_names", "a term's number"): "the words with names, under the words' own cap",

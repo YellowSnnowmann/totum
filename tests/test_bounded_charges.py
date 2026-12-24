@@ -84,7 +84,6 @@ from totum.certificates.work import (
     _number_work,
     _opened,
     _pass_work,
-    _power_bits,
     _statement_bytes,
     _TooMuchWork,
     _words,
@@ -152,9 +151,11 @@ def test_a_sum_and_a_product_of_intervals_are_charged_by_the_words_of_their_ends
 def test_a_power_is_charged_by_the_words_that_it_will_have_after_its_bits_are_asked() -> None:
     three = Fraction(3, 7)
     found, units = spent(_exact_power, three, 1000)
-    # The top and the bottom apart, each by the square of the words that it will have at least.
-    words = [1 + _power_bits(part, 1000) // 64 for part in (3, 7)]
-    assert found == three**1000 and units == 2 * _TERM + sum(w * w for w in words)
+    # The top and the bottom apart, each by its squares, of at most half the words of its power,
+    # and its products with the part, one for each bit of the power.
+    words = [1 + 1000 * part.bit_length() // 64 for part in (3, 7)]
+    expected = 2 * _TERM + sum(w * w // 3 + w * 1 * (1000).bit_length() for w in words)
+    assert found == three**1000 and units == expected
     # One over the cap is refused for its size, in its own words, before any of it is spent.
     with _opened(_Budget(1, _TOO_MUCH)), pytest.raises(Refused, match="131,072 bits"):
         _exact_power(Fraction(3), _MOST_BITS)
@@ -167,17 +168,22 @@ def test_a_formula_over_a_box_is_charged_for_each_power_product_and_sum() -> Non
     box = {0: (Fraction(-1, 3), Fraction(5, 2))}
     found, units = spent(_interval_of, x, box)
     assert found == _interval_of(x, box)
+
     # A pass over it. x^2: the power of each end, of one word each, and the most of the two, as
     # the box holds 0; it is not multiplied by 1, scaled by 1 or added to 0. -3 x: the power of
     # each end, its scale by -3, and its sum with x^2, end by end. 1/7: its sum, end by end.
-    ends = 2 * (2 * _TERM + 1 + 1)
+    def raised(power: int) -> int:
+        # Of each part, of one word: no square to speak of, and a product for each bit of power.
+        return 2 * _TERM + 2 * power.bit_length()
+
     most = _number_work(Fraction(1, 9), Fraction(25, 4))
-    assert units == _pass_work(x) + ends + most + ends + (4 * _TERM + 2) + 2 * 2 * (_TERM + 1)
+    sums = 2 * 2 * (_TERM + 1)
+    assert units == _pass_work(x) + 2 * raised(2) + most + 2 * raised(1) + (4 * _TERM + 2) + sums
     # At an exact point, as at a witness, one number twice, each is made once.
     three = Fraction(3)
     found, once = spent(_interval_of, x, {0: (three, three)})
     assert found == (Fraction(1, 7), Fraction(1, 7))
-    assert once == _pass_work(x) + 2 * (2 * _TERM + 2) + 3 * (_TERM + 1)
+    assert once == _pass_work(x) + raised(2) + raised(1) + 3 * (_TERM + 1)
 
 
 def test_the_series_of_exp_and_log_are_charged_by_their_grid() -> None:

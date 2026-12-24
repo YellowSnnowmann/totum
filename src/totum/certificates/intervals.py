@@ -65,13 +65,14 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
     times = abs(power)
     work = 2 * _TERM
     for part in (number.numerator, number.denominator):
-        bits = _power_bits(part, times)
-        if bits > _MOST_BITS:
+        if _power_bits(part, times) > _MOST_BITS:
             raise _TooMuchWork(_TOO_MANY_BITS)
-        # The top and the bottom are raised apart, each by repeated squaring, whose last square is
-        # of half the words that the power will have at least: the square of them all bounds it.
-        words = 1 + bits // 64
-        work += words * words
+        # The top and the bottom are raised apart, each by repeated squaring. The power of a part
+        # of k bits has at most p k bits, w words; its squares are of at most w / 2, w / 4, ...
+        # words, which cost no more than w^2 / 3 together, and each of its products with the part,
+        # one for each bit of p, no more than w times the words of the part.
+        words = 1 + times * part.bit_length() // 64
+        work += words * words // 3 + words * _words(part) * times.bit_length()
     _spend(work)
     return _exact(number if power == 1 else number**power)
 

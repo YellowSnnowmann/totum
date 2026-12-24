@@ -217,10 +217,10 @@ before it does it, so that no rule is bounded only by the formulas that it happe
 - **Exact numbers.** Each operation on two numbers of an interval, a witness, a premise's point, a matrix or a
   certificate goes through `work`'s add, subtract, multiply and divide, or is charged as they are: 10, and the words of
   one times those of the other. A product of two intervals costs four products of their largest ends, and 10 for each
-  of the six comparisons that find its ends, which cost less than the products at every size measured. A power costs
-  the square of the words that its top will have and the square of those of its bottom, by ADR 98's estimate, once
-  ADR 128 has asked its bits: `Fraction` raises the two apart. Each term of the series of `exp` and `log` costs its
-  operations on numbers of its grid.
+  of the six comparisons that find its ends, which cost less than the products at every size measured. A power is
+  charged for its top and its bottom apart, as `Fraction` raises them, once ADR 128 has asked its bits: a third of
+  the square of the words that the power may have, for its squares, and its products with the part. Each term of
+  the series of `exp` and `log` costs its operations on numbers of its grid.
 - **What would make nothing new is not made.** An exact point, as at a witness, is one number twice: its power, its
   products, its scale and its sum with another point are made and charged once, and so is each atom of a witness at a
   point. A formula over a box does not multiply its first factor by 1, scale a term by 1, or add its first term to 0.
