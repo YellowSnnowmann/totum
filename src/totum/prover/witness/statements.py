@@ -365,7 +365,11 @@ def _answer(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
 
     fails = []
     for one in failing.fails:
-        entry: dict[str, Any] = {"part": one.part, "form": one.form, "claim": one.claim}
+        entry: dict[str, Any] = {"part": one.part, "form": one.form}
+        if one.claim is not None:
+            entry["claim"] = one.claim
+        if one.moment is not None:
+            entry["moment"] = one.moment
         if one.then is not None:
             entry["then"] = one.then
         if one.each:

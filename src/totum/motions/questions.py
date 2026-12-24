@@ -44,7 +44,7 @@ from totum.prover import (
     _pairs,
 )
 from totum.prover.core.placement import _put_into
-from totum.prover.motion import Shown
+from totum.prover.motion import Moment, Shown
 
 _FORMS = ("moment", "never", "never_when", "again", "then_never", "first")
 """The forms in which a part of a way fails, as the second checker forms them."""
@@ -56,11 +56,12 @@ class Fails:
 
     form: str
     part: int
-    claim: int
+    claim: int | None
     then: int | None
     each: tuple[tuple[int, Unknown], ...]
     deadline: Unknown | None
     after: int | None
+    moment: int | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -78,11 +79,12 @@ def fails(
     form: str,
     *,
     part: int = 0,
-    claim: int = 0,
+    claim: int | None = None,
     then: int | None = None,
     each: Sequence[object] = (),
     deadline: object = None,
     after: object = None,
+    moment: int | None = None,
 ) -> Fails:
     """How one way of a question about a motion is false of the motion from a point.
 
@@ -104,10 +106,16 @@ def fails(
 
     `each` gives a formula for each number that the part is said for each of, made of what is
     fixed and of the numbers that the way and what is assumed say there are.
+
+    A part with moments one after another (ADR 130) fails at the moment of its place `moment`, or,
+    without one, with "moment" at what is so from the last on. Each moment before is a first
+    moment. At a first moment it fails with "first" (the first one by D or not, a later one for
+    ever), or, if it comes, with "never", and no claim; at a moment that a theorem waits for, with
+    "never", or with "never_when" if it is the first.
     """
     if form not in _FORMS:
         raise ChemError(f"a part fails as one of {', '.join(_FORMS)}, and not {form!r}")
-    for word, value in (("part", part), ("claim", claim), ("then", then)):
+    for word, value in (("part", part), ("claim", claim), ("then", then), ("moment", moment)):
         if value is not None and (type(value) is not int or value < 0):
             raise ChemError(f"`{word}` is the place of one in its list, such as 0")
     if (then is None) != (form != "then_never"):
@@ -119,7 +127,7 @@ def fails(
     pairs = _pairs(each, "each")
     fresh = None if after is None else _plain(after, "after")
     due = None if deadline is None else _a_formula(deadline, "deadline")
-    return Fails(form, part, claim, then, tuple(pairs.items()), due, fresh)
+    return Fails(form, part, claim, then, tuple(pairs.items()), due, fresh, moment)
 
 
 def _plain(one: object, word: str) -> int:
@@ -219,8 +227,8 @@ def _failing(way: Ending, entry: Fails, clock: Unknown) -> list[Says]:
     def put(claims: Sequence[Claim]) -> tuple[Claim, ...]:
         return tuple(_put_into(one, each) if each else one for one in claims)
 
-    def pick(claims: Sequence[Claim], which: int) -> Claim:
-        if not 0 <= which < len(claims):
+    def pick(claims: Sequence[Claim], which: int | None) -> Claim:
+        if which is None or not 0 <= which < len(claims):
             raise ChemError(f"a part of the way '{way.name}' has no such claim")
         return claims[which]
 
@@ -231,20 +239,31 @@ def _failing(way: Ending, entry: Fails, clock: Unknown) -> list[Says]:
         first: Claim | None = None,
         so: Sequence[Claim] = (),
         when: Sequence[Claim] = (),
+        moments: Sequence[Moment] = (),
     ) -> Says:
         named = [*once, *always, *so, *when, *([first] if first is not None else [])]
+        named += [claim for one in moments for claim in one.claims()]
         own = [n for n in way.some if any(_mentions(c.of, {n}) for c in named)]
         if entry.after is not None:
             own.append(entry.after)
         return Says(
-            tuple(once), tuple(always), tuple(own), by, first, so=tuple(so), when=tuple(when)
+            tuple(once),
+            tuple(always),
+            tuple(own),
+            by,
+            first,
+            moments=tuple(moments),
+            so=tuple(so),
+            when=tuple(when),
         )
 
     by = None if entry.deadline is None else (clock, entry.deadline)
+    if part.moments:
+        return _failing_in_turn(part, entry, by, put, pick, says)
     if entry.form == "moment":
         claims = [*part.always, *part.so]
         failed = pick(claims, entry.claim).opposite()
-        made = [failed] if entry.claim < len(part.always) else [*part.when, failed]
+        made = [failed] if (entry.claim or 0) < len(part.always) else [*part.when, failed]
         return [says(put(made), by=by)]
     if entry.form == "first":
         if part.first is None:
@@ -265,6 +284,53 @@ def _failing(way: Ending, entry: Fails, clock: Unknown) -> list[Says]:
     assert entry.then is not None
     then = put([pick(part.once, entry.then).opposite()])
     return [says([failed], always=then)]
+
+
+def _failing_in_turn(
+    part: Says,
+    entry: Fails,
+    by: tuple[Unknown, Unknown] | None,
+    put: Callable[[Sequence[Claim]], tuple[Claim, ...]],
+    pick: Callable[[Sequence[Claim], int | None], Claim],
+    says: Callable[..., Says],
+) -> list[Says]:
+    """The parts that make a part with moments one after another false, as
+    `motion_questions._failing_in_turn` forms them."""
+    moments = part.moments
+    where = entry.moment
+    if where is not None and not 0 <= where < len(moments):
+        raise ChemError("the part has no such moment")
+    before = moments if where is None else moments[:where]
+
+    def coming(one: Moment, once: Sequence[Claim]) -> Moment:
+        if one.first is None:
+            raise ChemError(
+                "each moment before the one that fails is the first moment of something"
+            )
+        (level,) = put([one.first])
+        return Moment(tuple(once), level, one.after, comes=True)
+
+    came = [coming(one, put(one.once)) for one in before]
+    if where is None:
+        failed = put([pick(part.always, entry.claim)])[0].opposite()
+        return [says([], moments=[*came, Moment((failed,))])]
+    one = moments[where]
+    if one.first is None:
+        failed = put([pick(one.once, entry.claim)])[0].opposite()
+        if entry.form == "never":
+            return [says([], always=[failed], moments=came)]
+        rest = [claim for k, claim in enumerate(one.once) if k != entry.claim]
+        return [says([], so=[failed], when=put(rest))]
+    (level,) = put([one.first])
+    if entry.form == "never":
+        return [says([], always=[Claim(-level.of, ">")], moments=came)]
+    failed = put([pick(one.once, entry.claim)])[0].opposite()
+    if where > 0:
+        return [says([], moments=[*came, Moment((failed,), level, one.after, comes=True)])]
+    reached = says([Claim(level.of, ">" if one.after else ">=")], by=by)
+    if one.after:
+        return [reached, says([], moments=[Moment((failed,), level, True)])]
+    return [reached, says([failed], first=level)]
 
 
 def whether_it_goes(
