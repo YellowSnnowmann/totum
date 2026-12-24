@@ -161,10 +161,10 @@ theorem's name of 5,000 characters to show that a name of any length is taken; i
 - **The work under the caps.** Given `(1 / (1 + x))^1000 >= 0`, under the cap, still takes 3 s, as
   before, and products of large numbers in a construction, such as a number squared again and
   again, are not bounded by any cap here. A budget for each statement is what is to bound them.
-- **Readers in other files** are not changed yet: the numbers of `intervals._fraction` (which
-  boxes, enclosures, tubes and the exponential certificates read), of `steps` (the parts of a sum),
-  and of a name's formula (`lets._fraction`) are read by their own readers, which `Fraction` still
-  ends. Each is to read through `core._read_number`.
+- **Readers in other files** are not changed yet: the numbers of `steps` (the parts of a sum,
+  `steps._added`) and of a name's formula (`lets._fraction`) are read by their own readers, which
+  `Fraction` still ends. Each is to read through `core._read_number`, as the numbers of boxes,
+  enclosures, tubes and the exponential certificates (`intervals._fraction`) now do.
 - **How deep a law nests** is asked by the stream of `check_file`, but not by `check(data)`, whose
   laws `laws.py` reads.
 - **The work of a certificate under its size.** A Markov chain of 300 states, 452 KB, takes 6.4 s,
