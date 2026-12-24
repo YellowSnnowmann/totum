@@ -208,6 +208,7 @@ The Python `read()` function and `check(data)` still return and check ordinary i
 | `log_bound`, atom | that a log is not above what it is the log of, less 1 |
 | `log_enclosure`, atom, side, endpoint | that a rational log argument gives a log at or above a `lower` endpoint or at or below an `upper` endpoint, checked by its series |
 | `pi_positive`, atom | that the exact angle pi is positive |
+| `pi_between`, atom, side | that the exact angle pi is above a rational lower end, or below an upper end, which the checker works out from Machin's formula. `side` is `lower` or `upper` |
 | `gamma_positive`, atom | that Gamma is positive wherever its positive argument gives it a value |
 | `gamma_prime_sign`, atom, fact, increasing | that Gamma’s derivative is positive when `increasing` and the argument is at least 2, or negative when the argument is at most 1 |
 | `least`, atom, which | with `which` below the number of members, that the member is not below the least. With `which` equal to it, that the product of each member less the least is 0, so that the least is one of them |

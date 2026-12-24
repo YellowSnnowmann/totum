@@ -97,6 +97,8 @@ at v = 5. The motion's unknowns and arguments are its own, in no other part of a
 given says nothing of its numbers.
 
 `at_time=tau` ends it when the clock is tau, a sum of products of the arguments: "it ends at the moment s is t2".
+A whole turn may be the time, `at_time=2 * pi_angle`: let `goes` last for a time of 7, and `ends` shows that 7 is past
+it from the [bounds on pi](../../adr/0135-bounds-on-the-exact-pi.md).
 
 ## Derivatives in an argument
 
