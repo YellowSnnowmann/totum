@@ -608,7 +608,7 @@ def _checked_chain(chain: Sequence[Moment], changing: Mapping[int, Unknown]) -> 
     """Moments one after another, each deadline asked as that of `by` is: a clock whose rate is
     1, and what does not change."""
     if len(chain) > _MOST_MOMENTS:
-        raise ChemError(f"say at most {_MOST_MOMENTS} moments one after another")
+        raise ChemError(f"moments one after another are 1 to {_MOST_MOMENTS}")
     return tuple(
         replace(one, by=_by_the_deadline(one.by, changing)) if one.by is not None else one
         for one in chain

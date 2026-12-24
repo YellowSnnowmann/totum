@@ -40,6 +40,7 @@ from totum.motions.methods import (
     Stepped,
     Went,
     WentBy,
+    _ask_moments_in_all,
 )
 from totum.prover import (
     Claim,
@@ -673,6 +674,7 @@ def tells(
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
     if len({one.name.lower() for one in ways}) != len(ways):
         raise ChemError("two endings have the same name")
+    _ask_moments_in_all(ways)
     following = bool(place or so_far) or tau is not None
     if open_why:
         if (

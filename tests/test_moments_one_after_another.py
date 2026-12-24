@@ -812,6 +812,36 @@ def test_the_second_checker_builds_on_no_moments_one_after_another(held: Data) -
     )
 
 
+TWO_WAYS = (
+    SWING
+    + """
+again = [moment(once=[v - w == 0], first=x >= 0, after=True)] * LATER
+kept = [x**2 + v**2 - w**2 == 0]
+back = ending(
+    "it swings back", says(once=[v + w == 0], first=-x >= 0, after=True, then=again, always=kept)
+)
+more = ending(
+    "it swings back again",
+    says(once=[v + w == 0], first=-x >= 0, after=True, then=again, always=kept),
+)
+
+
+@theorem
+def it_goes_back():
+    stretches = [[it_keeps_its_energy]] + [[]] * (LATER + 1)
+    return goes(swings, [x == 0, v == w], [back, more], by=answers(back, stretches))
+"""
+)
+
+
+def test_the_prover_counts_the_moments_of_all_parts() -> None:
+    """Two ways of 8 moments each are taken, and two of 9 are refused, in the checker's words."""
+    assert said(written(TWO_WAYS.replace("LATER", "7")))["it_goes_back"]
+    assert problem(TWO_WAYS.replace("LATER", "8")) == (
+        "a statement has at most 16 moments one after another, in all its parts"
+    )
+
+
 def test_the_second_checker_counts_the_moments_of_all_parts(back: Data) -> None:
     def ways(one: Data, _: Data) -> None:
         [way] = one["ways"]
