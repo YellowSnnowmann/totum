@@ -7,19 +7,25 @@ is given a file that was written and then changed.
 
 import copy
 import json
+import shutil
 from collections.abc import Callable
 from fractions import Fraction
+from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
 import pytest
+from test_bounded_work import checked_alone
+from test_goes import SLIDE, SPLIT
 from test_methods_that_follow import LATE
 
 from totum import certificates
+from totum.certificates.formulas import _CLEARING_A_ROOT
 from totum.certificates.rules_methods import _ending_key
 from totum.certificates.rules_motion import _common_starting_claims
 from totum.certificates.shapes import _Keys
 from totum.certificates.statements import Ending, Moment, Says, Statement
+from totum.certificates.work import _TOO_MUCH
 from totum.checking.checker import Result, check
 from totum.prover.witness.book import Book
 
@@ -1213,3 +1219,144 @@ def test_the_formula_of_a_first_moment_has_no_whole_number_that_moves_nor_a_fiel
     chain = _chain([certificates.Atom("unknown", "x"), field], {**x, **it}, x)
     with pytest.raises(certificates.Refused, match="a field is not in the formula of the first"):
         _ask_its_moments(chain, chain.moments, [], set())
+
+
+# --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
+def _with_a_root(statement: Data, count: int) -> tuple[int, int, list[Any]]:
+    """Fixed unknowns q0 ... and uu added, and r, the root of p, the sum of `count` squares of the
+    q. Gives r, uu and p, as the file writes them."""
+    first = len(statement["atoms"])
+    statement["atoms"] += [{"name": f"q{n}"} for n in range(count)] + [{"name": "uu"}]
+    p = [["1", [[first + n, 2]]] for n in range(count)]
+    statement["atoms"].append({"root": p})
+    statement["fixed"] = sorted({*statement["fixed"], *range(first, first + count + 1)})
+    return first + count + 1, first + count, p
+
+
+def _bare(data: Data, name: str) -> Data:
+    """The statement of a theorem with no link but its markers: its proofs are reached first."""
+    one = data["statements"][number_of(data, name)]
+    one["links"] = [link for link in one["links"] if "moment" in link]
+    return data
+
+
+def test_a_claim_at_a_moment_that_clears_a_root_is_refused_within_its_allowance(
+    alone: Path,
+) -> None:
+    """Given r^18 p u >= 0, with r the root of p, a sum of 12 squares, the claim at the landing is
+    r^20 u >= 0: comparing the two clears the root by its square (ADR 129). Measured: 1.1 s and
+    91 MB."""
+    data = _bare(written(FLOOR), "it_lands_as_fast_as_it_left")
+    one = data["statements"][number_of(data, "it_lands_as_fast_as_it_left")]
+    r, u, p = _with_a_root(one, 12)
+    fact = [[term[0], sorted([*term[1], [r, 18], [u, 1]])] for term in p]
+    one["given"].append([">=", fact])
+    one["construction"].append(["given", len(one["given"]) - 1, [["normalized", fact]]])
+    one["witness"] = [[n, "1"] for n in range(r - 13, r)]
+    one["moments"][0]["goal"] = [[">=", [["1", [[u, 1], [r, 20]]]]]]
+    markers(one)[0]["goal"] = [[["given", ">=", fact, True]]]
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [f"it_lands_as_fast_as_it_left: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
+
+
+def test_a_first_moment_after_another_of_a_high_power_of_a_root_is_refused(alone: Path) -> None:
+    """The landing's formula with r^160 u in it, r the root of 21 squares: its change is worked out,
+    and the value proof, which shows the square of -y alone, is compared with the square of all of
+    it. Measured: 0.4 s and 61 MB."""
+    data = _bare(written(FLOOR), "it_lands_as_fast_as_it_left")
+    one = data["statements"][number_of(data, "it_lands_as_fast_as_it_left")]
+    r, u, _ = _with_a_root(one, 21)
+    one["moments"][0]["first"][1].append(["1", [[u, 1], [r, 160]]])
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [f"it_lands_as_fast_as_it_left: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
+
+
+def test_two_thousand_links_that_hold_up_to_a_first_moment_are_checked_in_turn(
+    alone: Path,
+) -> None:
+    """What each holds is kept apart, and looked for as each proof takes it: 788 KB, taken in
+    0.5 s and 46 MB."""
+    data = written(HELD)
+    one = data["statements"][number_of(data, "it_comes_to_zero_and_stays_up")]
+    one["links"] = [copy.deepcopy(one["links"][0]) for _ in range(2000)] + one["links"][1:]
+    problems, theorems, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert (problems, theorems) == ([], 4)
+
+
+def test_sixteen_moments_of_sixty_four_claims_are_keyed_on_each_side_of_a_split(
+    alone: Path,
+) -> None:
+    """Three `goes` of a slide, two the sides of a split of the third, each with one more way of 16
+    moments, each the first after the one before at which a formula of 101 terms is not below
+    zero, with 64 claims at it: each way of a side is keyed, and looked for among the ways of the
+    third, and each is printed. 188 KB, taken in 0.1 s and 36 MB."""
+    data = written(SLIDE + f"\n@theorem\ndef it():\n    return {SPLIT}\n")
+    for one in data["statements"]:
+        if one["rule"] != "goes":
+            continue
+        x, first = atom(one, "x"), len(one["atoms"])
+        one["atoms"] += [{"name": f"y{n}"} for n in range(100)]
+        one["fixed"] = sorted({*one["fixed"], *range(first, first + 100)})
+        level = [["1", [[x, 1]]], *(["1", [[first + n, 1]]] for n in range(100))]
+        goal = [[">=", [["1", [[x, 1]]], [str(k + 1), []]]] for k in range(64)]
+        moment = {"goal": goal, "first": [">=", level], "after": True}
+        part = {"each": [], "goal": [], "always": [], "moments": [moment] * 16}
+        one["ways"].append({"name": "it goes far", "some": [], "says": [part]})
+    problems, theorems, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert (problems, theorems) == ([], 6)
+
+
+def test_seventeen_moments_are_refused_as_they_are_read(alone: Path, swing: Data) -> None:
+    data = copy.deepcopy(swing)
+    one = data["statements"][number_of(data, "it_swings_back")]
+    one["moments"] = [one["moments"][0]] * 17
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == ["it_swings_back: moments one after another are 1 to 16"]
+
+
+def test_nothing_goes_round_on_moments_one_after_another(held: Data) -> None:
+    """A later moment may never come, so nothing says that the motion gets back there."""
+    round_ = "comes_back(it_comes_to_zero_and_stays_up, rates, clock=t)"
+    program = HELD + f"\n\n@theorem\ndef round():\n    return {round_}\n"
+    assert problem(program).endswith(
+        "theorem 'it_comes_to_zero_and_stays_up' says moments one after another, and nothing "
+        "builds on that: a later one may not come"
+    )
+    from totum.certificates.rounds import _check_comes_back
+
+    chain = certificates.statement_reader._read_statement(
+        held["statements"][number_of(held, "it_comes_to_zero_and_stays_up")]
+    )
+    back = Statement("comes_back", chain.atoms, [], [], [], [], [], dict(chain.rates), set())
+    with pytest.raises(certificates.Refused, match="nothing builds on moments one after another"):
+        _check_comes_back(back, {"back": 0}, [chain])
+
+
+def test_the_second_checker_refuses_a_first_moment_after_another_of_what_may_jump() -> None:
+    """An open integral of a name that moves may jump, so it has no first moment."""
+    from test_moments import JUMPS
+
+    data = written(JUMPS.replace("first=x >= M**2 + 1)", "first=x >= M**2 + 1, after=True)"))
+
+    def moves(one: Data, _: Data) -> None:
+        a = atom(one, "a")
+        one["fixed"].remove(a)
+        one["rates"].append([a, poly(("1", []))])
+
+    assert forged(data, "it_meets_the_integral", moves) == (
+        "it_meets_the_integral: an open integral depends on a name that changes in this motion"
+    )
