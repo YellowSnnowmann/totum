@@ -318,7 +318,7 @@ class Book:
         """Check each statement written meanwhile as the checker will (`_checked_as_written`).
         The session reads first what `number` wrote alone before, to number as the file does."""
         for statement in self.statements[len(self._session.statements) :]:
-            self._session.add(json.loads(json.dumps(statement)))
+            self._read_as_written(statement)
         self._writing += 1
         try:
             yield
@@ -391,7 +391,7 @@ class Book:
         file, as before, and the statement is "refused" to those that build on it there too.
         """
         number = len(self._session.statements)
-        refusal = self._session.add(json.loads(json.dumps(statement)))
+        refusal = self._read_as_written(statement)
         if refusal is None:
             return
         if self._session.stages[number] != "rule" or isinstance(refusal, _TooMuchWork):
@@ -400,6 +400,16 @@ class Book:
                 str(refusal) if isinstance(refusal, Refused) else f"it cannot be read: {refusal!r}"
             )
             raise NotWritten(words) from refusal
+
+    def _read_as_written(self, statement: dict[str, Any]) -> Exception | None:
+        """Add a copy of a statement, as the file will have it, to the checker's session, and say
+        why it is refused, if it is. Its budget is measured by the copy at once, so that the
+        session holds no copy of what the book holds (`work._Budget`)."""
+        refusal = self._session.add(json.loads(json.dumps(statement)))
+        budget = self._session.budgets[-1]
+        if budget is not None:
+            budget.measured()
+        return refusal
 
     def _printed(self, number: int) -> None:
         """Print a statement as the checker prints it, once, unless the checker refused it, and

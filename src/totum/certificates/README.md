@@ -64,12 +64,12 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | Module | Lines | What it is |
 | --- | --- | --- |
 | `core.py` | 155 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
-| `work.py` | 766 | The unit of work and the budgets (ADR 129): one for each statement and each law, sized by its bytes, one for a file with `most_work`, a fresh one for a public call, `unbounded()` for the prover's own calls, what a statement may keep, the size of a statement, and a record of what each spent |
+| `work.py` | 868 | The unit of work and the budgets (ADR 129): one for each statement and each law, sized by its bytes, one for a file with `most_work`, a fresh one for a public call, `unbounded()` for the prover's own calls, what a statement may keep, the size of a statement, and a record of what each spent |
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
 | `stream.py` | 361 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
 | `atoms.py` | 177 | `Atom` and `Jet`: what an atom is, as data |
 | `intervals.py` | 317 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
-| `polynomials.py` | 506 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
+| `polynomials.py` | 566 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
 | `rational.py` | 154 | Exact rational lists and matrices for the standalone certificates |
 
 ### What a formula is and what is true of it
