@@ -23,10 +23,10 @@ from collections.abc import Callable, Sequence
 
 from .atoms import _atoms_in
 from .core import Claim, Json, Polynomial, _ask, _only
+from .endings import _ask_the_chain
 from .formulas import _change
 from .polynomials import _add, _times, _weight
 from .rules_cases import _check_fixed
-from .statement_reader import _ask_the_chain
 from .statements import Moment, Statement
 from .steps import Run
 from .witnesses import _allow, _run, _shows

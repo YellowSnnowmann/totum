@@ -14,7 +14,7 @@ returns, `Method` and the places in it, are here.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from totum.certificates.statement_reader import _CHAIN_SO, _MOST_MOMENTS, _SURE_OF_NOTHING
+from totum.certificates.endings import _CHAIN_SO, _MOST_MOMENTS, _SURE_OF_NOTHING
 from totum.errors import ChemError
 from totum.prover import (
     Claim,

@@ -1352,7 +1352,8 @@ def test_the_formula_of_a_first_moment_names_no_number_that_a_motion_defines() -
 
 def test_the_formula_of_a_first_moment_has_no_whole_number_that_moves_nor_a_field() -> None:
     from totum.certificates.atoms import Jet
-    from totum.certificates.statement_reader import _ask_its_moments, _ask_wholes_fixed
+    from totum.certificates.endings import _ask_its_moments
+    from totum.certificates.statement_reader import _ask_wholes_fixed
 
     x: certificates.Polynomial = {((0, 1),): Fraction(1)}
     it: certificates.Polynomial = {((1, 1),): Fraction(1)}

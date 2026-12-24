@@ -19,6 +19,7 @@ from fractions import Fraction
 
 from .atoms import _atoms_in
 from .core import _KINDS, _MOTIONS, _OPPOSITE, Claim, Json, Polynomial, _ask, _only
+from .endings import _CHAIN_SO
 from .follows import _ask_in_rates_alone, _ask_none_defined
 from .formulas import (
     _ask_held_still,
@@ -43,7 +44,7 @@ from .polynomials import (
     _weight,
 )
 from .rules_cases import _check_fixed
-from .statement_reader import _ASSUMED_LINK, _CHAIN_SO, _PARTS, _read_given_witness
+from .statement_reader import _ASSUMED_LINK, _PARTS, _read_given_witness
 from .statements import Statement
 from .steps import Placed, Run
 from .witnesses import _allow, _check_witness, _run, _shows

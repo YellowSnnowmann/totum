@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from types import CodeType
 
-from totum.certificates.statement_reader import _MOST_MOMENTS
+from totum.certificates.endings import _MOST_MOMENTS
 from totum.errors import ChemError
 from totum.motions.joins import Assumed, _assume, _by_the_deadline, _follow, _take, _Told, _valued
 from totum.prover import (
