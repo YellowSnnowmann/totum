@@ -97,13 +97,16 @@ D a deadline made of what is fixed, and T a fresh unknown:
 | at the first moment g >= 0 (or == 0): O | `first` | `once [g >= 0]`, by D or not; first g: `once [not o]`; with `==`, g <= 0 at the point | until D, or for ever |
 
 For each number that the failing part is said for each of, `each` gives a formula of what is fixed and of the numbers
-that the way and what is assumed say there are, put in where it is a plain factor, and each claim keeps every atom that
-it is made of but those numbers: a formula that is 0, or cancels a term, could take a division or a log away, and E's
-claim would then have a value where the asked one has none. So E's claims are the asked ones, for those numbers,
-wherever either has a value. The way's own numbers become numbers that E's parts are said for each of, so the part fails
-for every value of them, and such a part needs the motion to go on for ever, as its moment may be later for each value.
-`never_when` uses `so` and `when` ([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no
-number that a motion defines in the rest of O, as `when` takes none.
+that the way and what is assumed say there are, put in where it is a plain factor; a number inside another atom is
+refused. Each claim then keeps every atom that it is made of and that may have no value (`_has_a_value`), as a root, one
+over something or a log may: a formula that is 0, or cancels a term, could take such an atom away, and E's claim would
+then have a value where the asked one has none. A claim has a value where each of its atoms has one, so an atom with a
+value everywhere, as a plain unknown or a whole number has, may go: with N := 0, `1 + N a - x` is `1 - x`. So E's claims
+are the asked ones, for those numbers, wherever either has a value. The way's own numbers become numbers that E's parts
+are said for each of, so the part fails for every value of them, and such a part needs the motion to go on for ever, as
+its moment may be later for each value. `never_when` uses `so` and `when` ([ADR
+131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no number that a motion defines in the rest of
+O, as `when` takes none.
 
 **Moments one after another** ([ADR 130](0130-moments-one-after-another.md)). `moment` names the moment of a chain that
 fails, by its place, or is left out for what is so from the last moment on. Each moment before the failing place is a
@@ -181,7 +184,7 @@ that the failing place fails. So G is false at K0, s0 and M0, and both sides can
 | a first moment after the start that the motion never has | g leaves the level at the point, or F says that it comes |
 | a first moment of g == 0 that a stated F says nothing of, from a start above the level | g <= 0 at the point |
 | a first moment of a g that has no value at its level, so that there is none | the asked g is a polynomial of unknowns |
-| a formula of `each` that takes a division away, so that E's claim has a value where the asked one has none | each claim keeps its atoms |
+| a formula of `each` that takes a division away, so that E's claim has a value where the asked one has none | each claim keeps its atoms that may have no value |
 | F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
 | H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
@@ -224,3 +227,5 @@ a question costs the prover about twice its sides.
 - A horizon from anything but `lasts_for`, and for ever for a motion that grows faster than every power, whose box has
   no faces that are polynomials in h.
 - A question as a fact that another proof may use.
+- In the prover, a side no whose point gives a whole unknown its value: `fails_at` refuses it ("cannot put a formula in
+  for n: it is not free"), though the checker takes such a point.
