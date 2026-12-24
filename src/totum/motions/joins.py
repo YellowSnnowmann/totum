@@ -1007,6 +1007,8 @@ def _about_this_motion(
     names = {name.number: name for name in (*inside, *(_names[x] for x in (*rates, *shown.fixed)))}
     followed, changes = [], {}
     with told.at(False):
+        # A number that a motion defines in a formula put in has a value by what `ends` says.
+        told._helped()
         # What it takes as fixed may be `above` a number. It never used that of what moves.
         bounds = _check_formulas(placed, names.values(), bounded=shown.fixed)
         for number, name in names.items():

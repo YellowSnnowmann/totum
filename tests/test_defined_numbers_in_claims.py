@@ -1052,6 +1052,46 @@ def test_a_way_and_an_ending_say_what_a_motion_defines(ball: Data) -> None:
     ]
 
 
+PUT_IN = (
+    TOP
+    + """
+
+p0, w0 = unknown("p0"), unknown("w0")
+ends_there = ends(top, at=[p0, w0], first=where_it_turns, goes=it_turns_in_time)
+
+
+@theorem
+def its_energy_never_rises():
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)], always=[], never_falls=[H - p - w**2 / 2 >= 0],
+            throughout=[w >= 0],
+        )
+
+
+@theorem
+def it_stays_below_the_top_from_its_start():
+    with given(c >= 0, w0 > 0):
+        return joined(
+            [its_energy_never_rises.where([(H, top.end(y)(p0, w0))])],
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[top.end(y)(p0, w0) - p >= 0],
+            start=[p == p0, w == w0],
+            throughout=[w >= 0],
+            using=[ends_there],
+        )
+"""
+)
+
+
+def test_a_theorem_put_in_with_such_a_number_in_joined_takes_what_ends_says() -> None:
+    """The top from the start, top.y(p0, w0), has a value by `ends` at (p0, w0), so it may stand for
+    the fixed H of a theorem about the motion: the formula put in is asked to have a value with
+    what `ends` says, as each claim that the theorem needs is."""
+    lines = words_of(written(PUT_IN), "it_stays_below_the_top_from_its_start")
+    assert lines[-1] == "so, from then on: -p + top.y(p0, w0) >= 0"
+
+
 # --- 10. The new change, at the places that refused it before. ---
 
 
