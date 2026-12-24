@@ -178,8 +178,9 @@ as the words say.
 The words say, moment by moment, what this gives: a claim under "if" where the moment may not come, and "unless the
 motion ends first" where a link shows that it comes.
 
-**The breaks, each a refusal and a test that changes a written file** (`tests/test_moments_one_after_another.py`): a
-link that waits in a first stretch, other than the one marked `comes`; two marked `comes`; the goal of the `comes` link
+**The breaks, each a refusal and a test that changes a written file** (`tests/test_moments_one_after_another.py` and
+`tests/test_first_moments.py`): a link that waits in a first stretch, other than the one marked `comes`; two marked
+`comes`; the goal of the `comes` link
 taken at the moment, or by a later link's start; with `after`, a `comes` proof of `g >= 0` only (t' could be τ);
 `after` and `comes` without `leaves`, or `leaves` from a link of the stretch; the sign from a held link, which could
 list `-g >= 0` from its own `throughout`; a claim at the moment from `now` or `begun`; `up_to` from `g == 0`, which
