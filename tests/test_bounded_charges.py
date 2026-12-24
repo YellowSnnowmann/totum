@@ -49,7 +49,10 @@ from totum.certificates.intervals import (
 )
 from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _multiply_rational_matrices
+from totum.certificates.rules_motion import _carried as _carried_by_links
+from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.shapes import _AsWritten, _Keys
+from totum.certificates.statements import Statement
 from totum.certificates.steps import Run
 from totum.certificates.work import (
     _DATA_TOO_MUCH,
@@ -452,3 +455,55 @@ def test_what_carried_makes_again_is_kept_while_it_works_and_given_back_after() 
     with _opened(full), pytest.raises(_TooMuchWork) as refused:
         _carried(there, there, {((30, 1),): Fraction(1)}, {0: {((0, 1),): Fraction(1)}})
     assert str(refused.value) == _KEPT_TOO_LARGE
+
+
+# --- Rules about a motion. -----------------------------------------------------------------------
+
+
+def _carried_as_before(s: Statement, followed: set[int]) -> bool:
+    """`rules_motion._carried` by passes over all the rates until none is added, as it was."""
+    carried = followed & s.rates.keys()
+    if any(not _atoms_in(s.rates[atom]) <= s.rates.keys() | s.fixed for atom in carried):
+        return False
+    more = True
+    while more:
+        more = False
+        for atom, rate in s.rates.items():
+            if atom not in carried and _atoms_in(rate) <= carried | s.fixed:
+                carried.add(atom)
+                more = True
+    return carried >= s.rates.keys()
+
+
+def test_what_a_joined_carries_is_found_in_one_pass_and_is_what_passes_found() -> None:
+    chooser = random.Random(12_900)
+    for _ in range(2_000):
+        size = chooser.randrange(1, 9)
+        atoms = [Atom("unknown", f"x{n}") for n in range(size)] + [
+            Atom("root", of={((0, 1),): Fraction(1)})
+        ]
+        moving = set(chooser.sample(range(size), chooser.randrange(0, size + 1)))
+        fixed = set(range(size)) - moving if chooser.random() < 0.5 else set()
+        rates: dict[int, Polynomial] = {}
+        for atom in sorted(moving):
+            leans = sorted(chooser.sample(range(size + 1), 2))
+            rates[atom] = {tuple((part, 1) for part in leans): Fraction(1), (): Fraction(1)}
+            if chooser.random() < 0.3:
+                rates[atom] = {(): Fraction(2)}
+        s = Statement("joined", atoms, [], [], [], [], [], rates, fixed)
+        followed = set(chooser.sample(range(size + 1), chooser.randrange(0, size + 2)))
+        assert _carried_by_links(s, set(followed)) == _carried_as_before(s, set(followed))
+    # A chain of rates, each leaning on the next: one pass, and not one for each link of it.
+    long = 2_000
+    atoms = [Atom("unknown", f"x{n}") for n in range(long)]
+    chain: dict[int, Polynomial] = {n: {((n + 1, 1),): Fraction(1)} for n in range(long - 1)}
+    s = Statement("joined", atoms, [], [], [], [], [], chain, {long - 1})
+    assert spent(_carried_by_links, s, set())[1] < 1_000 * long
+
+
+def test_an_integral_over_a_cycle_adds_and_divides_its_numbers_charged() -> None:
+    big = Fraction(2**300 + 1, 7)
+    rate = {((0, 2), (1, 1)): big, ((1, 1),): Fraction(1), (): Fraction(3)}
+    found, units = spent(_integral_over_cycle, rate, 0, 2)
+    assert found == {((1, 1), (2, 3)): big / 3, ((1, 1), (2, 1)): Fraction(1), ((2, 1),): 3}
+    assert units >= _pass_work(rate) + _number_work(big, 3) + _number_work(0, big / 3)

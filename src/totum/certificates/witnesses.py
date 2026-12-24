@@ -248,7 +248,8 @@ def _allow(run: Run, whole: Iterable[Claim], taken: Iterable[Claim] = ()) -> Non
     formulas are compared term by term.
     """
     whole, taken = list(whole), list(taken)
-    _spend(_looked_for(run.whole, len(whole)))
+    # The lists, as the caller made them, and each claim of the proof looked for in them.
+    _spend(_TERM + 2 * (len(whole) + len(taken)) + _looked_for(run.whole, len(whole)))
     _ask(all(claim in whole for claim in run.whole), "a proof assumes what it may not")
     both = [*whole, *taken]
     _spend(_looked_for(run.taken, len(both)))
