@@ -151,7 +151,7 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   read as n (2 n + 1) == n**2; and the clock of `emerges`, which its lines run "from 0 to" an end. A name of a whole
   integral is taken: its parameter is bound inside it. `in_words` asks this of every statement that it prints, so
   every caller gets it, and the driver asks it too, once the statement is checked. What each atom names freely is
-  worked out once for a statement, from the first atom up (`words._Frees`), as an atom refers only to atoms before
+  worked out once for a statement, from the first atom up (`frees._Frees`), as an atom refers only to atoms before
   it: so the check is linear in the atoms, however many paths lead to one, and however many names there are.
 - **Printing, and what names add, refuse nothing for how deeply atoms nest.** Printing makes each formula and
   each atom a step on a list (`printing._run_words`), not a call inside a call, and each walk of the names over the

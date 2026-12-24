@@ -17,6 +17,7 @@ from .atoms import Atom, _atoms_in
 from .core import _SAME_FOR_ALL, Claim, Json, Polynomial, _ask
 from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _check_field_choice
 from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
+from .frees import _fields_named, _free, _Frees
 from .polynomials import _add, _atom, _polynomial, _put_atoms
 from .premises import _check_premises
 from .shapes import _waited
@@ -25,9 +26,6 @@ from .steps import Run
 from .witnesses import _allow, _check_open, _check_witness, _shows
 from .words import (
     _all_listed,
-    _fields_named,
-    _free,
-    _Frees,
     _numbers_givens,
     _premises_split,
     _said,
@@ -93,7 +91,7 @@ def _ask_numbers(s: Statement, frees: _Frees) -> None:
     """What the numbers and their lists may be, and what the statement inside says of them.
 
     It is asked of one that is stated, too, as it is about what is said and not about why.
-    `frees` is the statement's one table of what each atom names (`words._Frees`), which every
+    `frees` is the statement's one table of what each atom names (`frees._Frees`), which every
     claim asked of here shares, so that an atom that many claims reach is walked once.
 
     - Each number, and each unknown of a list, is one number for all of the statement: a plain

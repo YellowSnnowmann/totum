@@ -1099,9 +1099,9 @@ def test_a_form_that_is_the_formula_only_where_an_atom_has_a_value_is_never_prin
 # --- No other line reads as the line of a name. ---
 
 
-_WORDS = ("words.py", "printing.py")
-"""`words.py`, and `printing.py`, which was split from it: every string that the words print is in
-one of them."""
+_WORDS = ("words.py", "printing.py", "frees.py")
+"""`words.py`, and `printing.py` and `frees.py`, which were split from it: every string that the
+words print is in one of them."""
 
 
 def _printed(path: Path) -> list[str]:
@@ -1714,7 +1714,7 @@ def test_what_each_atom_names_freely_is_what_it_was_on_random_atoms() -> None:
     """The table that works each atom out once gives what the walk of each path gave, on random
     lists of unknowns, roots, ones over, logs, leasts, integrals and integrals by parts."""
     from totum.certificates.atoms import Atom
-    from totum.certificates.words import _free
+    from totum.certificates.frees import _free
 
     rng = random.Random(124)
 
@@ -1765,7 +1765,7 @@ def test_the_fields_that_each_atom_names_are_those_that_its_walk_reached_on_rand
     and by parts; one table answers many questions in turn, and a fresh table each alone."""
     from totum.certificates.atoms import Atom, Jet
     from totum.certificates.formulas import _reachable
-    from totum.certificates.words import _Fields, _fields_named
+    from totum.certificates.frees import _Fields, _fields_named
 
     rng = random.Random(129)
     jet = Jet(coordinates=((0, ()),), dimension=(), order=1, index=(1,), result_dimension=())
@@ -1932,16 +1932,16 @@ def test_atoms_nested_deeper_than_python_nests_calls_still_print(names: bool) ->
 def test_the_check_of_what_names_bind_walks_each_atom_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """A ladder of 40 roots, with 256 names: each atom is worked out once, though it is reached on
     millions of paths."""
-    from totum.certificates import words
+    from totum.certificates import frees, words
 
     made: list[int] = []
-    real = words._Frees._made
+    real = frees._Frees._made
 
     def counted(self: Any, atom: int) -> Any:
         made.append(atom)
         return real(self, atom)
 
-    monkeypatch.setattr(words._Frees, "_made", counted)
+    monkeypatch.setattr(frees._Frees, "_made", counted)
     statement = _read_statement(_ladder(40, 256)["statements"][0])
     words._ask_names_bind_nothing(statement)
     assert sorted(made) == list(range(42))

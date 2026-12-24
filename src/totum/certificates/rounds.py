@@ -14,11 +14,12 @@ from fractions import Fraction
 from .atoms import _atoms_in
 from .core import _MOTIONS, Claim, Json, Polynomial, _ask
 from .formulas import _unknowns
+from .frees import _atoms_in_all
 from .polynomials import _add, _says
 from .printing import _formula_in_words
 from .statements import Statement
 from .tubes import _check_periodic_continuation, _moved
-from .words import _atoms_in_all, _clocks
+from .words import _clocks
 from .work import _add_numbers, _divide_numbers, _pass_work, _spend
 
 _HANDED_FIRST = ("reaches", "emerges")

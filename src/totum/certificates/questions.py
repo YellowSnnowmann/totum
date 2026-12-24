@@ -20,10 +20,11 @@ from collections.abc import Sequence
 
 from .atoms import _atoms_in
 from .core import Json, _ask, _only
+from .frees import _free
 from .motion_questions import _ask_motion_question, _check_whether_it_goes
 from .rules_cases import _other_side
 from .statements import Statement
-from .words import _free, _side_in_words
+from .words import _side_in_words
 from .work import _TERM, _spend
 
 _YES = ("numbers", "cases")

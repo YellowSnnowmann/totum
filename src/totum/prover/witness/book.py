@@ -24,6 +24,7 @@ from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
 from totum.certificates.core import Refused
 from totum.certificates.driver import _Session
+from totum.certificates.frees import _free, _Frees
 from totum.certificates.lets import (
     _ALL_SIZE,
     _ALL_TOO_LARGE,
@@ -37,7 +38,6 @@ from totum.certificates.lets import (
     _bound_name,
 )
 from totum.certificates.polynomials import _atom, _weight
-from totum.certificates.words import _free, _Frees
 from totum.certificates.work import _TooMuchWork, unbounded
 from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
