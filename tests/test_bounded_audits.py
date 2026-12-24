@@ -38,14 +38,16 @@ _HANDLERS = {
         site: (1, "a certificate that is refused, or not well formed, is False")
         for site in _CERTIFICATE_CHECKS
     },
-    ("driver", "_printed"): (1, "a refused print is raised again with the theorem's name"),
-    ("driver", "check"): (2, "a refused statement, or a refused file, is a problem of the file"),
-    ("files", "_check_stream"): (1, "a file that cannot be read is refused"),
+    ("driver", "_printed"): (2, "a refused print is raised again, with the theorem's name"),
+    ("driver", "add"): (1, "a statement that cannot be read is refused, and the next is checked"),
+    ("driver", "_checked_file"): (1, "a file that cannot be read is a problem of the file"),
+    ("files", "_check_stream"): (2, "a file that cannot be read, or asks too much, is refused"),
     ("files", "_cached_report"): (1, "a verdict on disk that cannot be read is not used"),
-    ("files", "_write_cached_report"): (1, "a verdict that cannot be written is not kept"),
-    ("files", "check_file"): (1, "a file that cannot be opened is refused"),
+    ("files", "_write_cached_report"): (2, "a verdict that cannot be written is not kept"),
+    ("files", "check_file"): (2, "a file that cannot be opened is refused; a verdict is not kept"),
     ("lets", "_fraction"): (1, "a number that cannot be read is raised again as a refusal"),
     ("shapes", "_waited"): (1, "a step of a walk that is done gives its answer"),
+    ("stream", "_value"): (1, "a statement nested too deep is read past, and then refused"),
     ("words", "_run_words"): (1, "a step of the words that is done gives them"),
     ("work", "_measured"): (1, "data that json cannot write is measured part by part"),
 }
@@ -62,7 +64,8 @@ def _functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncF
 
 
 def _handlers() -> Counter[tuple[str, str]]:
-    """How many `except` handlers each function of each module has, nested functions apart."""
+    """How many `except` handlers, and `suppress` blocks, each function of each module has, nested
+    functions apart."""
     found: Counter[tuple[str, str]] = Counter()
     for path in sorted(FOLDER.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -74,7 +77,12 @@ def _handlers() -> Counter[tuple[str, str]]:
                 for node in ast.walk(child)
             }
             for node in ast.walk(function):
-                if isinstance(node, ast.ExceptHandler) and id(node) not in inner:
+                if id(node) in inner:
+                    continue
+                if isinstance(node, ast.ExceptHandler):
+                    found[path.stem, name] += 1
+                # `contextlib.suppress` catches too, with no `except` of its own.
+                if isinstance(node, ast.withitem) and "suppress" in ast.unparse(node.context_expr):
                     found[path.stem, name] += 1
     return found
 
