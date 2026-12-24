@@ -59,6 +59,9 @@ flags among them, and is true as its own G0 is. The split itself, on P or on the
 What the checker makes of P for a side has no `sure`. A side without a flag that is here would be true of the motions
 here too, and is still refused: sides are matched word for word.
 
+And it is the same inside `same_for_all`. Its numbers and fields are chosen before the motion is spoken of, so G0 with
+one choice implies G with that choice.
+
 A side assumption may be met by no motion, and then the claim says nothing, as for any assumption. The words print it.
 Such a claim is no easier to show than before, as its proof is that of G0.
 
@@ -72,9 +75,10 @@ Such a claim is no easier to show than before, as its proof is that of G0.
   and would break the one above.
 - **A moment that `throughout` puts out of reach** leaves no motion. With `throughout=[f - d > 0]` the motion ends
   where f = d, so `once=[d - f >= 0]` never comes. Write `>=`. The words print both lines, and nothing refuses it.
-- **Only the `once` is asked for chosen numbers.** `throughout=[C - t >= 0]` with a chosen C may cut each motion before
-  the moment, and `start` may give a moving unknown the value C. The words print those lines too. The proof is still
-  that of G0, so nothing false is shown.
+- **Only the `once` is asked for chosen numbers**, so a choice can still leave no motion to speak of: a rate C that
+  makes each motion end soon; `throughout=[C - t >= 0]`; a start that gives a moving unknown the value C; `w == C` in
+  `given`, with w in the `once`; an `always=[t >= C]` in the same part; or another assumption that names C. The words
+  print each of those lines. The proof is still that of G0, so nothing false is shown.
 - **No `sure` in a way or an ending**, and no `by` or `first` in an assumption.
 - What `either` makes for its sides keeps its meaning: a moment that comes unless the motion ends first.
 

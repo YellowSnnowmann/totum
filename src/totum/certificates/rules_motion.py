@@ -1277,7 +1277,8 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
             reached, always = _assume(s, link, at, settled, advanced)
             kept.add(_claims_weight(always) + (_claims_weight(reached) if reached else 0))
             if reached is not None:
-                # An assumed moment comes only unless the motion ends first, and has no deadline;
+                # As far as a proof knows, with `sure` or without (ADR 133), an assumed moment
+                # comes only unless the motion ends first, and has no deadline;
                 # and the first moment of something may come before it. ADR 109 argues for links
                 # that are theorems with a deadline, and for no link that waits with `first`.
                 _ask(
@@ -1286,7 +1287,7 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
                 )
                 begun, now = [], reached
                 waits = advanced = True
-                sure = False  # It comes only for a motion that goes on for ever.
+                sure = False  # No proof says that it comes, unless the motion goes on for ever.
             ever += always
             continue
         _only(link, _PARTS["joined"][1] - _ASSUMED_LINK, "a link has a field that is not read")

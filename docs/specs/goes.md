@@ -136,8 +136,9 @@ Before you state such a goal, ask:
 1. Can the motion get to the moment inside `throughout`? With `throughout=[f > d]` it ends where `f == d`, so
    `once=[f <= d]` never comes, and the claim says nothing. Write `f >= d`.
 2. Does `throughout` cut the motion where the stretch that you mean ends, and not later?
-3. Does `throughout` or `start` name a number that `same_for_all` chooses? A choice could cut each motion before the
-   moment, or leave none. Only what is in `once` is asked.
+3. Does any other line name a number that `same_for_all` chooses: `given`, a rate, `start`, `throughout`, the
+   `always` beside the `once`, or another assumption? A choice could cut each motion before the moment, or leave none.
+   Only what is in `once` is asked.
 
 [ADR 133](../adr/0133-a-moment-that-is-assumed-to-come.md) has the argument.
 

@@ -101,7 +101,7 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | --- | --- | --- |
 | `rules_numbers.py` | 519 | `numbers`, `partials` |
 | `rules_cases.py` | 225 | `there_is`, `there_is_by`, `refutes`, `cases`, `each_n` |
-| `rules_motion.py` | 1,541 | `lasts`, `eventually`, `happens`, `returns`, `hits`, `root`, `settles`, `settles_at`, `no_closed_orbit`, `repeats`, `joined` |
+| `rules_motion.py` | 1,542 | `lasts`, `eventually`, `happens`, `returns`, `hits`, `root`, `settles`, `settles_at`, `no_closed_orbit`, `repeats`, `joined` |
 | `tubes.py` | 863 | `reaches`, `periodic_orbit`, with the `Tube` it follows |
 | `rounds.py` | 281 | `handover`, `comes_back` |
 | `questions.py` | 129 | `whether`: a question about numbers, and the earlier statement that shows its side |

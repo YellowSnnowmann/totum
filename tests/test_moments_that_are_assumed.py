@@ -3,6 +3,7 @@
 import copy
 import json
 import re
+import time
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -10,6 +11,12 @@ from typing import Any
 import pytest
 
 from totum import certificates
+from totum.certificates.atoms import Atom
+from totum.certificates.core import Claim
+from totum.certificates.polynomials import _atom
+from totum.certificates.rules_methods import _ending_key
+from totum.certificates.shapes import _Keys
+from totum.certificates.statements import Ending, Says
 from totum.checking.checker import Result, check
 from totum.prover.witness.book import Book
 
@@ -175,6 +182,23 @@ def statement(data: Data, name: str = "it") -> Data:
     return found
 
 
+def put_the_chosen_number(data: Data) -> None:
+    """Put the chosen number C in for the fixed k in what is assumed of the motion, by hand."""
+    told = statement(data)
+    names = [one.get("name") for one in told["atoms"]]
+    k, c = names.index("k"), names.index("C")
+
+    def put(of: Data) -> Data:
+        changed: Data = json.loads(json.dumps(of).replace(f"[{k}, 1]", f"[{c}, 1]"))
+        return changed
+
+    part = told["inner"]["assuming"][0]["says"][0]
+    part["goal"] = put(part["goal"])
+    for one in told["atoms"]:
+        if "exp" in one:
+            one["exp"] = put(one["exp"])
+
+
 def stated(assuming: str, ways: str = "[long]", throughout: str = "[L - x >= 0]") -> str:
     return PUCK + dedent(f"""
 
@@ -321,12 +345,54 @@ def it():
 """
 
 
-@pytest.mark.parametrize("moment", ["t >= C", "t >= k * C", "t >= exp(C)"])
+@pytest.mark.parametrize("moment", ["t >= C", "t >= k * C", "t >= exp(C)", "t >= 1, t >= C"])
 def test_a_moment_that_is_assumed_to_come_names_no_chosen_number(moment: str) -> None:
     program = SAME.replace("MOMENT", moment)
     assert CHOSEN in problem(program)
-    # A moment that may not come is taken, as before.
-    assert ran(program.replace(", sure=True", "")).ok
+    # A moment that may not come is taken, as before, and the checker takes it too.
+    plain = program.replace(", sure=True", "")
+    assert '"sure"' not in json.dumps(written(plain))
+    # It is asked of each assumption, and not of the first alone.
+    one = f"says(once=[{moment}], sure=True)"
+    assert CHOSEN in problem(program.replace(one, f"says(once=[t >= k]), {one}"))
+
+
+@pytest.mark.parametrize("sure", [", sure=True", ""])
+def test_a_claim_of_a_chosen_number_alone_is_said_in_given(sure: str) -> None:
+    """The prover asks in the checker's order: this advice comes before that on the moment."""
+    program = SAME.replace("MOMENT", "C >= 1").replace(", sure=True", sure)
+    assert "names a number and nothing that moves" in problem(program)
+    data = written(SAME.replace("MOMENT", "k >= 1").replace(", sure=True", sure))
+    put_the_chosen_number(data)
+    assert "names a number and nothing that moves" in why(data)
+
+
+# A field that is chosen, and one that every motion here is for.
+FIELDS = """
+x, t, a, q, k = (unknown(n) for n in ("x", "t", "a", "q", "k"))
+W, F = field("W", "1", of=[q], order=1), field("F", "1", of=[q], order=1)
+drift = [(x, W(x) + F(x)), (t, 1)]
+far = ending("it is far", says(always=[x + W(x) >= 0]))
+
+
+@theorem
+def it():
+    with given(k > 0), stated("one field, for every such motion"):
+        return same_for_all([W], of=[k], show=lambda: goes(
+            drift, [x == a, t == 0], [far], assuming=[says(once=[MOMENT], sure=True)]))
+"""
+
+
+@pytest.mark.parametrize("moment", ["t >= W(0)", "t >= W(x)", "t >= F(W(x))"])
+def test_a_moment_that_is_assumed_to_come_names_no_chosen_field(moment: str) -> None:
+    program = FIELDS.replace("MOMENT", moment)
+    assert CHOSEN in problem(program)
+    data = written(program.replace(", sure=True", ""))
+    assert "the motion gets" not in "".join(said(data))
+    statement(data)["inner"]["assuming"][0]["says"][0]["sure"] = True
+    assert why(data) == CHOSEN
+    # A field that is not chosen may say when the moment is.
+    assert "the motion gets to" in "".join(said(written(FIELDS.replace("MOMENT", "t >= F(x)"))))
 
 
 def test_a_moment_of_what_is_not_chosen_is_taken_inside_the_same_for_all() -> None:
@@ -403,6 +469,56 @@ def test_the_checker_matches_the_sides_with_it(split: str) -> None:
         assert why(data) == "a side assumes something else"
 
 
+def test_what_an_ending_says_has_a_key_of_its_own() -> None:
+    """A split matches its sides by these keys, so no two that say other things have one key."""
+    atoms = [Atom("unknown", name) for name in ("x", "t", "N")]
+    x, t, n = (_atom(k) for k in range(3))
+    some: Claim = (">=", x)
+    other: Claim = (">", x)
+    parts = [
+        Says(set(), [some], []),
+        Says(set(), [other], []),
+        Says(set(), [], [some]),
+        Says(set(), [], [other]),
+        Says(set(), [some], [some]),
+        Says({2}, [some], []),
+        Says(set(), [some], [], by=(t, n)),
+        Says(set(), [some], [], by=(t, x)),
+        Says(set(), [some], [], by=(x, n)),
+        Says(set(), [some], [], first=some),
+        Says(set(), [some], [], first=other),
+        Says(set(), [some], [], sure=True),
+        Says({2}, [some], [], sure=True),
+    ]
+    keys = _Keys(atoms)
+    found = [_ending_key(keys, Ending("it", set(), [part])) for part in parts]
+    assert len(set(found)) == len(parts)
+    # Each part has the same entries in the same order, whatever it says.
+    for _, _, says in found:
+        assert isinstance(says, tuple)
+        [part] = says
+        assert [entry[0] for entry in part] == ["each", "goal", "always", "moment", "sure"]
+
+
+@pytest.mark.parametrize("many", [1, 3000])
+def test_a_file_with_many_moments_is_read_in_a_short_time(shown: Data, many: int) -> None:
+    data = copy.deepcopy(shown)
+    told = statement(data)
+    told["assuming"] = [copy.deepcopy(told["assuming"][0]) for _ in range(many)]
+    began = time.process_time()
+    assert certificates.check(data).problems == []
+    assert time.process_time() - began < 2
+
+
+def test_a_part_with_two_faults_is_refused_for_its_numbers_first(shown: Data) -> None:
+    data = copy.deepcopy(shown)
+    part = statement(data)["ways"][0]["says"][0]
+    part["goal"][0][0] = "~"
+    assert why(data) == "a claim is of no known kind"
+    part["each"] = [0, 0]
+    assert why(data) == "an ending names a number twice"
+
+
 def test_a_moment_assumed_to_come_is_not_used_after_the_joined_has_waited() -> None:
     """It may come before one that was reached: t <= 1, and then t >= 5."""
     data = written(CLOCK)
@@ -430,23 +546,11 @@ def test_a_way_from_the_start_on_takes_nothing_from_the_moment(shown: Data) -> N
 def test_the_checker_asks_that_no_choice_moves_the_moment(moment: str) -> None:
     """A file that puts the chosen number in for the fixed one, in the moment alone."""
     data = written(SAME.replace("MOMENT", moment))
-    told = statement(data)
-    names = [one.get("name") for one in told["atoms"]]
-    k, c = names.index("k"), names.index("C")
-
-    def put(of: Data) -> Data:
-        changed: Data = json.loads(json.dumps(of).replace(f"[{k}, 1]", f"[{c}, 1]"))
-        return changed
-
-    part = told["inner"]["assuming"][0]["says"][0]
-    part["goal"] = put(part["goal"])
-    for one in told["atoms"]:
-        if "exp" in one:
-            one["exp"] = put(one["exp"])
+    put_the_chosen_number(data)
     assert why(data) == CHOSEN
 
 
-def test_the_program_on_the_page_prints_what_the_page_shows() -> None:
+def test_the_line_on_the_page_is_what_the_checker_prints() -> None:
     page = (Path(__file__).parents[1] / "docs/specs/goes.md").read_text(encoding="utf-8")
     [line] = re.findall(r"^the motion gets to a moment, .*$", page, re.M)
     assert line in said(written(stated("still_on")))

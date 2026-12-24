@@ -1071,8 +1071,8 @@ def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]
         by, first = _read_moment(part, len(atoms))
         sure = part.get("sure", False)
         _ask(type(sure) is bool, "`sure` is true or false")
-        goal, always = claims(part["goal"]), claims(part["always"])
-        says.append(Says(names(part["each"]), goal, always, by, first, sure))
+        each = names(part["each"])
+        says.append(Says(each, claims(part["goal"]), claims(part["always"]), by, first, sure))
     return names(data["some"]), says
 
 

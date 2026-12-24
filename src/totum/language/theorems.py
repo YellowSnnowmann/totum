@@ -269,6 +269,7 @@ def same_for_all(
     )
     _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
+    _ask_no_chosen_moment(inner, numbered, fields)
     # A block opened inside `show` is in what it says too, and was not asked above.
     witnessed_premises = [premise for _, premise in field_choice]
     taken = [
@@ -584,9 +585,22 @@ def _ask_no_defined_numbers(
     why = _losing_a_value(table.atoms, written, chosen, named)
     if why is not None:
         raise ChemError(why)
-    # So is what is so at a moment that is assumed to come (ADR 133): it is part of `taken`.
+
+
+def _ask_no_chosen_moment(inner: Shown, numbered: set[int], fields: Sequence[Field]) -> None:
+    """What is so at a moment that "goes" assumes to come is made of nothing chosen (ADR 133).
+
+    It is asked as `_ask_no_defined_numbers` asks, of a table and with the checker's own function,
+    and after what `_ask_said` asks, as the checker does.
+    """
+    from totum.prover.witness.table import _Table
+
     says = [part for one in inner.assuming for part in one.parts]
+    table = _Table()
+    table.premises = inner.everywhere
     come = [table.formula(claim.of) for part in says if part.sure for claim in part.once]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
     why = _choosing_a_moment(table.atoms, come, chosen, named)
     if why is not None:
         raise ChemError(why)
