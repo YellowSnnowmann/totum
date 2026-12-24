@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
-from test_bounded_work import checked_alone
+from test_bounded_work import checked_alone, proved, written
 
 from totum import certificates
 from totum.certificates import (
@@ -38,6 +38,7 @@ from totum.certificates import (
     network_certificates,
     rank_certificates,
     spectral_certificates,
+    work,
 )
 from totum.certificates.atom_reader import _read_atoms
 from totum.certificates.atoms import Atom, _atoms_in, _in_order
@@ -89,6 +90,8 @@ from totum.certificates.work import (
     recording,
     unbounded,
 )
+from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 
 @contextmanager
@@ -1021,3 +1024,28 @@ def test_the_work_of_a_product_of_tubes_is_the_same_by_sums_as_by_pairs() -> Non
         # The sums cost 10 for each power of time and degree, when there are more pairs.
         cells = (most[0] + 1) * (most[1] + 1)
         assert units == (_TERM * cells if len(ours) * len(theirs) > cells else 0)
+
+
+def test_the_prover_refuses_first_a_proof_that_keeps_more_than_a_statement_may(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With room for 30 terms and factors, what the run of this proof keeps is too much, for the
+    checker and for the prover as it writes the statement; with room for 40, it is not, for both."""
+    result = proved(
+        """
+        x, y = unknown("x"), unknown("y")
+
+        @theorem
+        def squares():
+            return show((x + y) ** 2 + (x - y) ** 2 >= 0)
+        """
+    )
+    data = written(result)
+    monkeypatch.setattr(work, "_MOST_HELD", 30)
+    assert certificates.check(data).problems == [f"squares: {_KEPT_TOO_LARGE}"]
+    with pytest.raises(NotWritten) as refused:
+        Book().add(result.theorems[0])
+    assert str(refused.value) == _KEPT_TOO_LARGE
+    monkeypatch.setattr(work, "_MOST_HELD", 40)
+    assert not certificates.check(data).problems
+    Book().add(result.theorems[0])
