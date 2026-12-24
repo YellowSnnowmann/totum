@@ -15,9 +15,9 @@ from fractions import Fraction
 from graphlib import CycleError, TopologicalSorter
 
 from .core import Json, Refused, _ask, _read_number
-from .rational import _read_rationals, _total
+from .rational import _dot, _read_rationals, _total
 from .statements import Statement
-from .work import _multiply_numbers, bounded_by_size
+from .work import bounded_by_size
 
 _FiniteState = tuple[bool, ...]
 
@@ -86,10 +86,7 @@ def _check_markov_certificate(data: object) -> None:
         _ask(
             all(
                 values[target]
-                == _total(
-                    _multiply_numbers(values[state], rows[state][target])
-                    for state in range(len(rows))
-                )
+                == _dot((values[state], rows[state][target]) for state in range(len(rows)))
                 for target in range(len(rows))
             ),
             "the distribution is unchanged by one transition",
@@ -111,8 +108,7 @@ def _check_markov_certificate(data: object) -> None:
         )
         _ask(
             all(
-                values[state]
-                == _total(_multiply_numbers(p, values[target]) for target, p in enumerate(row))
+                values[state] == _dot((p, values[target]) for target, p in enumerate(row))
                 for state, row in enumerate(rows)
                 if state not in boundary
             ),
@@ -127,8 +123,7 @@ def _check_markov_certificate(data: object) -> None:
         _ask(all(values[state] == 0 for state in boundary), "target states have hitting time zero")
         _ask(
             all(
-                values[state]
-                == 1 + _total(_multiply_numbers(p, values[target]) for target, p in enumerate(row))
+                values[state] == 1 + _dot((p, values[target]) for target, p in enumerate(row))
                 for state, row in enumerate(rows)
                 if state not in boundary
             ),

@@ -110,7 +110,8 @@ class Tube:
         _spend(3 * _number_work(max(self.off, other.off, 1), max(*sizes, 1)))
         off = self.off * sizes[1] + other.off * sizes[0] + self.off * other.off
         ours, theirs = self._sorted(most), other._sorted(most)
-        width = 1 + len(_any(self))
+        # One for each term, and one for each of its powers: a tube may have no term.
+        width = 1 + len(next(iter(self.terms or other.terms), ()))
         groups = [
             (later, more, len(others), _words(wide))
             for (later, more), (others, wide) in theirs.items()
@@ -588,7 +589,8 @@ def _turned(
     times: list[list[int]] = []
     for atom, (tube, what) in enumerate(zip(new, s.atoms, strict=True)):
         # Two passes over its terms, and for an unknown that moves a term for each error.
-        _spend(_TERM * (2 * len(tube.terms) + len(moving) * len(_any(tube))))
+        width = len(next(iter(tube.terms), ()))
+        _spend(_TERM * (2 * len(tube.terms) + len(moving) * width))
         plain = {powers: number for powers, number in tube.terms.items() if not any(powers[first:])}
         if what.kind != "unknown":
             continue

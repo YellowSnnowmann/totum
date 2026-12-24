@@ -15,6 +15,7 @@ from math import factorial
 from .core import Json, Refused, _ask
 from .intervals import _fraction
 from .rational import (
+    _dot,
     _multiply_rational_matrices,
     _read_rational_list,
     _read_rational_matrix,
@@ -183,9 +184,7 @@ def _check_linear_motion_certificate(data: object) -> None:
     initial = _read_rational_list(data["initial"], size, "initial state")
     state = _read_rational_list(data["values"], size, "motion state")
     expected = [
-        _total(
-            _multiply_numbers(matrix_value[row][column], initial[column]) for column in range(size)
-        )
+        _dot((matrix_value[row][column], initial[column]) for column in range(size))
         for row in range(size)
     ]
     _ask(state == expected, "the motion state is the exponential times its initial state")

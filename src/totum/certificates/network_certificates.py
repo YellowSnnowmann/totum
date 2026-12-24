@@ -13,7 +13,7 @@ from fractions import Fraction
 from math import gcd
 
 from .core import Json, _ask, _only
-from .rational import _total
+from .rational import _dot
 from .work import (
     _TERM,
     _divide_numbers,
@@ -192,11 +192,7 @@ def check_network_certificate(data: Json) -> None:
             vector.append(Fraction(pair[0], pair[1]))
         _ask(
             all(
-                _total(
-                    _multiply_numbers(weight, change)
-                    for weight, change in zip(vector, column, strict=True)
-                )
-                == 0
+                _dot((weight, change) for weight, change in zip(vector, column, strict=True)) == 0
                 for column in zip(*matrix, strict=True)
             ),
             "a returned conservation form changes in a reaction",

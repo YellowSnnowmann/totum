@@ -6,7 +6,7 @@ symmetric or positive definite matrix. All of it is exact.
 
 Each product, quotient, sum and difference of two numbers is charged to the current budget before
 it is made, by `work`'s charged operations (ADR 129): so a determinant of many rows, or of numbers
-that grow as it is worked out, is bounded by its budget, as is every sum of products (`_total`).
+that grow as it is worked out, is bounded by its budget, as is every sum (`_total`, `_dot`).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -70,6 +70,18 @@ def _total(numbers: Iterable[Fraction | int]) -> Fraction:
     return found
 
 
+def _dot(pairs: Iterable[tuple[Fraction | int, Fraction | int]]) -> Fraction:
+    """The sum of the products of some pairs of numbers, from 0 and in their order, as
+    `sum((x * y for x, y in pairs), Fraction())` makes it, with each product and each sum charged
+    before it is made. A pair with a zero in it adds 0, which leaves the sum as it is, so it is
+    passed over: the rows of certificates are mostly zeros."""
+    found = Fraction()
+    for x, y in pairs:
+        if x and y:
+            found = _add_numbers(found, _multiply_numbers(x, y))
+    return found
+
+
 def _symmetric(matrix: Sequence[Sequence[Fraction]]) -> bool:
     return all(
         matrix[row][column] == matrix[column][row]
@@ -116,10 +128,7 @@ def _multiply_rational_matrices(
 ) -> list[list[Fraction]]:
     size = len(left)
     return [
-        [
-            _total(_multiply_numbers(left[i][k], right[k][j]) for k in range(size))
-            for j in range(size)
-        ]
+        [_dot((left[i][k], right[k][j]) for k in range(size)) for j in range(size)]
         for i in range(size)
     ]
 

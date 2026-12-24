@@ -11,8 +11,8 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from .core import Refused, _ask, _read_number
 from .names import _plain_name
 from .polynomials import _partial_derivative, _polynomial
-from .rational import _determinant, _read_rational_list, _total
-from .work import _multiply_numbers, bounded_by_size
+from .rational import _determinant, _dot, _read_rational_list
+from .work import bounded_by_size
 
 
 @bounded_by_size
@@ -90,11 +90,7 @@ def _check_rank_certificate(data: object) -> None:
     _ask(
         all(
             all(
-                _total(
-                    _multiply_numbers(entry, value)
-                    for entry, value in zip(row, vector, strict=True)
-                )
-                == 0
+                _dot((entry, value) for entry, value in zip(row, vector, strict=True)) == 0
                 for row in matrix
             )
             for vector in vectors

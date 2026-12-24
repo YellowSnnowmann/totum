@@ -22,6 +22,7 @@ from .intervals import _derivative, _exact, _exact_power, _fraction
 from .polynomials import _add
 from .rational import (
     _determinant,
+    _dot,
     _evaluate_box_polynomial,
     _evaluate_vector_field,
     _multiply_rational_matrices,
@@ -122,8 +123,8 @@ def _check_hopf_certificate(
     # -J^{-1} times the parameter derivative of the field.
     tangent = (_exact((b * q - d * p) / det), _exact((c * p - a * q) / det), Fraction(1))
     slope = _exact(
-        _total(
-            _multiply_numbers(
+        _dot(
+            (
                 weight,
                 _evaluate_box_polynomial(_add(_derivative(fx, axis), _derivative(gy, axis)), point),
             )
@@ -249,9 +250,7 @@ def _check_instability_certificate(data: object) -> None:
         for poly in polynomials
     ]
     image = [
-        _total(
-            _multiply_numbers(jacobian[row][column], eigenvector[column]) for column in range(size)
-        )
+        _dot((jacobian[row][column], eigenvector[column]) for column in range(size))
         for row in range(size)
     ]
     _ask(

@@ -17,9 +17,9 @@ from itertools import pairwise
 from .core import Json, _ask, _read_number
 from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
-from .rational import _total
+from .rational import _dot
 from .statements import Statement
-from .work import _add_numbers, _multiply_numbers
+from .work import _add_numbers
 
 
 def _check_production_statement(s: Statement, data: Json, _before: Sequence[Statement]) -> None:
@@ -185,8 +185,8 @@ def _knockout_outcome(intact: Json, knockout: Json, kept: list[int]) -> str:
 
 
 def _production_value(program: Json) -> Fraction:
-    return _total(
-        _multiply_numbers(_production_number(c), _production_number(v))
+    return _dot(
+        (_production_number(c), _production_number(v))
         for c, v in zip(program["objective"], program["primal"], strict=True)
     )
 
@@ -284,10 +284,7 @@ def _weak_production_words(
         )
         _ask(
             all(
-                _total(
-                    _multiply_numbers(value, coefficient)
-                    for value, coefficient in zip(values, col, strict=True)
-                )
+                _dot((value, coefficient) for value, coefficient in zip(values, col, strict=True))
                 == 0
                 for col in zip(*matrix, strict=True)
             ),
@@ -304,7 +301,7 @@ def _weak_production_words(
     _ask(all(value >= 0 for value in intake.values()), "a nutrient input is negative")
     for name, row in zip(names, matrix, strict=True):
         net = _add_numbers(
-            _total(_multiply_numbers(x, v) for x, v in zip(row, values[:width], strict=True)),
+            _dot((x, v) for x, v in zip(row, values[:width], strict=True)),
             intake.get(name, 0),
         )
         _ask(net >= int(name == target), "the weak flux fails the net production requirements")
