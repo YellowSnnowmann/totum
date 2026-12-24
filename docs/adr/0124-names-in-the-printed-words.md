@@ -133,10 +133,12 @@ Each with its message, in `certificates/lets.py` and `certificates/words.py`:
   cost. A name may be a factor of one term at most 64 times; each product is counted before it is made, in pairs of
   terms with the factors of both (`_product_work`), and refused if it could pass 20,000 in weight; the formulas of
   all the names weigh at most 50,000 together; and working them out takes at most a million in work. An atom to a
-  power is one factor, whatever the power. Printing is held to two million in work in all (`words._WORK`), for the
-  look of the fold through each formula, its divisions, and the check that each form is its formula, which puts back
-  the names alone and leaves each atom's power as it is. A file that asks for more is refused, with the name of its
-  theorem. That bounds what the names add; the printing of the formulas themselves is as it is without names.
+  power is one factor, and the power is at most 1,000, as in every formula of a file
+  ([ADR 127](0127-caps-as-a-proof-file-is-read.md)), which the prover holds a name to as well. Printing is held to
+  two million in work in all (`words._WORK`), for the look of the fold through each formula, its divisions, and the
+  check that each form is its formula, which puts back the names alone and leaves each atom's power as it is. A file
+  that asks for more is refused, with the name of its theorem. That bounds what the names add; the printing of the
+  formulas themselves is as it is without names.
 - **A name over what the words bind after its line.** The lines of the names come first. A reader
   who reads `R stands for sqrt(s**2 + x**2)` the usual way, by scope, takes R for a number fixed there, and then
   `integral(R ds from 0 to 1)` is R, which is another claim. So a name may not reach, at any depth, an unknown that a

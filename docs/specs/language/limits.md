@@ -490,6 +490,7 @@ the prover refuses first what it would write past one, in the checker's words
 or a law. A field has an order of at most 32. A proof is not written for a formula with a power above
 1,000 or a number with more than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for
 a Hamiltonian of more than 32 rows.
+How long a statement's words may be, and its numbers, is in [ADR 129](../../adr/0129-bounded-work-for-every-check.md#printing).
 
 ## Names in the printed words
 

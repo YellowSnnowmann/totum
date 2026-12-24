@@ -296,6 +296,71 @@ may hold is refused only once it has made about 4.5 million terms and factors, 2
 and 350 to 540 MB for the files above and the product of 13 atoms, of 22 to 635 KB, on a machine at a load of 22 to
 28. A site that needs a tighter bound sets `most_work`, which refuses each of them when it is reached.
 
+## Printing
+
+**What was left.** The words of a statement were made once for each path to an atom. An open claim about a ladder
+of 24 roots, each the root of 1 and the squares of the two before it, 1,487 bytes, printed 2.4 million characters
+in 1.7 s, as its first root is reached on 46,368 paths; with 30 roots it printed 43.6 million in 30 s and 512 MB,
+and with 40 it ran past a minute. Printing spent nothing. A number went to `str` whatever its size, so one of more
+than 4,300 digits, which the folds of names can compute, failed on the interpreter's limit, as "it cannot be read".
+The folds of names did their arithmetic outside any budget, and a name's formula was read with `Fraction`, with no
+cap on its powers: names A0 = 2 x and Ai = A(i-1)^64, 509 bytes, ran for a minute and took 1.8 GB.
+
+**Each atom once in a print.** `in_words` makes one print (`words._Print`): the words of each atom are made once for
+each set of names that may be used in them, and given again wherever the atom is reached, with its names marked
+used as printing it again would. So the words, the names that they use, and what is spent of the names' own cap
+are as before, and a print costs what it prints. A print keeps at most 16,000,000 characters of the words of its
+atoms; past that, an atom is printed again where it is asked, and spent again. An unknown, a whole number, a box root
+and pi print with no step of their own, and what an atom is of is asked only where it is printed. A formula of
+59,410 terms prints in 0.5 s, where it took 1.7 s.
+
+**Spent by its steps.** Each text is spent from the current budget before it is joined: 10 units for it and 10 for
+each atom that it visits, and 10 for each line of the words. `in_words` called with no budget open takes an
+allowance of its own (`work.bounded`). A character that a join copies takes about 0.02 ns, a five-thousandth of a
+unit, so the caps below, asked of each text's length before it is joined, bound what a print copies and holds, and
+no charge for each character is made. The folds and checks of names spend each operation on two numbers through
+`work`, and the products that work out a name's formula are charged by the words of their numbers: a statement that
+runs out of its budget there is told the words of the names' own cap first (ADR 124), and that cap on the work of
+printing is a refusal for work. So the names above are refused at A4, as A3, of 262,145 bits, has spent 8.4 million
+of the 9.3 million units that the statement may. The walks of the words look once at each rate, each name and each
+atom. These charges add 3.1% to what the 76 proof files of the examples and the layers spend, and at most 282,994
+units to one statement; the least margin of an honest statement, one of `cosmos` that spends 23.6 million of its
+412.8 million units, is 17.5 times, against 17.6 without them.
+
+**Caps.** No text of the words, and no statement's words in all, may have more than 16,000,000 characters, 10.5
+times the most that an honest statement prints, 1,520,695, a `partials` of `cosmos`: a text is refused before it is
+joined, a print once what it has made passes the cap, and the lines at the end. No number in the words may have
+more than 14,284 bits in its top or its bottom, which hold at most 4,300 digits, as `str` writes them whatever the
+interpreter's limit is by default; the largest number that the library prints has 75 digits and 246 bits. The words:
+
+- "the words of this statement would be longer than 16,000,000 characters";
+- "a number in the words would have more than 14,284 bits".
+
+**A name's formula is read as every formula.** Its numbers go through `core._read_number`, with the words they had,
+and the power of an atom in it is at most 1,000, as in every formula of a file (ADR 127) and as the prover writes
+it. Names were kept without a cap on powers at first, as a power there is never multiplied out; one cap for every
+formula is simpler, and matches the prover.
+
+| File, written by hand | Size | 4b658945 | Now |
+| --- | --- | --- | --- |
+| an open claim about a ladder of 24 roots | 1.5 KB | taken, 1.7 s | taken, 0.00 s |
+| the same with 30 roots | 1.8 KB | taken, 30 s, 512 MB | refused by its words, 0.01 s, 84 MB |
+| the same with 40 roots | 2.3 KB | killed at 60 s | refused by its words, 0.01 s, 84 MB |
+| names A0 = 2 x and Ai = A(i-1)^64, up to A6 | 509 B | killed at 60 s, 1.8 GB | refused at A4, 0.00 s, 35 MB |
+
+What changes for files: the ladder of 30 roots, and a file with a number of 4,300 digits and 14,285 bits or more in
+its words, from about 8.1 × 10^4299, which a file may write, are refused, and the prover refuses to write the
+second; a name's number with an exponent, a point, `_`, a space or `+` is refused, as every number of a file is;
+a name with a power above 1,000 is refused, and a test that wrote x**(10**9) in a name to show that a power is one
+factor writes x**1000 now; a name used only in what a wave integral is of, which its words never print, gets no
+line. The 76 proof files of the examples and the layers print the same bytes.
+
+Decided against: a print shared by the statements of a file, as what a statement spends depends on it alone;
+keeping the words of whole formulas, as looking a formula up costs about as much as printing it; refusing a print
+for what it keeps, as atoms nested 4,096 deep keep about 42 million characters of words that print in 20,000; a
+unit for each character copied, which would charge the largest honest words 1.5 million units for 0.03 ms of
+copying, and bound nothing that the caps do not.
+
 ## Decided against
 
 - **A fixed cap for each statement.** Honest statements take from microseconds to 7 s, so a cap ten times above

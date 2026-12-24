@@ -73,18 +73,32 @@ class Definition:
     timed: bool = False
     tangents: tuple[tuple[int, int, int], ...] = ()
 
+    def __post_init__(self) -> None:
+        """Note the place of each unknown, the first if one is there twice, so that its rate and
+        its start are found at once, and not by a pass over the unknowns for each."""
+        places: dict[int, int] = {}
+        for place, x in enumerate(self.unknowns):
+            places.setdefault(x, place)
+        object.__setattr__(self, "_places", places)
+
     def base(self) -> tuple[int, ...]:
         """The unknowns of the motion itself, in their order: all but the tangents."""
         tangents = {w for _, _, w in self.tangents}
         return tuple(x for x in self.unknowns if x not in tangents)
 
+    def _place(self, x: int) -> int:
+        """Where an unknown is among the unknowns; one that is not there is refused as by
+        `tuple.index`."""
+        places: dict[int, int] = self.__dict__["_places"]
+        return places[x] if x in places else self.unknowns.index(x)
+
     def rate(self, x: int) -> Polynomial:
         """The rate of one of the unknowns."""
-        return self.rates[self.unknowns.index(x)]
+        return self.rates[self._place(x)]
 
     def begins(self, x: int) -> Polynomial:
         """The start of one of the unknowns."""
-        return self.start[self.unknowns.index(x)]
+        return self.start[self._place(x)]
 
 
 @dataclass(frozen=True)
@@ -389,8 +403,9 @@ class Statement:
     values: dict[int, bool] = field(default_factory=dict, compare=False, repr=False)
     """Which of its atoms have a value whatever is true, by their place, as `_has_a_value` finds
     each once: every rule that asks of the statement's atoms gives it this, so that an atom is
-    not asked again by the next. It is a record of the atoms alone, which do not change, so a
-    copy of the statement with the same atoms keeps it."""
+    not asked again by the next. It is a record of the atoms by their places alone, so a copy of
+    the statement with the same atoms keeps it, and a caller that numbers the atoms again drops
+    it, with `replace(s, atoms=..., values={})`, as it does `lets`."""
 
 
 @dataclass

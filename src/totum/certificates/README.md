@@ -68,7 +68,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
 | `stream.py` | 361 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
 | `atoms.py` | 177 | `Atom` and `Jet`: what an atom is, as data |
-| `intervals.py` | 317 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
+| `intervals.py` | 318 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
 | `polynomials.py` | 566 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
 | `rational.py` | 154 | Exact rational lists and matrices for the standalone certificates |
 
@@ -81,14 +81,14 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `wave_integrals.py` | 232 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 189 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 957 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
-| `statements.py` | 438 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
+| `statements.py` | 458 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 1,169 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,570 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
-| `lets.py` | 289 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
-| `words.py` | 1,507 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
+| `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
+| `words.py` | 1,772 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
 | `witnesses.py` | 283 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 

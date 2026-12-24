@@ -350,6 +350,7 @@ so: m * speed >= 0
   one for each factor of it. The formula of each name weighs at most 20,000 while it is worked out, a name is a
   factor of one of its terms at most 64 times, and the formulas of all the names weigh 50,000 together. Printing
   the words with names may take two million in work, weighed the same way; a file that asks for more is refused.
+  A power of an atom in a name's formula is at most 1,000, as in every formula.
 - A name may not stand for a formula of what a part of the words binds inside it: the parameter of an integral, a
   number that an ending says there is or is said for each of, a number or field of `same_for_all`, the point of a
   premise, the root of `root_between`, a value of `there_is` with a witness, what a step has anew, what may be other

@@ -12,16 +12,24 @@ whether the words still say what was checked. Each refusal here is one way in wh
   of the parameter of an integral. So within one text a name is one thing, no line can be taken
   for a line of a name but those, and no name is the n of "for each n" or the du of an integral.
 - A name stands for more than a number or one unknown, and for no formula that another name
-  stands for. Its formula refers only to atoms and to earlier names, and is worked out within caps
-  on its weight, its terms and their factors (`_SIZE`), on the weight of all names together
-  (`_ALL_SIZE`), and on the work done, counted in pairs of terms with their factors (`_WORK`).
-  Each is counted before the product is made. So a file of names cannot make the reader build a
-  huge polynomial, nor spend long or hold much memory on a small one.
+  stands for. Its formula refers only to atoms and to earlier names, with powers of at most 1,000
+  as in every formula, and is worked out within caps on its weight, its terms and their factors
+  (`_SIZE`), on the weight of all names together (`_ALL_SIZE`), and on the work done, counted in
+  pairs of terms with their factors (`_WORK`). Each is counted before the product is made. So a
+  file of names cannot make the reader build a huge polynomial, nor spend long or hold much memory
+  on a small one.
 - A name's formula reaches no unknown that a part of the words binds, as the sum over indices
   binds its position. `words._ask_names_bind_nothing` asks that where the
   words are printed, once all that they bind is known.
 - A rule whose words are made while it is checked, or by itself, takes no name: those words would
   print without them, or from atoms of another statement (`_NO_NAMES`).
+
+The work of working out the names is charged to the statement's budget too (ADR 129), and a
+statement that runs out of it there is refused with the words of the cap on that work first.
+
+This module also keeps the words of the refusals of printing (`_PRINT_TOO_MUCH`, `_WORDS_TOO_LONG`,
+`_NUMBER_TOO_LARGE`): a test holds every other string of `words.py` to be a word that its lines may
+print, which no name may be.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -31,9 +39,18 @@ from collections.abc import Iterable
 from fractions import Fraction
 
 from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
-from .core import Json, Polynomial, _ask
-from .polynomials import _atom, _number, _product_work, _times, _weight
+from .core import Json, Polynomial, _ask, _read_number
+from .polynomials import (
+    _HIGHEST_POWER,
+    _TOO_HIGH_POWER,
+    _atom,
+    _number,
+    _product_work,
+    _times,
+    _weight,
+)
 from .statements import Let, Statement
+from .work import _add_numbers, _within
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
@@ -125,6 +142,31 @@ _ONE_WORD = "the name {!r} stands for one unknown, or pi, which prints as one wo
 """What is said of a name of one unknown, a whole number, pi or a box root alone."""
 
 
+_PRINT_TOO_MUCH = (
+    "the names of this statement take too much work to print; name fewer or smaller formulas"
+)
+"""What is said of names whose folds and checks would take more than `words._WORK` to print, or
+whose print runs out of the statement's budget (ADR 124, ADR 129)."""
+
+
+_MOST_WORDS = 16_000_000
+"""The most characters that the words of one statement may have, and that one print may keep of
+the words of its atoms: 10.5 times the most that an honest statement prints, 1,520,695 in a
+`partials` of the library (ADR 129)."""
+
+
+_WORDS_TOO_LONG = f"the words of this statement would be longer than {_MOST_WORDS:,} characters"
+
+
+_MOST_PRINTED_BITS = 14_284
+"""The most bits that the top, or the bottom, of a number in the words may have. A number of 14,284
+bits has at most 4,300 digits, which `str` writes under the interpreter's own limit; one of 14,285
+bits may have 4,301. So the words of a statement never depend on that limit, nor fail on it."""
+
+
+_NUMBER_TOO_LARGE = f"a number in the words would have more than {_MOST_PRINTED_BITS:,} bits"
+
+
 def _bound_name(name: str, reached: Iterable[str]) -> str:
     """What is said of a name over what the words bind, with the names of what it reaches. The
     words say it (`words._ask_names_bind_nothing`), and the prover too, of the numbers that
@@ -191,7 +233,10 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
             f"the name {name!r} reads as the differential of an integral; choose another",
         )
         _ask(name not in names, f"the name {name!r} is given twice")
-        expansion = _expanded(formula, atoms, lets, work)
+        # Its work is the statement's too: a statement that runs out of it here is told so with
+        # the words of this cap first (ADR 129).
+        with _within(_TOO_MUCH):
+            expansion = _expanded(formula, atoms, lets, work)
         _ask_stands_for_enough(atoms, name, expansion)
         key = frozenset(expansion.items())
         _ask(
@@ -210,10 +255,12 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
     """The formula of a name in atoms alone: each earlier name put in for its formula.
 
     A factor is an atom, by its number, or an earlier name, by its name. An atom to a power is one
-    factor, however large the power. A name is a factor at most `_POWER` times in one term, and
-    each product with it is counted before it is made, in terms and their factors
-    (`_product_work`): one that could pass `_SIZE` in weight, or the work left in `work[0]`, is
-    refused before it is made. The formula is at most `_SIZE` in weight when it is done.
+    factor, and a power is at most `polynomials._HIGHEST_POWER`, as in every formula that a file
+    writes: so the prover, which writes a name's formula as it writes any other, refuses the same
+    names. A name is a factor at most `_POWER` times in one term, and each product with it is
+    counted before it is made, in terms and their factors (`_product_work`): one that could pass
+    `_SIZE` in weight, or the work left in `work[0]`, is refused before it is made. The formula is
+    at most `_SIZE` in weight when it is done.
     """
     _ask(bool(data), "a name stands for a formula, and this one is empty")
     earlier = {one.name: one.expansion for one in lets}
@@ -225,7 +272,8 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
         )
         number, factors = term
         _ask(isinstance(number, str | int) and not isinstance(number, bool), "a number is inexact")
-        _ask(bool(_number(_fraction(number))), "a term of a name's formula is 0")
+        value = _fraction(number)
+        _ask(bool(_number(value)), "a term of a name's formula is 0")
         powers: dict[int, int] = {}
         named: list[tuple[Polynomial, int]] = []
         for factor in factors:
@@ -237,6 +285,7 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
             _ask(type(power) is int and power > 0, "a power is not a whole number above zero")
             if type(what) is int:
                 _ask(0 <= what < len(atoms), "a name's formula has an atom that is not there")
+                _ask(power <= _HIGHEST_POWER, _TOO_HIGH_POWER)
                 powers[what] = powers.get(what, 0) + power
             else:
                 _ask(
@@ -245,16 +294,16 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
                 )
                 _ask(power <= _POWER, f"a name is a factor at most {_POWER} times in one term")
                 named.append((earlier[what], power))
-        part: Polynomial = {tuple(sorted(powers.items())): _fraction(number)}
-        for value, power in named:
+        part: Polynomial = {tuple(sorted(powers.items())): value}
+        for formula, power in named:
             for _ in range(power):
-                cost = _product_work(part, value)
+                cost = _product_work(part, formula)
                 _ask(cost <= _SIZE, _TOO_LARGE)
                 work[0] -= cost
                 _ask(work[0] >= 0, _TOO_MUCH)
-                part = _times(part, value)
+                part = _times(part, formula)
         for monomial, of in part.items():
-            total[monomial] = total.get(monomial, Fraction(0)) + of
+            total[monomial] = _add_numbers(total.get(monomial, Fraction(0)), of)
         _ask(len(total) <= _SIZE, _TOO_LARGE)
     found = {monomial: of for monomial, of in total.items() if of}
     _ask(_weight(found) <= _SIZE, _TOO_LARGE)
@@ -273,12 +322,10 @@ _TOO_MUCH = "the formulas of the names take too much work to work out; name smal
 
 
 def _fraction(number: str | int) -> Fraction:
-    """An exact number of a file: a whole number or a fraction, in a text or as a whole number."""
-    try:
-        return Fraction(number)
-    except ValueError, ZeroDivisionError:
-        _ask(False, "a number of a name's formula is not exact")
-        raise
+    """An exact number of a file: a whole number or a fraction, in a text or as a whole number,
+    read as every number of a file is (`core._read_number`): with no exponent, point or `_`, and
+    at most 4,300 digits in each part."""
+    return _read_number(number, "a number of a name's formula is not exact", integers=True)
 
 
 def _ask_stands_for_enough(atoms: list[Atom], name: str, expansion: Polynomial) -> None:

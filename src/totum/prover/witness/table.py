@@ -87,9 +87,7 @@ def _data(a: Polynomial) -> list[Any]:
 
     A power above the highest that the second checker reads, or a number with more digits, is
     refused here with the checker's words (ADR 127), rather than written. A name's formula
-    (`let`) is held to them too, though the checker reads it without a cap on its powers: so the
-    prover alone refuses a name of a formula with such a power that no formula of the statement
-    holds.
+    (`let`) is held to them too, as the checker holds it (ADR 129).
     """
     for monomial, number in a.items():
         if any(power > _HIGHEST_POWER for _, power in monomial):

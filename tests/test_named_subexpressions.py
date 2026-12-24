@@ -2002,6 +2002,7 @@ def test_printing_weighs_the_factors_of_the_terms_that_it_looks_through() -> Non
 def test_an_atom_to_a_large_power_costs_nothing_more_in_a_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """An atom to the highest power that a file may write, 1,000, is one factor: no product."""
     from totum.certificates import lets
 
     data = written("""
@@ -2011,7 +2012,7 @@ def test_an_atom_to_a_large_power_costs_nothing_more_in_a_name(
         def it():
             return show(x**2 + y**2 >= 0)
         """)
-    data["statements"][0]["let"] = [["A", [["1", [[0, 10**9]]], ["1", [[1, 1]]]]]]
+    data["statements"][0]["let"] = [["A", [["1", [[0, 1000]]], ["1", [[1, 1]]]]]]
     calls: list[int] = []
     real = _times
 
