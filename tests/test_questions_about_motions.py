@@ -1422,3 +1422,27 @@ def test_the_prover_refuses_a_chain_with_no_other_side_in_the_checker_words(
 
     program = SHAPES.replace("WAY", way).replace("FAILS", failing)
     assert problem(program) == getattr(motion_questions, message)
+
+
+_THERE_ONLY = "a field of a failing part is there only when it says something"
+
+
+@pytest.mark.parametrize(
+    ("name", "word", "value"),
+    [("not_below_two", "moment", None), ("not_fast_at_two", "each", [])],
+)
+def test_a_failing_part_has_one_form_in_a_file(
+    chains: Data, name: str, word: str, value: Any
+) -> None:
+    """A field that says nothing is left out, as the prover writes it: `moment` of null would be
+    what is so from the last moment on, as no `moment` is, and `each` of none is no `each`."""
+    assert forged(chains, name, _entry(word, value) if value is not None else _null(word)) == (
+        f"{name}: {_THERE_ONLY}"
+    )
+
+
+def _null(word: str) -> Callable[[Data], None]:
+    def change(statement: Data) -> None:
+        statement["answer"]["fails"][0][word] = None
+
+    return change

@@ -439,6 +439,11 @@ def _failing(
     """
     fields = ("part", "form", "claim", "then", "each", "deadline", "after", "moment")
     _only(entry, fields, "a failing part has a field that is not read")
+    # A field is there only when it says something, so that a failing part has one form in a file.
+    _ask(
+        entry.get("moment", 0) is not None and entry.get("each", [None]) != [],
+        "a field of a failing part is there only when it says something",
+    )
     number = entry.get("part")
     _ask(type(number) is int and 0 <= number < len(way.says), "a way has no such part")
     assert isinstance(number, int)
