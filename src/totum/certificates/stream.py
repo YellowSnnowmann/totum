@@ -2,7 +2,8 @@
 
 A long path need not fit in memory: `_JsonStream` reads the JSON text once, and keeps the steps of
 a motion in a spool until a rule asks for them. `read` loads a whole file. Each part of what is
-read is checked where a rule reads it, not here.
+read is checked where a rule reads it, not here, but how deep it nests: the stream reads a level
+by a call, so it reads no file deeper than a statement may nest (ADR 127).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -14,8 +15,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .core import Json, Refused
+from .core import _DEEPEST, _TOO_DEEP, Json, Refused
 from .names import _JSON_NUMBER
+
+_DEEPEST_FILE = _DEEPEST + 2
+"""The most levels of lists and objects in a file: a statement is the third, in the list
+`statements` of the file, and nests at most `_DEEPEST` levels itself."""
+
+
+_FILE_TOO_DEEP = f"a proof file nests at most {_DEEPEST_FILE} levels deep"
 
 
 @dataclass
@@ -75,10 +83,20 @@ class _JsonStream:
             self.position += 1
 
     def _value(
-        self, *, statement: bool = False, statement_list: bool = False, steps: bool = False
+        self,
+        *,
+        statement: bool = False,
+        statement_list: bool = False,
+        steps: bool = False,
+        level: int = 1,
+        inside: bool = False,
     ) -> Json:
+        """One value, at `level` of the file, the file itself being the first. `inside` says
+        whether it is part of a statement, for the words of a refusal."""
         self._space()
         char = self._peek()
+        if char in ("{", "[") and level > _DEEPEST_FILE:
+            raise ValueError(_TOO_DEEP if inside else _FILE_TOO_DEEP)
         if char == "{":
             self._take()
             found: dict[str, Json] = {}
@@ -100,6 +118,8 @@ class _JsonStream:
                     statement=key == "statements" and not statement,
                     statement_list=key == "statements" and not statement,
                     steps=statement and key == "steps",
+                    level=level + 1,
+                    inside=inside or statement,
                 )
                 found[key] = value
                 self._space()
@@ -116,7 +136,7 @@ class _JsonStream:
                 count = 0
                 if self._peek() != "]":
                     while True:
-                        item = self._value(statement=statement_list)
+                        item = self._value(statement=statement_list, level=level + 1, inside=inside)
                         self.spool.write(json.dumps(item, separators=(",", ":")) + "\n")
                         count += 1
                         self._space()
@@ -133,7 +153,9 @@ class _JsonStream:
                 self._take()
                 return found_list
             while True:
-                found_list.append(self._value(statement=statement_list))
+                found_list.append(
+                    self._value(statement=statement_list, level=level + 1, inside=inside)
+                )
                 self._space()
                 separator = self._take()
                 if separator == "]":

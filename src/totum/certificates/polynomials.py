@@ -15,11 +15,27 @@ from math import isqrt
 from typing import Any
 
 from .atoms import _COMPLEX_GAMMA, Atom, _atoms_in
-from .core import Claim, Json, Polynomial, _ask
+from .core import Claim, Json, Polynomial, _ask, _read_number
+
+_HIGHEST_POWER = 1000
+"""The highest power of an atom in a formula that a file writes, and in `^` of a construction.
+
+A power is worked out, by the change of a formula and by `_vanishes`, which clears one over a sum by
+multiplying by it as often as its power: so a power is work, and a file of 400 bytes with
+`(1 / (1 + x))^2000` held the checker for seconds. The highest power in the proofs of the library
+and the examples is 80, in a formula, and 9 in a construction (ADR 127). A name's formula (`let`)
+is not read here: it is never multiplied out, and has no cap on its powers."""
+
+
+_TOO_HIGH_POWER = f"a power in a formula is at most {_HIGHEST_POWER:,}"
 
 
 def _polynomial(data: Json, atoms: int) -> Polynomial:
-    """Read a polynomial in the first `atoms` atoms. Floats are refused, as they are not exact."""
+    """Read a polynomial in the first `atoms` atoms. Floats are refused, as they are not exact.
+
+    A number is a whole number or a fraction a/b, as text or a JSON whole number (`_read_number`),
+    and a power is a whole number from 1 to `_HIGHEST_POWER`.
+    """
     found: Polynomial = {}
     for number, powers in data:
         _ask(isinstance(number, str | int) and not isinstance(number, bool), "a number is inexact")
@@ -27,9 +43,10 @@ def _polynomial(data: Json, atoms: int) -> Polynomial:
         for atom, power in monomial:
             _ask(type(atom) is int and 0 <= atom < atoms, "an atom is used before it is defined")
             _ask(type(power) is int and power > 0, "a power is not a whole number above zero")
+            _ask(power <= _HIGHEST_POWER, _TOO_HIGH_POWER)
         _ask(list(monomial) == sorted(dict(monomial).items()), "atoms are out of order")
         _ask(monomial not in found, "a term is there twice")
-        found[monomial] = Fraction(number)
+        found[monomial] = _read_number(number, integers=True)
     return {monomial: number for monomial, number in found.items() if number}
 
 
@@ -52,6 +69,21 @@ def _times(a: Polynomial, b: Polynomial) -> Polynomial:
 
 
 def _power(a: Polynomial, power: int) -> Polynomial:
+    """a to a whole power, as the product of `power` copies of it.
+
+    A polynomial of one term is raised at once: its monomial with each power `power` times as
+    high, and its number to the power, which is what the product of the copies is, with the
+    monomial written as `_times` writes it. Its work no longer grows with the power: `x` to the
+    power 3,000,000 took seconds as 3,000,000 products. A polynomial of more terms is multiplied
+    out one product at a time, as before, so that its terms come in the same order.
+    """
+    if power > 0 and len(a) == 1:
+        [(monomial, number)] = a.items()
+        powers: dict[int, int] = {}
+        for atom, times in monomial:
+            powers[atom] = powers.get(atom, 0) + times * power
+        value = number**power
+        return {tuple(sorted(powers.items())): value} if value else {}
     total = _number(1)
     for _ in range(power):
         total = _times(total, a)

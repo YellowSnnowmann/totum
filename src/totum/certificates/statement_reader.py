@@ -25,7 +25,9 @@ from .core import (
     Polynomial,
     Refused,
     _ask,
+    _ask_shallow,
     _only,
+    _read_number,
 )
 from .follows import _check_definitions, _read_definitions
 from .formulas import (
@@ -40,9 +42,11 @@ from .formulas import (
     _vanishes,
     _waves_added,
 )
-from .intervals import _fraction
 from .lets import _read_lets
+from .names import _ask_short
 from .polynomials import (
+    _HIGHEST_POWER,
+    _TOO_HIGH_POWER,
     _add,
     _ask_fixed,
     _ask_unknowns,
@@ -332,7 +336,7 @@ def _read_given_witness(witness_data: Json) -> dict[int, Fraction]:
         )
         atom, value = pair
         _ask(atom not in witness, "a witness gives each unknown only once")
-        witness[atom] = _fraction(value, "a witness value is not exact")
+        witness[atom] = _read_number(value, "a witness value is not exact")
     return witness
 
 
@@ -491,7 +495,7 @@ def _read_construction(
         for operation in operations:
             match operation:
                 case ["number", value]:
-                    result = _number(_fraction(value, "a construction number has to be exact"))
+                    result = _number(_read_number(value, "a construction number has to be exact"))
                 case ["atom", atom]:
                     _ask(
                         type(atom) is int
@@ -511,6 +515,7 @@ def _read_construction(
                         type(power) is int and power >= 0,
                         "a construction power is nonnegative and whole",
                     )
+                    _ask(power <= _HIGHEST_POWER, _TOO_HIGH_POWER)
                     result = _power(earlier(known, part), power)
                 case ["inv", part]:
                     divisor = earlier(known, part)
@@ -535,7 +540,9 @@ def _read_construction(
                     bounds.add(positive)
                     result = _atom(atom)
                 case ["sqrt", part, None, number]:
-                    root = _fraction(number, "a construction square root must be an exact number")
+                    root = _read_number(
+                        number, "a construction square root must be an exact number"
+                    )
                     _ask(
                         root >= 0 and matches(earlier(known, part), _number(root**2)),
                         "the construction does not match the written polynomial",
@@ -633,9 +640,11 @@ def _determinant_construction(matrix: list[list[Polynomial]]) -> Polynomial:
 def _read_statement(data: Json) -> Statement:
     """Read one statement of a file, and for "same_for_all" the statement inside it too.
 
-    The names that its words print (`let`, ADR 124) are read last, of the statement that was read
-    without them: so what every rule reads is the same with them or without.
+    How deep it nests is asked first, by a walk that makes no call for a level (`_ask_shallow`,
+    ADR 127). The names that its words print (`let`, ADR 124) are read last, of the statement that
+    was read without them: so what every rule reads is the same with them or without.
     """
+    _ask_shallow(data)
     statement = _read_parts(data)
     if "let" in data:
         statement.lets = _read_lets(data["let"], statement, _EXPLICIT_WORDS)
@@ -781,6 +790,12 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         + ", and what a motion, a way of goes or an ending of tells says, so far",
     )
     around = data["rule"] == "same_for_all"
+    if isinstance(data.get("follows"), list):
+        # The name of a motion is printed before the name of each number that it defines, and
+        # those names are made as its definitions are read: so it is held to the length of a name
+        # first (ADR 127).
+        for one in data["follows"]:
+            _ask_short(one.get("name") if isinstance(one, dict) else None)
     follows = _read_definitions(data["follows"], atoms) if "follows" in data else []
     _ask(
         around or bool(follows) or all(atom.kind != "follow" for atom in atoms),
@@ -839,7 +854,7 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
     )
     time = None
     if data["rule"] == "encloses":
-        time = _fraction(data.get("time"), "the time is not an exact number")
+        time = _read_number(data.get("time"), "the time is not an exact number")
         _ask(time > 0, "the time is not above zero")
     else:
         _ask("time" not in data, "only what is enclosed has a time")
@@ -1006,7 +1021,7 @@ def _read_point_witness(data: Json) -> dict[int, Fraction]:
         atom, value = pair
         _ask(type(atom) is int and atom >= 0, "a witness names no such unknown")
         _ask(atom not in found, "a witness gives each unknown only once")
-        found[atom] = _fraction(value, "a witness value is not exact")
+        found[atom] = _read_number(value, "a witness value is not exact")
     return found
 
 
@@ -1234,7 +1249,7 @@ def _read_emergence(data: Json, atoms: Sequence[Atom]) -> Emergence:
         return int(number)
 
     clock = atom_of(data.get("clock"))
-    until = _fraction(data.get("until"), "the end is not an exact number")
+    until = _read_number(data.get("until"), "the end is not an exact number")
     _ask(until > 0, "the clock does not go above 0")
     pairs = data.get("series")
     _ask(isinstance(pairs, list), "the series are not a list")
@@ -1253,8 +1268,8 @@ def _read_emergence(data: Json, atoms: Sequence[Atom]) -> Emergence:
         atom = atom_of(one[0])
         _ask(atom not in orders, "an unknown has two errors")
         _ask(type(one[1]) is int and 1 <= one[1] <= 1000, "an order is a whole number")
-        low = _fraction(one[2], "a bound is not an exact number")
-        high = _fraction(one[3], "a bound is not an exact number")
+        low = _read_number(one[2], "a bound is not an exact number")
+        high = _read_number(one[3], "a bound is not an exact number")
         _ask(low < high, "a box has no width, or its ends are the wrong way round")
         orders[atom], boxes[atom] = one[1], (low, high)
     remainders: dict[int, int] = {}

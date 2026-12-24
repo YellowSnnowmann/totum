@@ -46,9 +46,9 @@ any monomial `m`, of either sign. That is written as a `sum` with two parts, `e 
 | `partials` | each claim as for `numbers`, with the derivative sources, axes, domains, evaluation at zero, and residual operations independently checked |
 | `gene_reaction` | the checker redoes translation and evaluates the Boolean alternatives. The code, public coding sequences, and cited protein-to-reaction assignments are premises, and the words print each of them in full. Names, the organism, the reaction, and citations are quoted, and text that is not printable is refused. |
 | `finite_states` | reachability, invariance, or the attractors of an explicit Boolean graph. The checker walks its edges and verifies its strongly connected components. See [finite state graphs](../finite-states.md). |
-| `linear_program` | the maximum in a rational linear program or proof that it has no feasible point. The checker verifies the primal and dual inequalities and their common value, or a Farkas ray. See [linear programs](../linear-programs.md). |
+| `linear_program` | the maximum in a rational linear program or proof that it has no feasible point. The checker verifies the primal and dual inequalities and their common value, or a Farkas ray. The number of variables is the width of each row, and a ray with no row is refused. See [linear programs](../linear-programs.md). |
 | `finite_spectrum` | the least root of the characteristic polynomial of an exact Hermitian matrix is its ground energy, or the ground density of spinless fermions on a partly filled open chain fixes the site potential up to a constant. The checker evaluates the determinant at distinct points, or checks that the fillings are complete and linked by hops. |
-| `network_production` | a conservation obstruction, a weak flux witness, a steady-state production ceiling, a linear flux maximum, or proof that the declared steady-state constraints are infeasible. The checker derives the reason from the model and witness. See [production at steady state](../networks.md#production-at-steady-state). |
+| `network_production` | a conservation obstruction, a weak flux witness, a steady-state production ceiling, a linear flux maximum, or proof that the declared steady-state constraints are infeasible. The checker derives the reason from the model and witness, and counts the rows of the program against the bounds before it rebuilds any. See [production at steady state](../networks.md#production-at-steady-state). |
 | Markov certificate | an exact absorption probability or expected hitting time for a finite transition matrix, checked by first-step equations; or a finite-state projection escape bound from supplied outward-rate premises, checked by exact arithmetic. See [finite Markov chains](../markov.md). |
 | `root` | a scalar sign change and a positive lower bound on the rate between the ends, checked as in [one root between two ends](../roots.md) |
 | Krawczyk certificate | existence and uniqueness of a polynomial system's root in a rational box, checked by recomputing the interval image. For a checked system, `box_bound` gives a strict coordinate bound and `box_equation` gives an equation at its ordered coordinates. See [a unique root in a box](../roots.md). |
@@ -285,7 +285,8 @@ is `rayleigh_ritz` or `density_chain`.
 
 A `rayleigh_ritz` record has the `real` and `imaginary` parts of a Hamiltonian as rational strings, and the
 coefficients of its monic characteristic `polynomial`, highest power first. The `imaginary` part is empty for a
-real matrix. The checker asks that the real part is symmetric and the imaginary part skew-symmetric. It then
+real matrix. A Hamiltonian has at most 32 rows, which the length of the polynomial says before the matrices are
+read ([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md)). The checker asks that the real part is symmetric and the imaginary part skew-symmetric. It then
 compares the determinant of `x - H` with the polynomial at as many distinct whole numbers as the matrix has rows.
 For a complex matrix it works on the doubled real matrix, whose determinant is the square of the polynomial.
 

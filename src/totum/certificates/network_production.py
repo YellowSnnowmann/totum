@@ -2,7 +2,9 @@
 
 Rebuilds the stoichiometry and the exchange bounds from the file, checks each linear program
 (the intact one and the knockout) with its witness or Farkas ray, and writes the words that say
-what was shown.
+what was shown. The program has to have one row for each bound, which the file writes as its rows:
+so their count is asked before any is rebuilt, as each has a number for every reaction and
+exchange, and a few kilobytes of reactions would make millions of them (ADR 127).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -11,7 +13,7 @@ from collections.abc import Sequence
 from fractions import Fraction
 from itertools import pairwise
 
-from .core import Json, Refused, _ask
+from .core import Json, _ask, _read_number
 from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
 from .statements import Statement
@@ -28,11 +30,7 @@ def _check_production_statement(s: Statement, data: Json, _before: Sequence[Stat
 
 
 def _production_number(value: Json) -> Fraction:
-    _ask(type(value) is str, "a production certificate number must be an exact rational string")
-    try:
-        return Fraction(value)
-    except (ValueError, ZeroDivisionError) as error:
-        raise Refused("a production certificate number must be an exact rational string") from error
+    return _read_number(value, "a production certificate number must be an exact rational string")
 
 
 def _production_names(data: Json) -> list[str]:
@@ -344,6 +342,29 @@ def _bounded_production_words(
     def unit_row(index: int, sign: int = 1) -> tuple[Fraction, ...]:
         return tuple(Fraction(sign if i == index else 0) for i in range(width))
 
+    limits = data["reaction_bounds"]
+    _ask(
+        isinstance(limits, list)
+        and len(limits) == reactions
+        and all(isinstance(pair, list) and len(pair) == 2 for pair in limits),
+        "give two bound entries per reaction",
+    )
+    read: list[tuple[Fraction, Fraction | None]] = []
+    for lower, upper in limits:
+        lo = Fraction(0) if lower is None else _production_number(lower)
+        hi = None if upper is None else _production_number(upper)
+        _ask(
+            lo >= 0 and (hi is None or hi >= lo),
+            "ordinary flux bounds must be ordered and nonnegative",
+        )
+        read.append((lo, hi))
+    # Two rows for each species, one for each bound that a reaction has, and one or two for each
+    # exchange: the program's rows have to be these, so any other count is refused here, with the
+    # words that the comparison below would give, before a row is made.
+    count = 2 * len(names) + sum(lower is not None for lower, _ in limits)
+    count += sum(hi is not None for _, hi in read)
+    count += len(boundary) + sum(name in outside for name in boundary)
+    _ask(len(constraints) == count, _ROWS_DIFFER)
     expected: list[tuple[tuple[Fraction, ...], Fraction]] = []
     provenance: list[list[str | int]] = []
     for name, internal in zip(names, matrix, strict=True):
@@ -352,22 +373,9 @@ def _bounded_production_words(
         )
         expected.extend([(row, Fraction(0)), (tuple(-x for x in row), Fraction(0))])
         provenance.extend([["balance+", name], ["balance-", name]])
-    limits = data["reaction_bounds"]
-    _ask(
-        isinstance(limits, list)
-        and len(limits) == reactions
-        and all(isinstance(pair, list) and len(pair) == 2 for pair in limits),
-        "give two bound entries per reaction",
-    )
     required: dict[int, str] = {}
     runs: list[str] = []
-    for i, (lower, upper) in enumerate(limits):
-        lo = Fraction(0) if lower is None else _production_number(lower)
-        hi = None if upper is None else _production_number(upper)
-        _ask(
-            lo >= 0 and (hi is None or hi >= lo),
-            "ordinary flux bounds must be ordered and nonnegative",
-        )
+    for i, ((lower, _), (lo, hi)) in enumerate(zip(limits, read, strict=True)):
         bounds = [f"at least {lo} {unit}"] if lower is not None else []
         bounds += [f"at most {hi} {unit}"] if hi is not None else []
         runs.append(" ".join(["runs forward", *bounds[:1], *(f"and {b}" for b in bounds[1:])]))
@@ -408,7 +416,7 @@ def _bounded_production_words(
         )
         and data["rows"] == provenance
         and constraints == expected,
-        "LP rows or their reaction provenance differ from the stated network constraints",
+        _ROWS_DIFFER,
     )
     if data["kind"] == "flux_infeasible":
         return [*premises, f"a Farkas ray rules out steady state in medium {medium!r}"]
@@ -439,6 +447,9 @@ def _bounded_production_words(
         f"a primal and dual witness bounds steady-state production of {target!r} "
         f"in medium {medium!r} above by {value} {unit}",
     ]
+
+
+_ROWS_DIFFER = "LP rows or their reaction provenance differ from the stated network constraints"
 
 
 def _flux_bound_words(

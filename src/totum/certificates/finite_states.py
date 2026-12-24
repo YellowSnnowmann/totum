@@ -12,8 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from fractions import Fraction
 from graphlib import CycleError, TopologicalSorter
 
-from .core import Json, Refused, _ask
-from .intervals import _fraction
+from .core import Json, Refused, _ask, _read_number
 from .rational import _read_rationals
 from .statements import Statement
 
@@ -152,9 +151,9 @@ def _check_finite_state_projection_certificate(data: dict[object, object]) -> No
     _ask(len(initial) == len(rates), "the initial distribution matches the retained states")
     _ask(all(value >= 0 for value in initial), "initial probabilities are nonnegative")
     _ask(sum(initial, Fraction()) == 1, "initial probabilities sum to one")
-    duration = _fraction(data["duration"], "duration")
+    duration = _read_number(data["duration"], "duration")
     _ask(duration >= 0, "duration is nonnegative")
-    bound = _fraction(data["bound"], "bound")
+    bound = _read_number(data["bound"], "bound")
     _ask(bound == min(Fraction(1), max(rates) * duration), "the outward flux bound is exact")
 
 

@@ -12,6 +12,7 @@ from itertools import pairwise
 from totum.algebra.elimination import char_poly
 from totum.algebra.vectors import Matrix
 from totum.certificates import check_spectral_certificate
+from totum.certificates.spectral_certificates import _MOST_ROWS, _TOO_MANY_ROWS
 from totum.checking.evidence import keep_shown
 from totum.errors import ChemError
 from totum.prover.motion import Shown
@@ -38,6 +39,9 @@ def ground_energy_polynomial(
     with equality precisely for vectors in its eigenspace.
     """
     re = _rational_rows(real)
+    if len(re) > _MOST_ROWS:
+        # The checker reads no larger one (ADR 127), and its polynomial would take long to find.
+        raise ChemError(_TOO_MANY_ROWS)
     im = _rational_rows(imaginary) if imaginary is not None else []
     size = len(re)
     if any(re[i][j] != re[j][i] for i in range(size) for j in range(i)):

@@ -473,6 +473,17 @@ every other rule.
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
   that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
 
+## What a proof file may hold
+
+The second checker reads a proof file within caps, so that a small file cannot make it work long, and
+the prover refuses first what it would write past one, in the checker's words
+([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md),
+[the sizes of a file](../certificates/format.md#the-sizes-that-a-file-may-have)). A name has at most
+1,000 characters: of an unknown, a field, a whole number, a family, a motion of `follow`, a theorem
+or a law. A field has an order of at most 32. A proof is not written for a formula with a power above
+1,000 or a number with more than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for
+a Hamiltonian of more than 32 rows.
+
 ## Names in the printed words
 
 [`let`](claims.md#names-in-the-printed-words) names a formula for the words alone. What a name may be, what it

@@ -303,6 +303,8 @@ What the file says is printed, so the checker reads all of it first. It refuses:
   would take it to have been checked. Each rule reads its own fields, listed in `_FIELDS` in `certificates/statement_reader.py`.
 - a statement that says nothing: each needs a claim, but `encloses`, which says that the motion goes on.
 - an unknown named `pi` in a file that has the angle `pi`, as the two print the same.
+- a name of more than 1,000 characters, of an atom, a field, a motion, a theorem or a law, as a name is printed
+  wherever it is used ([ADR 127](../adr/0127-caps-as-a-proof-file-is-read.md)).
 - a name (`let`) that could read as something else, that stands for a number or one unknown, or whose formula
   reaches an unknown that the words bind after its line ([ADR 124](../adr/0124-names-in-the-printed-words.md)).
 

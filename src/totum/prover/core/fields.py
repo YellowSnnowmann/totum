@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Literal, overload
 
+from totum.certificates.atom_reader import _HIGHEST_ORDER, _TOO_HIGH_ORDER
 from totum.certificates.atoms import _FUNCTION_WORDS
 from totum.errors import ChemError
 from totum.numbers.dimensions import Dimension
@@ -381,6 +382,8 @@ def field(name: str, unit: str = "1", *, of: Sequence[Unknown], order: int) -> F
         )
     if type(order) is not int or order < 0:
         raise ChemError("give the field a nonnegative integer order")
+    if order > _HIGHEST_ORDER:
+        raise ChemError(_TOO_HIGH_ORDER)
     if not isinstance(unit, str):
         raise ChemError("give the field a unit as text")
     if not isinstance(of, Sequence) or not of:

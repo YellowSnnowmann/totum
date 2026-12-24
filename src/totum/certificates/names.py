@@ -1,8 +1,8 @@
 """Which names the checker accepts for theorems and unknowns, and the text it refuses.
 
 A name is printed, also in what is wrong, so it is held to one plain Python name in one alphabet,
-with nothing that hides in text (zero-width and blank-looking characters). `_quoted` writes a name
-back safely.
+with nothing that hides in text (zero-width and blank-looking characters), and to at most 1,000
+characters (`_ask_short`). `_quoted` writes a name back safely.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -18,13 +18,30 @@ _NAME = re.compile(r"(?=[^A-Za-z]*[A-Za-z])[A-Za-z0-9_'^|#]+(?: [A-Za-z0-9_'^|#]
 _JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 
 
+_LONGEST_NAME = 1000
+"""The most characters in a name: of an atom, a field, a motion that defines numbers, a theorem, or
+a law. A name is printed wherever its atom or its theorem is, so a long one makes long words and
+long messages from a short file. The longest name of the library has 88 (ADR 127)."""
+
+
+_TOO_LONG = f"a name has at most {_LONGEST_NAME:,} characters"
+
+
+def _ask_short(name: object) -> None:
+    """Refuse a name longer than `_LONGEST_NAME`, with words of its own. Anything else passes."""
+    _ask(not isinstance(name, str) or len(name) <= _LONGEST_NAME, _TOO_LONG)
+
+
 def _plain_name(name: object) -> bool:
     """Whether an unknown's name is a plain word that cannot pass for anything else when printed.
 
     It is a `str` of its own (not a subclass that prints another way), of ASCII letters, digits,
     and a few marks, with single spaces inside and at least one letter. So it has no line break, no
-    sign or comparison that a reader could take for part of a claim, and no look-alike letters.
+    sign or comparison that a reader could take for part of a claim, and no look-alike letters. A
+    name longer than `_LONGEST_NAME` is refused here, with `_ask_short`'s words, before its letters
+    are read.
     """
+    _ask_short(name)
     return type(name) is str and _NAME.fullmatch(name) is not None
 
 
@@ -35,8 +52,10 @@ def _theorem_name(name: object) -> bool:
     `str` of its own that Python takes as a name, in the form that Python reads it in (NFKC), and
     it prints as it is. So it has no space, line break, or mark that is not seen, such as a joiner
     or one that turns the text right to left, and no sign or comparison. A letter of another
-    alphabet that looks like a Latin one is still taken, as Python takes it.
+    alphabet that looks like a Latin one is still taken, as Python takes it. A name longer than
+    `_LONGEST_NAME` is refused here, with `_ask_short`'s words.
     """
+    _ask_short(name)
     return (
         type(name) is str
         and name.isidentifier()
