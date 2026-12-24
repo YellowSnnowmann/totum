@@ -36,6 +36,25 @@ from totum.prover.core.unknowns import (
 from totum.prover.motion import Shown, Stretch, _about_motion
 from totum.prover.motions.lasting import _lasts
 from totum.prover.motions.system import _rates, _said_of_fixed, _taken_as_fixed
+from totum.prover.proofs import Proof
+
+
+def _smooth(changing: dict[int, Unknown]) -> tuple[Proof, ...] | str:
+    """That each rate has a value and changes smoothly wherever what is given now holds, or what is
+    in the way of it."""
+    for rate in changing.values():
+        if not _is_defined(rate):
+            return (
+                f"for the rate '{rate}', {_NO_VALUE}, so keep it away from where it has none, by "
+                "the box or by a floor in never_falls"
+            )
+    try:
+        return tuple(
+            _need(claim, "a rate has to change smoothly in the box")
+            for claim in _above_zero_in(changing)
+        )
+    except ChemError as error:
+        return str(error)
 
 
 def lasts_for(
@@ -129,19 +148,17 @@ def lasts_for(
         )
         # What lasts holds there too. The second checker takes the claims of it that hold on a
         # closed set, those that are polynomials in unknowns, each as one that is not below 0.
+        # They are used only where the box is not enough, so that a proof that the box gives is
+        # the one that it was before they could be (ADR 134).
         closed = [Claim(claim.of, ">=") for claim in invariant.start if _is_plain(claim.of)]
-        _now.given[:] = [*fixed, *faces, since, left, *closed]
-        smooth_given = tuple(_now.given)
-        for rate in changing.values():
-            if not _is_defined(rate):
-                raise ChemError(
-                    f"for the rate '{rate}', {_NO_VALUE}, so keep it away from where it has none, "
-                    "by the box or by a floor in never_falls"
-                )
-        smooth = tuple(
-            _need(claim, "a rate has to change smoothly in the box")
-            for claim in _above_zero_in(changing)
-        )
+        _now.given[:] = [*fixed, *faces, since, left]
+        found = _smooth(changing)
+        if closed and not isinstance(found, tuple):
+            _now.given[:] = [*_now.given, *closed]
+            found = _smooth(changing)
+        if not isinstance(found, tuple):
+            raise ChemError(found)
+        smooth, smooth_given = found, tuple(_now.given)
         _now.given[:] = [
             *fixed,
             *invariant.start,

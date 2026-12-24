@@ -380,8 +380,10 @@ def follow(
     (ADR 134): give each as a function of no arguments, and in `where` what is so where they have
     a value, as in `lambda: [(x, 1 / x), (s, 1)], where=[x > 0]`. The motion ends where one of them
     has no value. Nothing rests on `where` here either, but a formula is written as it is under it:
-    under `x > 0`, `max(x, -x)` is x, and that is then the rate, also where x is below 0. `follow`
-    refuses rates that may have no derivative where they have a value, as the second checker does.
+    under `x > 0`, `max(x, -x)` is x, and that is then the rate, also where x is below 0. The words
+    about motions refuse such a choice, so write x. `ends` cannot use an `until` that divides yet:
+    write it multiplied through. `follow` refuses rates that may have no derivative where they have
+    a value, as the second checker does, also if no number of the motion is used.
     """
     if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
         raise ChemError(_NAME_OF)
@@ -663,8 +665,8 @@ def _ended_facts(
     The second checker gives each part of these facts a value, and not a sign. A definition built
     under a `where` that is not so at its end would else have the prover lean on a sign that
     nothing shows. A fact that divides by such a divisor is not used to show its own sign, as what
-    it says is read with that sign: so they are shown in turn, each from the facts whose divisors
-    were shown before.
+    it says is read with that sign: so they are shown in turn, first from what was given before the
+    step, and then each from the facts whose divisors were shown before.
     """
     signs: dict[_Key, PolynomialProof] = {}
     found = [
@@ -673,6 +675,12 @@ def _ended_facts(
     ]
     waiting = dict(formal.signed)
     before = _now.given[:]
+    # Most follow from what was given before, and a search with every fact of the end is long.
+    for key, base in formal.signed.items():
+        proof = _found_above(base, True)
+        if proof is not None:
+            signs[key] = proof
+            del waiting[key]
     try:
         while waiting:
             _now.given[:] = [
