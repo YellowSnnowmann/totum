@@ -335,7 +335,7 @@ of a whole number of turns.
 ### Where formulas become certificate data
 
 - [`Unknown.__init__`](../../src/totum/prover/core/unknowns.py#L94) reduces symbolic wave polynomials.
-  [`_settle_waves`](../../src/totum/certificates/formulas.py#L185) independently reduces the circle and exact angles.
+  [`_settle_waves`](../../src/totum/certificates/formulas.py#L361) independently reduces the circle and exact angles.
 - [`Unknown.__add__`](../../src/totum/prover/core/unknowns.py#L170), [`__neg__`](../../src/totum/prover/core/unknowns.py#L196),
   [`__mul__`](../../src/totum/prover/core/unknowns.py#L217), [`_to_whole`](../../src/totum/prover/core/unknowns.py#L309),
   and [the comparisons](../../src/totum/prover/core/unknowns.py#L635) construct arithmetic and the difference
