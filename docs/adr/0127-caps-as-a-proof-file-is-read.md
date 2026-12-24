@@ -43,9 +43,9 @@ on a machine that was also running other work:
 
 **Caps at read time.** Each is asked as the file is read, before any work that it would bound. Each
 is at least 10 times the largest that the proofs of the library and the examples hold, but the
-depth of atoms (below). The largest were measured on 145 proof files: the 58 examples and the 18
-layers of `src/lib`, the formal goals that the site was given to check, and five heavy proofs of
-derivatives in the start.
+depth of atoms (below). The largest were measured on 283 proof files: those of the 58 examples and
+the 18 layers of `src/lib`, written at two commits, and 131 of other programs, among them heavy
+proofs of derivatives in the start.
 
 | What is read | Cap | Largest written | Words of the refusal |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ derivatives in the start.
 | Digits in each part of a number | 4,300, asked by the reader itself, whatever Python allows | 96 | the same |
 | A power of an atom in a formula, and `^` in a construction | 1,000 | 80; 9 in a construction | a power in a formula is at most 1,000 |
 | The order of a field, and so each count of a jet | 32 | 3 | a field has order at most 32 |
-| A chain of atoms, each made of the one before | 4,096 atoms | 4; a test prints 1,980 | atoms nest at most 4,096 deep |
+| A chain of atoms, each made of the one before | 4,096 atoms | 5; a test prints 1,980 | atoms nest at most 4,096 deep |
 | Lists and objects in one statement, the statement the first | 200 levels | 18 | a statement nests at most 200 levels deep |
 | A name: of an unknown, a whole number, a box root, a field, a motion that defines numbers, a theorem, a law | 1,000 characters | 88 | a name has at most 1,000 characters |
 | The rows of a Hamiltonian (`finite_spectrum`) | 32 | 3 | a Hamiltonian has at most 32 rows |
@@ -110,8 +110,8 @@ frames, on statements that each walk goes all the way down:
 So a statement at the cap takes about 300 frames of Python's 1,000. A test checks both statements at
 the cap, by `check` and by `check_file`, from a caller 400 frames deep, as the prover's own check of
 a statement runs on top of its own stack. Pyodide was not measured: none is installed here, and
-nothing was downloaded. There the JavaScript stack may end before Python's limit does. The site's
-check of programs on Pyodide is the place to measure it.
+nothing was downloaded. There the JavaScript stack may end before Python's limit does, and
+`npm run check:pyodide`, which checks programs on Pyodide, is the place to measure it.
 
 **The prover refuses first, in the checker's words.** It never writes a file that these caps
 refuse:
@@ -135,12 +135,14 @@ The deepest statement that the prover writes for the library and the examples ha
 
 ## What changes for files
 
-No proof that the prover writes changes. Each proof file of the 58 examples and of the 18 layers of
-`src/lib`, printed by `python -I -S certificates` of 4b658945 and of this change, prints the same
-bytes, taken or refused alike. Files written by hand change where they pass a cap: a name of more
-than 1,000 characters, a chain of more than 4,096 atoms, and `sin(x)^40000` were taken before and
-are refused now. A test took a theorem's name of 5,000 characters to show that a name of any
-length is taken; it takes one of 1,000 now, and another is refused at 1,001.
+No proof that the prover writes changes. The proof files of the 58 examples and of the 18 layers of
+`src/lib`, written at two commits, each print the same bytes by `python -I -S certificates` of
+4b658945 and of this change, and each is taken by both. 52 programs that others wrote as goals,
+proved with 4b658945 and with this change, write the same files and print the same words. Files
+written by hand change where they pass a cap: a name of more than 1,000 characters, a chain of
+more than 4,096 atoms, and `sin(x)^40000` were taken before and are refused now. A test took a
+theorem's name of 5,000 characters to show that a name of any length is taken; it takes one of
+1,000 now, and another is refused at 1,001.
 
 ## Decided against
 

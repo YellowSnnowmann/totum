@@ -65,7 +65,7 @@ _DEEPEST_ATOMS = 4096
 """The most atoms in a chain of a statement's atoms, each made of the one before.
 
 Each walk over atoms goes down such chains. The deepest chain in the proofs of the library and the
-examples has 4 atoms, and a test of the words prints sines nested 1,980 deep. Past this the atoms
+examples has 5 atoms, and a test of the words prints sines nested 1,980 deep. Past this the atoms
 are refused as they are read, so that no walk ever meets a deeper chain (ADR 127)."""
 
 

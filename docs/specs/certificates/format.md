@@ -90,7 +90,7 @@ writes for the library, and each is refused in words of its own:
 | digits in each part of a number | 4,300 | 96 |
 | a power in a formula, and `k` of `["^", i, k]` | 1,000 | 80, and 9 |
 | the order of a field, which each count of a jet is within | 32 | 3 |
-| atoms in a chain, each made of the one before | 4,096 | 4 |
+| atoms in a chain, each made of the one before | 4,096 | 5 |
 | levels of lists and objects in one statement, the statement the first | 200 | 18 |
 | characters in a name: of an atom, a field, a motion that defines numbers, a theorem, a law | 1,000 | 88 |
 | rows of a Hamiltonian | 32 | 3 |
