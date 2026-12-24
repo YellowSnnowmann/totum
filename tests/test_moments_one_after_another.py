@@ -6,6 +6,7 @@ is given a file that was written and then changed.
 """
 
 import copy
+import dataclasses
 import json
 import re
 import shutil
@@ -903,6 +904,40 @@ def test_a_key_holds_every_field_of_each_moment(back: Data) -> None:
     assert isinstance(says, tuple) and isinstance(says[0], tuple)
     tags = [entry[0] for entry in says[0] if isinstance(entry, tuple)]
     assert tags == ["each", "goal", "always", "moment", "sure"]
+
+
+def test_each_field_of_a_part_and_of_a_moment_is_keyed() -> None:
+    """A field added to `Says` or to `Moment` later has to be given a place in `_ending_key`, as
+    a side of a split or a method that goes by another would otherwise match a part that says
+    something else. Each moment field is keyed under its own name; today's `by` and `first` under
+    "today", apart from moments one after another."""
+    assert {one.name for one in dataclasses.fields(Says)} == {
+        "each",
+        "goal",
+        "always",
+        "by",
+        "first",
+        "moments",
+    }
+    x: certificates.Polynomial = {((0, 1),): Fraction(1)}
+    claim: certificates.Claim = (">=", x)
+    keys = _Keys([certificates.Atom("unknown", "x")])
+
+    def key(part: Says) -> Any:
+        found: Any = _ending_key(keys, Ending("e", set(), [part]))
+        [entries] = found[2]
+        assert [tag for tag, _ in entries] == ["each", "goal", "always", "moment", "sure"]
+        return dict(entries)["moment"]
+
+    chain = key(
+        Says(set(), [], [claim], moments=[Moment([claim], claim, True, None, True, [claim])])
+    )
+    assert chain[0] == "moments"
+    [fields] = chain[1]
+    assert {tag for tag, _ in fields} == {one.name for one in dataclasses.fields(Moment)}
+    assert key(Says(set(), [claim], [], first=claim))[0] == "today"
+    assert key(Says(set(), [claim], [], by=(x, x)))[0] == "today"
+    assert key(Says(set(), [], [claim])) is None
 
 
 # --- That a moment comes. ---

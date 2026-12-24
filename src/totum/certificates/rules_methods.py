@@ -620,10 +620,11 @@ def _ending_key(keys: _Keys, ending: Ending) -> Key:
 
     Each part has one key of five entries, each tagged, in this order whatever the part holds:
     the numbers it is said for each of, `goal`, `always`, its moment, and whether that moment is
-    sure to come, which no part of an ending or a way is. The moment is None, a deadline, the first
-    moment of something, or moments one after another (ADR 130), each moment with each of its
-    fields in a place of its own, keyed by its value. So no key of one form is the key of another,
-    and two parts have one key only if each moment of them is the same.
+    sure to come, which no part of an ending or a way is. The moment is None; `("today", by,
+    first)`, a deadline or the first moment of something; or `("moments", ...)`, moments one after
+    another (ADR 130), each moment with each of its fields in a place of its own, keyed by its
+    value. So no key of one form is the key of another, and two parts have one key only if each
+    moment of them is the same.
     """
     atoms = keys.atoms
 
@@ -651,13 +652,12 @@ def _ending_key(keys: _Keys, ending: Ending) -> Key:
         )
 
     def moment(part: Says) -> Key | None:
-        """A deadline, the first moment of something, or moments one after another."""
+        """A deadline or the first moment of something, as they were written before moments one
+        after another ("today"), or those moments."""
         if part.moments:
             return "moments", tuple(one(at) for at in part.moments)
-        if part.by is not None:
-            return "by", deadline(part.by)
-        if part.first is not None:
-            return "first", first(part.first)
+        if part.by is not None or part.first is not None:
+            return "today", deadline(part.by), first(part.first)
         return None
 
     says = [
