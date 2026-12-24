@@ -188,6 +188,7 @@ claim that it cannot show, with a case if it finds one.
   where the proof shows that each denominator, each root, and each log has a value between the ends. They give an
   inequality and no point `c`, and no strict form. A root is refused at a point where it is zero. `show` does not
   look for the formula whose rate gives a claim: you write it. See [intervals](../intervals.md).
+  A wave at an end of more than 1,000 times an angle is refused: [ADR 129](../../adr/0129-bounded-work-for-every-check.md#the-formulas).
 - [Box roots](../roots.md#use-the-root-in-a-later-theorem) require a fixed system of rational
   polynomials in one to six variables and a strict Krawczyk inclusion. Their coordinates are
   fixed in a proof. Point witnesses require rational values and cannot sample these coordinates.

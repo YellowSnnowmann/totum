@@ -86,7 +86,8 @@ the two waves of `a / 2`. Each law holds for every angle, so the wave that is ma
 the prover wrote it, and the two are the same up to the circle. Every wave that a law needs has to be in the list,
 or the step is refused
 ([ADR 57](../../adr/0057-a-wave-of-a-multiple-is-made-of-the-waves-of-the-angle.md)). A floor, a whole number, a
-whole turn, a least, and an integral are refused.
+whole turn, a least, and an integral are refused. A wave of more than 1,000 times an angle of the list is refused
+too: give it an atom of its own ([ADR 129](../../adr/0129-bounded-work-for-every-check.md#the-formulas)).
 
 ## Boxes
 
