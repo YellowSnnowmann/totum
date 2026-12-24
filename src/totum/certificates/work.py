@@ -43,10 +43,13 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import wraps
-from typing import Any, Concatenate, NoReturn
+from typing import TYPE_CHECKING, Any, Concatenate, NoReturn, overload
 
-from .atoms import Atom
 from .core import Json, Monomial, Polynomial, Refused
+
+if TYPE_CHECKING:
+    # Only for what a budget's index is of: `atoms` imports this module, to charge its walks.
+    from .atoms import Atom
 
 _BASE = 5_000_000
 """A: the units that any statement may spend, whatever its size, and any public call that is made
@@ -467,20 +470,41 @@ def _number_work(x: Fraction | int, y: Fraction | int) -> int:
     return _TERM + _words(x) * _words(y)
 
 
+@overload
+def _add_numbers(x: int, y: int) -> int: ...
+@overload
+def _add_numbers(x: Fraction, y: Fraction | int) -> Fraction: ...
+@overload
+def _add_numbers(x: int, y: Fraction) -> Fraction: ...
 def _add_numbers(x: Fraction | int, y: Fraction | int) -> Fraction | int:
-    """x + y, once its work is spent."""
+    """x + y, once its work is spent: whole numbers give a whole number, and any fraction a
+    fraction."""
     _spend(_number_work(x, y))
     return x + y
 
 
+@overload
+def _subtract_numbers(x: int, y: int) -> int: ...
+@overload
+def _subtract_numbers(x: Fraction, y: Fraction | int) -> Fraction: ...
+@overload
+def _subtract_numbers(x: int, y: Fraction) -> Fraction: ...
 def _subtract_numbers(x: Fraction | int, y: Fraction | int) -> Fraction | int:
-    """x - y, once its work is spent."""
+    """x - y, once its work is spent: whole numbers give a whole number, and any fraction a
+    fraction."""
     _spend(_number_work(x, y))
     return x - y
 
 
+@overload
+def _multiply_numbers(x: int, y: int) -> int: ...
+@overload
+def _multiply_numbers(x: Fraction, y: Fraction | int) -> Fraction: ...
+@overload
+def _multiply_numbers(x: int, y: Fraction) -> Fraction: ...
 def _multiply_numbers(x: Fraction | int, y: Fraction | int) -> Fraction | int:
-    """x * y, once its work is spent."""
+    """x * y, once its work is spent: whole numbers give a whole number, and any fraction a
+    fraction."""
     _spend(_number_work(x, y))
     return x * y
 

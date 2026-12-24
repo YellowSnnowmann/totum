@@ -13,6 +13,7 @@ from fractions import Fraction
 from math import ceil, floor
 
 from .core import _MOST_POWER, Interval, Json, Polynomial, _ask, _read_number
+from .work import _TooMuchWork
 
 _MOST_BITS = 131_072
 """The most bits in the top or the bottom of a number that exact arithmetic of a check makes and
@@ -33,11 +34,8 @@ _TOO_MANY_BITS = (
 
 def _exact(number: Fraction) -> Fraction:
     """The number, if neither its top nor its bottom has more than `_MOST_BITS` bits."""
-    _ask(
-        number.numerator.bit_length() <= _MOST_BITS
-        and number.denominator.bit_length() <= _MOST_BITS,
-        _TOO_MANY_BITS,
-    )
+    if number.numerator.bit_length() > _MOST_BITS or number.denominator.bit_length() > _MOST_BITS:
+        raise _TooMuchWork(_TOO_MANY_BITS)
     return number
 
 
@@ -52,7 +50,8 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
     times = abs(power)
     for part in (number.numerator, number.denominator):
         bits = part.bit_length()
-        _ask(bits <= 1 or times * (bits - 1) + 1 <= _MOST_BITS, _TOO_MANY_BITS)
+        if bits > 1 and times * (bits - 1) + 1 > _MOST_BITS:
+            raise _TooMuchWork(_TOO_MANY_BITS)
     return _exact(number**power)
 
 

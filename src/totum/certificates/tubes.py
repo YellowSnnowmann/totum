@@ -34,6 +34,7 @@ from .intervals import (
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms, _says, _times
 from .statements import Statement
 from .stream import _StreamSteps
+from .work import _TooMuchWork
 
 
 def _moved(a: Polynomial, to: Mapping[int, int]) -> Polynomial:
@@ -88,11 +89,10 @@ class Tube:
         # Each is rounded down, which leaves out less than 1.
         terms = {powers: number // self.one for powers, number in exact.items()}
         off = -(-off // self.one) + len(exact)
-        _ask(
-            off.bit_length() <= _MOST_BITS
-            and all(number.bit_length() <= _MOST_BITS for number in terms.values()),
-            _TOO_MANY_BITS,
-        )
+        if off.bit_length() > _MOST_BITS or any(
+            number.bit_length() > _MOST_BITS for number in terms.values()
+        ):
+            raise _TooMuchWork(_TOO_MANY_BITS)
         return Tube(terms, off, self.one)
 
     def _sorted(
