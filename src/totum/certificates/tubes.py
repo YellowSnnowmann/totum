@@ -624,11 +624,23 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
 
     Each unknown is between two numbers, with an s of its own for where, or is said to be equal to a
     formula in others. See `_solves` for derived atoms.
+
+    The atoms are gone through again and again, in order, until each is settled, so a chain of
+    starts that are each written in the next is gone through once for each link. Each time, an
+    unknown is asked only of the claims in which it stands alone with a number (`_starts_at` reads
+    no other), found once, in the order of `known`: with them all asked each time, 400 unknowns
+    started so took 24 seconds.
     """
     known = [*s.given, *s.start]
+    alone_in: dict[int, list[Claim]] = {}
+    for claim in known:
+        for monomial in claim[1]:
+            if len(monomial) == 1 and monomial[0][1] == 1:
+                alone_in.setdefault(monomial[0][0], []).append(claim)
     beside = close.beside(tubes, most)
     taken: set[int] = set()
     settled: set[int] = set()
+    made_of: dict[int, set[int]] = {}
     waiting = [atom for atom, what in enumerate(s.atoms)]
     while waiting:
         left = []
@@ -636,11 +648,13 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
             what, tube = s.atoms[atom], tubes[atom]
             _ask(what.kind in ("unknown", "root", "inverse", "exp", "log"), "a reach has no wave")
             if what.kind != "unknown":
-                if not close.made_of(atom) <= settled:
+                if atom not in made_of:
+                    made_of[atom] = close.made_of(atom)
+                if not made_of[atom] <= settled:
                     left.append(atom)
                     continue
                 _solves(what.kind, close.of[atom], tube, beside, most)
-            elif not _starts_at(atom, known, tubes, settled, taken, most):
+            elif not _starts_at(atom, alone_in.get(atom, ()), tubes, settled, taken, most):
                 left.append(atom)
                 continue
             settled.add(atom)

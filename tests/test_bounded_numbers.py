@@ -1,4 +1,4 @@
-"""The size of the exact numbers that the second checker makes, and what is refused for it.
+"""The size of the exact numbers that the second checker makes, and the work that a start asks.
 
 Exact bounds grow as they are worked out. At a witness, `x^100000000` at 3 took over a minute, and
 each one over 1 plus a square doubles the digits of the number before it: twenty in a row took 22 s.
@@ -10,12 +10,14 @@ by the checker's folder alone, in a process of its own, and is refused in its ow
 """
 
 import json
+import random
 import shutil
 import subprocess
 import sys
 import time
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -24,12 +26,12 @@ from totum import certificates, unknown
 from totum.certificates import Tube, check_krawczyk_certificate
 from totum.certificates.atoms import Atom
 from totum.certificates.box_roots import _check_krawczyk_certificate
-from totum.certificates.core import Claim, Interval, Polynomial, Refused
+from totum.certificates.core import Claim, Interval, Polynomial, Refused, _ask
 from totum.certificates.emerges import Emerged, _end_of_emergence
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power, _interval_of
 from totum.certificates.lyapunov import _characteristic_coefficients, _hopf_lyapunov_sign_value
 from totum.certificates.statements import Emergence
-from totum.certificates.tubes import _elementary_tube
+from totum.certificates.tubes import _check_start, _elementary_tube, _Gaps, _solves, _starts_at
 from totum.certificates.witnesses import _check_witness, _witness_pi
 from totum.errors import ChemError
 from totum.motions.hopf import hopf_at
@@ -336,6 +338,156 @@ def test_a_power_in_the_tube_of_e_is_held_to_the_cap() -> None:
     assert _elementary_tube("exp", near, (2, 2, 1)).one == one
     far_below = Tube({(0, 0): 0, (0, 2): -(2**100_000)}, 0, one)
     assert refusal(_elementary_tube, "exp", far_below, (2, 2, 1)) == TOO_MANY_BITS
+
+
+# --- Where a motion in tubes starts. ----------------------------------------------------------
+
+
+def start_chain(n: int) -> Data:
+    """A motion in tubes of n unknowns, the last of which starts at 0 and each other where the next
+    does. The check goes through the unknowns once for each link, as the last is known first."""
+    start: list[Any] = [["==", [["1", [[n - 1, 1]]]]]]
+    start += [["==", [["1", [[i, 1]]], ["-1", [[i + 1, 1]]]]] for i in range(n - 1)]
+    goal = [["1", [[0, 1]]], ["1", []]]
+    statement = {
+        "rule": "reaches",
+        "atoms": [{"name": f"x{i}"} for i in range(n)],
+        "rates": [[0, []]],
+        "fixed": list(range(1, n)),
+        "start": start,
+        "goal": [[">=", goal]],
+        "many": 0,
+        "most": [2, 1, 0],
+        "bits": 20,
+        # Each tube is wider than the one after it, as each is written in that one.
+        "steps": [
+            {"time": "1", "grow": [8] * n, "tubes": [[[[[0], 0]], 4 + n - i] for i in range(n)]}
+        ],
+        "construction": [
+            *(normalized("start", index, of) for index, (_, of) in enumerate(start)),
+            normalized("goal", 0, goal),
+        ],
+    }
+    return file_of(statement)
+
+
+def test_a_start_of_400_links_is_checked_in_well_under_two_seconds(alone: Path) -> None:
+    """Each unknown was asked of every claim of the start, once for each link: 24 s for 400."""
+    assert checked_alone(alone, start_chain(400)) == ([], 1)
+
+
+def test_a_start_with_a_link_missing_is_refused_as_before(alone: Path) -> None:
+    data = start_chain(40)
+    del data["statements"][0]["start"][0]
+    data["statements"][0]["construction"] = [
+        normalized("start", index, of)
+        for index, (_, of) in enumerate(data["statements"][0]["start"])
+    ] + [normalized("goal", 0, data["statements"][0]["goal"][0][1])]
+    assert checked_alone(alone, data) == (["t: nothing says where an unknown starts"], 0)
+
+
+def _start_as_before(s: Any, tubes: list[Tube], close: _Gaps, most: tuple[int, ...]) -> None:
+    """`tubes._check_start` as it was before the claims of each unknown were found once: each
+    unknown asked of every claim, each time."""
+    known = [*s.given, *s.start]
+    beside = close.beside(tubes, most)
+    taken: set[int] = set()
+    settled: set[int] = set()
+    waiting = list(range(len(s.atoms)))
+    while waiting:
+        left = []
+        for atom in waiting:
+            what, tube = s.atoms[atom], tubes[atom]
+            _ask(what.kind in ("unknown", "root", "inverse", "exp", "log"), "a reach has no wave")
+            if what.kind != "unknown":
+                if not close.made_of(atom) <= settled:
+                    left.append(atom)
+                    continue
+                _solves(what.kind, close.of[atom], tube, beside, most)
+            elif not _starts_at(atom, known, tubes, settled, taken, most):
+                left.append(atom)
+                continue
+            settled.add(atom)
+        _ask(len(left) < len(waiting), "nothing says where an unknown starts")
+        waiting = left
+
+
+def _outcome(check: Any, *arguments: Any) -> str:
+    try:
+        check(*arguments)
+    except Refused as error:
+        return str(error)
+    return "taken"
+
+
+def _random_start(chance: random.Random) -> tuple[Any, list[Tube], _Gaps, tuple[int, ...]]:
+    """A start of a few unknowns and derived atoms, with tubes for them. Half are links in a random
+    order, each unknown where an earlier one is, plus a number, in a tube about as wide as it needs,
+    so that many are settled pass after pass; the rest, and some claims of each, are at random."""
+    one = 1 << 8
+    plain = chance.randint(1, 6)
+    atoms = [Atom("unknown", f"x{n}") for n in range(plain)]
+    for _ in range(chance.randint(0, 2)):
+        inside: Polynomial = {((chance.randrange(plain), 1),): Fraction(1)}
+        atoms.append(Atom(chance.choice(["inverse", "root"]), of=inside))
+    many = chance.randint(0, 2)
+    nothing = (0,) * (many + 1)
+    claims: list[Claim] = []
+    middle = [Fraction(chance.randint(-6, 6), 2) for _ in atoms]
+    off = [chance.randint(0, 3) for _ in atoms]
+    if chance.random() < 0.5:
+        order = list(range(plain))
+        chance.shuffle(order)
+        first: Polynomial = {((order[0], 1),): Fraction(1), (): -middle[order[0]]}
+        claims.append(("==", first))
+        for at, atom in enumerate(order[1:], 1):
+            before = order[chance.randrange(at)]
+            more = Fraction(chance.randint(-2, 2))
+            middle[atom], off[atom] = middle[before] + more, off[before] + chance.randint(1, 2)
+            link: Polynomial = {((atom, 1),): Fraction(1), ((before, 1),): Fraction(-1)}
+            if more:
+                link[()] = -more
+            claims.append(("==", link))
+    for _ in range(chance.randint(0, 2 * plain)):
+        x, y = chance.randrange(plain), chance.randrange(plain)
+        kind = chance.choice(["==", ">=", ">", "!="])
+        of: Polynomial = {((x, 1),): Fraction(chance.choice([1, -1, 2]))}
+        if chance.random() < 0.5 and y != x:
+            of[((y, 1),)] = Fraction(chance.choice([1, -1]))
+        number = Fraction(chance.randint(-3, 3), chance.randint(1, 2))
+        if number:
+            of[()] = number
+        if chance.random() < 0.1:
+            of[((x, 2),)] = Fraction(1)
+        claims.append((kind, of))
+    chance.shuffle(claims)
+    cut = chance.randint(0, len(claims))
+    tubes = []
+    for n in range(len(atoms)):
+        terms = {nothing: int(middle[n] * one)}
+        if many and chance.random() < 0.3:
+            at = chance.randint(1, many)
+            terms[tuple(int(k == at) for k in range(many + 1))] = chance.randint(-2, 2) * one
+        tubes.append(Tube(terms, off[n] * one, one))
+    close = _Gaps([], [{} for _ in atoms], [atom.of for atom in atoms])
+    start = SimpleNamespace(atoms=atoms, given=claims[:cut], start=claims[cut:])
+    return start, tubes, close, (2, 2, many)
+
+
+def test_a_start_is_checked_as_it_was_before_its_claims_were_found_once() -> None:
+    """Random starts, tubes and derived atoms: the same outcome and the same first refusal."""
+    chance = random.Random(128)
+    outcomes: dict[str, int] = {}
+    for _ in range(1000):
+        start, tubes, close, most = _random_start(chance)
+        before = _outcome(_start_as_before, start, tubes, close, most)
+        assert _outcome(_check_start, start, tubes, close, most) == before
+        outcomes[before] = outcomes.get(before, 0) + 1
+    # Starts are taken, and refused in each way they can be, many times.
+    assert outcomes["taken"] >= 100
+    assert outcomes["nothing says where an unknown starts"] >= 100
+    assert outcomes["a tube does not hold all of the start"] >= 20
+    assert len(outcomes) >= 6, outcomes
 
 
 # --- The prover. -------------------------------------------------------------------------------
