@@ -135,9 +135,25 @@ class _Budget:
 
     `kept` is the weight that is kept against it (`_keeping`), and `inner` the words of the caps
     that are open inside it (`_within`), the innermost last.
+
+    A budget for a statement or a law (`_budget_for`) begins with `_BASE` and adds `_PER_BYTE` for
+    each byte of it the first time that more is asked of it, or what is left of it, its allowance
+    or its room is read: most statements spend far less than `_BASE`, and measuring each one cost
+    the checker as much as a twentieth of its time. The data that it measures is that of the file,
+    which nothing changes as it is checked, so the size is the one that it had at the start.
     """
 
-    __slots__ = ("allowance", "atoms", "first", "inner", "kept", "left", "parent", "why")
+    __slots__ = (
+        "_allowance",
+        "_left",
+        "_sized",
+        "atoms",
+        "first",
+        "inner",
+        "kept",
+        "parent",
+        "why",
+    )
 
     def __init__(
         self,
@@ -148,7 +164,10 @@ class _Budget:
         parent: _Budget | None = None,
     ) -> None:
         """Begin with `left` units, to refuse with `why` past them, as a part of `parent`."""
-        self.allowance = self.left = left
+        self._allowance = self._left = left
+        self._sized: tuple[Json] | None = None
+        """The data whose bytes are still to be added to this budget, `_PER_BYTE` each, or
+        `None` once they have been, or if there are none (`_budget_for`)."""
         self.why = why
         self.parent = parent
         self.atoms: tuple[Atom, ...] | None = None if atoms is None else tuple(atoms)
@@ -158,15 +177,56 @@ class _Budget:
         self.kept = 0
         self.inner: list[str] = []
 
+    @property
+    def left(self) -> int:
+        """What is left to spend here."""
+        self._size()
+        return self._left
+
+    @left.setter
+    def left(self, left: int) -> None:
+        self._size()
+        self._left = left
+
+    @property
+    def allowance(self) -> int:
+        """What this budget may spend in all."""
+        self._size()
+        return self._allowance
+
+    @allowance.setter
+    def allowance(self, allowance: int) -> None:
+        self._size()
+        self._allowance = allowance
+
+    def _size(self) -> None:
+        """Add `_PER_BYTE` for each byte of the data that this budget is for, if that is still to
+        be done."""
+        if self._sized is not None:
+            (data,) = self._sized
+            self._sized = None
+            more = _PER_BYTE * _statement_bytes(data)
+            self._allowance += more
+            self._left += more
+
     def spend(self, work: int) -> None:
         """Take this much work from what is left here and in every budget that this is a part of,
         and refuse if any of them then has less than nothing: with the words of the innermost."""
+        if self.parent is None:
+            self._left -= work
+            if self._left < 0:
+                self._size()
+                if self._left < 0:
+                    raise _TooMuchWork(self._said(self.why))
+            return
         out: _Budget | None = None
         budget: _Budget | None = self
         while budget is not None:
-            budget.left -= work
-            if out is None and budget.left < 0:
-                out = budget
+            budget._left -= work
+            if out is None and budget._left < 0:
+                budget._size()
+                if budget._left < 0:
+                    out = budget
             budget = budget.parent
         if out is not None:
             raise _TooMuchWork(self._said(out.why))
@@ -180,9 +240,25 @@ class _Budget:
             budget = budget.parent
         return most
 
+    def _surely(self) -> int:
+        """At most `room`, without measuring a statement whose size has not been needed yet: what
+        may be spent before some budget must be measured or refuses. Who spends against it spends
+        what they have gathered once they pass it, and asks it again (`polynomials._times`)."""
+        most = self._left
+        budget = self.parent
+        while budget is not None:
+            most = min(most, budget._left)
+            budget = budget.parent
+        return most
+
     def spent(self) -> int:
         """How much has been spent here."""
-        return self.allowance - self.left
+        return self._allowance - self._left
+
+    def measured(self) -> None:
+        """Add the bytes of what this budget is for now, so that it no longer holds that data, as
+        the prover does with the copy that it checks of each statement (`Book`)."""
+        self._size()
 
     def held(self) -> int:
         """The weight that is kept against this budget and every budget that it is a part of."""
@@ -201,6 +277,8 @@ class _Budget:
 
     def making(self) -> int:
         """The most that a polynomial being made may weigh now, with what is kept."""
+        if self.parent is None:
+            return _MOST_HELD - self.kept
         return _MOST_HELD - self.held()
 
     def too_large(self, made: int) -> NoReturn:
@@ -245,14 +323,24 @@ def _spend(work: int) -> None:
         budget.spend(work)
 
 
-@contextmanager
-def _opened(budget: _Budget) -> Iterator[_Budget]:
-    """Spend from `budget` while this lasts."""
-    token = _CURRENT.set(budget)
-    try:
-        yield budget
-    finally:
-        _CURRENT.reset(token)
+class _opened:
+    """Spend from `budget` while this lasts. A class, not a generator, as it is opened for each
+    statement twice: to check it and to print it."""
+
+    __slots__ = ("budget", "token")
+
+    def __init__(self, budget: _Budget) -> None:
+        """Ready to make `budget` the current one."""
+        self.budget = budget
+
+    def __enter__(self) -> _Budget:
+        """Make the budget current, and give it."""
+        self.token = _CURRENT.set(self.budget)
+        return self.budget
+
+    def __exit__(self, *_: object) -> None:
+        """Make current again what was before."""
+        _CURRENT.reset(self.token)
 
 
 def _allowance(size: int) -> int:
@@ -261,8 +349,11 @@ def _allowance(size: int) -> int:
 
 
 def _budget_for(data: Json, why: str = _TOO_MUCH) -> _Budget:
-    """A budget for one statement or one law, sized by its bytes, as a part of the current one."""
-    return _Budget(_allowance(_statement_bytes(data)), why, parent=_current())
+    """A budget for one statement or one law, sized by its bytes, as a part of the current one:
+    measured once more than `_BASE` is asked of it, or what is left of it is read (`_Budget`)."""
+    budget = _Budget(_BASE, why, parent=_current())
+    budget._sized = (data,)
+    return budget
 
 
 @contextmanager
@@ -422,10 +513,10 @@ def _terms_work(a: Polynomial) -> int:
 
 def _numbers_words(a: Polynomial) -> int:
     """L: the words of all the numbers of a polynomial."""
-    return sum(
-        1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
-        for number in a.values()
-    )
+    total = 0
+    for number in a.values():
+        total += 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+    return total
 
 
 def _pass_work(a: Polynomial) -> int:
@@ -750,7 +841,8 @@ def _measured(data: Json, outer: bool, cites: bool) -> int:
         text = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=kept_aside)
     except TypeError, ValueError, RecursionError:
         return _walked(data, _OUTER if outer else _PLAIN, cites)
-    total = len(text.encode("utf-8", "surrogatepass")) + sum(spooled) - 4 * len(spooled)
+    size = len(text) if text.isascii() else len(text.encode("utf-8", "surrogatepass"))
+    total = size + sum(spooled) - 4 * len(spooled)
     if cites:
         total += _cited_in(text) + (_outer_cited_in(data) if outer else 0)
     return total
