@@ -136,7 +136,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 490 | `check`, which goes through a file in order with a `_Session`, each statement under its own budget, and `_check`, the table of rules; `Checked`; `report` |
+| `driver.py` | 507 | `check`, which goes through a file in order with a `_Session`, each statement under its own budget, and `_check`, the table of rules; `Checked`; `report` |
 | `files.py` | 201 | `check_file`: the bytes of a file, the on-disk cache of verdicts, and the budget of a whole file |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |

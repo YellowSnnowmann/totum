@@ -1087,6 +1087,29 @@ def test_the_refusal_of_a_law_that_its_caller_keeps_keeps_nothing_of_its_check(
     assert [table() is not None for table in tables] == [False, False]
 
 
+def test_a_check_inside_a_handler_leaves_the_frames_of_the_error_being_handled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A check called while its caller handles an error raises its refusals with that error as
+    their context. Dropping the frames of a kept refusal dropped those of the caller's error too,
+    which the caller still holds, to log or to raise again: only what the check raised is its
+    own."""
+
+    def refusing(*_: object) -> None:
+        raise Refused("the law would ask for too much")
+
+    monkeypatch.setattr(driver, "_check_law", refusing)
+    try:
+        raise ValueError("the caller's own error")
+    except ValueError as handled:
+        caught, frames = handled, handled.__traceback__
+        checked = certificates.check(_file({}))
+        law = driver._Session().law({}, [])
+    assert caught.__traceback__ is frames is not None
+    assert checked.problems and law is not None
+    assert law.__context__ is caught and law.__traceback__ is None
+
+
 def test_each_statement_is_printed_once_and_each_theorem_gets_the_same_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

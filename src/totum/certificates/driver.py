@@ -10,6 +10,7 @@ so that both refuse the same statements for work, in the same words.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+import sys
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -153,25 +154,39 @@ def _printed(theorem: str, session: _Session, number: int) -> list[str]:
         raise Refused(f"{theorem}: {error}") from error
 
 
-def _without_frames[E: BaseException](error: E) -> E:
+def _chain(error: BaseException | None, apart: set[int]) -> list[BaseException]:
+    """An error and each error chained to it (`__cause__`, `__context__`), each once, but for those
+    whose `id` is in `apart`, and what is chained to them only through those."""
+    found: list[BaseException] = []
+    waiting = [error] if error is not None else []
+    seen = set(apart)
+    while waiting:
+        one = waiting.pop()
+        if id(one) in seen:
+            continue
+        seen.add(id(one))
+        found.append(one)
+        waiting += [chained for chained in (one.__cause__, one.__context__) if chained is not None]
+    return found
+
+
+def _without_frames[E: BaseException](error: E, outside: BaseException | None) -> E:
     """The error, to be kept after its check: with no traceback, and none on the errors chained to
-    it (`__cause__`, `__context__`).
+    it (`__cause__`, `__context__`) that the check raised.
 
     A traceback holds each frame that the error went through, with all that the frame held: the
     runs with their facts, the tables of what atoms name, the polynomials being made, and through
     the session's own frame the session. So a kept refusal kept the whole check that raised it, and
     its weight against the statement's budget (`work._Kept`), for as long as the refusal was kept.
     The chain is kept, and so are the words: `str` and `repr` read only an error's arguments.
+
+    `outside` is the error that was being handled when the check began, if one was. A check called
+    from a handler raises with it as the context, and it and its chain are the caller's, who may
+    still log or raise them: they keep their frames.
     """
-    waiting: list[BaseException] = [error]
-    seen: set[int] = set()
-    while waiting:
-        one = waiting.pop()
-        if id(one) in seen:
-            continue
-        seen.add(id(one))
+    theirs = {id(one) for one in _chain(outside, set())}
+    for one in _chain(error, theirs):
         one.__traceback__ = None
-        waiting += [chained for chained in (one.__cause__, one.__context__) if chained is not None]
     return error
 
 
@@ -240,6 +255,7 @@ class _Session:
         budget: _Budget | None = None
         rest: frozenset[int] = frozenset()
         refusal: Exception | None = None
+        outside = sys.exception()
         self._stage = "read"
         try:
             _ask(not isinstance(data, _TooDeep), _TOO_DEEP)
@@ -248,7 +264,7 @@ class _Session:
                 statement, rest = self._checked(data, number)
             self._stage = ""
         except Exception as error:  # A statement that cannot be read is refused, whatever is wrong.
-            refusal = _without_frames(error)
+            refusal = _without_frames(error, outside)
             # Others may build on it.
             statement = Statement("refused", [], [], [], [], [], [], {}, set())
             rest = frozenset()
@@ -272,13 +288,14 @@ class _Session:
             return None
         number = len(self.laws)
         words = self.law_words
+        outside = sys.exception()
         try:
             _check_law(data, number, self.laws, theorems, self.statements, self.rests, words)
         except _TooMuchWork as error:
-            return _without_frames(error)
+            return _without_frames(error, outside)
         except Exception as error:  # As the check of the file, which refuses the laws there.
             self._laws_refused = True
-            return _without_frames(error)
+            return _without_frames(error, outside)
         return None
 
     def drop(self) -> None:
