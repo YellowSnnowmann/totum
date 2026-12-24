@@ -5,12 +5,14 @@ checked, and not what the program meant. `_formula_in_words` writes a formula, n
 by its role. The text is made here and not copied from the file.
 
 **What printing costs** (ADR 129). Each text is spent from the current budget before it is joined
-(`_text`): `_TERM` for it and for each atom that it visits, and one unit for each character. The
-words of each atom are made once in a print, for each set of names that may be used in them, and
-an atom that is reached again is given them (`_Print`), so a print costs what it prints, however
-many paths lead to an atom. No text of the words, and no statement's words in all, may be longer
-than `_MOST_WORDS` characters, and no number in them may have more than `_MOST_PRINTED_BITS` bits
-in its top or its bottom: each is refused before it is made, with words of its own.
+(`_text`): `_TERM` for it and for each atom that it visits, and `_TERM` for each line of the words.
+The words of each atom are made once in a print, for each set of names that may be used in them,
+and an atom that is reached again is given them (`_Print`), so a print costs what it prints,
+however many paths lead to an atom. No text of the words, and no statement's words in all, may be
+longer than `_MOST_WORDS` characters, and no number in them may have more than
+`_MOST_PRINTED_BITS` bits in its top or its bottom: each is refused before it is made, with words
+of its own. So what a print copies and holds is bounded by those caps, as copying a character
+takes about 0.02 ns, a five-thousandth of a unit, and its steps by the budget.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -44,6 +46,7 @@ from .work import (
     _subtract_numbers,
     _TooMuchWork,
     _within,
+    bounded,
 )
 
 
@@ -117,9 +120,10 @@ class _Print:
     to `naming.until`), and on nothing else. So each is made once in a print for each such set of
     names, with the names that it used, and an atom that is reached again, on another path or in
     another formula, is given its words, and its names are marked used again (`_Names.replay`):
-    what the print says, and the order in which its names are used and its work is spent, are as
-    if the atom were printed again. So a print costs what it prints, and a ladder of roots, each
-    the root of the two before it, is made once for each root, and not once for each path to it.
+    what the print says, the names that it uses, and what their own cap (`_WORK`) is spent, are as
+    if the atom were printed again, as a fold made once is kept by the names already. So a print
+    costs what it prints, and a ladder of roots, each the root of the two before it, is made once
+    for each root, and not once for each path to it.
     It keeps at most `_MOST_KEPT` characters of such words: past that, an atom is printed again
     where it is asked, and spent again, as before any was kept.
 
@@ -225,13 +229,11 @@ def _run_words(first: _Step, atoms: Sequence[Atom], naming: _Names | None) -> st
 
 def _text(pieces: Sequence[str], visits: int = 0) -> str:
     """Words made of some pieces, once their work is spent: `_TERM` for the text and for each atom
-    that it visits, and one unit for each character that is copied, as words of one piece are
-    those words themselves. Words longer than the words of a whole statement may be are refused
-    before they are made, as they would be a part of them."""
-    size = sum(map(len, pieces))
-    if size > _MOST_WORDS:
+    that it visits. Words longer than the words of a whole statement may be are refused before they
+    are made, as they would be a part of them: so no text that a print copies is longer."""
+    if sum(map(len, pieces)) > _MOST_WORDS:
         raise _TooMuchWork(_WORDS_TOO_LONG)
-    _spend(_TERM * (1 + visits) + (size if len(pieces) > 1 else 0))
+    _spend(_TERM * (1 + visits))
     return "".join(pieces)
 
 
@@ -409,9 +411,11 @@ class _Work:
         self.left = most
 
     def spend(self, amount: int) -> None:
-        """Take `amount` products of terms, or refuse the file if there is not as much left."""
+        """Take `amount` products of terms, or refuse the file if there is not as much left: a
+        refusal for work, as any cap on the work of printing is (`work._TooMuchWork`)."""
         self.left -= amount
-        _ask(self.left >= 0, _PRINT_TOO_MUCH)
+        if self.left < 0:
+            raise _TooMuchWork(_PRINT_TOO_MUCH)
 
 
 def _graded(monomial: Monomial) -> tuple[int, tuple[tuple[int, int], ...]]:
@@ -1254,6 +1258,7 @@ def _side_in_words(side: Statement, yes: bool, given: bool) -> str:
     return f"answer: no, as it fails at the point {point}{meets}"
 
 
+@bounded
 def in_words(s: Statement) -> list[str]:
     """What a statement says, made from the formulas that were checked and from nothing else.
 
@@ -1267,19 +1272,18 @@ def in_words(s: Statement) -> list[str]:
     The names hold the atom numbers of the file: a caller that numbers the atoms again numbers
     them too, or prints without them, as `in_words(replace(s, lets=()))`.
 
-    It is one print (`_Print`), whose work is spent from the current budget (ADR 129). Words
-    longer than `_MOST_WORDS` characters in all are refused: those of a text as it is made, and
-    those of all the lines at the end.
+    It is one print (`_Print`), whose work is spent from the current budget, or from a fresh
+    allowance of its own if none is current (ADR 129). Words longer than `_MOST_WORDS` characters
+    in all are refused: those of a text as it is made, and those of all the lines at the end.
     """
     token = _PRINTING.set(_Print(s.atoms))
     try:
         lines = _in_words(s)
     finally:
         _PRINTING.reset(token)
-    size = sum(map(len, lines))
-    if size > _MOST_WORDS:
+    if sum(map(len, lines)) > _MOST_WORDS:
         raise _TooMuchWork(_WORDS_TOO_LONG)
-    _spend(_TERM * len(lines) + size)
+    _spend(_TERM * len(lines))
     return lines
 
 

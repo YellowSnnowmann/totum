@@ -12,8 +12,12 @@ numbers, and its powers at most 1,000.
 
 import json
 import random
+import shutil
+import subprocess
+import sys
 from dataclasses import replace
 from fractions import Fraction
+from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
@@ -25,9 +29,10 @@ from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.polynomials import _atom, _number, _says, _times
 from totum.certificates.statements import Definition, Let, Statement
-from totum.certificates.work import _Budget, _opened, _spend, _TooMuchWork
+from totum.certificates.work import _TOO_MUCH, _Budget, _opened, _spend, _TooMuchWork
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 Data = dict[str, Any]
 
@@ -108,15 +113,14 @@ def test_each_atom_of_a_ladder_is_printed_once_however_many_paths_lead_to_it(
 
 def test_a_print_spends_what_it_prints_and_not_what_its_paths_would() -> None:
     """The top of a ladder of 22 roots prints 927,341 characters, and its first root is reached
-    on 17,711 paths. Its print spends about twice what the roots' words hold, once for each root's
-    formula and once for the root: not once for each path."""
+    on 17,711 paths. Its print spends 40 units for each root, 10 for its formula and 10 for each of
+    the two atoms in it, and 10 for the root itself, and 20 for the formula of the top."""
     atoms = ladder(22)
     budget = _Budget(10**9, "too much")
     with _opened(budget):
         [text] = printed(atoms, one(len(atoms) - 1))
-    made = sum(len(per_path(atoms, atom)) for atom in range(2, len(atoms)))
-    assert len(text) == len(per_path(atoms, len(atoms) - 1))
-    assert made < budget.spent() < 3 * made
+    assert len(text) == len(per_path(atoms, len(atoms) - 1)) == 927_341
+    assert budget.spent() == 40 * 22 + 20
 
 
 def test_a_print_kept_past_its_cap_says_the_same_words() -> None:
@@ -130,7 +134,7 @@ def test_a_print_kept_past_its_cap_says_the_same_words() -> None:
         patch.setattr(words, "_MOST_KEPT", 0)
         second = printed(atoms, one(len(atoms) - 1), one(len(atoms) - 2))
     assert first == second
-    assert again.spent() > 5 * kept.spent()
+    assert again.spent() > 100 * kept.spent()
 
 
 def _random_atoms(rng: random.Random) -> list[Atom]:
@@ -300,7 +304,7 @@ def test_a_point_of_a_number_too_long_to_write_is_refused_in_the_same_words() ->
 
 def test_a_print_that_asks_more_than_the_budget_is_refused_with_its_words() -> None:
     atoms = ladder(30)
-    with _opened(_Budget(1_000_000, "too much")), pytest.raises(_TooMuchWork) as caught:
+    with _opened(_Budget(500, "too much")), pytest.raises(_TooMuchWork) as caught:
         printed(atoms, one(len(atoms) - 1))
     assert str(caught.value) == "too much"
 
@@ -489,3 +493,166 @@ def test_a_motion_finds_the_rate_and_the_start_of_an_unknown_by_its_place() -> N
     with pytest.raises(ValueError):
         d.rate(5)
     assert replace(d, unknowns=(2, 4, 9)).rate(4) == one(2)
+
+
+# --- Whole files, each checked in a process of its own. ---
+
+
+_RUN = """
+import json, resource, sys, time
+sys.path.insert(0, sys.argv[1])
+import certificates
+began = time.process_time()
+if sys.argv[3] == "file":
+    checked = certificates.check_file(sys.argv[2])
+else:
+    with open(sys.argv[2], encoding="utf-8") as source:
+        checked = certificates.check(json.load(source))
+took = time.process_time() - began
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+peak *= 1 if sys.platform == "darwin" else 1024
+words = sum(len(line) for _, shown, _ in checked.resting for lines in shown for line in lines)
+print(json.dumps({"problems": checked.problems, "seconds": took, "peak": peak, "words": words}))
+"""
+"""Check one file with the checker's folder alone, and say what it refused, its CPU time, the most
+memory that the process held, and how long the words of what its theorems show are, of those that
+rest on what is open."""
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
+def checked_alone(alone: Path, data: Data, *, stream: bool) -> tuple[list[str], int]:
+    """What the checker alone refuses of a file, and how long the words of what is open are, in a
+    process of its own, which takes at most 2 s of CPU and 100 MB."""
+    path = alone / "hostile.json"
+    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path), "file" if stream else "data"]
+    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
+    found = json.loads(done.stdout)
+    assert found["seconds"] < 2, found
+    assert found["peak"] < 100 * 2**20, found
+    problems: list[str] = found["problems"]
+    words: int = found["words"]
+    return problems, words
+
+
+def ladder_file(depth: int) -> Data:
+    """An open claim that the top of a ladder of roots is at least 0, as a file writes it."""
+    atoms: list[Any] = [{"name": "x"}, {"name": "y"}]
+    for _ in range(depth):
+        a, b = len(atoms) - 1, len(atoms) - 2
+        atoms.append({"root": [["1", []], ["1", [[b, 2]]], ["1", [[a, 2]]]]})
+    goal = [["1", [[len(atoms) - 1, 1]]]]
+    statement = {
+        "rule": "numbers",
+        "open": "a note",
+        "given": [],
+        "always": [[">=", goal]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["always", 0, [["normalized", goal]]]],
+        "witness": [],
+        "atoms": atoms,
+    }
+    return {
+        "format": 2,
+        "theorems": [{"name": "t", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_ladder_of_24_roots_prints_its_words_once_for_each_root(
+    alone: Path, stream: bool
+) -> None:
+    """1,487 bytes whose top root prints 2,427,841 characters, and whose first root is reached on
+    46,368 paths: 2.1 s when each root was printed once for each path to it."""
+    problems, words = checked_alone(alone, ladder_file(24), stream=stream)
+    assert problems == []
+    assert words == len(f"so: {per_path(ladder(24), 25)} >= 0")
+
+
+@pytest.mark.parametrize(("depth", "stream"), [(30, False), (30, True), (40, False), (40, True)])
+def test_a_ladder_whose_words_are_too_long_is_refused_before_they_are_made(
+    alone: Path, depth: int, stream: bool
+) -> None:
+    """The top root of 30 would print 43,566,161 characters, and that of 40 5,358,285,901. Each
+    root's words are made once, and the first text past 16,000,000 characters is refused before
+    it is made, so neither takes more time or memory than the cap allows."""
+    problems, _ = checked_alone(alone, ladder_file(depth), stream=stream)
+    assert problems == ["t: the words of this statement would be longer than 16,000,000 characters"]
+
+
+def test_a_number_in_the_words_too_long_to_write_is_refused_by_the_prover_and_the_checker(
+    alone: Path,
+) -> None:
+    """9 * 10**4299 has 4,300 digits, which a file may write, but 14,285 bits, which may hold
+    4,301: the words never give it to `str`. The prover, which prints each statement as the
+    checker does before it writes it, refuses it in the same words. 7 * 10**4299, of 14,284 bits,
+    is taken."""
+    program = """
+        x = unknown("x")
+
+        @theorem
+        def big():
+            return show({number} * x**2 >= 0)
+        """
+    with pytest.raises(NotWritten) as refused:
+        written(program.format(number="9 * 10**4299"))
+    assert str(refused.value) == "a number in the words would have more than 14,284 bits"
+    data = written(program.format(number="7 * 10**4299"))
+    text = json.dumps(data)
+    assert str(7 * 10**4299) in text
+    assert checked_alone(alone, data, stream=False) == ([], 0)
+    edited = json.loads(text.replace(str(7 * 10**4299), str(9 * 10**4299)))
+    assert checked_alone(alone, edited, stream=True)[0] == [
+        "big: a number in the words would have more than 14,284 bits"
+    ]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_names_whose_numbers_grow_are_refused_as_they_are_worked_out(
+    alone: Path, stream: bool
+) -> None:
+    """A0 stands for 2 x and each later name for the one before it to the power 64: one term of
+    one factor each, so the caps of names on terms and factors never refuse them, but the number
+    of A6 would have 64**6 bits. Each product is spent by the words of its numbers before it is
+    made: A3, of 262,145 bits, takes 8,396,874 of the 9,330,000 units that the statement may
+    spend, and A4 is refused at its first products, with the words of the names' cap first. The
+    file, of 509 bytes, ran for a minute and 1.8 GB before."""
+    names: list[Any] = [["A0", [["2", [[0, 1]]]]]]
+    names += [[f"A{i}", [["1", [[f"A{i - 1}", 64]]]]] for i in range(1, 7)]
+    statement = {
+        "rule": "numbers",
+        "proofs": [[["sum", ">=", [["1", []]], [["1", [], []]]]]],
+        "given": [],
+        "always": [[">=", [["1", []]]]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["always", 0, [["normalized", [["1", []]]]]]],
+        "witness": [],
+        "atoms": [{"name": "x"}],
+        "let": names,
+    }
+    data = {
+        "format": 2,
+        "theorems": [{"name": "t", "file": "", "shows": [0]}],
+        "statements": [statement],
+    }
+    problems, _ = checked_alone(alone, data, stream=stream)
+    assert problems == [
+        "t: the formulas of the names take too much work to work out; name smaller parts; "
+        + _TOO_MUCH
+    ]
