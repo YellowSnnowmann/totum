@@ -1437,6 +1437,70 @@ def at_a_number():
     assert words_of(data, "at_a_number")[-1] == said_as
 
 
+TWO_ROOTS = """
+x, s = unknown("x"), unknown("s")
+k1, k2 = unknown("k1"), unknown("k2")
+drift = follow(
+    "drift", [(x, 1), (s, 1)], of=[k1, k2], start=[(x, 0), (s, 0)], clock=s,
+    at_time=lambda: sqrt(k1) * sqrt(k2), where=[k1 > 0, k2 > 0],
+)
+kept = [s >= 0, x - s >= 0, s - x >= 0]
+
+
+@theorem
+def it_drifts():
+    return lasts(drift.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_stops():
+    with given(k1 > 0, k2 > 0):
+        return joined(
+            [it_drifts], drift.motion,
+            once=[x - sqrt(k1) * sqrt(k2) == 0, s - sqrt(k1) * sqrt(k2) == 0],
+            start=drift.starts(), first=s - sqrt(k1) * sqrt(k2) >= 0,
+        )
+
+
+@theorem
+def it_stops_in_time():
+    with given(k1 > 0, k2 > 0):
+        return lasts_for(
+            k1 + k2 + 1, drift.motion, clock=s, box=[(x, 0, k1 + k2 + 1)], always=[],
+            never_falls=kept, at_end=[s - sqrt(k1) * sqrt(k2) >= 0],
+        )
+
+
+a, b = unknown("a"), unknown(SECOND)
+
+
+@theorem
+def it_ends_where_it_drifted():
+    with given(a > 0, b > 0):
+        return show(
+            drift.end(x)(a, b) - drift.end(s)(a, b) == 0,
+            using=[ends(drift, at=[a, b], first=where_it_stops, goes=it_stops_in_time)],
+        )
+"""
+
+
+@pytest.mark.parametrize(
+    ("second", "said_as"),
+    [
+        ('"b"', "so: drift.x(a, b) - drift.s(a, b) == 0"),
+        ('"a"', "so: drift.x(a, (a #2)) - drift.s(a, (a #2)) == 0"),
+    ],
+    ids=["two names", "one name"],
+)
+def test_ends_keeps_a_fact_of_each_root_also_of_two_unknowns_of_one_name(
+    second: str, said_as: str
+) -> None:
+    """sqrt(k1) sqrt(k2) at (a, b) has a value as a > 0 and b > 0: two facts, which print alike
+    when a and b are both named a. The checker asks one of each root."""
+    data = written(TWO_ROOTS.replace("SECOND", second))
+    assert words_of(data, "it_ends_where_it_drifted")[-1] == said_as
+
+
 def test_refuses_a_timed_end_whose_clock_is_times_what_is_not_one(drifting: Data) -> None:
     def change(statement: Data, data: Data) -> None:
         [drift] = statement["follows"]

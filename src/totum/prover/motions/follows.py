@@ -245,7 +245,8 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
     own list (`_values_needed`); the writer picks those from these.
 
     They are read from the formulas as written, as the checker reads its list, and the arguments
-    are put in each after: at k1 = 4, sqrt(k1) is 2, but its fact 4 > 0 is still asked.
+    are put in each after: at k1 = 4, sqrt(k1) is 2, but its fact 4 > 0 is still asked. Two that
+    print alike are two facts when they are of other unknowns of the same name.
     """
     formulas = list(d.start.values())
     if d.timed:
@@ -272,10 +273,10 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
                 found.append(Claim(one.arg, ">"))
             elif one.inverse is not None:
                 found.append(Claim(Unknown(one.inverse, {}, _PLAIN), "!="))
-    unique: dict[str, Claim] = {}
+    unique: dict[tuple[object, ...], Claim] = {}
     for claim in found:
         here = Claim(_replaced(claim.of, at, True), claim.kind)
-        unique.setdefault(f"{here.kind} {here.of}", here)
+        unique.setdefault((here.kind, _key(here.of.top), frozenset(here.of.below.items())), here)
     return list(unique.values())
 
 
