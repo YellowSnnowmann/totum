@@ -27,7 +27,7 @@ import pytest
 from conftest import add_normalized_construction
 
 from totum import certificates
-from totum.certificates import formulas
+from totum.certificates import formulas, tangents
 from totum.certificates.atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, Follow, Jet, _atoms_in
 from totum.certificates.core import Polynomial, Refused, _ask
 from totum.certificates.formulas import (
@@ -67,10 +67,11 @@ from totum.certificates.polynomials import (
     _times,
 )
 from totum.certificates.statement_reader import _read_statement
-from totum.certificates.tangents import _IN_START, _TOO_LARGE, _check_in_start
+from totum.certificates.tangents import _IN_START, _check_in_start
 from totum.certificates.work import (
     _KEPT_TOO_LARGE,
     _MOST_HELD,
+    _TOO_LARGE,
     _TOO_MUCH,
     _opened,
     _TooMuchWork,
@@ -1058,7 +1059,7 @@ def test_a_statement_that_runs_out_in_its_derivatives_in_the_start_says_both() -
         f"{_IN_START}; {_TOO_MUCH}"
     )
     assert _IN_START == "derivatives in the start too large to check"
-    assert _TOO_LARGE.startswith(f"{_IN_START}: ")
+    assert tangents._TOO_LARGE.startswith(f"{_IN_START}: ")
 
 
 def test_the_derivatives_that_the_check_in_the_start_keeps_count_as_kept() -> None:
@@ -1367,16 +1368,16 @@ def defined_by_a_chain(depth: int, padding: int) -> Data:
     return add_normalized_construction(data)
 
 
-def test_a_definition_whose_rate_is_a_long_chain_is_refused_for_what_its_change_keeps(
+def test_a_definition_whose_rate_is_a_long_chain_is_refused_within_what_a_statement_holds(
     alone: Path,
 ) -> None:
     """A rate c_17, in a file padded to 31.8 KB: its change has 2^16 terms, and the rate of each
-    atom of the chain, which the change keeps, would take more than a statement may keep. It ran
-    on for 7.5 s and 722 MB, and its allowance would have let it run for a minute; it is refused
-    for what it keeps, in the memory that the cap on what is kept allows."""
+    atom of the chain, which the change keeps, with the rate that it makes, would hold more than a
+    statement may. It ran on for 7.5 s and 722 MB, and its allowance would have let it run for a
+    minute; it is refused as the last rate grows past what the rates kept leave room for."""
     data = defined_by_a_chain(17, 30)
     assert len(json.dumps(data, separators=(",", ":"))) > 31_000
-    assert checked_alone(alone, data, seconds=10, megabytes=650) == [f"t: {_KEPT_TOO_LARGE}"]
+    assert checked_alone(alone, data, seconds=10, megabytes=650) == [f"t: {_TOO_LARGE}"]
 
 
 def test_a_statement_that_uses_another_reads_its_atoms_by_a_pass_not_by_its_own_index() -> None:
