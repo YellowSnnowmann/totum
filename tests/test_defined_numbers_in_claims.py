@@ -1096,6 +1096,48 @@ def test_a_partial_derivative_of_such_a_number_is_still_refused() -> None:
     assert problem(program) == "partial needs a smooth formula in real unknowns"
 
 
+FOLLOWS_IN_LASTS = (
+    TOP
+    + """
+
+@theorem
+def the_ball_stays_below():
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[],
+            never_falls=[H - top.end(y)(p, w) >= 0],
+            throughout=[w > 0],
+            using=[ends_here, at_end(top, at=[p, w], first=where_it_turns_with_the_start)],
+            example=[p == 0, w == 1, c == 0, H == 1],
+            meets=[a_free_ball_from_here_goes_that_high],
+            so=WHAT_FOLLOWS,
+        )
+"""
+)
+
+
+@pytest.mark.parametrize(
+    ("what_follows", "said_as"),
+    [
+        ("[H - p >= 0]", "so, from then on: H - top.y(p, w) >= 0 and -p + H >= 0"),
+        (
+            "[top.end(y)(p, w) - p >= 0]",
+            "so, from then on: H - top.y(p, w) >= 0 and -p + top.y(p, w) >= 0",
+        ),
+    ],
+    ids=["of plain unknowns", "of such a number"],
+)
+def test_what_follows_in_lasts_is_shown_with_what_ends_says(
+    what_follows: str, said_as: str
+) -> None:
+    """H >= top.y(p, w) lasts, and `ends` says that top.y(p, w) is p + w^2/2 at the state, so
+    H >= p and top.y(p, w) >= p follow at each moment: their proofs get what `ends` says then,
+    as the proofs of what lasts do."""
+    data = written(FOLLOWS_IN_LASTS.replace("WHAT_FOLLOWS", what_follows))
+    assert words_of(data, "the_ball_stays_below")[-1] == said_as
+
+
 def test_the_prover_refuses_such_a_number_in_when() -> None:
     program = (
         TOP
