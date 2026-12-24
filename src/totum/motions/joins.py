@@ -246,7 +246,7 @@ def joined(
     `joined` that waits for nothing, whose `throughout` is exactly `g <= 0` is taken without that
     being shown: it holds up to the first moment. The claims of `once` are shown from what is true
     at every moment and from `g == 0`, and not from `start`, as the moment may be a later one.
-    `always` is not taken with `first`.
+    `always` after it is so from that moment on: see moments one after another, below.
 
     If `rates` is a `tangent`, each derivative in the start begins where that derivative of the
     start is, and what the rates lean on without a rate of its own is fixed. The statement then
@@ -340,10 +340,8 @@ def _joined(
             stretch.append(_placed(at.theorem))
     chain = tuple(replace(at, theorem=None) for at in chain)
     placed = [one for stretch in stretches for one in stretch]
-    if moment is not None and not chain and (wanted or not at_last):
-        raise ChemError(
-            "with `first`, say in `once` what is so at that moment, and nothing in `always`"
-        )
+    if moment is not None and not chain and not at_last:
+        raise ChemError("with `first`, say in `once` what is so at that moment")
     begun, nature = _as_claims(start, "start"), _as_claims(throughout, "throughout")
     turned = rates if isinstance(rates, Tangent) else None
     if turned is not None:

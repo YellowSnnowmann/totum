@@ -140,9 +140,9 @@ def says(
 
     `by=(t, T)` says that the moment comes by the time T on the clock t, if the motion is still
     going on then, as `joined` with `by` does, and `first=g >= 0` that `once` is so at the first
-    moment at which `g >= 0`, if there is one, as `joined` with `first` does. Each needs `once`, and
-    `first` takes no `always`. The answer or the way is shown by a `joined` with the same `by` or
-    `first`.
+    moment at which `g >= 0`, if there is one, as `joined` with `first` does. Each needs `once`.
+    `always` after a first moment is so from that moment on (below). The answer or the way is
+    shown by a `joined` with the same `by` or `first`.
 
     **Moments one after another** (ADR 130). `after=True`, with `first`, says the first moment
     after the start at which `g >= 0`, and not at it. `then=[moment(...), ...]` says later moments,

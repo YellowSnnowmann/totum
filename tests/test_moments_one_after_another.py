@@ -7,6 +7,7 @@ is given a file that was written and then changed.
 
 import copy
 import json
+import re
 import shutil
 from collections.abc import Callable
 from fractions import Fraction
@@ -1360,3 +1361,14 @@ def test_the_second_checker_refuses_a_first_moment_after_another_of_what_may_jum
     assert forged(data, "it_meets_the_integral", moves) == (
         "it_meets_the_integral: an open integral depends on a name that changes in this motion"
     )
+
+
+def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
+    """The program of the page's section is proved, and the page shows the last lines of each."""
+    page = Path(__file__).parent.parent / "docs/specs/every-case/joining.md"
+    text = page.read_text(encoding="utf-8")
+    [section] = re.findall(r"^## Moments one after another.*?(?=^## )", text, re.M | re.S)
+    [program] = re.findall(r"^```python totum\n(.*?)^```", section, re.M | re.S)
+    [shown] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
+    lines = said(written(program))
+    assert shown.splitlines() == [*lines["it_swings_back"][-3:], *lines["it_lands"][-2:]]

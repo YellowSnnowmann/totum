@@ -95,6 +95,7 @@ from the start on: -x + R >= 0
 | `ending(name, says(...), ...)` | one way in which a motion can go. All of its `says` are so. The name is plain words, and is printed |
 | `says(once=[...], always=[...], for_each=[N])` | all of `once` comes true together, at the start or later, and `always` is so from that moment on. Without `once`, it is so from the start on. It is said for each number `N` |
 | `says(once=[...], by=(t, T))`, `says(once=[...], first=g >= 0)` | as `joined` with [`by` or `first`](every-case/joining.md#by-a-deadline-and-the-first-moment-of-something): the moment comes by T on the clock t if the motion is still going on then, or `once` is so at the first moment at which `g >= 0`, if there is one. Not in what `goes` assumes |
+| `says(once=[...], first=g >= 0, after=True, then=[moment(...)], comes=True, up_to=[...])` | [moments one after another](every-case/joining.md#moments-one-after-another): the first after the start, later moments each from the one before, that one comes, unless the motion ends first, and what is so up to it; `always` is so from the last one on. The joined that shows it takes one list of theorems for each stretch, and with `comes` the one theorem of its stretch that waits shows that it comes. Not in what `goes` assumes, and not in an answer from `later` with a first moment |
 | `some=[R]` in `ending` | there is a number `R` with which all of the ending is so |
 
 `R` is one number for all of an ending, and it is there before any `N` is chosen. So these say different things:
@@ -309,8 +310,7 @@ the method has to stop also where nothing moves.
   A whole number of the start is whole in a proof too: from `n > 0` it may take `n - 1 >= 0`
   ([ADR 108](../adr/0108-whole-numbers-in-motions.md)).
 - It takes no `throughout`. What has to hold of the motion is shown, or is part of an ending.
-- `says` has no `by` and no `first`, as `joined` has: an ending cannot yet say that its moment comes by a deadline,
-  or that it is the first at which something is so.
+- What `goes` assumes says no moment by a deadline, no first moment, and no moments one after another.
 - A number in `some` may have a root in it, as it is there and the method need not work it out. What `asks` compares may not.
 - `joined` and motion `show` can use claims shared by every ending from the start onward. Put an
   exact rational constant in for each fixed unknown, and show the method's start and assumptions.
