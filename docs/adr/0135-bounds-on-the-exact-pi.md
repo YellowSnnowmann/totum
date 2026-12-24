@@ -34,7 +34,8 @@ prints, or that changes what is outside it, has no second run (`prover/second_ru
 **A search among many products gets short numbers.** The exact bounds have numbers of 40 digits, which made one
 failing search 18 times slower. So a claim about pi alone gets the exact bounds, and another gets 333/106 and 355/113,
 each shown from the exact one. A claim that needs a closer bound names it in `using`. A long search that found nothing
-in the first run is not made again in the second.
+in the first run is not made again in the second. The second run makes the same unknowns as the first, also those that
+the claim makes itself, so such a search is the same.
 
 No statement and no printed word changes: a proof step is never printed.
 
@@ -63,6 +64,12 @@ two terms. What later steps do with the fact is spent from the budget of the sta
 | --- | --- | --- |
 | 20,000 steps `pi_between` in one proof | 500 KB | taken, 0.08 s, 45 MB |
 | a sum with a product of 2,000 bounds | 8 KB | refused by the budget's words, 0.15 s, 34 MB |
+
+**The prover.** A claim that is not shown, and met pi, runs twice. Its second run makes each quick search again, with
+the bounds, but no long search that found nothing in the first, and those take most of the time. The sine-chord claim
+that `tests/test_intervals.py` refuses took 128 s of CPU in its first run and 0.7 s in its second. With new unknowns,
+its long searches would not be the first run's, and it would take as long again. A claim that gets further in its second
+run, as one whose first `show` holds only by the bounds, makes there the searches that the first run never reached.
 
 ## Decided against
 

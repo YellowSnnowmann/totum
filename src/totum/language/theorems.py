@@ -44,7 +44,7 @@ from totum.prover import (
     _mentions,
     _unknown_evidence,
 )
-from totum.prover.branches import every_path, reached_by
+from totum.prover.branches import _Made, every_path, reached_by
 from totum.prover.core.cases import _a_case
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
@@ -1174,17 +1174,19 @@ def theorem(
                 f"a theorem is a plain function, so take the other decorator away from '{name}'"
             )
         return with_pi_bounds_if_needed(
-            lambda: check_once(function, name, body), body, reached_by(function)
+            lambda made: check_once(function, name, body, made), body, reached_by(function)
         )
 
-    def check_once(function: Callable[[], bool], name: str, body: CodeType) -> Theorem:
+    def check_once(function: Callable[[], bool], name: str, body: CodeType, made: _Made) -> Theorem:
         def wrong(result: object) -> str | None:
             if not isinstance(result, bool):
                 return f"theorem '{name}' must return True or False, not {result!r}"
             return None if result else f"theorem '{name}' is false"
 
         with gather(f"theorem '{name}'", body) as evidence:
-            every_path(f"theorem '{name}'", body, evidence, function, wrong, reached_by(function))
+            every_path(
+                f"theorem '{name}'", body, evidence, function, wrong, reached_by(function), made
+            )
             shown = shown_here()
             declarations = declarations_here()
         evidence.unknowns = _unknown_evidence(

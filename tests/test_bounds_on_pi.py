@@ -259,28 +259,37 @@ def test_a_claim_that_does_more_than_show_has_no_second_run(does: str) -> None:
     assert problem.message.startswith("cannot show '4 - pi > 0' for every case")
 
 
-def test_the_second_run_does_not_make_a_long_search_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The claim is false at one place only, which no example is tried at."""
+@pytest.mark.parametrize(
+    ("outside", "inside"),
+    [('x = unknown("x")\n', ""), ("", '    x = unknown("x")\n')],
+    ids=["made_outside", "made_inside"],
+)
+def test_the_second_run_does_not_make_a_long_search_again(
+    monkeypatch: pytest.MonkeyPatch, outside: str, inside: str
+) -> None:
+    """The claim is false at one place only, which no example is tried at. An unknown that the
+    claim makes is the same one in its second run, so the search is the same too."""
     from totum.prover.core import search
+    from totum.prover.core.state import _now
 
     made: list[tuple[object, ...]] = []
+    again: list[bool] = []
     at_length = search._found_at_length
 
     def noted(*asked: Any) -> Any:
         made.append(search._asked(*asked[:4]))
+        again.append(_now.pi_bounds)
         return at_length(*asked)
 
     monkeypatch.setattr(search, "_found_at_length", noted)
-    result = ran("""
-        x = unknown("x")
-
-        @theorem
-        def it():
-            return show(pi_angle * (x - exact("12345/7")) ** 2 > 0)
-        """)
+    result = ran(
+        f"{outside}\n@theorem\ndef it():\n{inside}"
+        '    return show(pi_angle * (x - exact("12345/7")) ** 2 > 0)\n'
+    )
     assert not result.ok
     assert made
     assert len(made) == len(set(made))
+    assert not any(again)
 
 
 def test_a_rule_that_searches_for_itself_has_the_bounds_too() -> None:

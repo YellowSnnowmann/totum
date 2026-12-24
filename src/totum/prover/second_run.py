@@ -6,12 +6,14 @@ from io import StringIO
 from types import CodeType
 
 from totum.errors import ChemError
-from totum.prover.branches import _Reaches, _set_outside
+from totum.prover.branches import _Made, _Reaches, _set_outside
 from totum.prover.core.state import _now
 from totum.prover.outside import Outside
 
 
-def with_pi_bounds_if_needed[T](attempt: Callable[[], T], body: CodeType, reaches: _Reaches) -> T:
+def with_pi_bounds_if_needed[T](
+    attempt: Callable[[_Made], T], body: CodeType, reaches: _Reaches
+) -> T:
     """What a claim gives, run as before, and once more with the bounds of pi if that failed.
 
     The bounds are for the whole claim or for none of it. A claim that is shown without them never
@@ -22,9 +24,11 @@ def with_pi_bounds_if_needed[T](attempt: Callable[[], T], body: CodeType, reache
     The second run is only for a claim that met pi in a search. If it fails too, or prints, or
     changes what is outside it, the first refusal stands, in its words. `attempt` runs all of the
     claim, and `body` and `reaches` say what it is and what it can change (`branches.every_path`).
+    It is given the unknowns that the claim made in its first run, so that the second makes the
+    same ones, and a long search there is the same as the first run's (`search._found`).
     """
     if _now.pi_bounds:
-        return attempt()  # It is made inside a claim that runs for the second time.
+        return attempt({})  # It is made inside a claim that runs for the second time.
     met_pi, not_found = _now.met_pi, _now.not_found
     _now.met_pi, _now.not_found = False, set()
     try:
@@ -35,10 +39,11 @@ def with_pi_bounds_if_needed[T](attempt: Callable[[], T], body: CodeType, reache
         _now.not_found = not_found
 
 
-def _in_two_runs[T](attempt: Callable[[], T], body: CodeType, reaches: _Reaches) -> T:
+def _in_two_runs[T](attempt: Callable[[_Made], T], body: CodeType, reaches: _Reaches) -> T:
     refused, choices = len(_now.refused), len(_now.choices or ())
+    made: _Made = {}
     try:
-        return attempt()
+        return attempt(made)
     except ChemError as error:
         if not _now.met_pi or len(_now.refused) > refused or _set_outside(body) is not None:
             raise
@@ -50,7 +55,7 @@ def _in_two_runs[T](attempt: Callable[[], T], body: CodeType, reaches: _Reaches)
     _now.pi_bounds = True
     try:
         with contextlib.redirect_stdout(printed):
-            found = attempt()
+            found = attempt(made)
         if printed.getvalue() or watch.changed():
             raise first
     except Exception:
