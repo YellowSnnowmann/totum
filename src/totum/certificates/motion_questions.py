@@ -183,9 +183,9 @@ def _check_whether_it_goes(s: Statement, data: Json, before: Sequence[Statement]
     lasting = _earlier(before, answer.get("lasting"))
     _ask(lasting.rule == "lasts_for", "how long the motion goes on is shown by `lasts_for`")
     virtual, clock, afters = _fresh(asked, shown, answer.get("clock"), answer.get("fails"))
-    way, needs, leaves = _other_side(asked, virtual, clock, afters, answer["fails"])
-    for g in leaves:
-        _check_leaves(asked, point, g)
+    way, needs, levels = _other_side(asked, virtual, clock, afters, answer["fails"])
+    for how, g in levels:
+        _check_level(asked, point, how, g)
     _check_shown(asked, point, shown, virtual, clock, way)
     horizon = _check_lasting(asked, point, lasting, virtual[clock])
     _check_horizon(asked, point, way, needs, horizon)
@@ -376,11 +376,11 @@ def _other_side(
     clock: int,
     afters: dict[int, int],
     fails: list[Json],
-) -> tuple[Ending, list[bool], list[Polynomial]]:
+) -> tuple[Ending, list[bool], list[tuple[str, Polynomial]]]:
     """E, the way that F has to go: what is assumed, as written, and then the failing parts of
     each way (`_failing`), in `atoms`. Gives E, for each part of it whether it needs a motion that
-    goes on for ever (`_check_horizon`), and each formula g whose first moment after the start
-    E speaks of, which has to leave the level at the point (`_check_leaves`).
+    goes on for ever (`_check_horizon`), and each formula g of a first moment that E says comes
+    at the start or later, with how it has to be at the point (`_check_level`).
 
     Its `some` numbers are those of the assumptions, which F shows there are, as the motion has to
     meet them. They need no horizon: what an assumption says is what F's parts say.
@@ -388,15 +388,15 @@ def _other_side(
     assumed_some = {atom for one in asked.assumed for atom in one.some}
     parts = [part for one in asked.assumed for part in one.says]
     needs = [False] * len(parts)
-    leaves: list[Polynomial] = []
+    levels: list[tuple[str, Polynomial]] = []
     for way, (ending, entry) in enumerate(zip(asked.endings, fails, strict=True)):
         _spend(_TERM * (len(ending.says) + len(entry)))
         for part, needed in _failing(
-            asked, atoms, clock, afters.get(way), ending, assumed_some, entry, leaves
+            asked, atoms, clock, afters.get(way), ending, assumed_some, entry, levels
         ):
             parts.append(part)
             needs.append(needed)
-    return Ending("", assumed_some, parts), needs, leaves
+    return Ending("", assumed_some, parts), needs, levels
 
 
 def _failing(
@@ -407,7 +407,7 @@ def _failing(
     way: Ending,
     assumed_some: set[int],
     entry: Json,
-    leaves: list[Polynomial],
+    levels: list[tuple[str, Polynomial]],
 ) -> list[tuple[Says, bool]]:
     """The parts of E that make one part of a way false, whatever the way's own numbers are, each
     with whether it needs a motion that goes on for ever.
@@ -492,7 +492,7 @@ def _failing(
         "only a part with moments one after another fails at one of them",
     )
     if part.moments:
-        return _failing_in_turn(asked, part, entry, by, put, pick, says, leaves)
+        return _failing_in_turn(asked, part, entry, by, put, pick, says, levels)
     if form == "moment":
         _ask(
             not part.goal and part.first is None,
@@ -510,6 +510,8 @@ def _failing(
         kind, g = put([part.first])[0]
         failed = put([part.goal[pick(part.goal, "claim")]])[0]
         reached = says([(">=", g)], by=by)
+        if kind == "==":
+            levels.append(("below", g))
         return [
             (reached, by is None or bool(reached.each)),
             (says([_not(failed)], first=(kind, g)), False),
@@ -563,7 +565,7 @@ def _failing_in_turn(
     put: Callable[[Sequence[Claim]], list[Claim]],
     pick: Callable[[Sequence[Claim], str], int],
     says: Callable[..., Says],
-    leaves: list[Polynomial],
+    levels: list[tuple[str, Polynomial]],
 ) -> list[tuple[Says, bool]]:
     """The parts of E that make a part with moments one after another false (ADR 130, 132).
 
@@ -574,7 +576,7 @@ def _failing_in_turn(
     - the first moment, with `first`: as a part of its own from the start, `once [g >= 0]`, or
       `once [g > 0]` with `after`, by D or not; and, as a part of its own from the start, the
       first moment of g with `once [not o]`. With `after`, g leaves the level at the point
-      (`_check_leaves`), so that there is a first moment after the start once g > 0 comes;
+      (`_check_level`), so that there is a first moment after the start once g > 0 comes;
     - a later first moment, with `first`: the moments before it, each as it is and with `comes`,
       then this one with `comes` and `once [not o]`;
     - what is so from the last moment on, with `moment`: the moments, each with `comes`, then a
@@ -656,19 +658,39 @@ def _failing_in_turn(
         return [(says([], moments=[*came, coming(one, [failed])]), True)]
     reached_part = says([(">", g) if one.after else (">=", g)], by=by)
     if one.after:
-        leaves.append(g)
+        levels.append(("leaves", g))
         at_it = says([], moments=[Moment([failed], (kind, g), True)])
     else:
+        if kind == "==":
+            levels.append(("below", g))
         at_it = says([failed], first=(kind, g))
     return [(reached_part, by is None or bool(reached_part.each)), (at_it, False)]
 
 
-def _check_leaves(asked: Statement, point: dict[int, Fraction], g: Polynomial) -> None:
-    """At the point, g is below zero, or it is zero and falls: so its first moment after the start
-    at which it is not below zero, once it is above zero at a later moment, is a moment after the
-    start. Otherwise g could come back to zero at moments that close in on the start, there would
-    be no first such moment, and the part of E that speaks of it would say nothing."""
+_ABOVE_THE_LEVEL = (
+    "at the point, the formula of a first moment with == is above zero: the motion may never "
+    "come back to it"
+)
+"""Why a first moment of g == 0 is refused where g > 0 at the point, the start of the motion."""
+
+
+def _check_level(asked: Statement, point: dict[int, Fraction], how: str, g: Polynomial) -> None:
+    """What the formula g of a first moment that E says comes has to be at the point, the start of
+    the motion from it, worked out exactly. E says that g >= 0 comes (g > 0 with `after`), and,
+    as a part of its own, what is so at the first moment of g. That is the moment of the way only
+    if there is one, and this is what F says, and not only how it may be proved:
+
+    - `below`, a first moment at which g == 0: g <= 0 at the point. Otherwise g may start above
+      zero and never come back to it: E's first part holds at the start, its second says nothing,
+      and so does the way.
+    - `leaves`, the first moment after the start at which g >= 0: g < 0 at the point, or g == 0
+      and falling. Otherwise g could come back to zero at moments that close in on the start,
+      there would be no first such moment, and the part of E that speaks of it would say nothing.
+    """
     value = _value(asked.atoms, g, point)
+    if how == "below":
+        _ask(value <= 0, _ABOVE_THE_LEVEL)
+        return
     if value < 0:
         return
     needed: set[int] = set()

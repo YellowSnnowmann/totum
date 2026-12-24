@@ -1301,3 +1301,81 @@ def test_a_question_of_moments_one_after_another_is_refused_within_its_allowance
     question["answer"]["fails"][0]["moment"] = 15
     problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
     assert problems == [f"not_fast_at_two: {_OTHER_WAY}"]
+
+
+# --- A first moment of g == 0 that the motion from the point is past already. ---
+
+ABOVE = """
+x, w, a, c, h = unknown("x"), unknown("w"), unknown("a"), unknown("c"), unknown("h")
+moving = [(x, w), (c, 1)]
+slow = ending("it is fast when it is at one", says(WAY))
+failing = [fails("first", FAILS)]
+side = other_side([slow], failing, clock=c)
+
+
+@theorem
+def the_other_side_stated():
+    with stated("the motion from the point goes the other side"):
+        with given(w == 1, a == 2):
+            return goes(moving, [x == 2, c == 0], [side])
+
+
+@theorem
+def it_goes_on():
+    with given(w == 1, a == 2, h > 0):
+        return lasts_for(
+            h, moving, clock=c, box=[(x, 2, 2 + h)], at_end=[c >= h],
+            never_falls=[x - 2 - c >= 0, 2 + c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def it_goes_on_a_while():
+    with given(w == 1, a == 2):
+        return lasts_for(
+            1, moving, clock=c, box=[(x, 2, 3)], at_end=[c >= 1],
+            never_falls=[x - 2 - c >= 0, 2 + c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def not_fast_at_one():
+    with given(a - 2 >= 0, w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == a], [slow], by=by),
+            no=fails_at(
+                [(w, 1), (a, 2), (x, 2)], clock=c, fails=failing,
+                shown_by=the_other_side_stated, lasting=LASTING,
+            ),
+        )
+"""
+
+_ALONE_FIRST = ("first=x - 1 == 0, once=[w - 2 >= 0]", "claim=0", "it_goes_on")
+_IN_A_CHAIN = (
+    "first=x - 1 == 0, once=[w - 2 >= 0], then=[moment(first=x - 2 >= 0, once=[w - 3 >= 0])]",
+    "moment=0, claim=0, deadline=0",
+    "it_goes_on_a_while",
+)
+_ABOVE_THE_LEVEL = (
+    "at the point, the formula of a first moment with == is above zero: the motion may never "
+    "come back to it"
+)
+
+
+def _above(way: str, failing: str, lasting: str) -> str:
+    return ABOVE.replace("WAY", way).replace("FAILS", failing).replace("LASTING", lasting)
+
+
+@pytest.mark.parametrize("parts", [_ALONE_FIRST, _IN_A_CHAIN])
+def test_a_first_moment_of_equality_is_below_its_level_at_the_point(
+    parts: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """x = 2 + t never comes back to x == 1, so what is asked holds of every motion from a >= 2,
+    and the stated way of the motion from the point says nothing of the first moment at which
+    x == 1. Only a proof of it would ask x <= 1 at the start: so the point is asked it."""
+    program = _above(*parts)
+    assert problem(program) == _ABOVE_THE_LEVEL
+    monkeypatch.setattr("totum.motions.questions._as_the_checker_says", lambda question: None)
+    data = written(program)
+    monkeypatch.undo()
+    assert certificates.check(data).problems == [f"not_fast_at_one: {_ABOVE_THE_LEVEL}"]
