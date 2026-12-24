@@ -13,6 +13,7 @@ from conftest import add_normalized_construction
 
 from totum import certificates
 from totum.certificates import Atom, Polynomial, Statement
+from totum.certificates.statement_reader import _read_statement
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
 
@@ -473,6 +474,136 @@ def test_a_reach_takes_its_times_only_as_the_writer_writes_them(time: object) ->
     data = written(REACHES)
     data["statements"][-1]["steps"][0]["time"] = time
     assert why(data) in ("it: a time is not an exact number", "it: a step takes no time")
+
+
+TOPPED_UP = """
+C, u = unknown("C"), unknown("u")
+k, tau = unknown("k"), unknown("tau")
+step, cap = unknown("step"), unknown("cap")
+fix = [k * 36000 == 1, tau == 21600, step * 500 == 1, cap * 100 == 1]
+
+
+@theorem
+def tops_up_safely():
+    with given(*fix):
+        return lasts(
+            [(C, -k * C), (u, 1)],
+            always=[cap - C > 0],
+            throughout=[C > 0],
+            events=[
+                event(
+                    [(C, C + step), (u, u * 0)],
+                    when=[u == tau, cap - C - step > 0],
+                    example=[C == exact("0.001"), u == 21600] + fix,
+                )
+            ],
+            example=[C == exact("0.002"), u == 0] + fix,
+        )
+"""
+"""A level cleared at a steady rate and topped up again and again: a motion with an event."""
+
+
+def test_a_statement_read_alone_keeps_its_events() -> None:
+    """Reading a statement gives back its jumps, so its words still say that the motion jumps.
+
+    They used to be read only by the rule that checks their proofs, so a statement read from a
+    file and put back into words lost them. The words then said that the level stays under its
+    ceiling through a motion that is never topped up, which is another claim, and a weaker one to
+    assume: anyone reading it would be told the wrong thing.
+    """
+    raw = written(TOPPED_UP)["statements"][-1]
+    assert "events" in raw, "the file writes the event"
+    statement = _read_statement(raw)
+    [(steps, when)] = statement.events
+    assert len(steps) == 2 and len(when) == 2
+    words = certificates.in_words(statement)
+    [jump] = [line for line in words if line.startswith("at each event")]
+    assert "C becomes C + step" in jump and "u becomes 0" in jump, jump
+    assert "just before it" in jump, jump
+
+
+BOUNCES = """
+x, v = unknown("x"), unknown("v")
+g, e = unknown("g", above=0), unknown("e", above=0)
+c, u, T = unknown("c"), unknown("u"), unknown("T")
+
+landing = event(
+    [(v, -e * v), (c, 0), (u, -e * v)],
+    first=x <= 0,
+    example=[x == 0, v == -2, u == 2, c == 4, g == 1, e == 1, T == 1],
+)
+
+
+@theorem
+def after_every_bounce():
+    with given(e <= 1):
+        return lasts(
+            [(x, v), (v, -g), (c, 1), (u, 0)],
+            always=[u > 0],
+            never_falls=[
+                v - u + g * c >= 0,
+                v - u + g * c <= 0,
+                v**2 + 2 * g * x - u**2 >= 0,
+                v**2 + 2 * g * x - u**2 <= 0,
+            ],
+            events=[landing],
+            so=[v >= u - g * T],
+            when=[c <= T],
+            example=[x == 3 / 2, v == 1, c == 1, u == 2, g == 1, e == 1, T == 1],
+        )
+"""
+"""A bouncing ball: its one event has to happen, at the first moment it reaches the floor."""
+
+
+def test_a_statement_read_alone_keeps_the_level_of_an_event_that_has_to_happen() -> None:
+    """An event that has to happen is printed as one, and not as one that may be skipped.
+
+    `must` used to be set only by the rule, while replaying a proof. A statement read from a file
+    therefore printed the other branch, "at each event, if ... just before it", which says the
+    bounce need never happen: a motion whose reset is optional is not the one the file holds, and
+    reading its events without its level made that reading look complete while still saying it.
+    """
+    raw = written(BOUNCES)["statements"][-1]
+    assert any("first" in one for one in raw["events"]), "the file writes an event that must happen"
+    statement = _read_statement(raw)
+    assert statement.must is not None
+    words = certificates.in_words(statement)
+    [happens] = [line for line in words if line.startswith("at the first moment after the start")]
+    assert "an event happens, and at no other" in happens, happens
+    assert not [line for line in words if line.startswith("at each event")], words
+
+
+def test_a_motion_has_only_one_event_when_one_of_them_has_to_happen() -> None:
+    """The shape rule the level is read under, asked of a statement that carries no proof."""
+    raw = written(BOUNCES)["statements"][-1]
+    raw["events"] = [*raw["events"], {"steps": [], "when": [], "proofs": []}]
+    with pytest.raises(
+        certificates.Refused, match="an event that has to happen is the only one of a motion"
+    ):
+        _read_statement(raw)
+
+
+def test_checking_the_proof_of_an_event_does_not_count_it_twice() -> None:
+    """The rule puts what it checked in the place of what was read, rather than adding to it.
+
+    An event with `first` is held to a `when` that the checker makes, not the one the file wrote,
+    so the rule still has the last word on what the statement carries.
+    """
+    data = written(TOPPED_UP)
+    checked = certificates.check(data)
+    assert not checked.problems, checked.problems
+    [lines] = [lines for _, [lines] in checked.theorems]
+    assert len([line for line in lines if line.startswith("at each event")]) == 1, lines
+
+
+def test_refuses_an_event_that_moves_what_has_no_rate() -> None:
+    """Only what moves jumps, asked of the statement now, so one with no proof is held to it."""
+    data = written(TOPPED_UP)
+    raw = data["statements"][-1]
+    fixed = min(atom for atom in raw["fixed"])
+    raw["events"][0]["steps"] = [[fixed, [["1", []]]]]
+    with pytest.raises(certificates.Refused, match="only what has a rate jumps at an event"):
+        _read_statement(raw)
 
 
 def test_refuses_a_join_with_events_that_it_does_not_read() -> None:
