@@ -741,8 +741,8 @@ def test_each_part_of_the_steps_is_needed(followed: dict[str, Any]) -> None:
     assert "not given" in changed(lambda s: s.update(bits=70.5))
 
     def another_start(s: Any) -> None:
-        s["start"][1][1][0][0] = "1.02"  # x <= 1.01 becomes x <= 1.02, in some order of terms.
-        s["start"][1] = [">=", [["1.02", []], ["-1", [[0, 1]]]]]
+        s["start"][1][1][0][0] = "51/50"  # x <= 1.01 becomes x <= 1.02, in some order of terms.
+        s["start"][1] = [">=", [["51/50", []], ["-1", [[0, 1]]]]]
 
     assert "does not hold all of the start" in changed(another_start)
 
