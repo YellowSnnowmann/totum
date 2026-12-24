@@ -23,6 +23,11 @@ sorted by the number that it was made with, from a counter, never by where it li
 (`id`). A shape that nothing holds goes, with its content: the table holds only what can still
 be compared, so no check needs a table of its own, and no two tables can meet.
 
+**Work** (ADR 129). Each atom that a walk works out is charged `work._TERM` before it is, and each
+formula a pass over its terms for each level of their sort, and its numbers' words: whatever the
+table already holds, so a statement's charges depend on it alone, and not on what was compared
+before it. The numbers of two terms that are one as written are added by `work._add_numbers`.
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -34,6 +39,7 @@ from itertools import count
 
 from .atoms import _COMPLEX_GAMMA, Atom, _in_order
 from .core import Polynomial, _ask
+from .work import _TERM, _add_numbers, _pass_work, _spend, _words
 
 
 class Shape:
@@ -88,6 +94,16 @@ _Step = Generator[int, Polynomial, Polynomial]
 what that atom is made into."""
 
 
+def _sorted_work(a: Polynomial) -> int:
+    """The work of making the shape of a formula: a pass over its terms for each level of their
+    sort, in which two terms are told apart by their numbers first, each comparison of two of
+    them the square of the words of the largest."""
+    if not a:
+        return _pass_work(a)
+    words = max(map(_words, a.values()))
+    return _pass_work(a) * len(a).bit_length() + len(a) * len(a).bit_length() * words * words
+
+
 def _waited(first: _Step, asked: Callable[[int], _Step]) -> Polynomial:
     """What a walk over atoms makes, with no call in a call.
 
@@ -132,6 +148,7 @@ class _Walk:
         known = self.known
         if number in known:
             return known[number]
+        _spend(_TERM)
         waiting = [(number, iter(self._parts(number)))]
         on_the_way = {number}
         while waiting:
@@ -140,6 +157,7 @@ class _Walk:
                 if part not in known:
                     _ask(part not in on_the_way, "an atom is made of itself")
                     on_the_way.add(part)
+                    _spend(_TERM)
                     waiting.append((part, iter(self._parts(part))))
                     break
             else:
@@ -174,6 +192,7 @@ class _Keys(_Walk):
         return self._formula(a)
 
     def _formula(self, a: Polynomial) -> Shape:
+        _spend(_sorted_work(a))
         known = self.known
         terms = (
             (number, tuple(sorted((known[atom], power) for atom, power in monomial)))
@@ -277,6 +296,7 @@ class _AsWritten(_Walk):
         return self._formula(a)
 
     def _formula(self, a: Polynomial) -> Shape:
+        _spend(_sorted_work(a))
         terms: dict[tuple[tuple[Shape, int], ...], Fraction] = {}
         for monomial, number in a.items():
             powers: dict[Shape, int] = {}
@@ -284,7 +304,7 @@ class _AsWritten(_Walk):
                 shape = self.known[atom]
                 powers[shape] = powers.get(shape, 0) + power
             term = tuple(sorted(powers.items()))
-            terms[term] = terms.get(term, Fraction(0)) + number
+            terms[term] = _add_numbers(terms.get(term, Fraction(0)), number)
         return _interned(("as written", tuple(sorted((t, n) for t, n in terms.items() if n))))
 
     def _parts(self, atom: int) -> list[int]:

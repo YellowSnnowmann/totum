@@ -3,7 +3,9 @@
 `_instance` puts formulas in for the points of a premise, all at once, and finds each jet that it
 then speaks of among the atoms of the statement. The steps `at_point` and `differentiated` of
 `steps.py` take what that gives for true. `_ask_inherited` asks that a statement which builds on
-another takes each premise of that one too (ADR 113).
+another takes each premise of that one too (ADR 113). Each look through the atoms for a jet, and
+through the premises for one that is the same, is charged `work._TERM` for each that it may meet
+before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -17,6 +19,7 @@ from .formulas import _change
 from .polynomials import _atom, _number, _put_atoms
 from .shapes import _Step, _waited
 from .statements import Premise
+from .work import _TERM, _spend
 
 if TYPE_CHECKING:
     from .steps import Run
@@ -67,6 +70,7 @@ def _instance(
         for argument in one.members:
             arguments.append((yield from put_in(argument)))
         on_the_way.discard(number)
+        _spend(_TERM * len(atoms))
         found = next(
             (
                 n
@@ -99,6 +103,7 @@ def _ask_inherited(
     here, in order, and its claims, with all put in, are that premise's, in order.
     """
     for premise in there:
+        _spend(_TERM * len(here))
         _ask(
             any(_is_one(premise, mine, put, same) for mine in here),
             "a premise at every point there is not one here",

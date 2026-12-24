@@ -11,6 +11,10 @@ statements say, and `_jet` the derivative of a number in an argument, with the m
 An atom of a definition stands only for an atom of a definition that is the same as written:
 `_key` is the whole of it, and `_shape` a formula of it with the unknowns named by their place.
 
+Each look through the atoms of a statement for one that is there (`_again`, `_number_at`, `_jets`)
+is charged `work._TERM` an atom before it is made, and what `_carried` makes again is kept by its
+weight while it works (ADR 129).
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -32,10 +36,11 @@ from .formulas import (
     _vanishes,
     _wave_by_laws,
 )
-from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times
+from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times, _weight
 from .shapes import Shape, _AsWritten, _Step, _waited
 from .statements import Definition, Ending, Statement
 from .words import _said
+from .work import _TERM, _keeping, _spend
 
 if TYPE_CHECKING:
     from .steps import Run
@@ -216,6 +221,7 @@ def _check_definitions(s: Statement) -> None:
             x in definition.base(),
             "only a number of the motion itself has a derivative in an argument, so far",
         )
+        _spend(_TERM * len(definition.tangents))
         _ask(
             any(i == follow.by for _, i, _ in definition.tangents),
             "a derivative in an argument needs the derivatives of the motion in it: give them",
@@ -642,46 +648,52 @@ def _carried(
 
     Each atom is made once. Each step that needs an atom made asks for it (`yield`), and waits on
     a list of its own while it is made, not in a call: so the atoms are made, and refused, in the
-    order of the steps, and no depth of atoms reaches Python's limit on nested calls.
+    order of the steps, and no depth of atoms reaches Python's limit on nested calls. What each is
+    made into is kept by its weight while this works, as the memo holds it.
     """
     made: dict[int, Polynomial] = {}
     on_the_way: set[int] = set()
+    with _keeping() as kept:
 
-    def atom(n: int) -> _Step:
-        if n not in made:
-            one = there[n]
-            if n in put:
-                made[n] = put[n]
-            elif one.kind == "unknown":
-                _ask(n in put, "it speaks of an unknown that is not of the motion")
-                made[n] = put[n]
-            elif one.kind == "pi":
-                pi = next((k for k, b in enumerate(here) if b.kind == "pi"), None)
-                _ask(pi is not None, "an atom at the end is not in the list of atoms")
-                assert pi is not None
-                made[n] = _atom(pi)
-            else:
-                _ask(
-                    one.kind in _OWN, "it speaks of an atom of a kind that the motion does not take"
-                )
-                _ask(n not in on_the_way, "an atom is made of itself")
-                on_the_way.add(n)
-                of = yield from formula(one.of)
-                on_the_way.discard(n)
-                made[n] = _again(here, one.kind, of)
-        return made[n]
+        def atom(n: int) -> _Step:
+            if n not in made:
+                _spend(_TERM)
+                one = there[n]
+                if n in put:
+                    made[n] = put[n]
+                elif one.kind == "unknown":
+                    _ask(n in put, "it speaks of an unknown that is not of the motion")
+                    made[n] = put[n]
+                elif one.kind == "pi":
+                    _spend(_TERM * len(here))
+                    pi = next((k for k, b in enumerate(here) if b.kind == "pi"), None)
+                    _ask(pi is not None, "an atom at the end is not in the list of atoms")
+                    assert pi is not None
+                    made[n] = _atom(pi)
+                else:
+                    _ask(
+                        one.kind in _OWN,
+                        "it speaks of an atom of a kind that the motion does not take",
+                    )
+                    _ask(n not in on_the_way, "an atom is made of itself")
+                    on_the_way.add(n)
+                    of = yield from formula(one.of)
+                    on_the_way.discard(n)
+                    made[n] = _again(here, one.kind, of)
+                kept.add(_weight(made[n]))
+            return made[n]
 
-    def formula(p: Polynomial) -> _Step:
-        total: Polynomial = {}
-        for monomial, number in p.items():
-            part = _number(number)
-            for n, power in monomial:
-                value = made[n] if n in made else (yield n)
-                part = _times(part, _power(value, power))
-            total = _add(total, part)
-        return total
+        def formula(p: Polynomial) -> _Step:
+            total: Polynomial = {}
+            for monomial, number in p.items():
+                part = _number(number)
+                for n, power in monomial:
+                    value = made[n] if n in made else (yield n)
+                    part = _times(part, _power(value, power))
+                total = _add(total, part)
+            return total
 
-    return _waited(formula(a), atom)
+        return _waited(formula(a), atom)
 
 
 def _again(here: Sequence[Atom], kind: str, of: Polynomial) -> Polynomial:
@@ -702,7 +714,15 @@ def _again(here: Sequence[Atom], kind: str, of: Polynomial) -> Polynomial:
         return _number(1)
     if kind == "log" and of == _number(1):
         return {}
-    same = next((n for n, b in enumerate(here) if b.kind == kind and b.of == of), None)
+    # A look through the atoms, and a comparison, term by term, with each of the kind.
+    _spend(_TERM * len(here))
+    same = None
+    for n, b in enumerate(here):
+        if b.kind == kind:
+            _spend(_TERM + len(of))
+            if b.of == of:
+                same = n
+                break
     if same is None and kind in ("sin", "cos"):
         return _settle_waves(here, _wave_by_laws(here, kind, of))
     _ask(same is not None, "an atom at the end is not in the list of atoms")
@@ -733,6 +753,7 @@ def _number_at(
     run: Run, number: int, unknown: int, at: Sequence[Polynomial], by: int | None
 ) -> int | None:
     """The atom of the number of a definition's unknown at these arguments, if there is one."""
+    _spend(_TERM * len(run.atoms))
     for n, one in enumerate(run.atoms):
         follow = one.follow
         if (
@@ -1135,6 +1156,7 @@ def _jet(run: Run, step: Sequence[Json]) -> None:
 
 def _jets(run: Run, index: int, by: int, at: Sequence[Polynomial]) -> dict[int, Polynomial]:
     """Each derivative atom in the argument at `by`, at these arguments, as itself."""
+    _spend(_TERM * len(run.atoms))
     return {
         n: _atom(n)
         for n, one in enumerate(run.atoms)

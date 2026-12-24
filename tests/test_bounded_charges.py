@@ -33,6 +33,7 @@ from totum.certificates import (
 from totum.certificates.atoms import Atom, _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.finite_states import _reaching
+from totum.certificates.follows import _again, _carried
 from totum.certificates.intervals import (
     _MOST_BITS,
     _TOO_MANY_BITS,
@@ -48,6 +49,7 @@ from totum.certificates.intervals import (
 )
 from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _multiply_rational_matrices
+from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.steps import Run
 from totum.certificates.work import (
     _DATA_TOO_MUCH,
@@ -392,3 +394,61 @@ def test_a_number_of_a_sum_is_read_as_every_number_of_the_file() -> None:
         assert certificates.check(_numbers(atoms, always, [proof])).problems == [f"t: {NUMBER}"]
     proof = [["sum", ">=", X_SQUARED_PLUS_ONE, [["1", [], [X]], ["2/2", [], []]]]]
     assert not certificates.check(_numbers(atoms, always, [proof])).problems
+
+
+# --- Walks over the atoms of a statement. --------------------------------------------------------
+
+
+def _chain(depth: int) -> list[Atom]:
+    """x, and then each the sine of the one before: a chain of atoms each made of one."""
+    atoms = [Atom("unknown", "x")]
+    for n in range(depth):
+        atoms.append(Atom("sin", of={((n, 1),): Fraction(1)}))
+    return atoms
+
+
+def test_a_key_charges_each_atom_that_it_works_out_whatever_was_worked_out_before() -> None:
+    atoms = _chain(50)
+    first = spent(_Keys(atoms).atom, 50)
+    # The shapes are in the table now, and a new walk is charged as much: each statement pays for
+    # its own atoms, so its charges do not depend on what was checked before it.
+    again = spent(_Keys(atoms).atom, 50)
+    assert first[0] is again[0] and first[1] == again[1] >= 51 * _TERM
+    keys = _Keys(atoms)
+    keys.atom(50)
+    assert spent(keys.atom, 50)[1] == 0
+    formula = {((0, 1), (50, 2)): Fraction(3), (): Fraction(-1)}
+    assert spent(_Keys(atoms).formula, formula)[1] > first[1]
+
+
+def test_numbers_of_terms_that_are_one_as_written_are_added_by_the_charged_sum() -> None:
+    atoms = [Atom("unknown", "x"), Atom("unknown", "y")]
+    written = _AsWritten(atoms, {0: "a", 1: "a"}, ())
+    big = Fraction(2**500, 3)
+    # x and y are both named a, so the two terms are one, with their numbers added.
+    shape, units = spent(written.formula, {((0, 1),): big, ((1, 1),): Fraction(1)})
+    assert shape is _AsWritten(atoms, {0: "a", 1: "a"}, ()).formula({((0, 1),): big + 1})
+    assert units >= _number_work(big, 1) + _number_work(0, big)
+
+
+def test_a_look_through_the_atoms_for_one_that_is_there_is_charged_for_each_atom() -> None:
+    here = _chain(200)
+    of = {((150, 1),): Fraction(1)}
+    found, units = spent(_again, here, "sin", of)
+    assert found == {((151, 1),): Fraction(1)}
+    # Each atom is looked at, and each sine before the one that is found compared with it.
+    assert units == _TERM * len(here) + 151 * (_TERM + 1)
+    assert refused_within(_TERM * len(here), _again, here, "sin", of) == _TOO_MUCH
+
+
+def test_what_carried_makes_again_is_kept_while_it_works_and_given_back_after() -> None:
+    there = _chain(30)
+    budget = _Budget(10**12, _TOO_MUCH)
+    with _opened(budget):
+        found = _carried(there, there, {((30, 1),): Fraction(1)}, {0: {((0, 1),): Fraction(1)}})
+    assert found == {((30, 1),): Fraction(1)} and budget.kept == 0
+    full = _Budget(10**12, _TOO_MUCH)
+    full.keep(_MOST_HELD - 10)
+    with _opened(full), pytest.raises(_TooMuchWork) as refused:
+        _carried(there, there, {((30, 1),): Fraction(1)}, {0: {((0, 1),): Fraction(1)}})
+    assert str(refused.value) == _KEPT_TOO_LARGE
