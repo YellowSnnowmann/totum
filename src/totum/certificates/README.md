@@ -112,7 +112,7 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `tubes.py` | 863 | `reaches`, `periodic_orbit`, with the `Tube` it follows |
 | `rounds.py` | 285 | `handover`, `comes_back` |
 | `questions.py` | 140 | `whether`: a question about numbers, and the earlier statement that shows its side |
-| `motion_questions.py` | 1,093 | `whether` about a motion: what it asks, a side yes that says it all, and a side no of a point, the motion from it that goes the other side, which is formed here, and how long it goes on (ADR 132) |
+| `motion_questions.py` | 1,094 | `whether` about a motion: what it asks, a side yes that says it all, and a side no of a point, the motion from it that goes the other side, which is formed here, and how long it goes on (ADR 132) |
 | `rules_methods.py` | 774 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 220 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |

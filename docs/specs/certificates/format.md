@@ -274,7 +274,8 @@ A question about a motion ([ADR 132](../../adr/0132-questions-about-how-a-motion
 `goes` f from the point; for each way in order `{"part", "form", "claim"}`, with `then`, `each` (`[[atom,
 polynomial], ...]`), `deadline` (a polynomial) or `after` (an atom of f) where its form takes them; and h, a
 `lasts_for` with f's rates and clock. A side no of a question whose assumptions say that a moment comes (`sure`) may
-have `"sure": [{"assumption": i, "part": j, "deadline": polynomial}, ...]`.
+have `"sure": [{"assumption": i, "part": j, "deadline": polynomial}, ...]`, at most one for each part, in any order.
+The field is absent when it has no entry: empty or null, it is refused.
 
 ## Witness terms
 

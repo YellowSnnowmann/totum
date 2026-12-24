@@ -1024,6 +1024,23 @@ def _not_sure(statement: Data) -> None:
     del statement["asked"]["assuming"][0]["says"][0]["sure"]
 
 
+def _written_false(where: str) -> Callable[[Data], None]:
+    def changed(statement: Data) -> None:
+        statement["asked"][where][0]["says"][0]["sure"] = False
+
+    return changed
+
+
+def _no_entries(value: object) -> Callable[[Data], None]:
+    def changed(statement: Data) -> None:
+        statement["answer"]["sure"] = value
+
+    return changed
+
+
+_ANSWER_THERE_ONLY = "a field of an answer is there only when it says something"
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -1036,10 +1053,10 @@ def _not_sure(statement: Data) -> None:
             _sure_entries(lambda found: found[0].__setitem__("deadline", [])),
             "a deadline of a moment that is assumed to come is above zero at the point",
         ),
-        (
-            _sure_entries(lambda found: found.clear()),
-            "a field of a failing part is there only when it says something",
-        ),
+        (_no_entries([]), _ANSWER_THERE_ONLY),
+        (_no_entries(None), _ANSWER_THERE_ONLY),
+        (_written_false("assuming"), "a field of an ending is there only when it is so"),
+        (_written_false("ways"), "a field of an ending is there only when it is so"),
         (
             _sure_entries(lambda found: found[0].__setitem__("part", 1)),
             "there is no such assumption",
@@ -1056,6 +1073,32 @@ def test_a_forged_deadline_of_a_moment_assumed_to_come_is_refused(
 ) -> None:
     name = "a_puck_that_gets_to_one_crosses"
     assert forged(sure_by_two, name, change) == f"{name}: {message}"
+
+
+def test_the_deadlines_of_two_moments_assumed_to_come_are_taken_in_either_order() -> None:
+    """The entries of `sure` are keyed by their assumption and part, as the pairs of the point
+    are by their unknown: each order says one thing, and each is taken."""
+    program = (
+        SURE.replace("SURE_E", "[(1, 0, 2), (0, 0, 2)]")
+        .replace(
+            "there = says(once=[t - 1 >= 0], sure=True)",
+            "there = says(once=[t - 1 >= 0], sure=True)\n"
+            "half = says(once=[t - 1 / 2 >= 0], sure=True)",
+        )
+        .replace("assuming=[there]", "assuming=[there, half]")
+        .replace(
+            "by=answers(crossed, [[it_gets_to_one], [it_gets_past_one_and_a_half]]),",
+            "by=answers(\n                crossed,\n"
+            "                [[it_gets_to_one], [it_gets_to_one], [it_gets_past_one_and_a_half]],\n"
+            "            ),",
+        )
+    )
+    data = written(program)
+    name = "a_puck_that_gets_to_one_crosses"
+    entries = data["statements"][number_of(data, name)]["answer"]["sure"]
+    assert [(one["assumption"], one["part"]) for one in entries] == [(1, 0), (0, 0)]
+    entries.reverse()
+    assert certificates.check(data).problems == []
 
 
 def test_a_moment_assumed_to_come_for_each_of_a_number_takes_no_deadline() -> None:

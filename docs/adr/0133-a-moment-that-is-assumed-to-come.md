@@ -32,7 +32,8 @@ ends first, so it meets the assumption, and L - 5 w = -4.
 - **The words** are one line in place of today's: "the motion gets to a moment, at the start or later, at which:
   t - 5 >= 0", with "for each number N" or "for all numbers N and T" before it. "From that moment on" follows as before.
 - **The file** has `"sure": true` in the part. It is absent when it is false, so an old file, and what is printed of
-  it, is the same. An older checker refuses the field, so it never reads such a part as one without it.
+  it, is the same. Written false, or as anything but true, it is refused, so a part has one form in a file. An older
+  checker refuses the field, so it never reads such a part as one without it.
 - **A proof takes from such a part exactly what it takes from one without `sure`.** `rules_joined._assume` does not
   look at the flag. No fact, no wait and no claim comes from it.
 - **No chosen number or field is in the `once` of such a part**, at any depth, inside `same_for_all`. With
@@ -111,6 +112,6 @@ Such a claim is no easier to show than before, as its proof is that of G0.
 ## Tests
 
 [`tests/test_moments_that_are_assumed.py`](../../tests/test_moments_that_are_assumed.py): the words of each form, the
-same proof with the flag and without it, the flag in a way, in an ending, beside no `once`, beside `by` and `first`, as
-a value that is not true or false, missing on a side or here, on what `either` makes, a moment waited for after
+same proof with the flag and without it, the flag in a way, in an ending, beside no `once`, beside `by` and `first`,
+written false or as any value but true, missing on a side or here, on what `either` makes, a moment waited for after
 another one, and a chosen number in the moment.

@@ -408,8 +408,6 @@ def test_the_checker_takes_it_in_an_assumption_alone(shown: Data) -> None:
     data = copy.deepcopy(shown)
     statement(data)["ways"][0]["says"][0]["sure"] = True
     assert why(data) == IN_A_WAY
-    statement(data)["ways"][0]["says"][0]["sure"] = False
-    assert certificates.check(data).problems == []
 
 
 def test_the_checker_takes_it_in_no_ending_of_a_method() -> None:
@@ -429,11 +427,23 @@ def test_the_checker_takes_it_in_no_ending_of_a_method() -> None:
     assert why(data) == IN_A_WAY
 
 
-@pytest.mark.parametrize("value", [1, 0, "yes", "", None, [], {}])
-def test_the_checker_reads_it_as_true_or_false_alone(shown: Data, value: object) -> None:
+ONE_FORM = "a field of an ending is there only when it is so"
+
+
+@pytest.mark.parametrize("value", [False, 1, 0, "yes", "", None, [], {}])
+def test_the_checker_reads_it_only_as_true(shown: Data, value: object) -> None:
+    """`sure` is written only when it is true, so a part has one form in a file: `false`, or
+    anything but true, is refused where it is written."""
     data = copy.deepcopy(shown)
     statement(data)["assuming"][0]["says"][0]["sure"] = value
-    assert why(data) == "`sure` is true or false"
+    assert why(data) == ONE_FORM
+
+
+@pytest.mark.parametrize("where", ["ways", "assuming"])
+def test_the_checker_refuses_it_written_false(shown: Data, where: str) -> None:
+    data = copy.deepcopy(shown)
+    statement(data)[where][0]["says"][0]["sure"] = False
+    assert why(data) == ONE_FORM
 
 
 def test_the_checker_asks_what_is_so_at_the_moment(shown: Data) -> None:

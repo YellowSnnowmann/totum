@@ -129,9 +129,9 @@ def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]
             _ask(first is None, "the first moment of something says what is so then")
             # Nor are they said after moments one after another: no joined shows them there.
             _ask(not one.moments, _CHAIN_SO)
-        sure = part.get("sure", False)
-        _ask(type(sure) is bool, "`sure` is true or false")
-        one.sure = sure
+        # Written only when it is true, as the fields of a moment are: so a part has one form.
+        _ask(part.get("sure", True) is True, "a field of an ending is there only when it is so")
+        one.sure = "sure" in part
         says.append(one)
     return names(data["some"]), says
 

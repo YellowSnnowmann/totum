@@ -183,7 +183,7 @@ def _check_whether_it_goes(s: Statement, data: Json, before: Sequence[Statement]
     lasting = _earlier(before, answer.get("lasting"))
     _ask(lasting.rule == "lasts_for", "how long the motion goes on is shown by `lasts_for`")
     virtual, clock, afters = _fresh(asked, shown, answer.get("clock"), answer.get("fails"))
-    sure = _sure_deadlines(asked, virtual, clock, answer.get("sure"))
+    sure = _sure_deadlines(asked, virtual, clock, answer["sure"]) if "sure" in answer else {}
     for _, due in sure.values():
         _ask(_value(asked.atoms, due, point) > 0, _SURE_AT_ZERO)
     way, needs, levels = _other_side(asked, virtual, clock, afters, answer["fails"], sure)
@@ -425,6 +425,9 @@ def _other_side(
 _THERE_ONLY = "a field of a failing part is there only when it says something"
 """Why a field that says nothing is refused where it is written, so that one answer has one form."""
 
+_ANSWER_THERE_ONLY = "a field of an answer is there only when it says something"
+"""Why `sure` in an answer is refused when it is empty, or null: the answer has one form."""
+
 _SURE_AT_ZERO = "a deadline of a moment that is assumed to come is above zero at the point"
 """Why a deadline of a moment that is assumed to come is refused at or below zero: by a deadline
 is a later moment (ADR 109), and the clock starts at 0."""
@@ -438,11 +441,9 @@ def _sure_deadlines(
 
     Each is of a part with `sure`, and not said for each of a number, whose moment may be later
     for each value; one part takes one; D is made of what is fixed. The field is there only when
-    it holds one.
+    it holds one, and its entries may come in any order, as the pairs of the point do.
     """
-    if data is None:
-        return {}
-    _ask(isinstance(data, list) and bool(data), _THERE_ONLY)
+    _ask(isinstance(data, list) and bool(data), _ANSWER_THERE_ONLY)
     found: dict[tuple[int, int], tuple[Polynomial, Polynomial]] = {}
     _spend(_TERM * len(data))
     for entry in data:
