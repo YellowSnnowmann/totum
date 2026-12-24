@@ -22,10 +22,12 @@ from math import isqrt
 from typing import Any
 
 from .atoms import _COMPLEX_GAMMA, Atom, _atoms_in
-from .core import Claim, Json, Polynomial, _ask, _read_number
+from .core import Claim, Json, Polynomial, Refused, _ask, _read_number
 from .intervals import _MOST_BITS, _TOO_MANY_BITS, _exact
 from .work import (
+    _CURRENT,
     _TERM,
+    _Budget,
     _current,
     _number_work,
     _numbers_words,
@@ -59,17 +61,29 @@ def _polynomial(data: Json, atoms: int) -> Polynomial:
     and a power is a whole number from 1 to `_HIGHEST_POWER`.
     """
     found: Polynomial = {}
+    # Each question is asked here, in the order of `_ask` and with its words, without a call for
+    # each: most formulas are read once for each statement, so the questions are much of a check.
     for number, powers in data:
-        _ask(isinstance(number, str | int) and not isinstance(number, bool), "a number is inexact")
+        if not (isinstance(number, str | int) and not isinstance(number, bool)):
+            raise Refused("a number is inexact")
         monomial = tuple((atom, power) for atom, power in powers)
         for atom, power in monomial:
-            _ask(type(atom) is int and 0 <= atom < atoms, "an atom is used before it is defined")
-            _ask(type(power) is int and power > 0, "a power is not a whole number above zero")
-            _ask(power <= _HIGHEST_POWER, _TOO_HIGH_POWER)
-        _ask(list(monomial) == sorted(dict(monomial).items()), "atoms are out of order")
-        _ask(monomial not in found, "a term is there twice")
+            if not (type(atom) is int and 0 <= atom < atoms):
+                raise Refused("an atom is used before it is defined")
+            if not (type(power) is int and power > 0):
+                raise Refused("a power is not a whole number above zero")
+            if power > _HIGHEST_POWER:
+                raise Refused(_TOO_HIGH_POWER)
+        if list(monomial) != sorted(dict(monomial).items()):
+            raise Refused("atoms are out of order")
+        if monomial in found:
+            raise Refused("a term is there twice")
         found[monomial] = _read_number(number, integers=True)
     return {monomial: number for monomial, number in found.items() if number}
+
+
+_ONE_WORD = 2**62
+"""A whole number above -2^62 and below it has one word (`work._words`)."""
 
 
 def _add(a: Polynomial, b: Polynomial, scale: Fraction | int = 1) -> Polynomial:
@@ -79,27 +93,54 @@ def _add(a: Polynomial, b: Polynomial, scale: Fraction | int = 1) -> Polynomial:
     terms are put in, it would weigh more than a formula may (`_Budget.making`): a sum only grows,
     so that is asked of the weight that it reaches, before any of it is made.
     """
-    budget = _current()
-    if budget is not None:
-        # The work of `work._add_work`, and the weight that the sum reaches, in one pass over b.
-        factors = sum(map(len, a))
-        merges = new = 0
+    budget = _CURRENT.get()
+    if isinstance(budget, _Budget):
+        # The work of `work._add_work`, and the weight that the sum reaches, in one pass over b,
+        # with the words of each number (`work._words`) and the factors of b's terms counted
+        # here. Most sums are of a term or two, for which a loop counts a's factors sooner than
+        # `sum(map(len, a))` does.
+        if len(a) < 8:
+            factors = 0
+            for monomial in a:
+                factors += len(monomial)
+        else:
+            factors = sum(map(len, a))
+        merges = new = b_factors = 0
+        get = a.get
         for monomial, number in b.items():
-            have = a.get(monomial)
+            size = len(monomial)
+            b_factors += size
+            words = 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+            have = get(monomial)
             if have is None:
-                merges += _words(number)
-                new += 1 + len(monomial)
+                merges += words
+                new += 1 + size
             else:
-                merges += _words(number) * _words(have)
-        scaled = _words(scale)
+                merges += words * (
+                    1 + (have.numerator.bit_length() + have.denominator.bit_length()) // 64
+                )
+        # A whole number of less than 2^62, as -1, is one word.
+        small = type(scale) is int and -_ONE_WORD < scale < _ONE_WORD
+        scaled = 1 if small else _words(scale)
         times = scaled * _numbers_words(b) if scaled > 1 else 0
-        budget.spend(_TERM + _terms_work(b) + _TERM * len(a) + factors + merges + times)
+        terms = _TERM * (len(b) + len(a)) + b_factors + factors
+        budget.spend(_TERM + terms + merges + times)
         made = len(a) + factors + new
         if made > budget.making():
             budget.too_large(made)
     total = dict(a)
+    get = total.get
+    one = type(scale) is int and scale == 1
     for monomial, number in b.items():
-        total[monomial] = total.get(monomial, Fraction(0)) + scale * number
+        # What `total.get(monomial, Fraction(0)) + scale * number` is, without a zero made for
+        # each term, or a product by 1: a new term is the fraction that it is, and a whole
+        # number is made a fraction, as 0 + it.
+        value = number if one else scale * number
+        have = get(monomial)
+        if have is not None:
+            total[monomial] = have + value
+        else:
+            total[monomial] = value if type(value) is Fraction else Fraction(0) + value
     return {monomial: number for monomial, number in total.items() if number}
 
 
@@ -115,15 +156,30 @@ def _times(a: Polynomial, b: Polynomial) -> Polynomial:
     budget = _current()
     if budget is None:
         total: Polynomial = {}
+        get = total.get
         for (one, p), (two, q) in product(a.items(), b.items()):
             powers = dict(one)
             for atom, power in two:
                 powers[atom] = powers.get(atom, 0) + power
             monomial = tuple(sorted(powers.items()))
-            total[monomial] = total.get(monomial, Fraction(0)) + p * q
+            # `total.get(monomial, Fraction(0)) + p * q`, without a zero made for each term.
+            value = p * q
+            have = get(monomial)
+            if have is not None:
+                total[monomial] = have + value
+            else:
+                total[monomial] = value if type(value) is Fraction else Fraction(0) + value
         return {monomial: number for monomial, number in total.items() if number}
-    budget.spend(_times_work(a, b))
-    room, most = budget.room(), budget.making()
+    # The work of `work._times_work`, worked out here.
+    a_words = b_words = 0
+    for number in a.values():
+        a_words += 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+    for number in b.values():
+        b_words += 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+    a_terms = _TERM * len(a) + sum(map(len, a))
+    b_terms = _TERM * len(b) + sum(map(len, b))
+    budget.spend(_TERM + len(a) * b_terms + len(b) * a_terms + a_words * b_words)
+    room, most = budget._surely(), budget.making()
     made = merged = 0
     total = {}
     for (one, p), (two, q) in product(a.items(), b.items()):
@@ -142,7 +198,9 @@ def _times(a: Polynomial, b: Polynomial) -> Polynomial:
         else:
             merged += _words(have) * _words(value)
             if merged > room:
+                # Refused here if that is past its budget, or else measured, and asked again.
                 budget.spend(merged)
+                merged, room = 0, budget._surely()
             total[monomial] = have + value
     budget.spend(merged)
     return {monomial: number for monomial, number in total.items() if number}
@@ -441,7 +499,7 @@ def _made_of(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
     budget = _current()
     if budget is not None:
         budget.spend(sum(map(_pass_work, formulas)))
-    work, room = 0, budget.room() if budget is not None else 0
+    work, room = 0, budget._surely() if budget is not None else 0
     waiting = [atom for one in formulas for atom in _atoms_in(one)]
     while waiting:
         atom = waiting.pop()
@@ -453,7 +511,9 @@ def _made_of(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
                 if one.kind in (*_COMPLEX_GAMMA, "jet", "follow"):
                     work += sum(map(_pass_work, one.members))
                 if work > room:
+                    # Refused here if that is past its budget, or else measured, and asked again.
                     budget.spend(work)
+                    work, room = 0, budget._surely()
             waiting += _atoms_in(one.of)
             if one.kind in (*_COMPLEX_GAMMA, "jet", "follow"):
                 waiting += [part for arg in one.members for part in _atoms_in(arg)]

@@ -203,9 +203,11 @@ and a test of a power of one term sees 2 to the 1,000,000 refused by its size.
 
 The prover checks each statement of a theorem once more as it writes it: `totum --proofs` took 0.3% more CPU time
 on `do_they_part`, 5% on `a_spring_goes_round` and 19% on `follow_an_orbit`, whose long orbit is checked again.
-The charges cost the checker, in CPU time, the best of three runs, about 1% on the largest layers, `motion` and
-`bulk`, 4 to 6% on `chemistry` and `quantum`, and a quarter on files of many small sums, `particles` and the example
-`do_they_part`: about 2 µs for each small product or sum, for reckoning its charge.
+The checker takes 3% less CPU time in all than a2d22974 over the proof files of the examples and the layers but
+`cosmos`, each checked in turn by both in one process, the best of seven: each within 10%, `particles` and
+`quantum` the nearest, at 9.5% and 9.8% slower, and `motion` 22% faster. A statement is measured only once it asks
+for more than 5,000,000, or what it spent is reported, and a sum no longer makes a zero and a product by 1 for each
+of its terms: that pays for the charge of a small sum or product, about 2 µs.
 
 ## Decided against
 
