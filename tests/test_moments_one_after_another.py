@@ -6,6 +6,7 @@ is given a file that was written and then changed.
 """
 
 import copy
+import dataclasses
 import json
 import re
 import shutil
@@ -17,6 +18,7 @@ from typing import Any
 
 import pytest
 from test_bounded_work import checked_alone
+from test_defined_numbers_in_claims import PUT_IN
 from test_goes import SLIDE, SPLIT
 from test_methods_that_follow import LATE
 
@@ -560,6 +562,62 @@ def test_an_answer_from_later_says_no_first_moment_after_another(
     assert problems == ["it: an answer from later says no first moment of something, so far"]
 
 
+def _later(ending: str, so_far: str = "") -> str:
+    """The method of LATE, with `ending` for its one answer, given from later: a chain of two
+    moments that a hit waits for, each from the one before, from the method's moment on."""
+    program = (
+        LATE.replace("ENDING", ending)
+        .replace("WHEN", "")
+        .replace("SO_FAR", so_far)
+        .replace(
+            'x, w, s, a, h, t0 = (unknown(n) for n in ("x", "w", "s", "a", "h", "t0"))',
+            'x, w, s, a, h, t0, c = (unknown(n) for n in ("x", "w", "s", "a", "h", "t0", "c"))',
+        )
+        .replace(
+            "@theorem\ndef it():",
+            "@theorem\ndef it_passes():\n    return hits(x - c, moving, rising_by=1)\n\n\n"
+            "@theorem\ndef they_keep_apart():\n    return lasts(\n        moving, always=[], "
+            "never_falls=[w - x + 1 >= 0, x - w - 1 >= 0]\n    )\n\n\n"
+            "@theorem\ndef it():",
+        )
+    )
+    stretches = (
+        "[[they_keep_apart, it_passes.where([(c, t0)])], [it_passes.where([(c, t0 + 1)])], "
+        "[it_stays_late]]"
+    )
+    return program.replace(
+        "answers(late, [it_stays_late], later=True)", f"answers(late, {stretches}, later=True)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("always", "so_far", "last"),
+    [
+        ("", "", []),
+        ("always=[x - 2 >= 0]", "", ["from that moment on: x - 2 >= 0"]),
+        ("always=[x + 1 >= 0]", "so_far=[x + 1 >= 0], ", ["from that moment on: x + 1 >= 0"]),
+    ],
+)
+def test_an_answer_from_later_takes_moments_that_links_wait_for(
+    always: str, so_far: str, last: list[str]
+) -> None:
+    """From the method's moment, each moment is at that one or later, and so at the start or
+    later; `always` is so from the last one on, after the method's moment, and needs no proof
+    for the moments before it."""
+    ending = f"says(once=[x - 2 >= 0], then=[moment(once=[x - 3 >= 0])], {always})"
+    program = _later(ending, so_far)
+    if so_far:
+        program = program.replace("never_falls=[s >= 0]", "never_falls=[s >= 0, x + 1 >= 0]")
+    checked = certificates.check(written(program))
+    assert not checked.problems, checked.problems
+    [lines] = dict(checked.theorems)["it"]
+    assert lines[-2 - len(last) :] == [
+        "at the start or later, unless the motion ends first: x - 2 >= 0",
+        "then, at a moment, at that one or later, unless the motion ends first: x - 3 >= 0",
+        *last,
+    ]
+
+
 # --- The second checker asks the same of a file that was changed. ---
 
 
@@ -598,7 +656,7 @@ def test_the_second_checker_asks_what_a_moment_after_another_is(swing: Data) -> 
         (false, "a field of a moment is there only when it is so"),
         (null, "a field of a moment is there only when it is so"),
         (empty, "moments one after another are 1 to 16"),
-        (many, "moments one after another are 1 to 16"),
+        (many, "a statement has at most 16 moments one after another, in all its parts"),
         (unread, "a moment has a field that is not read"),
         (nothing, "a moment says what is so at it"),
     ]:
@@ -756,6 +814,36 @@ def test_the_second_checker_builds_on_no_moments_one_after_another(held: Data) -
     )
 
 
+TWO_WAYS = (
+    SWING
+    + """
+again = [moment(once=[v - w == 0], first=x >= 0, after=True)] * LATER
+kept = [x**2 + v**2 - w**2 == 0]
+back = ending(
+    "it swings back", says(once=[v + w == 0], first=-x >= 0, after=True, then=again, always=kept)
+)
+more = ending(
+    "it swings back again",
+    says(once=[v + w == 0], first=-x >= 0, after=True, then=again, always=kept),
+)
+
+
+@theorem
+def it_goes_back():
+    stretches = [[it_keeps_its_energy]] + [[]] * (LATER + 1)
+    return goes(swings, [x == 0, v == w], [back, more], by=answers(back, stretches))
+"""
+)
+
+
+def test_the_prover_counts_the_moments_of_all_parts() -> None:
+    """Two ways of 8 moments each are taken, and two of 9 are refused, in the checker's words."""
+    assert said(written(TWO_WAYS.replace("LATER", "7")))["it_goes_back"]
+    assert problem(TWO_WAYS.replace("LATER", "8")) == (
+        "a statement has at most 16 moments one after another, in all its parts"
+    )
+
+
 def test_the_second_checker_counts_the_moments_of_all_parts(back: Data) -> None:
     def ways(one: Data, _: Data) -> None:
         [way] = one["ways"]
@@ -820,6 +908,43 @@ def test_a_key_holds_every_field_of_each_moment(back: Data) -> None:
     assert tags == ["each", "goal", "always", "moment", "sure", "so"]
 
 
+def test_each_field_of_a_part_and_of_a_moment_is_keyed() -> None:
+    """A field added to `Says` or to `Moment` later has to be given a place in `_ending_key`, as
+    a side of a split or a method that goes by another would otherwise match a part that says
+    something else. Each moment field is keyed under its own name; today's `by` and `first` under
+    "today", apart from moments one after another."""
+    assert {one.name for one in dataclasses.fields(Says)} == {
+        "each",
+        "goal",
+        "always",
+        "by",
+        "first",
+        "moments",
+        "so",
+        "when",
+    }
+    x: certificates.Polynomial = {((0, 1),): Fraction(1)}
+    claim: certificates.Claim = (">=", x)
+    keys = _Keys([certificates.Atom("unknown", "x")])
+
+    def key(part: Says) -> Any:
+        found: Any = _ending_key(keys, Ending("e", set(), [part]))
+        [entries] = found[2]
+        # Last is `so` with `when`, of three items (ADR 131): each entry is read by its tag.
+        assert [entry[0] for entry in entries] == ["each", "goal", "always", "moment", "sure", "so"]
+        return {entry[0]: entry[1] for entry in entries}["moment"]
+
+    chain = key(
+        Says(set(), [], [claim], moments=[Moment([claim], claim, True, None, True, [claim])])
+    )
+    assert chain[0] == "moments"
+    [fields] = chain[1]
+    assert {tag for tag, _ in fields} == {one.name for one in dataclasses.fields(Moment)}
+    assert key(Says(set(), [claim], [], first=claim))[0] == "today"
+    assert key(Says(set(), [claim], [], by=(x, x)))[0] == "today"
+    assert key(Says(set(), [], [claim])) is None
+
+
 # --- That a moment comes. ---
 
 
@@ -861,14 +986,23 @@ def test_the_prover_asks_what_shows_that_a_moment_comes(change: str, message: st
 
 
 def test_the_prover_asks_for_a_theorem_that_waits_for_a_moment_that_comes() -> None:
+    """In `joined`, the theorem that `comes` names is the one that shows it: it has to wait, and no
+    other theorem of its stretch may."""
     program = TOP.replace("comes=it_gets_below_the_floor", "comes=it_keeps_its_energy")
-    assert problem(program) == (
-        "moment 2 comes, so one theorem of its stretch waits for a moment at which '- y >= 0' is so"
+    assert problem(program).endswith(
+        "theorem 'it_keeps_its_energy' does not wait: the link that shows that the moment comes "
+        "waits for a later moment"
     )
-    program = TOP.replace(
-        "[[it_keeps_its_energy]", "[[it_keeps_its_energy, it_gets_below_the_floor]"
+    other = "waits for a later moment, and with `first` none may but the one that shows that the "
+    for theorems in ("[[it_keeps_its_energy, it_gets_below_the_floor]", "[[it_gets_to_the_top]"):
+        program = TOP.replace("[[it_keeps_its_energy]", theorems)
+        assert f"{other}moment comes" in problem(program)
+    program = TOP.replace("[[it_keeps_its_energy]", "[[it_keeps_its_energy, it_gets_to_the_top]")
+    program = program.replace("comes=it_gets_to_the_top,", "comes=it_keeps_its_energy,")
+    assert problem(program).endswith(
+        "theorem 'it_gets_to_the_top' waits for a later moment, and with `first` none may but the "
+        "one that shows that the moment comes"
     )
-    assert "waits for a later moment, and with `first` none may" in problem(program)
 
 
 @pytest.mark.parametrize(
@@ -884,10 +1018,9 @@ def test_the_prover_asks_what_a_part_that_comes_is(part: str, message: str) -> N
     assert problem(TOP + f"\nsays(once=[v == 0], {part})\n").startswith(message)
 
 
-def test_a_way_comes_by_the_theorem_of_its_stretch_that_waits() -> None:
-    program = (
-        TOP
-        + """
+WAY = (
+    TOP
+    + """
 lands = ending(
     "it lands",
     says(
@@ -913,7 +1046,11 @@ def it_goes_and_lands():
             example=[y == 4, v == 1, u == 1, h == 4, s == 3],
         )
 """
-    )
+)
+
+
+def test_a_way_comes_by_the_theorem_of_its_stretch_that_waits() -> None:
+    program = WAY
     assert said(written(program))["it_goes_and_lands"][-3:] == [
         "the way 'it lands' says that all of this is so",
         "the first moment, at the start or later, at which -v >= 0 comes, unless the motion ends "
@@ -921,6 +1058,13 @@ def it_goes_and_lands():
         "then, the first moment after that one at which -y >= 0 comes, unless the motion ends "
         "first, and at it: v + s == 0",
     ]
+
+
+def test_a_way_that_comes_needs_a_theorem_of_its_stretch_that_waits() -> None:
+    program = WAY.replace("[[it_keeps_its_energy, it_gets_to_the_top]", "[[it_keeps_its_energy]")
+    assert problem(program).endswith(
+        "moment 1 comes, so one theorem of its stretch waits for a moment at which '- v >= 0' is so"
+    )
 
 
 def test_the_second_checker_asks_what_shows_that_a_moment_comes(top: Data) -> None:
@@ -1327,7 +1471,9 @@ def test_seventeen_moments_are_refused_as_they_are_read(alone: Path, swing: Data
     one = data["statements"][number_of(data, "it_swings_back")]
     one["moments"] = [one["moments"][0]] * 17
     problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
-    assert problems == ["it_swings_back: moments one after another are 1 to 16"]
+    assert problems == [
+        "it_swings_back: a statement has at most 16 moments one after another, in all its parts"
+    ]
 
 
 def test_nothing_goes_round_on_moments_one_after_another(held: Data) -> None:
@@ -1373,3 +1519,247 @@ def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
     [shown] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
     lines = said(written(program))
     assert shown.splitlines() == [*lines["it_swings_back"][-3:], *lines["it_lands"][-2:]]
+
+
+def test_a_statement_of_many_moments_is_refused_before_they_are_read(
+    alone: Path, back: Data
+) -> None:
+    """200 ways of 16 moments each, at formulas of 51 terms: they are counted as written, before
+    any is read. 2.9 MB, refused in 0.2 s and under 100 MB, past what reading the file costs."""
+    data = copy.deepcopy(back)
+    one = data["statements"][number_of(data, "it_goes_back")]
+    x, first = atom(one, "x"), len(one["atoms"])
+    one["atoms"] += [{"name": f"y{n}"} for n in range(50)]
+    one["fixed"] = sorted({*one["fixed"], *range(first, first + 50)})
+    level = [["1", [[x, 1]]], *(["1", [[first + n, 1]]] for n in range(50))]
+    goal = [[">=", [["1", [[x, 1]]], [str(k + 1), []]]] for k in range(4)]
+    moment = {"goal": goal, "first": [">=", level], "after": True}
+    part = {"each": [], "goal": [], "always": [], "moments": [moment] * 16}
+    one["ways"] += [{"name": f"it goes far {n}", "some": [], "says": [part]} for n in range(200)]
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [
+        "it_goes_back: a statement has at most 16 moments one after another, in all its parts"
+    ]
+
+
+# A ball let go from h at rest: the first moment after the start at which it is at the floor comes.
+FALL = """
+y, v = unknown("y"), unknown("v")
+h, s = unknown("h", above=0), unknown("s", above=0)
+falls = [(y, v), (v, -1)]
+
+
+@theorem
+def it_keeps_its_energy():
+    kept = [v**2 + 2 * y - 2 * h >= 0, 2 * h - v**2 - 2 * y >= 0]
+    return lasts(falls, always=[], never_falls=kept)
+
+
+@theorem
+def it_gets_past_its_landing_speed():
+    return hits(-v - s - 1, falls, rising_by=1)
+
+
+@theorem
+def it_lands():
+    with given(s**2 == 2 * h):
+        return joined(
+            [it_keeps_its_energy],
+            falls,
+            once=[v + s == 0],
+            start=[y == h, v == 0],
+            first=-y >= 0,
+            after=True,
+            comes=it_gets_past_its_landing_speed,
+            example=[y == 2, v == 0, h == 2, s == 2],
+        )
+"""
+
+
+def test_leaving_the_level_by_a_fact_that_clears_a_root_is_refused_within_its_allowance(
+    alone: Path,
+) -> None:
+    """With `after` and `comes`, y > 0 at the start, that the formula is left at once, is shown by
+    a last fact y + (r^20 - p r^18) u > 0, with r the root of p, a sum of 12 squares: comparing
+    the two clears the root by its square (ADR 129). The `comes` proof and the fact are taken from
+    `throughout`, so that `leaves` is reached. The statement is 4.2 KB, and its allowance is what
+    the comparison spends: measured 2.7 s and 173 MB, as the same comparison costs in any rule."""
+    data = written(FALL)
+    one = data["statements"][number_of(data, "it_lands")]
+    names = {n: theorem["name"] for theorem in data["theorems"] for n in theorem["shows"]}
+    one["links"] = [
+        link
+        for link in one["links"]
+        if "moment" in link or names.get(link["statement"]) == "it_gets_past_its_landing_speed"
+    ]
+    r, u, p = _with_a_root(one, 12)
+    y = atom(one, "y")
+    below = [["-1", [[y, 1]]]]
+    fact = [["1", [[y, 1]]], ["1", [[u, 1], [r, 20]]]]
+    fact += [["-1", sorted([*term[1], [r, 18], [u, 1]])] for term in p]
+    for claim in (below, fact):
+        one["throughout"].append([">", claim])
+        one["construction"].append(
+            ["throughout", len(one["throughout"]) - 1, [["normalized", claim]]]
+        )
+    [marker] = markers(one)
+    marker["comes"] = [["given", ">", below, True]]
+    marker["leaves"] = [[["given", ">", fact, True]]]
+    problems, _, _ = checked_alone(alone, data, seconds=8, megabytes=300)
+    assert problems == [f"it_lands: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
+
+
+# --- More files changed by hand. ---
+
+# An enclosure from the start shows that the first moment comes; a hit, the second.
+ENCLOSED = """
+x, t = unknown("x"), unknown("t")
+rates = [(x, 1), (t, 1)]
+
+
+@theorem
+def it_is_enclosed():
+    return encloses(rates, start=[x == 1, t == 0], time=1, goal=[2 * x - 3 > 0], always=[x < 3])
+
+
+@theorem
+def they_keep_apart():
+    return lasts(rates, always=[], never_falls=[x - t - 1 >= 0, t + 1 - x >= 0])
+
+
+@theorem
+def it_rings():
+    return hits(t - 3, rates, rising_by=1)
+
+
+@theorem
+def it_gets_past_four():
+    return joined(
+        [[they_keep_apart], [], []],
+        rates,
+        once=[2 * x - 3 == 0],
+        start=[x == 1, t == 0],
+        first=2 * x - 3 >= 0,
+        comes=it_is_enclosed,
+        then=[moment(once=[x - 4 == 0], first=x - 4 >= 0, comes=it_rings)],
+    )
+"""
+
+# The first moment after the start at which x reaches a whole number n.
+WHOLE = """
+x = unknown("x")
+n = unknown("n", whole=True)
+
+
+@theorem
+def it_gets_to_a_whole_number():
+    square = [x**2 >= 0]
+    return joined(
+        [], [(x, 1)], once=square, start=[x == 0], first=x - n >= 0, after=True, up_to=square
+    )
+"""
+
+# A ball in a field of potential V: the first moment at which V is as high as its energy.
+FIELD = """
+x, v, E = unknown("x"), unknown("v"), unknown("E")
+q = unknown("q")
+V = field("V", "1", of=[q], order=2)
+FALL = [(x, v), (v, -partial(V(x), x))]
+
+
+@theorem
+def energy():
+    return lasts(FALL, [], never_falls=[E - v**2 / 2 - V(x) >= 0])
+
+
+@theorem
+def it_meets_its_energy():
+    return joined(
+        [energy],
+        FALL,
+        once=[V(x) - E == 0],
+        up_to=[E - V(x) >= 0],
+        start=[E - v**2 / 2 - V(x) >= 0],
+        first=V(x) - E >= 0,
+    )
+"""
+
+# A ball with air goes up, from p0 at w0 > 0: at its top it is below the top with no air.
+DEFINED = PUT_IN.replace(
+    "            always=[top.end(y)(p0, w0) - p >= 0],",
+    "            once=[top.end(y)(p0, w0) - p >= 0],\n"
+    "            first=-w >= 0,\n"
+    "            after=True,",
+)
+
+
+def test_an_enclosure_shows_only_that_a_first_moment_from_the_start_comes() -> None:
+    """An enclosure is of the motion from its exact start: a marker counts as a link that waits,
+    so one in a later stretch is refused, also as the link that shows that its moment comes."""
+    data = written(ENCLOSED)
+    assert said(data)["it_gets_past_four"][-2:] == [
+        "so, the first moment, at the start or later, at which 2 * x - 3 >= 0 comes, unless the "
+        "motion ends first, and at it: 2 * x - 3 == 0",
+        "then, the first moment, at that one or later, at which x - 4 >= 0 comes, unless the "
+        "motion ends first, and at it: x - 4 == 0",
+    ]
+
+    def later(one: Data, _: Data) -> None:
+        enclosure, ring = comes_links(one)
+        del ring["comes"]
+        one["links"].insert(one["links"].index(ring), copy.deepcopy(enclosure))
+
+    assert forged(data, "it_gets_past_four", later) == (
+        "it_gets_past_four: an enclosure has to start at the exact start of the joined motion"
+    )
+
+
+def test_the_second_checker_takes_nothing_at_a_later_moment_from_the_one_before(top: Data) -> None:
+    """At the top v == 0; at the landing it is not. A claim at the landing may not take it."""
+
+    def from_the_top(one: Data, _: Data) -> None:
+        v = atom(one, "v")
+        markers(one)[1]["goal"][0].append(["given", "==", poly(("1", [[v, 1]])), False])
+
+    assert forged(top, "it_lands", from_the_top) == "it_lands: a proof assumes what it may not"
+
+
+def test_the_second_checker_reads_what_the_formula_of_a_first_moment_may_name() -> None:
+    """Through files: a number that a motion defines, a whole number that is not fixed, and, with
+    `after`, a field, each in the formula of a first moment."""
+
+    def defined(one: Data, _: Data) -> None:
+        top = next(n for n, atom in enumerate(one["atoms"]) if "follow" in atom)
+        level = one["moments"][0]["first"][1]
+        one["moments"][0]["first"][1] = [[c, sorted([*m, [top, 1]])] for c, m in level]
+
+    def moving(one: Data, _: Data) -> None:
+        [n] = [k for k, atom in enumerate(one["atoms"]) if atom.get("whole") == "n"]
+        one["fixed"].remove(n)
+
+    def after(one: Data, _: Data) -> None:
+        one["moments"][0]["after"] = True
+
+    for program, name, change, message in [
+        (
+            DEFINED,
+            "it_stays_below_the_top_from_its_start",
+            defined,
+            "a number that a motion defines is not in this part of what the rule joined says, so "
+            "far",
+        ),
+        (
+            WHOLE,
+            "it_gets_to_a_whole_number",
+            moving,
+            "a whole number of a motion is fixed: it never changes",
+        ),
+        (
+            FIELD,
+            "it_meets_its_energy",
+            after,
+            "a field is not in the formula of the first moment after another, as in the level of "
+            "an event: its change would need its own argument that it has no jump",
+        ),
+    ]:
+        assert forged(written(program), name, change) == f"{name}: {message}"

@@ -19,11 +19,8 @@ from totum.errors import ChemError
 from totum.motions.joins import (
     Assumed,
     _by_the_deadline,
-    _checked_chain,
     _is_polynomial,
     _placed,
-    _stretches,
-    put_in_turn,
     put_together,
 )
 from totum.motions.method_proofs import (
@@ -34,7 +31,8 @@ from totum.motions.method_proofs import (
     _is_one_claim,
     _is_one_ending,
 )
-from totum.motions.methods import Answered, Answers, Assumes, Ending, Says
+from totum.motions.methods import Answered, Answers, Assumes, Ending, Says, _ask_moments_in_all
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,
@@ -411,6 +409,7 @@ def goes(
         raise ChemError("`ways` takes what `ending` makes, as in ways=[it_falls, it_leaves]")
     if len({one.name.lower() for one in endings}) != len(endings):
         raise ChemError("two ways have the same name")
+    _ask_moments_in_all(endings)
     assumed = [_assumption(one) for one in _listed(assuming, "assuming", "assumptions")]
     if not isinstance(exact, bool):
         raise ChemError(f"`exact` is True or False, and not {exact!r}")

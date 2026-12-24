@@ -329,6 +329,27 @@ def _read_fields(data: Json) -> None:
                 if isinstance(event, dict) and isinstance(event.get(word), list):
                     for proof in event[word]:
                         _only(proof, ("steps", "into"), "a proof has a field that is not read")
+    # The moments of all its parts are counted before any is read, so that a statement of many
+    # is refused for the price of reading its file (ADR 130).
+    _ask(
+        _moments_written(data) <= _MOST_MOMENTS,
+        f"a statement has at most {_MOST_MOMENTS} moments one after another, in all its parts",
+    )
+
+
+def _moments_written(data: Json) -> int:
+    """How many moments one after another a statement writes, in its own list and in the parts
+    of its endings, ways and assumptions, as they are written."""
+
+    def listed(found: Json) -> list[Json]:
+        return found if isinstance(found, list) else []
+
+    count = len(listed(data.get("moments")))
+    for word in ("endings", "ways", "assuming"):
+        for one in listed(data.get(word)):
+            for part in listed(one.get("says") if isinstance(one, dict) else None):
+                count += len(listed(part.get("moments") if isinstance(part, dict) else None))
+    return count
 
 
 _FIELDS_IN = ("numbers", "partials", *_FIELDS_IN_MOTION)
@@ -1016,12 +1037,6 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         _ask_how_it_goes(statement)
     if statement.moments:
         _ask_the_chain(statement)
-    chained = [*statement.moments]
-    chained += [one for ending in statement.endings for part in ending.says for one in part.moments]
-    _ask(
-        len(chained) <= _MOST_MOMENTS,
-        f"a statement has at most {_MOST_MOMENTS} moments one after another, in all its parts",
-    )
     if statement.rule == "emerges":
         statement.emergence = _read_emergence(data, atoms)
     if statement.rule == "there_is_by":

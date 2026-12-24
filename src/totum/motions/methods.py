@@ -14,7 +14,7 @@ returns, `Method` and the places in it, are here.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from totum.certificates.statement_reader import _CHAIN_SO
+from totum.certificates.statement_reader import _CHAIN_SO, _MOST_MOMENTS
 from totum.errors import ChemError
 from totum.prover import (
     Claim,
@@ -270,6 +270,16 @@ def _ask_up_to(level: Claim | None, until: Sequence[Claim]) -> None:
     """`up_to` is for the first moment of something."""
     if until and level is None:
         raise ChemError("`up_to` is for the first moment of something: say `first` too")
+
+
+def _ask_moments_in_all(endings: Sequence[Ending]) -> None:
+    """A statement holds at most 16 moments one after another, in all its parts, as the second
+    checker asks: so that what a chain is checked for stays a fixed number of proofs for each."""
+    count = sum(len(part.moments) for one in endings for part in one.parts)
+    if count > _MOST_MOMENTS:
+        raise ChemError(
+            f"a statement has at most {_MOST_MOMENTS} moments one after another, in all its parts"
+        )
 
 
 def _with_comes(one: Moment, comes: object) -> Moment:

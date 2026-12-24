@@ -16,11 +16,8 @@ from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.joins import (
     _by_the_deadline,
-    _checked_chain,
     _is_one_formula,
     _placed,
-    _stretches,
-    put_in_turn,
     put_together,
 )
 from totum.motions.methods import (
@@ -40,7 +37,9 @@ from totum.motions.methods import (
     Stepped,
     Went,
     WentBy,
+    _ask_moments_in_all,
 )
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,
@@ -393,14 +392,17 @@ class _Going:
         ]
         if not node.later:
             return Answered(tuple(known), which, node.some, tuple(named), tuple(shown))
-        # What it says from the start on is so before the method's moment by `so_far`.
+        # What it says from the start on is so before the method's moment by `so_far`. With
+        # moments, `always` is so from the last of them on, which is at the method's moment or
+        # later: it needs nothing for before then, as the second checker asks.
         before_known = [*known, *named, *self.so_far]
         before = []
         with _given(before_known):
             for part in parts:
                 why = f"{what}, it is so from the start on, so it has to follow from `so_far`"
+                from_the_start = not part.once and not part.moments
                 before.append(
-                    tuple(_need(claim, why) for claim in part.always) if not part.once else ()
+                    tuple(_need(claim, why) for claim in part.always) if from_the_start else ()
                 )
         return Answered(
             tuple(known),
@@ -682,6 +684,7 @@ def tells(
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
     if len({one.name.lower() for one in ways}) != len(ways):
         raise ChemError("two endings have the same name")
+    _ask_moments_in_all(ways)
     following = bool(place or so_far) or tau is not None
     if open_why:
         if (

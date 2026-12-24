@@ -27,8 +27,10 @@ or later, at which g >= 0", and asks `-g >= 0` at the start. Three things that a
 - `comes=True` in `says`, `comes=theorem` in `joined`: the moment comes, unless the motion ends first. The theorem
   waits for a goal from which the checker can show that `g` is above zero (with `after`) or not below it. `comes` is
   the weak form ("unless the motion ends first"): a way takes `comes`, and not a stronger form that what `goes`
-  assumes may come to have. `comes=True` in `joined`, or a theorem in `says`, is refused. In a way or an answer, the theorem
-  is the one theorem of its stretch that waits.
+  assumes may come to have. `comes=True` in `joined`, or a theorem in `says`, is refused. In `joined`, the theorem
+  is put last in the stretch of the moment, and it is the one that waits there: one that does not wait is refused,
+  and so is any other theorem of the stretch that waits. In a way or an answer, it is the one theorem of its stretch
+  that waits.
 - `up_to=[...]`: claims at every moment from the moment before up to that moment, and at it. Only with `first`.
 - `then=[moment(...), ...]`: later moments, each from the one before. `moment(once=, first=, after=, comes=, up_to=,
   by=)` is one moment, with the same rules. `always` is said from the last moment on, also after one first moment.
@@ -93,14 +95,18 @@ this change refuses `moments`.
 checks of `by` of ADR 109; for `first`, `>=` (or `==` without `after` and `comes`), the formula made of what moves,
 what is fixed and the part's own numbers, no integral in it that may jump (`_ask_held_still`), no number that a motion
 defines ([ADR 126](0126-numbers-a-motion-defines-in-claims.md)), no field with `after`, and every whole number fixed,
-through `_said`; `up_to`, `after` and `comes` only with `first`; something said at each moment; at most 16 in all; the
-one way to write it. `_ending_key` keys each part in six tagged entries, in a fixed order whatever it holds (the
-numbers it is said for each of, `goal`, `always`, its moment, whether that moment is sure to come, which none is yet,
-and last what is so at the moments of `when`, with those moments, of
-[ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and each field of each moment in a place of its
-own, by its value. So no key of one form equals a key of another,
-and a side of `either` or a method of `goes_by` matches a chain only if each moment is the same. An answer from
-`later` takes no part with a first moment; it takes chains of waited and `by` moments, as it takes one.
+through `_said`; `up_to`, `after` and `comes` only with `first`; something said at each moment; the one way to write
+it. At most 16 moments in all are counted as they are written, beside the fields, before any part is read, so that a
+statement of many is refused for the price of reading its file. `_ending_key` keys each part in six tagged entries,
+in a fixed order whatever it holds: the numbers it is said for each of, `goal`, `always`, its moment, whether that
+moment is sure to come, which none is yet, and last what is so at the moments of `when`, with those moments, of
+[ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md). The moment is None, `("today", by, first)` for a
+deadline or a first moment as they were written before, or `("moments", ...)`, with each field of each moment in a
+place of its own, by its value. So no key of one form equals a key of another, and a side of `either` or a method of
+`goes_by` matches a chain only if each moment is the same; a test lists the fields of a part and of a moment against
+the key. An answer from `later` takes no part with a first moment; it takes chains of waited and `by` moments, as it
+takes one, and their `always`, so from the last moment on, which is at the method's moment or later, needs no proof
+for before it.
 
 **When a "joined" with moments is checked** (`_Chain` in `certificates/moments.py`, stretch by stretch). It keeps, as
 before, `ever` (claims true from the moment reached on), `now` (true at it) and `begun` (the start); and, for the
@@ -205,7 +211,8 @@ comparison that a proof's last step makes, each placement of a link, each change
 fixed number of proofs: sign, value, up to two of `leaves`, `comes`, and one for each claim of `up_to` and `goal`.
 
 Measured with this change, each file alone in a process on CPython 3.14.2, in CPU time, on a machine running other
-work at the same time. Each is a test in `tests/test_moments_one_after_another.py`, with 2 s and 100 MB as its limit.
+work at the same time. Each is a test in `tests/test_moments_one_after_another.py`, with 2 s and 100 MB as its limit
+but the one marked.
 
 | File, changed by hand from one the prover wrote | Size | Now |
 | --- | --- | --- |
@@ -214,11 +221,14 @@ work at the same time. Each is a test in `tests/test_moments_one_after_another.p
 | 2,000 links that hold up to a first moment, in its one stretch | 788 KB | taken, 0.5 s, 46 MB |
 | 16 moments of 64 claims each, at formulas of 101 terms, in a way of each of three `goes` that `either_fixed` splits | 188 KB | taken, 0.1 s, 36 MB |
 | 17 moments | 7.3 KB | refused as it is read |
+| 200 ways of 16 moments each, at formulas of 51 terms | 2.9 MB | refused as its moments are counted, 0.2 s |
+| with `after` and `comes`, the proof that the formula is left at once ends in y + (r^20 - p r^18) u > 0, for y > 0, 12 squares (limit 8 s, 300 MB) | 4.2 KB statement | refused for its work, 2.7 s, 173 MB |
 
 A statement may spend in proportion to its bytes, as ADR 129 has every statement: the second file, with the link of
-the "joined" it was made from left in, 4.7 KB, is refused at 2.4 s and 189 MB. The same formula in the first moment
-of ADR 109, with its goal and sign given whole so that its value proof is reached, 2.7 KB, is refused at 0.45 s and 60
-MB, by the checker before this change and by this one.
+the "joined" it was made from left in, 4.7 KB, is refused at 2.4 s and 189 MB; and the last one, which needs the hit
+that shows that its moment comes, spends what a comparison that clears a root may in 4.2 KB of any rule. The same
+formula in the first moment of ADR 109, with its goal and sign given whole so that its value proof is reached, 2.7
+KB, is refused at 0.45 s and 60 MB, by the checker before this change and by this one.
 
 No proof that the prover writes changes. The proof files of the 58 examples and of the 17 layers of `src/lib` but
 `cosmos` print the same bytes by `python -I -S certificates` before this change and with it.
