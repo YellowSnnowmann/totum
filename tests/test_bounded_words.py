@@ -24,7 +24,7 @@ from totum.certificates import lets, words
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.polynomials import _atom, _number, _says, _times
-from totum.certificates.statements import Let, Statement
+from totum.certificates.statements import Definition, Let, Statement
 from totum.certificates.work import _Budget, _opened, _spend, _TooMuchWork
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
@@ -478,3 +478,14 @@ def test_the_letter_of_the_moves_reads_each_name_once() -> None:
     atoms = [Atom("unknown", name) for name in sorted(many)]
     s = Statement("joined", atoms, [], [], [], [], [], {}, set())
     assert words._unused_letter(s) == "h" * 1001
+
+
+def test_a_motion_finds_the_rate_and_the_start_of_an_unknown_by_its_place() -> None:
+    d = Definition(
+        "m", (4, 2, 4), (), (one(4), one(2), _number(7)), (_number(1), {}, _number(3)), 4, {}
+    )
+    assert d.rate(2) == one(2) and d.begins(2) == {}
+    assert d.rate(4) == one(4) and d.begins(4) == _number(1)
+    with pytest.raises(ValueError):
+        d.rate(5)
+    assert replace(d, unknowns=(2, 4, 9)).rate(4) == one(2)
