@@ -8,6 +8,7 @@ mean in a proof is `formulas` and `steps`.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -16,6 +17,14 @@ from .core import Interval, Polynomial
 
 def _atoms_in(a: Polynomial) -> set[int]:
     return {atom for monomial in a for atom, _ in monomial}
+
+
+def _in_order(a: Polynomial) -> Iterator[int]:
+    """The atoms of a formula as it is read: term by term, and in each term as it is written. An
+    atom in two terms comes twice."""
+    for monomial in a:
+        for atom, _ in monomial:
+            yield atom
 
 
 @dataclass(frozen=True)

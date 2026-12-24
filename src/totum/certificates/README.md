@@ -58,7 +58,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `core.py` | 155 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
 | `stream.py` | 243 | Reading plain or gzip JSON as a stream, spooling motion steps, to as many levels as a statement may nest; `read` |
-| `atoms.py` | 140 | `Atom` and `Jet`: what an atom is, as data |
+| `atoms.py` | 172 | `Atom` and `Jet`: what an atom is, as data |
 | `polynomials.py` | 344 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; powers of at most 1,000 in what is read |
 | `intervals.py` | 220 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128) |
 | `rational.py` | 99 | Exact rational lists and matrices for the standalone certificates |
@@ -67,15 +67,16 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 
 | Module | Lines | What it is |
 | --- | --- | --- |
+| `shapes.py` | 306 | What an atom or a formula is, as one `Shape` that is compared at once however deep it nests: the keys that `Placed`, `goes` and `tells` compare, and formulas of a definition as written; each atom worked out once, with no call in a call |
 | `formulas.py` | 759 | When two formulas are the same (`_vanishes`), their change along a motion, their value at an end, and `_Budget`, the work that a check may do |
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 171 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 954 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
 | `statements.py` | 438 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 554 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
-| `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
-| `steps.py` | 1,500 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
-| `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
+| `follows.py` | 1,144 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
+| `steps.py` | 1,468 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
+| `points.py` | 212 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 289 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
 | `words.py` | 1,507 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
@@ -94,9 +95,9 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `tubes.py` | 713 | `reaches`, `periodic_orbit`, with the `Tube` it follows |
 | `rounds.py` | 275 | `handover`, `comes_back` |
 | `questions.py` | 122 | `whether`: a question about numbers, and the earlier statement that shows its side |
-| `rules_methods.py` | 646 | `tells`, with a method that follows the motion (`move_on`) |
+| `rules_methods.py` | 706 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 191 | `lasts_for` |
-| `rules_goes.py` | 225 | `goes` |
+| `rules_goes.py` | 266 | `goes` |
 | `same_for_all.py` | 395 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
 | `fields_chosen.py` | 209 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
 | `encloses.py` | 227 | `encloses` |

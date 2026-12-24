@@ -15,6 +15,7 @@ from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _change
 from .polynomials import _atom, _number, _put_atoms
+from .shapes import _Step, _waited
 from .statements import Premise
 
 if TYPE_CHECKING:
@@ -33,21 +34,39 @@ def _instance(
     atom of the statement: none is made here. Its arguments are put in first, so `F(G(y))` at
     `y := x` is `F` at the atom `G(x)`. Each point is put in at once with the others, and not one
     after another: then `(y, z) := (z, y)` swaps them, and does not make both of them `y`.
+
+    Each jet is found once. One whose arguments need another jet asks for it (`yield`) and waits
+    on a list while it is found, not in a call (`shapes._waited`): so jets are found, and refused,
+    in the same order, and no depth of jets in jets reaches Python's limit on nested calls.
     """
     known: dict[int, Polynomial] = {}
+    on_the_way: set[int] = set()
 
-    def value(number: int) -> Polynomial:
+    def ready(number: int) -> Polynomial | None:
+        """What an atom is with the points put in, if that needs no jet to be found."""
         if number in put:
             return put[number]
         if number in known:
             return known[number]
+        return _atom(number) if atoms[number].jet is None else None
+
+    def put_in(a: Polynomial) -> _Step:
+        """A formula with the points put in, each jet in it found first."""
+        values: dict[int, Polynomial] = {}
+        for n in _atoms_in(a):
+            found = ready(n)
+            values[n] = (yield n) if found is None else found
+        return _put_atoms(a, values, keep=True)
+
+    def value(number: int) -> _Step:
+        """The jet here that a jet of the premise is at the points put in."""
         one = atoms[number]
-        if one.jet is None:
-            return _atom(number)
-        arguments = [
-            _put_atoms(argument, {n: value(n) for n in _atoms_in(argument)}, keep=True)
-            for argument in one.members
-        ]
+        _ask(number not in on_the_way, "an atom is made of itself")
+        on_the_way.add(number)
+        arguments = []
+        for argument in one.members:
+            arguments.append((yield from put_in(argument)))
+        on_the_way.discard(number)
         found = next(
             (
                 n
@@ -63,7 +82,7 @@ def _instance(
         known[number] = _atom(found)
         return known[number]
 
-    return _put_atoms(formula, {n: value(n) for n in _atoms_in(formula)}, keep=True)
+    return _waited(put_in(formula), value)
 
 
 def _ask_inherited(
