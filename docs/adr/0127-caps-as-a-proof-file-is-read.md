@@ -66,9 +66,12 @@ example has 1,047 letters.
 **One reader of every number.** `core._read_number` reads every number of the files that this
 change reads: the coefficients of a polynomial, the bounds of an unknown, witnesses, the numbers of
 a construction, ends and times, and the numbers of the rows, programs and matrices of the rules that
-write their own words. It takes the forms that each reader took before, so a witness is still text,
-and a coefficient may still be a JSON whole number. The refusal of a form keeps the words that each
-reader had, so a file refused before is refused with the same words, now at once.
+write their own words. It takes the forms that the format of a proof file gave, a whole number or a
+fraction a/b, so a witness is still text, and a coefficient may still be a JSON whole number. The
+format never gave a decimal or an exponent, and the prover writes neither, but the coefficients of a
+polynomial were read by `Fraction`, which took `"1.02"` and `"1e-3"`: the format is now enforced
+there too, and such a file is refused. The refusal of a form keeps the words that each reader had,
+so a file refused before is refused with the same words, now at once.
 
 **Sizes asked before anything is built.** A rule whose data is a table is held to the rows that
 the file writes:
@@ -140,9 +143,11 @@ No proof that the prover writes changes. The proof files of the 58 examples and 
 4b658945 and of this change, and each is taken by both. 52 programs that others wrote as goals,
 proved with 4b658945 and with this change, write the same files and print the same words. Files
 written by hand change where they pass a cap: a name of more than 1,000 characters, a chain of
-more than 4,096 atoms, and `sin(x)^40000` were taken before and are refused now. A test took a
-theorem's name of 5,000 characters to show that a name of any length is taken; it takes one of
-1,000 now, and another is refused at 1,001.
+more than 4,096 atoms, `sin(x)^40000`, and a coefficient written as a decimal or with an exponent
+were taken before and are refused now. A test took a theorem's name of 5,000 characters to show
+that a name of any length is taken; it takes one of 1,000 now, and another is refused at 1,001. A
+test forged the start of a motion in tubes with `"1.02"`, to reach the check of its tubes; it writes
+`"51/50"` now.
 
 ## Decided against
 
