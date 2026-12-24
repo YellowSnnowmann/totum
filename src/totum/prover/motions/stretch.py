@@ -10,6 +10,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import replace
 
+from totum.certificates.stretches import _NO_VALUE
 from totum.checking.evidence import (
     assume,
     assumed_here,
@@ -54,15 +55,18 @@ def lasts_for(
     claims in `always` (with `>`) and `never_falls` (with `>=`) are true at the start, and `lasts`
     shows that they stay true while `clock <= until`. From them it shows that the state is in
     `box`, which has `(x, low, high)` for each other unknown that moves, with `low` and `high` made
-    of fixed unknowns. There the rates have a value, and change smoothly: each root or log in them
-    is of what is above zero, and each division by what is not zero. Then the motion does not end
+    of fixed unknowns. There, and where each of those claims that is a polynomial is not below zero,
+    the rates have a value, and change smoothly: each root or log in them is of what is above zero,
+    and each division by what is not zero. So a floor, such as an energy that never falls, may keep
+    the state away from a centre that is in the box (ADR 134). Then the motion does not end
     before the clock is `until`, and at that moment each claim of `at_end` is true:
 
         lasts_for(h, rates, clock=s, box=[(x, -2, 2), (v, -3, 3)], at_end=[x >= a - 3 * h], ...)
 
     **Why.** A motion that ends at a finite time leaves every closed and bounded set where its
-    rates are smooth. This one stays in the box until the clock is `until`, so it does not end
-    before. Every unknown in the rates that does not move is fixed. `until` has to be above zero.
+    rates are smooth. This one stays in the box, where those claims hold, until the clock is
+    `until`, so it does not end before. Every unknown in the rates that does not move is fixed.
+    `until` has to be above zero.
     It says nothing of a later moment, and assumes nothing at every moment.
     """
     caller = sys._getframe(1).f_code
@@ -123,13 +127,16 @@ def lasts_for(
             _need(face, "the start has to be in the box, as each claim of it says")
             for face in faces
         )
-        _now.given[:] = [*fixed, *faces, since, left]
+        # What lasts holds there too. The second checker takes the claims of it that hold on a
+        # closed set, those that are polynomials in unknowns, each as one that is not below 0.
+        closed = [Claim(claim.of, ">=") for claim in invariant.start if _is_plain(claim.of)]
+        _now.given[:] = [*fixed, *faces, since, left, *closed]
         smooth_given = tuple(_now.given)
         for rate in changing.values():
             if not _is_defined(rate):
                 raise ChemError(
-                    f"the rate '{rate}' may have no value in the box, so make the box keep it "
-                    "away from where it has none"
+                    f"for the rate '{rate}', {_NO_VALUE}, so keep it away from where it has none, "
+                    "by the box or by a floor in never_falls"
                 )
         smooth = tuple(
             _need(claim, "a rate has to change smoothly in the box")
