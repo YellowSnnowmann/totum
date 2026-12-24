@@ -1492,9 +1492,9 @@ def test_verdict_cache_reuses_only_identical_bytes_and_checker_identity(
     replayed: list[bool] = []
     monkeypatch.setattr(certificates.files, "_check_stream", original)
 
-    def count_replay(source: Any) -> Checked:
+    def count_replay(source: Any, *rest: Any) -> Checked:
         replayed.append(True)
-        return original(source)
+        return original(source, *rest)
 
     monkeypatch.setattr(certificates.files, "_check_stream", count_replay)
     assert certificates.check_file(proofs, cache_dir=cache).theorems

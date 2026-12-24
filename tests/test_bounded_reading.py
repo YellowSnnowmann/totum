@@ -366,9 +366,8 @@ def test_a_statement_may_nest_200_levels_deep_and_no_deeper(alone: Path) -> None
     assert refusal(_ask_shallow, statement) == DEEP
     assert certificates.check(file_of(statement)).problems == [f"t: {DEEP}"]
     assert checked_alone(alone, file_of(statement)) == [f"t: {DEEP}"]
-    assert checked_alone(alone, file_of(statement), stream=True) == [
-        f"cannot read proof file: {DEEP}"
-    ]
+    # The stream of `check_file` reads past the statement, and it is refused in the same words.
+    assert checked_alone(alone, file_of(statement), stream=True) == [f"t: {DEEP}"]
 
 
 def test_a_statement_nested_far_deeper_than_python_nests_calls_is_refused(alone: Path) -> None:
@@ -376,9 +375,7 @@ def test_a_statement_nested_far_deeper_than_python_nests_calls_is_refused(alone:
     refused by the same walk, which keeps a list of its own."""
     statement = numbers([{"name": "x"}], [["1", [[0, 2]]]], [[0, "1"]])
     statement["proofs"] = [nested(2000)]
-    assert checked_alone(alone, file_of(statement), stream=True) == [
-        f"cannot read proof file: {DEEP}"
-    ]
+    assert checked_alone(alone, file_of(statement), stream=True) == [f"t: {DEEP}"]
     statement["proofs"] = [nested(100_000)]
     assert certificates.check(file_of(statement)).problems == [f"t: {DEEP}"]
 
