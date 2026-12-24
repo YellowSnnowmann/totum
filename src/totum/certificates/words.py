@@ -875,8 +875,11 @@ def _chain_in_words(
             kind, of = one.first
             level = f"{_formula_in_words(atoms, of, naming)} {kind} 0"
             # With `up_to`, what is so at every moment up to it comes first, then what is so at
-            # it, if anything is.
-            up = f"at every moment from {at} up to it: {claims(one.up_to)}" if one.up_to else ""
+            # it, if anything is. The form of a first moment that may be at the one before says
+            # "the first such moment", as its line without `up_to` does.
+            plain = not (one.after or one.comes)
+            until = "up to the first such moment" if plain else "up to it"
+            up = f"at every moment from {at} {until}: {claims(one.up_to)}" if one.up_to else ""
             and_at = f", and at it: {so}" if one.goal else ""
             if one.comes:
                 which = (
@@ -891,11 +894,7 @@ def _chain_in_words(
                 line += f"{up}{and_at}" if one.up_to else f"at it: {so}"
             else:
                 line = f"if at some moment, at {at} or later, {level}, then "
-                line += (
-                    f"{up.replace('up to it', 'up to the first such moment')}{and_at}"
-                    if one.up_to
-                    else f"at the first such moment: {so}"
-                )
+                line += f"{up}{and_at}" if one.up_to else f"at the first such moment: {so}"
         elif number:
             line = f"at a moment, at that one or later, unless the motion ends first: {so}"
         else:
