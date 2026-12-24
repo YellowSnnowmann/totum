@@ -28,7 +28,13 @@ from totum.certificates.atoms import Atom
 from totum.certificates.box_roots import _check_krawczyk_certificate
 from totum.certificates.core import Claim, Interval, Polynomial, Refused, _ask
 from totum.certificates.emerges import Emerged, _end_of_emergence
-from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power, _interval_of
+from totum.certificates.intervals import (
+    _MOST_BITS,
+    _exact,
+    _exact_power,
+    _fraction,
+    _interval_of,
+)
 from totum.certificates.lyapunov import _characteristic_coefficients, _hopf_lyapunov_sign_value
 from totum.certificates.statements import Emergence
 from totum.certificates.tubes import _check_start, _elementary_tube, _Gaps, _solves, _starts_at
@@ -37,6 +43,8 @@ from totum.errors import ChemError
 from totum.motions.hopf import hopf_at
 
 Data = dict[str, Any]
+
+NUMBER = "a number is a whole number or a fraction a/b, with at most 4,300 digits in each"
 
 TOO_MANY_BITS = (
     "an exact bound would need more than 131,072 bits; "
@@ -260,11 +268,9 @@ def test_the_end_of_an_emergence_is_held_to_the_cap() -> None:
     assert refusal(_end_of_emergence, emergence(Fraction(1, 3**1000)), found) == TOO_MANY_BITS
 
 
-def test_the_sum_of_the_times_of_many_steps_in_boxes_is_held_to_the_cap() -> None:
-    """x' = 0 from 0, in steps whose times each have a bottom of their own of 14,000 bits: the
-    bottom of their sum is about the product of all, and the tenth passes the cap."""
-    bottoms = [2**14_000 + 2 * n + 1 for n in range(12)]
-    one: Data = {
+def still_in_boxes(times: list[str]) -> Data:
+    """x' = 0 from 0, in boxes that hold only 0, a step of each of these times, said to take 1."""
+    return {
         "rule": "encloses",
         "atoms": [{"name": "x"}],
         "rates": [[0, []]],
@@ -272,14 +278,18 @@ def test_the_sum_of_the_times_of_many_steps_in_boxes_is_held_to_the_cap() -> Non
         "start": [["==", [["1", [[0, 1]]]]]],
         "goal": [[">=", [["1", [[0, 1]]]]]],
         "time": "1",
-        "steps": [
-            {"time": f"1/{bottom}", "box": [["0", "0"]], "end": [["0", "0"]]} for bottom in bottoms
-        ],
+        "steps": [{"time": time, "box": [["0", "0"]], "end": [["0", "0"]]} for time in times],
         "construction": [
             normalized("start", 0, [["1", [[0, 1]]]]),
             normalized("goal", 0, [["1", [[0, 1]]]]),
         ],
     }
+
+
+def test_the_sum_of_the_times_of_many_steps_in_boxes_is_held_to_the_cap() -> None:
+    """Steps whose times each have a bottom of their own of 14,000 bits: the bottom of their sum is
+    about the product of all, and the tenth passes the cap."""
+    one = still_in_boxes([f"1/{2**14_000 + 2 * n + 1}" for n in range(12)])
     assert certificates.check(file_of(one)).problems == [f"t: {TOO_MANY_BITS}"]
     one["steps"] = one["steps"][:3]
     assert certificates.check(file_of(one)).problems == [
@@ -338,6 +348,39 @@ def test_a_power_in_the_tube_of_e_is_held_to_the_cap() -> None:
     assert _elementary_tube("exp", near, (2, 2, 1)).one == one
     far_below = Tube({(0, 0): 0, (0, 2): -(2**100_000)}, 0, one)
     assert refusal(_elementary_tube, "exp", far_below, (2, 2, 1)) == TOO_MANY_BITS
+
+
+# --- How the numbers of boxes, tubes and certificates are read. ------------------------------
+
+
+def test_a_number_of_a_box_or_a_tube_is_read_as_every_number_of_a_file() -> None:
+    """`intervals._fraction` reads the numbers of boxes, steps, tubes and the certificates. It keeps
+    its words for a wrong form, and refuses a part of more than 4,300 digits as every reader of a
+    file does, whatever Python allows (ADR 127)."""
+    why = "a bound is not an exact number"
+    assert _fraction("-3/4", why) == Fraction(-3, 4)
+    assert _fraction("9" * 4300, why) == 10**4300 - 1
+    for wrong in ("1e3", "0.5", "1_000", " 1", "+1", "\u0661\u0662", "1/0", "1/00", 3, None):
+        assert refusal(_fraction, wrong, why) == why
+    allowed = sys.get_int_max_str_digits()
+    try:
+        for digits in (0, allowed):
+            sys.set_int_max_str_digits(digits)
+            assert refusal(_fraction, "1" * 4301, why) == NUMBER
+            assert refusal(_fraction, "1/" + "3" * 4301, why) == NUMBER
+    finally:
+        sys.set_int_max_str_digits(allowed)
+
+
+def test_a_step_in_boxes_is_read_with_the_words_of_its_rule() -> None:
+    """A time over 0 was read by `Fraction`, which failed, and the file could not be read."""
+    assert certificates.check(file_of(still_in_boxes(["1/00"]))).problems == [
+        "t: a time is not an exact number"
+    ]
+    assert certificates.check(file_of(still_in_boxes(["1/" + "3" * 4301]))).problems == [
+        f"t: {NUMBER}"
+    ]
+    assert certificates.check(file_of(still_in_boxes(["1"]))).problems == []
 
 
 # --- Where a motion in tubes starts. ----------------------------------------------------------

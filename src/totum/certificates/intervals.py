@@ -9,11 +9,10 @@ and its bottom (ADR 128); the series of `exp` and `log` round each term to their
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-import re
 from fractions import Fraction
 from math import ceil, floor
 
-from .core import _MOST_POWER, Interval, Json, Polynomial, _ask
+from .core import _MOST_POWER, Interval, Json, Polynomial, _ask, _read_number
 
 _MOST_BITS = 131_072
 """The most bits in the top or the bottom of a number that exact arithmetic of a check makes and
@@ -122,10 +121,14 @@ def _log_point(x: Fraction, one: int) -> Interval:
 
 
 def _fraction(text: Json, why: str) -> Fraction:
-    """An exact number, written as a whole number or a fraction of two. Nothing else is read."""
-    _ask(isinstance(text, str) and re.fullmatch(r"-?[0-9]+(/[0-9]+)?", text) is not None, why)
-    _ask(not text.endswith("/0"), why)
-    return Fraction(text)
+    """An exact number, written as text: a whole number or a fraction of two. Nothing else is read.
+
+    It is read as every number of a file is (`core._read_number`, ADR 127): another form, or a
+    fraction over 0, is refused with `why`, and a part of more than 4,300 digits in the reader's own
+    words, whatever Python allows. `Fraction(text)` read it before, which failed on `1/00` and took
+    as many digits as the interpreter allowed.
+    """
+    return _read_number(text, why)
 
 
 def _rational_log_bounds(x: Fraction) -> Interval:
