@@ -341,6 +341,21 @@ def it_goes_on_for_ever():
 
 
 @theorem
+def it_is_never_both_and_then_at_two():
+    then = ending(
+        "it gets ahead while it is up and then to two",
+        says(once=[x - 1 > 0, y > 0], then=[moment(first=x - 2 >= 0, once=[x - 2 == 0])]),
+    )
+    return whether(
+        lambda by: goes([(x, 1), (y, -1)], [x == 0, y == 0], [then], by=by),
+        no=fails_at(
+            [(x, 0), (y, 0)], clock=c, fails=[fails("never_when", moment=0, claim=1)],
+            shown_by=it_is_never_up_when_ahead, lasting=it_goes_on_for_ever,
+        ),
+    )
+
+
+@theorem
 def it_is_never_both():
     return whether(
         lambda by: goes([(x, 1), (y, -1)], [x == 0, y == 0], [ahead], by=by),
@@ -447,11 +462,12 @@ def not_each_is_fast():
     ("program", "name"),
     [
         (APART, "it_is_never_both"),
+        (APART, "it_is_never_both_and_then_at_two"),
         (FIRST, "not_each_is_fast"),
         (AT_SOME, "it_is_not_up_whenever_ahead"),
     ],
 )
-def test_the_other_side_of_three_more_forms_is_shown(program: str, name: str) -> None:
+def test_the_other_side_of_more_forms_is_shown(program: str, name: str) -> None:
     assert said(written(program))[name][-1].startswith("answer: no, as the motion from the point ")
 
 
@@ -820,8 +836,9 @@ def test_then_never_is_shown_from_the_start_on() -> None:
     ("way", "message"),
     [
         (
-            "says(first=x - 1 >= 0, after=True, once=[x >= 1])",
-            "a part of a way with moments one after another has no other side yet",
+            "says(first=x - 1 >= 0, once=[x >= 1], up_to=[x >= 0])",
+            "a part of a way whose first moment is by a deadline, or says what is so up to it, has "
+            "no other side yet",
         ),
         (
             "says(once=[x >= 1], so=[x >= 1], when=[x >= 2])",
@@ -875,3 +892,412 @@ def test_a_name_over_a_number_of_a_way_is_refused() -> None:
         "the name 'far' stands for a formula of N, which the words bind after its line; write it "
         "out where it is bound"
     )
+
+
+# --- Moments one after another, each of their rows (ADR 130). ---
+
+CHAINS = """
+x, w, c, h = unknown("x"), unknown("w"), unknown("c"), unknown("h")
+moving = [(x, w), (c, 1)]
+later = ending(
+    "it is fast at two",
+    says(first=x - 1 >= 0, once=[x - 1 == 0], then=[moment(first=x - 2 >= 0, once=[w - 2 >= 0])]),
+)
+last = ending("it stays below two", says(first=x - 1 >= 0, once=[x - 1 == 0], always=[2 - x >= 0]))
+waited = ending(
+    "it gets fast later",
+    says(first=x - 1 >= 0, once=[x - 1 == 0], then=[moment(once=[w - 2 >= 0])]),
+)
+after = ending("it is fast past one", says(first=x - 1 >= 0, after=True, once=[w - 2 >= 0]))
+comes = ending("it gets to one", says(first=x - 1 >= 0, comes=True, once=[x - 1 == 0]))
+
+later_fails = [fails("first", moment=1, claim=0)]
+last_fails = [fails("moment", claim=0)]
+waited_fails = [fails("never", moment=1, claim=0)]
+after_fails = [fails("first", moment=0, claim=0, deadline=2)]
+comes_fails = [fails("never", moment=0)]
+later_side = other_side([later], later_fails, clock=c)
+last_side = other_side([last], last_fails, clock=c)
+waited_side = other_side([waited], waited_fails, clock=c)
+after_side = other_side([after], after_fails, clock=c)
+comes_side = other_side([comes], comes_fails, clock=c)
+
+
+@theorem
+def it_gets_to_one():
+    with given(w == 1):
+        return hits(x - 1, moving, rising_by=1)
+
+
+@theorem
+def it_gets_to_two():
+    with given(w == 1):
+        return hits(x - 2, moving, rising_by=1)
+
+
+@theorem
+def it_gets_past_two():
+    with given(w == 1):
+        return hits(x - 5 / 2, moving, rising_by=1)
+
+
+@theorem
+def it_gets_past_one_by_two():
+    with given(w == 1):
+        return hits(x - 3 / 2, moving, rising_by=1, clock=c, deadline=2)
+
+
+@theorem
+def it_stays_put():
+    with given(w == 0):
+        return lasts(moving, always=[], never_falls=[x >= 0, -x >= 0])
+
+
+@theorem
+def it_goes_on():
+    with given(w == 1, h > 0):
+        return lasts_for(
+            h, moving, clock=c, box=[(x, 0, h)], at_end=[c >= h],
+            never_falls=[x - c >= 0, c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def it_goes_on_until_two():
+    with given(w == 1):
+        return lasts_for(
+            2, moving, clock=c, box=[(x, 0, 2)], at_end=[c >= 2],
+            never_falls=[x - c >= 0, c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def it_stays_on():
+    with given(w == 0, h > 0):
+        return lasts_for(
+            h, moving, clock=c, box=[(x, 0, 0)], at_end=[c >= h],
+            never_falls=[x >= 0, -x >= 0, c >= 0],
+        )
+
+
+@theorem
+def slow_at_two():
+    with given(w == 1):
+        return goes(moving, [x == 0, c == 0], [later_side],
+                    by=answers(later_side, [[it_gets_to_one], [it_gets_to_two], []]))
+
+
+@theorem
+def past_two():
+    with given(w == 1):
+        return goes(moving, [x == 0, c == 0], [last_side],
+                    by=answers(last_side, [[it_gets_to_one], [it_gets_past_two], []]))
+
+
+@theorem
+def never_fast():
+    with given(w == 1):
+        return goes(moving, [x == 0, c == 0], [waited_side],
+                    by=answers(waited_side, [[[it_gets_to_one], []]]))
+
+
+@theorem
+def slow_past_one():
+    with given(w == 1):
+        return goes(moving, [x == 0, c == 0], [after_side],
+                    by=answers(after_side, [[it_gets_past_one_by_two], [[], []]]))
+
+
+@theorem
+def never_at_one():
+    with given(w == 0):
+        return goes(moving, [x == 0, c == 0], [comes_side], by=answers(comes_side, [it_stays_put]))
+
+
+@theorem
+def not_fast_at_two():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [later], by=by),
+            no=fails_at(
+                [(w, 1), (x, 0)], clock=c, fails=later_fails,
+                shown_by=slow_at_two, lasting=it_goes_on,
+            ),
+        )
+
+
+@theorem
+def not_below_two():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [last], by=by),
+            no=fails_at(
+                [(w, 1), (x, 0)], clock=c, fails=last_fails,
+                shown_by=past_two, lasting=it_goes_on,
+            ),
+        )
+
+
+@theorem
+def not_fast_later():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [waited], by=by),
+            no=fails_at(
+                [(w, 1), (x, 0)], clock=c, fails=waited_fails,
+                shown_by=never_fast, lasting=it_goes_on,
+            ),
+        )
+
+
+@theorem
+def not_fast_past_one():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [after], by=by),
+            no=fails_at(
+                [(w, 1), (x, 0)], clock=c, fails=after_fails,
+                shown_by=slow_past_one, lasting=it_goes_on_until_two,
+            ),
+        )
+
+
+@theorem
+def not_at_one():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [comes], by=by),
+            no=fails_at(
+                [(w, 0), (x, 0)], clock=c, fails=comes_fails,
+                shown_by=never_at_one, lasting=it_stays_on,
+            ),
+        )
+
+
+@theorem
+def fast_at_two_when_fast():
+    with given(w >= 2):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [later], by=by),
+            yes=answers(later, [[], [], []]),
+        )
+"""
+
+
+@pytest.fixture(scope="module")
+def chains() -> Data:
+    return written(CHAINS)
+
+
+_NO_FROM = "answer: no, as the motion from the point "
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["not_fast_at_two", "not_below_two", "not_fast_later", "not_fast_past_one", "not_at_one"],
+)
+def test_each_row_of_moments_one_after_another_is_shown(chains: Data, name: str) -> None:
+    assert said(chains)[name][-1].startswith(_NO_FROM)
+
+
+def test_a_question_of_moments_one_after_another_is_answered_yes(chains: Data) -> None:
+    lines = said(chains)["fast_at_two_when_fast"]
+    assert lines[-3:] == [
+        "if at some moment, at the start or later, x - 1 >= 0, then at the first such moment: "
+        "x - 1 == 0",
+        "then, if at some moment, at that one or later, x - 2 >= 0, then at the first such "
+        "moment: w - 2 >= 0",
+        "answer: yes, all of it is so",
+    ]
+
+
+def _moment_of(statement: Data, number: int) -> Data:
+    found: Data = statement["asked"]["ways"][0]["says"][0]["moments"][number]
+    return found
+
+
+def _flip_after(statement: Data) -> None:
+    _moment_of(statement, 1)["after"] = True
+
+
+def _other_goal(statement: Data) -> None:
+    _moment_of(statement, 0)["goal"][0][0] = ">="
+
+
+def test_a_forged_yes_of_moments_one_after_another_is_refused(chains: Data) -> None:
+    """The side yes is a chain of first moments, each from the one before: one after another
+    in what is asked, or with another claim at a moment, is another way."""
+    for change in (_flip_after, _other_goal):
+        assert forged(chains, "fast_at_two_when_fast", change) == (
+            "fast_at_two_when_fast: a side yes says another thing: it goes other ways"
+        )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["not_fast_at_two", "not_below_two", "not_fast_later", "not_fast_past_one", "not_at_one"],
+)
+def test_a_forged_yes_that_names_the_motion_from_the_point_is_refused(
+    chains: Data, name: str
+) -> None:
+    def yes(statement: Data) -> None:
+        statement["answer"] = {"side": "yes", "statement": statement["answer"]["statement"]}
+
+    assert forged(chains, name, yes) == f"{name}: a side yes says another thing: it moves otherwise"
+
+
+def _entry(word: str, value: Any) -> Callable[[Data], None]:
+    def change(statement: Data) -> None:
+        if value is None:
+            del statement["answer"]["fails"][0][word]
+        else:
+            statement["answer"]["fails"][0][word] = value
+
+    return change
+
+
+def _waited_first(statement: Data) -> None:
+    """The first moment, a first moment no longer: some moment that a link waits for."""
+    del _moment_of(statement, 0)["first"]
+
+
+def _never_at_the_first(statement: Data) -> None:
+    """`never` at a first moment that does not say that it comes."""
+    statement["answer"]["fails"][0] = {"part": 0, "form": "never", "moment": 0}
+
+
+def _start_on_the_level(statement: Data) -> None:
+    """What is asked starts on the level of its first moment after the start, and rises."""
+    asked = statement["asked"]
+    asked["start"] = [["==", [["1", [[0, 1]]], ["-1", []]]]]
+    asked["construction"] = [one for one in asked["construction"] if one[0] != "start"]
+    asked["construction"].append(["start", 0, [["normalized", asked["start"][0][1]]]])
+    statement["answer"]["point"] = [
+        [n, "1" if n == 0 else v] for n, v in statement["answer"]["point"]
+    ]
+
+
+_OTHER_WAY = "the motion from the point goes another way than the other side of the question"
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "message"),
+    [
+        ("not_fast_at_two", _entry("moment", 0), _OTHER_WAY),
+        ("not_fast_at_two", _waited_first, None),
+        (
+            "not_below_two",
+            _entry("moment", 0),
+            "a first moment fails as `first`, or as `never` if it comes",
+        ),
+        (
+            "not_fast_later",
+            _entry("form", "never_when"),
+            "`never_when` after moments one after another has no other side yet: nothing says "
+            "what is so at the moments of `when` after them",
+        ),
+        ("not_fast_later", _waited_first, None),
+        (
+            "not_fast_past_one",
+            _start_on_the_level,
+            "at the point, the formula of a first moment after the start is not below zero, nor "
+            "zero and falling: there may be no first such moment",
+        ),
+        ("not_fast_past_one", _entry("deadline", [["3", []]]), _OTHER_WAY),
+        (
+            "not_fast_at_two",
+            _never_at_the_first,
+            "only a moment that comes, and not one after another, fails as `never`",
+        ),
+        ("not_at_one", _entry("claim", 0), "the `never` of a moment that comes fails no claim"),
+    ],
+)
+def test_a_forged_no_of_moments_one_after_another_is_refused(
+    chains: Data, name: str, change: Callable[[Data], None], message: str | None
+) -> None:
+    """With no message: the moment before the failing one is some moment that a link waits for,
+    and the other side would fail only the one that its link chose."""
+    from totum.certificates.motion_questions import _IN_TURN
+
+    assert forged(chains, name, change) == f"{name}: {message or _IN_TURN}"
+
+
+# --- A cut that the motion from the point is not cut at. ---
+
+CUT = """
+x, w, a, c = unknown("x"), unknown("w"), unknown("a"), unknown("c")
+behind = ending("it stays behind the mark", says(always=[1 - x >= 0]))
+failing = [fails("moment", claim=0, deadline=3 / 2)]
+crossed = other_side([behind], failing, clock=c)
+
+
+@theorem
+def it_gets_past_five_quarters():
+    with given(w == 1):
+        return hits(x - 5 / 4, [(x, w), (c, 1)], rising_by=1, clock=c, deadline=3 / 2)
+
+
+@theorem
+def it_crosses_uncut():
+    with given(w == 1, a == 0):
+        return goes(
+            [(x, w), (c, 1)], [x == 0, c == 0], [crossed], throughout=[x + 1 > 0],
+            by=answers(crossed, [it_gets_past_five_quarters]),
+        )
+
+
+@theorem
+def it_is_not_cut():
+    with given(w == 1, a == 0):
+        return lasts_for(
+            3 / 2, [(x, w), (c, 1)], clock=c, box=[(x, 0, 3 / 2)], at_end=[c >= 3 / 2],
+            KEEPS
+        )
+
+
+@theorem
+def a_puck_crosses_uncut():
+    with given(1 - a >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == a], [behind], throughout=[x + 1 > 0], by=by),
+            no=fails_at(
+                [(w, 1), (a, 0), (x, 0)], clock=c, fails=failing,
+                shown_by=it_crosses_uncut, lasting=it_is_not_cut,
+            ),
+        )
+"""
+
+
+def test_how_long_it_goes_on_keeps_what_holds_at_every_moment() -> None:
+    """The motion from the point is cut where x + 1 > 0 fails, and H keeps that claim itself."""
+    keeps = "always=[x + 1 > 0], never_falls=[x - c >= 0, c - x >= 0, c >= 0],"
+    lines = said(written(CUT.replace("KEEPS", keeps)))["a_puck_crosses_uncut"]
+    assert "at every moment: x + 1 > 0" in lines
+    assert lines[-1].startswith("answer: no, as the motion from the point w = 1, a = 0, x = 0 ")
+
+
+def test_a_claim_not_below_zero_does_not_keep_a_cut_above_zero() -> None:
+    """x + 1 >= 0 holds at x = -1, where the cut x + 1 > 0 ends a motion: keeping it does not keep
+    the motion from being cut."""
+    keeps = "never_falls=[x - c >= 0, c - x >= 0, c >= 0, x + 1 >= 0],"
+    assert problem(CUT.replace("KEEPS", keeps)) == (
+        "how long it goes on does not keep each claim of what holds at every moment"
+    )
+
+
+def test_a_question_of_moments_one_after_another_is_refused_within_its_allowance(
+    alone: Path, chains: Data
+) -> None:
+    """Sixteen first moments, each with thirty claims of twenty terms, in 250 KB: the other side
+    copies each moment before the failing one, and is compared with the way of the motion from
+    the point by its keys, each charged. Measured: 0.27 s and 45 MB."""
+    data = copy.deepcopy(chains)
+    question = data["statements"][number_of(data, "not_fast_at_two")]
+    heavy = [[">=", [[str(k + 1), [[0, k + 1], [1, 1]]] for k in range(20)]] for _ in range(30)]
+    level = [["1", [[0, 1]]], ["-1", []]]
+    question["asked"]["ways"][0]["says"][0]["moments"] = [
+        {"goal": heavy, "first": [">=", level]} for _ in range(16)
+    ]
+    question["answer"]["fails"][0]["moment"] = 15
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [f"not_fast_at_two: {_OTHER_WAY}"]
