@@ -226,12 +226,18 @@ def _determinant_as_before(rows: list[list[Fraction]]) -> Fraction:
     return result
 
 
-def test_a_determinant_charges_each_operation_and_is_the_same_number() -> None:
+def test_a_determinant_charges_each_row_before_it_is_worked_and_is_the_same_number() -> None:
     chooser = random.Random(129)
     for _ in range(200):
         size = chooser.randrange(1, 7)
+        # Many zeros, so that rows and entries that nothing changes are passed over.
         rows = [
-            [Fraction(chooser.randrange(-9, 10), chooser.randrange(1, 5)) for _ in range(size)]
+            [
+                Fraction(0)
+                if chooser.random() < 0.4
+                else Fraction(chooser.randrange(-9, 10), chooser.randrange(1, 5))
+                for _ in range(size)
+            ]
             for _ in range(size)
         ]
         if chooser.random() < 0.2:
@@ -249,6 +255,14 @@ def test_a_determinant_charges_each_operation_and_is_the_same_number() -> None:
     assert spent(_multiply_rational_matrices, rows, rows)[1] > 12**3 * _number_work(
         rows[0][0], rows[0][0]
     )
+    # A matrix of three diagonals: each row below the pivot but one is zero there, and is passed
+    # over, so its determinant costs as its rows, not as their cube.
+    band = [
+        [Fraction(2 if i == j else -1 if abs(i - j) == 1 else 0) for j in range(60)]
+        for i in range(60)
+    ]
+    found, units = spent(_determinant, band)
+    assert found == 61 and units < 60 * 60 * 3 * _TERM
 
 
 def _reaching_as_before(rows: list[list[Fraction]], targets: set[int]) -> set[int]:
@@ -913,16 +927,21 @@ def test_a_chain_of_squarings_in_a_construction_is_refused_before_its_numbers_gr
 
 
 def _hamiltonian(rows: int) -> Any:
-    """The certificate of the ground energy of a Hamiltonian of `rows` complex rows, 1, 2, ... on
-    its diagonal: the least root of the product of x - 1, x - 2, .... Its check works out a
-    determinant of twice its rows at each of many points, whatever its entries are."""
+    """The certificate of the ground energy of a dense Hamiltonian of `rows` complex rows: Q D Q,
+    with D the diagonal 1, 2, ... and Q the reflection I - 2 v v^T / v^T v in v = (1, 2, ...), so
+    that its energies are those of D, the roots of the product of x - 1, x - 2, .... Its check
+    works out a determinant of twice its rows at each of many points."""
+    v = [Fraction(n + 1) for n in range(rows)]
+    square = sum(x * x for x in v)
+    q = [[Fraction(i == j) - 2 * v[i] * v[j] / square for j in range(rows)] for i in range(rows)]
+    real = [
+        [str(sum(q[i][k] * (k + 1) * q[k][j] for k in range(rows))) for j in range(rows)]
+        for i in range(rows)
+    ]
     coefficients = [1]
     for root in range(1, rows + 1):
         pairs = zip([*coefficients, 0], [0, *coefficients], strict=True)
         coefficients = [a - root * b for a, b in pairs]
-    real = [["0"] * rows for _ in range(rows)]
-    for n in range(rows):
-        real[n][n] = str(n + 1)
     return {
         "kind": "rayleigh_ritz",
         "real": real,
@@ -932,9 +951,9 @@ def _hamiltonian(rows: int) -> Any:
 
 
 def test_a_hamiltonian_of_many_rows_is_refused_at_the_work_that_a_site_allows(alone: Path) -> None:
-    """The work of a Hamiltonian grows as the fourth power of its rows. One of 24 rows spends 31
-    to 67 million units and 5 to 9 s, in its allowance or past it; a site that needs less sets
-    `most_work` (ADR 129), and the file stops at it."""
+    """The work of a dense Hamiltonian grows as the fourth power of its rows: one of 24 rows takes
+    seconds within the allowance of its bytes. A site that needs less sets `most_work` (ADR 129),
+    and the file stops at it."""
     assert check_spectral_certificate(_hamiltonian(3))
     statement = {
         "rule": "finite_spectrum",

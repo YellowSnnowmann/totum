@@ -22,7 +22,7 @@ from .work import (
     _divide_numbers,
     _multiply_numbers,
     _spend,
-    _subtract_numbers,
+    _words,
 )
 
 
@@ -98,28 +98,45 @@ def _positive_definite(matrix: Sequence[Sequence[Fraction]]) -> bool:
 
 
 def _determinant(rows: Sequence[Sequence[Fraction]]) -> Fraction:
-    """Compute a rational determinant by elimination, including row-swap signs."""
+    """Compute a rational determinant by elimination, including row-swap signs.
+
+    A row with a zero below the pivot is left as it is, and so is each entry under a zero of the
+    pivot's row: subtracting nothing changes nothing. Each row is charged once, before it is
+    worked out: for each entry that changes, its product with the scale and the difference, whose
+    words are no more than those of the scale and the entry above together.
+    """
     size = len(rows)
     table = [list(row) for row in rows]
     result = Fraction(1)
     for column in range(size):
-        # The search for a pivot asks each row below whether it is zero.
-        _spend(_TERM * (size - column))
+        # The search for a pivot, the words of the pivot's row, and the zero below it of each row.
+        _spend(3 * _TERM * (size - column))
         pivot = next((row for row in range(column, size) if table[row][column]), None)
         if pivot is None:
             return Fraction(0)
         if pivot != column:
             table[column], table[pivot] = table[pivot], table[column]
             result = -result
-        value = table[column][column]
+        above = table[column]
+        value = above[column]
         result = _multiply_numbers(result, value)
+        changed = [
+            (index, _words(above[index])) for index in range(column + 1, size) if above[index]
+        ]
         for row in range(column + 1, size):
-            scale = _divide_numbers(table[row][column], value)
-            above, below = table[column], table[row]
-            for index in range(column + 1, size):
-                below[index] = _subtract_numbers(
-                    below[index], _multiply_numbers(scale, above[index])
+            below = table[row]
+            if not below[column]:
+                continue
+            scale = _divide_numbers(below[column], value)
+            words = _words(scale)
+            _spend(
+                sum(
+                    2 * _TERM + words * up + _words(below[index]) * (words + up)
+                    for index, up in changed
                 )
+            )
+            for index, _ in changed:
+                below[index] -= scale * above[index]
     return result
 
 
