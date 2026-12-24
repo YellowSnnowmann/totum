@@ -33,7 +33,7 @@ from .formulas import (
     _wave_by_laws,
 )
 from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times
-from .shapes import Shape, _AsWritten
+from .shapes import Shape, _AsWritten, _Step, _waited
 from .statements import Definition, Ending, Statement
 from .words import _said
 
@@ -639,10 +639,15 @@ def _carried(
     there with all of that put in, or the exact value at a known angle or number, as `_at` makes
     one at an end. A wave that has no atom of its own is made by the laws of `_wave_by_laws`. Only
     the kinds of `_OWN` are made again, and an unknown with nothing in `put` is refused.
+
+    Each atom is made once. Each step that needs an atom made asks for it (`yield`), and waits on
+    a list of its own while it is made, not in a call: so the atoms are made, and refused, in the
+    order of the steps, and no depth of atoms reaches Python's limit on nested calls.
     """
     made: dict[int, Polynomial] = {}
+    on_the_way: set[int] = set()
 
-    def atom(n: int) -> Polynomial:
+    def atom(n: int) -> _Step:
         if n not in made:
             one = there[n]
             if n in put:
@@ -659,19 +664,24 @@ def _carried(
                 _ask(
                     one.kind in _OWN, "it speaks of an atom of a kind that the motion does not take"
                 )
-                made[n] = _again(here, one.kind, formula(one.of))
+                _ask(n not in on_the_way, "an atom is made of itself")
+                on_the_way.add(n)
+                of = yield from formula(one.of)
+                on_the_way.discard(n)
+                made[n] = _again(here, one.kind, of)
         return made[n]
 
-    def formula(p: Polynomial) -> Polynomial:
+    def formula(p: Polynomial) -> _Step:
         total: Polynomial = {}
         for monomial, number in p.items():
             part = _number(number)
             for n, power in monomial:
-                part = _times(part, _power(atom(n), power))
+                value = made[n] if n in made else (yield n)
+                part = _times(part, _power(value, power))
             total = _add(total, part)
         return total
 
-    return formula(a)
+    return _waited(formula(a), atom)
 
 
 def _again(here: Sequence[Atom], kind: str, of: Polynomial) -> Polynomial:

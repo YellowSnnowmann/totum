@@ -67,16 +67,16 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `shapes.py` | 276 | What an atom or a formula is, as one `Shape` that is compared at once however deep it nests: the keys that `Placed`, `goes` and `tells` compare, and formulas of a definition as written; each atom worked out once, with no call in a call |
+| `shapes.py` | 306 | What an atom or a formula is, as one `Shape` that is compared at once however deep it nests: the keys that `Placed`, `goes` and `tells` compare, and formulas of a definition as written; each atom worked out once, with no call in a call |
 | `formulas.py` | 759 | When two formulas are the same (`_vanishes`), their change along a motion, their value at an end, and `_Budget`, the work that a check may do |
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
 | `statements.py` | 438 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 554 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
-| `follows.py` | 1,134 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
-| `steps.py` | 1,449 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
-| `points.py` | 193 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
+| `follows.py` | 1,144 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
+| `steps.py` | 1,468 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
+| `points.py` | 212 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 289 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
 | `words.py` | 1,507 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |

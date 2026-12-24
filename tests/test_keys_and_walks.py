@@ -1,9 +1,10 @@
-"""Keys and shapes of atoms: each atom worked out once and flat, with the old answers.
+"""Keys, shapes and walks over atoms: each atom worked out once and flat, with the old answers.
 
-`shapes` gives each atom and each formula one `Shape`, and `follows._key` works each definition
-out once. Each is held here to what the code before it gave, copied below as `then_...`, on random
-lists of atoms that share parts and hold the same atom twice. Then the hostile files that took
-minutes, and chains of atoms nested deeper than Python nests calls.
+`shapes` gives each atom and each formula one `Shape`, `follows._key` works each definition out
+once, and `follows._carried`, `points._instance` and `Run._let_exist_with_parts` walk with a list
+of their own. Each is held here to what the code before it gave, copied below as `then_...`, on
+random lists of atoms that share parts and hold the same atom twice. Then the hostile files that
+took minutes, and chains of atoms nested deeper than Python nests calls.
 """
 
 import copy
@@ -29,12 +30,14 @@ from totum.certificates import follows, shapes
 from totum.certificates.atom_reader import _read_atoms
 from totum.certificates.atoms import _COMPLEX_GAMMA, Atom, Follow, Jet, _atoms_in, _CheckedBox
 from totum.certificates.core import Claim, Polynomial, Refused, _ask
-from totum.certificates.follows import _OWN, _key, _places, _read_definitions
-from totum.certificates.polynomials import _add
+from totum.certificates.follows import _OWN, _again, _carried, _key, _places, _read_definitions
+from totum.certificates.formulas import _window_parts
+from totum.certificates.points import _instance
+from totum.certificates.polynomials import _add, _atom, _number, _power, _put_atoms, _times
 from totum.certificates.rules_methods import _claim_keys
 from totum.certificates.shapes import Shape, _interned, _Keys
 from totum.certificates.statements import Definition
-from totum.certificates.steps import _atom_key, _formula_key
+from totum.certificates.steps import Run, _atom_key, _formula_key
 
 Data = dict[str, Any]
 OldKey = tuple[object, ...]
@@ -175,6 +178,100 @@ def then_key(atoms: Sequence[Atom], d: Definition) -> OldKey:
         d.timed,
         tuple(sorted((places[x], i, places[w]) for x, i, w in d.tangents)),
     )
+
+
+def then_carried(
+    there: Sequence[Atom], here: Sequence[Atom], a: Polynomial, put: Mapping[int, Polynomial]
+) -> Polynomial:
+    made: dict[int, Polynomial] = {}
+
+    def atom(n: int) -> Polynomial:
+        if n not in made:
+            one = there[n]
+            if n in put:
+                made[n] = put[n]
+            elif one.kind == "unknown":
+                _ask(n in put, "it speaks of an unknown that is not of the motion")
+                made[n] = put[n]
+            elif one.kind == "pi":
+                pi = next((k for k, b in enumerate(here) if b.kind == "pi"), None)
+                _ask(pi is not None, "an atom at the end is not in the list of atoms")
+                assert pi is not None
+                made[n] = _atom(pi)
+            else:
+                _ask(
+                    one.kind in _OWN, "it speaks of an atom of a kind that the motion does not take"
+                )
+                made[n] = _again(here, one.kind, formula(one.of))
+        return made[n]
+
+    def formula(p: Polynomial) -> Polynomial:
+        total: Polynomial = {}
+        for monomial, number in p.items():
+            part = _number(number)
+            for n, power in monomial:
+                part = _times(part, _power(atom(n), power))
+            total = _add(total, part)
+        return total
+
+    return formula(a)
+
+
+def then_instance(
+    atoms: Sequence[Atom],
+    formula: Polynomial,
+    put: dict[int, Polynomial],
+    same: Callable[[Polynomial, Polynomial], bool],
+) -> Polynomial:
+    known: dict[int, Polynomial] = {}
+
+    def value(number: int) -> Polynomial:
+        if number in put:
+            return put[number]
+        if number in known:
+            return known[number]
+        one = atoms[number]
+        if one.jet is None:
+            return _atom(number)
+        arguments = [
+            _put_atoms(argument, {n: value(n) for n in _atoms_in(argument)}, keep=True)
+            for argument in one.members
+        ]
+        found = next(
+            (
+                n
+                for n, atom in enumerate(atoms)
+                if atom.name == one.name
+                and atom.jet == one.jet
+                and all(same(a, b) for a, b in zip(atom.members, arguments, strict=True))
+            ),
+            None,
+        )
+        _ask(found is not None, "a premise at that point needs a jet that is not an atom here")
+        assert found is not None
+        known[number] = _atom(found)
+        return known[number]
+
+    return _put_atoms(formula, {n: value(n) for n in _atoms_in(formula)}, keep=True)
+
+
+class ThenRun(Run):
+    """A run whose atoms get a value as they did: by a call for the parts of each."""
+
+    def _let_exist_with_parts(self, atoms: set[int]) -> None:
+        for atom in atoms - self.exist:
+            self.exist.add(atom)
+            one = self.atoms[atom]
+            if one.kind == "integral" and one.opaque:
+                self._let_exist(set(_window_parts(one)))
+            elif one.kind == "integral" and one.between:
+                pass
+            elif one.kind == "integral":
+                self._let_exist_with_parts(_atoms_in(one.value))
+            elif one.kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
+                self._let_exist_with_parts({a for member in one.members for a in _atoms_in(member)})
+            else:
+                self._let_exist_with_parts(_atoms_in(one.of))
 
 
 # --- Random lists of atoms, and what to compare. ---
@@ -531,6 +628,163 @@ def test_a_definition_has_the_key_of_another_exactly_when_it_had(seed: int) -> N
                 assert _key(other, there) == n
 
 
+# --- Walks that make formulas: `_carried` and `_instance`. ---
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_carried_makes_each_formula_and_each_refusal_as_before(seed: int) -> None:
+    """A formula of one list made again in another, the same list in another order, with formulas
+    for some unknowns: the same polynomial, term for term in the same order, or the same words."""
+    numbers = random.Random(seed)
+    for _ in range(60):
+        there = random_written(numbers, 12)
+        here, where = renumbered(numbers, there)
+        here += [Atom("sin", of={((where[0], 1),): Fraction(1)})]
+        put = {n: _atom(where[n]) for n in (0, 1, 2) if numbers.random() < 0.8}
+        if numbers.random() < 0.3:
+            put[0] = {((where[1], 1),): Fraction(2), (): Fraction(1, 2)}
+        for _ in range(4):
+            a = poly(numbers, range(len(there)), 3)
+            assert outcome(_carried, there, here, a, put) == outcome(
+                then_carried, there, here, a, put
+            )
+
+
+JETS = {"F": Jet(((0, ()),), (), 0, (0,), ()), "G": Jet(((0, ()),), (), 1, (1,), ())}
+
+
+def random_jets(numbers: random.Random, size: int) -> list[Atom]:
+    """Jets of two fields at formulas of the unknowns and of other jets, some the same jet again."""
+    atoms = [Atom("unknown", name=n) for n in "xyz"]
+    while len(atoms) < size:
+        jets = [n for n, one in enumerate(atoms) if one.jet is not None]
+        if jets and numbers.random() < 0.15:
+            atoms.append(atoms[numbers.choice(jets)])
+            continue
+        name = numbers.choice("FG")
+        argument = poly(numbers, near(numbers, len(atoms)), 2, 2)
+        atoms.append(Atom("jet", name, members=(argument,), jet=JETS[name]))
+    return atoms
+
+
+def closed(atoms: Sequence[Atom], put: dict[int, Polynomial]) -> list[Atom]:
+    """The atoms, with each jet that a jet of them is at the formulas put in, if it is not there."""
+    table = list(atoms)
+    image = dict(put)
+    for n, one in enumerate(atoms):
+        if one.jet is None:
+            continue
+        at = tuple(
+            _put_atoms(m, {k: image.get(k, _atom(k)) for k in _atoms_in(m)}, keep=True)
+            for m in one.members
+        )
+        found = next(
+            (
+                k
+                for k, b in enumerate(table)
+                if b.name == one.name and b.jet == one.jet and b.members == at
+            ),
+            None,
+        )
+        if found is None:
+            table.append(replace(one, members=at))
+            found = len(table) - 1
+        image[n] = _atom(found)
+    return table
+
+
+def recorded(
+    asked: list[tuple[Polynomial, Polynomial]],
+) -> Callable[[Polynomial, Polynomial], bool]:
+    """Whether two formulas are the same, with each question kept in `asked`."""
+
+    def same(a: Polynomial, b: Polynomial) -> bool:
+        asked.append((a, b))
+        return not _add(a, b, -1)
+
+    return same
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_an_instance_finds_each_jet_as_before_and_asks_in_the_same_order(seed: int) -> None:
+    """A formula of jets in jets with formulas put in for the points: the same formula, or the same
+    words, and each question of whether two formulas are the same asked in the same order."""
+    numbers = random.Random(seed)
+    for _ in range(80):
+        atoms = random_jets(numbers, 10)
+        put = {0: _atom(1), 1: _atom(0)} if numbers.random() < 0.5 else {0: _atom(2)}
+        if numbers.random() < 0.6:
+            atoms = closed(atoms, put)
+        a = poly(numbers, range(len(atoms)), 3)
+        asked: tuple[list[tuple[Polynomial, Polynomial]], ...] = ([], [])
+        then = outcome(then_instance, atoms, a, put, recorded(asked[0]))
+        assert outcome(_instance, atoms, a, put, recorded(asked[1])) == then
+        assert asked[1] == asked[0]
+
+
+# --- Atoms that get a value, in the order of the calls of old. ---
+
+
+def random_valued(numbers: random.Random, size: int) -> list[Atom]:
+    """Atoms of every kind whose parts get a value with them: windows, integrals between their
+    ends, integrals, leasts, jets, numbers a motion defines, Gamma, roots, waves, some again."""
+    atoms = [Atom("unknown", name=n) for n in "xy"]
+    while len(atoms) < size:
+        n = len(atoms)
+        parts = near(numbers, n)
+        roll = numbers.random()
+        if roll < 0.1:
+            atoms.append(atoms[numbers.randrange(n)])
+        elif roll < 0.25:
+            atoms.append(
+                Atom(
+                    "integral",
+                    of=poly(numbers, parts),
+                    value=poly(numbers, parts),
+                    by=0,
+                    at_from={0: poly(numbers, parts)},
+                    at_to={0: poly(numbers, parts)},
+                    factor=poly(numbers, parts),
+                    opaque=numbers.random() < 0.4,
+                    between=numbers.random() < 0.3,
+                )
+            )
+        elif roll < 0.4:
+            kind = numbers.choice(("least", "jet", "follow", *_COMPLEX_GAMMA))
+            jet = JETS["F"] if kind == "jet" else None
+            atoms.append(Atom(kind, "f", members=(poly(numbers, parts),), jet=jet))
+        else:
+            kind = numbers.choice(("root", "inverse", "sin", "cos", "log"))
+            atoms.append(Atom(kind, of=poly(numbers, parts)))
+    return atoms
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_atoms_get_a_value_in_the_same_order_as_before(seed: int) -> None:
+    """Letting some atoms have a value gives each the same value as the calls of old did, in the
+    same order, and the waves that follow from a window follow as they did."""
+    numbers = random.Random(seed)
+    for _ in range(120):
+        atoms = random_valued(numbers, 16)
+        then, now = ThenRun(atoms, []), Run(atoms, [])
+        for _ in range(3):
+            given = set(numbers.sample(range(len(atoms)), numbers.randint(1, 4)))
+            then._let_exist(given)
+            now._let_exist(given)
+            assert list(now.exist) == list(then.exist)
+
+
+def test_what_one_proof_gives_a_value_has_none_in_another() -> None:
+    """Each run begins with its own record of what has a value: a root that one proof takes for
+    true has no value in the next, as before."""
+    atoms = [Atom("unknown", name="x"), Atom("root", of={((0, 1),): Fraction(1)})]
+    first, second = Run(atoms, []), Run(atoms, [])
+    first._given(">=", [["1", [[1, 1]]]], True)
+    assert 1 in first.exist and 1 not in second.exist
+    with pytest.raises(Refused, match="it uses what may have no value"):
+        second.read([["1", [[1, 1]]]])
+
+
 # --- Shapes themselves. ---
 
 
@@ -833,3 +1087,35 @@ def test_a_file_whose_atoms_nest_as_deep_as_a_file_may_is_checked_through_use() 
     with few_calls():
         checked = certificates.check(data)
     assert not checked.problems and [name for name, _ in checked.theorems] == ["shown", "used"]
+
+
+def test_a_formula_nested_deep_is_carried_with_no_call_in_a_call() -> None:
+    atoms = chain("sin")
+    top: Polynomial = {((_DEEP, 1),): Fraction(1)}
+    with few_calls():
+        assert _carried(atoms, atoms, top, {0: _atom(0)}) == top
+
+
+def test_a_jet_nested_deep_in_jets_is_found_with_no_call_in_a_call() -> None:
+    """F_n(...F_1(F_0(x))) with x := y: each jet is found at the other point, once. Each is looked
+    for in the list from its start, as before, so the chain is half as deep as the others."""
+    depth = _DEEP // 2
+    atoms = [Atom("unknown", name="x"), Atom("unknown", name="y")]
+    for point in (1, 0):
+        for n in range(depth):
+            inside = one_atom(len(atoms) - 1 if n else point)
+            atoms.append(Atom("jet", f"F{n}", members=(inside,), jet=JETS["F"]))
+    top: Polynomial = {((len(atoms) - 1, 1),): Fraction(1)}
+
+    def same(a: Polynomial, b: Polynomial) -> bool:
+        return a == b
+
+    with few_calls():
+        assert _instance(atoms, top, {0: _atom(1)}, same) == one_atom(depth + 1)
+
+
+def test_atoms_nested_deep_get_a_value_with_no_call_in_a_call() -> None:
+    run = Run(chain("root"), [])
+    with few_calls():
+        run._let_exist({_DEEP})
+    assert run.exist == set(range(_DEEP + 1))

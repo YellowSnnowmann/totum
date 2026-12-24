@@ -28,7 +28,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 import threading
 import weakref
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Callable, Container, Generator, Mapping, Sequence
 from fractions import Fraction
 from itertools import count
 
@@ -81,6 +81,36 @@ def _interned(content: tuple[object, ...]) -> Shape:
         if found is None:
             found = _TABLE[content] = Shape(next(_SERIALS))
         return found
+
+
+_Step = Generator[int, Polynomial, Polynomial]
+"""A step of a walk over atoms that makes a formula: it asks for an atom (`yield`) and goes on with
+what that atom is made into."""
+
+
+def _waited(first: _Step, asked: Callable[[int], _Step]) -> Polynomial:
+    """What a walk over atoms makes, with no call in a call.
+
+    Each step asks for an atom, `asked` makes the step that works that atom out, and the step that
+    asked waits on a list, the last to ask on top, and goes on with the answer exactly where a call
+    would have returned to it. So the work is done, and refused, in the order of the calls that it
+    replaces, and no depth of atoms reaches Python's limit on nested calls.
+    """
+    waiting = [first]
+    answer: Polynomial | None = None
+    while True:
+        top = waiting[-1]
+        try:
+            wanted = next(top) if answer is None else top.send(answer)
+        except StopIteration as done:
+            waiting.pop()
+            if not waiting:
+                made: Polynomial = done.value
+                return made
+            answer = done.value
+        else:
+            waiting.append(asked(wanted))
+            answer = None
 
 
 class _Walk:

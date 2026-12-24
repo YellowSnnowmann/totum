@@ -178,22 +178,41 @@ class Run:
         self._waves_follow()
 
     def _let_exist_with_parts(self, atoms: set[int]) -> None:
-        for atom in atoms - self.exist:
+        """These atoms have a value, and so has each that they are made of, but for what an
+        integral that has its value only between its ends is made of.
+
+        Each atom is taken in the order in which a call for the parts of each would take it, so
+        `exist` grows in the same order, and the waves of a window follow once its parts have a
+        value, as `_let_exist` gives them. The atoms still to take wait on a list of their own,
+        not in calls: so no depth of atoms reaches Python's limit on nested calls.
+        """
+        # For each atom that is being taken: those of its parts that had no value when it was,
+        # and whether the waves follow once they all have one.
+        waiting = [(iter(atoms - self.exist), False)]
+        while waiting:
+            left, then_waves = waiting[-1]
+            atom = next(left, None)
+            if atom is None:
+                waiting.pop()
+                if then_waves:
+                    self._waves_follow()
+                continue
             self.exist.add(atom)
             one = self.atoms[atom]
             if one.kind == "integral" and one.opaque:
-                self._let_exist(set(_window_parts(one)))
+                waiting.append((iter(set(_window_parts(one)) - self.exist), True))
             elif one.kind == "integral" and one.between:
                 # It can have a value where its antiderivative at an end has none: the integral of
                 # 1 / x from -2 to -1 is a number, and the log of -1 is not. So this gives no more.
                 pass
             elif one.kind == "integral":
                 # What it is in the state is its value, not how that value was checked.
-                self._let_exist_with_parts(_atoms_in(one.value))
+                waiting.append((iter(_atoms_in(one.value) - self.exist), False))
             elif one.kind in ("least", *_COMPLEX_GAMMA, "jet", "follow"):
-                self._let_exist_with_parts({a for member in one.members for a in _atoms_in(member)})
+                parts = {a for member in one.members for a in _atoms_in(member)}
+                waiting.append((iter(parts - self.exist), False))
             else:
-                self._let_exist_with_parts(_atoms_in(one.of))
+                waiting.append((iter(_atoms_in(one.of) - self.exist), False))
 
     def _moving(self) -> None:
         """A motion obeys its rates, so all that is in them has a value at every moment."""
