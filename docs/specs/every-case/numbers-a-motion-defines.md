@@ -165,6 +165,9 @@ def where_it_has_doubled():
   `1 / x` be written. Take care that it is right, though. Under `x > 0`, `max(x, -x)` is written x, and that is then
   the rate, also where x is below 0. The second checker prints the rate as it is. And no `lasts` or `joined` takes a
   motion whose formula was chosen so: write `x`, or `1 / x` for `abs(1 / x)`.
+- **At an argument that divides**, such as `1 / b`, a claim of `once` with a root, a log, a wave or `exp` may not be
+  used, and the message says so. Show the theorem at a plain `a`, and use it with `theorem.where([(a, 1 / b)])`. That
+  is refused if `a` is in the angle of a wave.
 - **Write `until` without a division**, as `x - 2 * x1 >= 0` and not `1 - 2 * x1 / x >= 0`. `follow` takes the second,
   but `ends` cannot use it yet.
 - **`rise.rises()`** is the claim that the formula of `until` rises, which `once` of `first` needs.

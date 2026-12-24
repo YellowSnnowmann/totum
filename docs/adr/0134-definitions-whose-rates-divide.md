@@ -38,7 +38,12 @@ has no value. So nothing that goes round a centre could be shown to go on.
   as what a cited theorem was given, is still asked for.
 - **A proof has the atoms of both forms.** At `x1 = 1 / b` the prover writes `1 / (x + x1)` as `b / (b x + 1)`, and
   the second checker makes it as `1 / (x + 1 / b)` and looks for that in the list of atoms. So the writer runs the
-  checker's own function for this, and puts in each atom that it makes and does not find.
+  checker's own function for this, and puts in each atom that it makes and does not find. Two forms of a division are
+  then compared exactly.
+- **A fact whose two forms the checker cannot compare is not used.** `sqrt(x + 1 / b)` and `sqrt(b^2 x + b) / b` are the
+  same number, and no rule of the checker says so. Nor does one for a log, a wave or e to a power. So before a claim is shown,
+  the prover makes each fact with the checker's function, and leaves out one that the checker would not take for its
+  own. If the claim is then not shown, the message says which fact, and what to do.
 
 The second checker's rule for a definition is unchanged. Only its place is: one function for each definition.
 
@@ -107,6 +112,9 @@ check of the statement that names a number of it, whose size sets the budget.
 - **Nothing can be shown of a motion with such a choice.** `follow` takes `max(x, -x)` or `abs(1 / x)`, but the words
   about motions refuse a formula that was chosen by something that moves, as they always did. Write the formula that
   is meant: `x`, or `1 / x`.
+- **A root, a log, a wave or e to a power in what is said of the end** may not be usable at an argument that divides, as
+  above. Show the claim at a plain argument, and then use it with `theorem.where([(a, 1 / b)])`. That is refused for an
+  argument in the angle of a wave, so there is no way round it there yet.
 - **An `until` that divides by an unknown cannot be used yet.** `follow` takes `1 - 2 x1 / x >= 0`. But a first moment
   needs `throughout` to say why it has a value at each moment, and `ends` takes no theorem with a `throughout`. Write
   it multiplied through, as `x - 2 x1 >= 0`.

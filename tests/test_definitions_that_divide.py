@@ -9,15 +9,9 @@ from typing import Any
 import pytest
 from conftest import add_normalized_construction
 
-from totum import certificates, unknown
+from totum import certificates
 from totum.certificates.stretches import _NO_VALUE as NO_VALUE
 from totum.checking.checker import Result, check
-from totum.prover.core.arithmetic import _Below
-from totum.prover.core.claims import Claim
-from totum.prover.core.state import _PLAIN
-from totum.prover.core.unknowns import Unknown, _key
-from totum.prover.polynomials import constant
-from totum.prover.proofs import Ended
 from totum.prover.witness import definitions
 from totum.prover.witness.book import Book
 from totum.prover.witness.table import _Table
@@ -395,6 +389,126 @@ def test_a_claim_that_divides_is_put_in_at_an_argument_that_divides(more: str, a
     assert problems(written(FLAT.format(more=more, at=at))) == []
 
 
+def by_way_of(part: str, at: str) -> str:
+    """The same time, shown from `(1 - s) * part == 0` alone."""
+    program = FLAT.format(more=f"[(1 - s) * {part} == 0, {part} > 0]", at=at)
+    return program.replace("1 - s == 0, more]", "*more]").replace("m.rises(), ", "")
+
+
+@pytest.mark.parametrize("at", ["1 / b", "b / (1 + b)", "1 / sqrt(b)"])
+@pytest.mark.parametrize("part", ["1 / (x + x1)", "x / x1", "1 / (x + 1 / x1)"])
+def test_a_fact_that_divides_is_used_at_an_argument_that_divides(part: str, at: str) -> None:
+    assert problems(written(by_way_of(part, at))) == []
+
+
+ANOTHER_WAY = "in another way at these arguments"
+
+
+@pytest.mark.parametrize("part", ["sqrt(x + x1)", "1 / sqrt(x + x1)"])
+def test_a_fact_that_the_second_checker_writes_in_another_way_is_not_used(part: str) -> None:
+    """The root of x + 1 / b is not the atom that the root of b^2 x + b is, and no rule says that
+    one is the other over b. The way round it is to put the argument in after the claim is shown."""
+    [problem] = said(by_way_of(part, "1 / b"))
+    assert ANOTHER_WAY in problem
+    assert "theorem.where(" in problem
+    after = """
+
+        @theorem
+        def later():
+            with given(b > 0):
+                return show(1 - m.end(s)(1 / b) == 0, using=[the_time.where([(b, 1 / b)])])
+        """
+    assert problems(written(by_way_of(part, "b") + dedent(after))) == []
+
+
+@pytest.mark.parametrize(
+    ("part", "at"),
+    [("(2 + cos(x / x1))", "1 / b"), ("exp(x / x1)", "a / b"), ("log(1 + 1 / (x + x1))", "1 / b")],
+)
+def test_a_wave_a_power_and_a_log_are_not_used_in_another_way(part: str, at: str) -> None:
+    names = 'a = unknown("a")\n'
+    assert problems(written(names + by_way_of(part, "b"))) == []
+    [problem] = said(names + by_way_of(part, at).replace("given(b > 0)", "given(b > 0, a > 0)"))
+    assert ANOTHER_WAY in problem
+
+
+DECAY = """
+names = ("x", "J", "s", "x1", "b", "dx", "dJ")
+x, J, s, x1, b, dx, dJ = (unknown(n) for n in names)
+m = follow("m", lambda: [(x, 1), (J, exp(-x / x1)), (s, 1)], of=[x1],
+           start=[(x, x1), (J, 0), (s, 0)], clock=s, until=x - x1 - 1 >= 0,
+           where=[x > 0, x1 > 0], along=[(x1, [(x, dx), (J, dJ)])])
+kept = [x - x1 - s >= 0, s + x1 - x >= 0]
+
+@theorem
+def it_goes_on():
+    with given(x1 > 0):
+        return lasts(m.motion, always=[x > 0], never_falls=[*kept, x - x1 >= 0])
+
+@theorem
+def the_end():
+    with given(x1 > 0):
+        return joined([it_goes_on], m.motion, start=m.starts(), first=x - x1 - 1 >= 0,
+                      once=[x > 0, x - x1 - 1 == 0, m.rises()])
+
+@theorem
+def it_gets_there():
+    with given(x1 > 0):
+        return lasts_for(1, m.motion, clock=s, box=[(x, x1, x1 + 3), (J, 0, 1)], always=[x > 0],
+                         never_falls=[*kept, x - x1 >= 0, J >= 0, s - J >= 0],
+                         at_end=[x - x1 - 1 >= 0])
+
+@theorem
+def it_moves():
+    with given(x1 > 0):
+        return lasts(m.moving, always=[x > 0], never_falls=[dx - 1 >= 0, 1 - dx >= 0, *kept])
+
+@theorem
+def the_end_moves():
+    with given(x1 > 0):
+        return joined([it_moves], m.moving, start=m.starts(tangents=True),
+                      first=x - x1 - 1 >= 0, once=[dx == 1])
+
+@theorem
+def it():
+    with given(b > 0):
+        at = {at}
+        moment, total = m.end(s, by=x1)(at), m.end(J, by=x1)(at)
+        return show(total - m.end(dJ)(at) == 0,
+                    using=[ends(m, at=[at], first=the_end, goes=it_gets_there),
+                           at_end(m, at=[at], first=the_end_moves), moment == 0])
+"""
+"""J adds up exp(-x / x1) for a time of 1. The derivative of its end holds that rate at the end."""
+
+
+def test_a_derivative_whose_rate_is_written_in_another_way_is_not_used() -> None:
+    assert problems(written(DECAY.format(at="b"))) == []
+    [problem] = said(DECAY.format(at="1 / b"))
+    assert ANOTHER_WAY in problem
+
+
+def test_what_ends_rests_on_does_not_lean_on_what_ends_says() -> None:
+    """That a + b is not zero follows from what is given, and also from the fact x1 > 0 at the
+    argument 1 / (a + b). The step that gives that fact cannot be written from it."""
+    program = FLAT.format(more="x1 > 0", at="1 / (a + b)").replace(
+        "given(b > 0)", "given(b > 0, a > 0)"
+    )
+    program = program.replace("more]", "more, 1 / x1 > 0]").replace("once=[", "once=[x - x1 > 0, ")
+    assert problems(written('a = unknown("a")\n' + program)) == []
+
+
+def test_the_proof_kept_for_a_sign_is_asked_for_only_where_none_is_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """So a proof that was written without it is written as it was."""
+
+    def never(*_: object) -> None:
+        raise AssertionError
+
+    monkeypatch.setattr(_Writer, "sign_at_the_end", never)
+    assert problems(written(FLAT.format(more="1 / (3 + 3 * x**2) > 0", at="b"))) == []
+
+
 def test_a_number_and_its_derivative_are_shown_at_an_argument_that_divides() -> None:
     program = RISE.replace("given(a > 0)", "given(b > 0)").replace("(a)", "(1 / b)")
     program = program.replace("at=[a]", "at=[1 / b]").replace("- 3 * a", "- 3 / b")
@@ -416,18 +530,6 @@ def test_a_long_search_is_not_made_for_a_sign_that_was_given() -> None:
     before = process_time()
     assert problems(written(program)) == []
     assert process_time() - before < 10
-
-
-def test_a_fact_of_a_step_gives_nothing_a_value_while_the_step_is_written() -> None:
-    """A part of what `ends` is given may not have its value from what `ends` says."""
-    part = _Below(_key(unknown("x").top), True)
-    claim = Claim(Unknown(constant(1), {part: 1}, _PLAIN), ">")
-    table, step = _Table(), object()
-    [atom] = {n for m in table.formula(claim.of) for n, _ in m}
-    said = claim.once_shown(Ended(step, 0, frozenset(), frozenset([part])))
-    writer = _Writer(Book(), table, lambda one: False)
-    writer.ending.add(id(step))
-    assert not writer.make_exist(atom, [said])
 
 
 def test_what_a_cited_theorem_is_given_is_shown_at_the_arguments_where_it_divides() -> None:
