@@ -209,6 +209,8 @@ a `goes` from it that goes the other side, and a `lasts_for`
   another, or `never_when` after first moments.
 - What holds at every moment is of `>` and `>=` alone. What is asked takes no premise, field or derivative in the
   start, and no number that a motion defines in what is given, at first or at every moment.
+- The other side of a chain that fails at what is so from its last moment on has one moment more than the chain, and
+  a statement holds at most 16 moments. So a way of 16 moments that fails so has no answer no.
 - A first moment of the other side is of a polynomial of unknowns, and with `==` not above zero at the point; a formula
   of `each` takes away no atom of a claim that may have no value.
 - Numbers the same for all around what is asked are not done, nor a failing part that depends on the value of a way's

@@ -229,6 +229,10 @@ a question costs the prover about twice its sides.
 - A way with a deadline, or `so` after a moment of `once`. In a chain: `up_to`, a failing place after a moment by a
   deadline or one that a link waits for, `never` of a moment that comes after another, and `never_when` after first
   moments, which would need `so` after moments one after another.
+- An answer no for a chain of 16 moments that fails at what is so from its last moment on. E's part has one moment
+  more than the chain, each moment of it and then one that a link waits for, and a part holds at most 16 moments, and
+  a statement 16 in all. So such a way has no answer no, nor have two ways of 8 moments that both fail so. The cap
+  stays: no text needs more than five.
 - What holds at every moment with `==` or `!=`; premises, fields and derivatives in the start; a number that a motion
   defines in what is given, at first or at every moment.
 - Numbers the same for all around what is asked: a point would give the lists alone, with formulas for the rest.
