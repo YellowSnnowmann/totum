@@ -606,23 +606,32 @@ def _moves_alike(s: Statement, keys: _Keys) -> tuple[dict[str, Shape], set[Key]]
 
 
 def _ending_key(keys: _Keys, ending: Ending) -> Key:
-    """What an ending says, and what it is called, of the atoms of `keys`."""
+    """What an ending says, and what it is called, of the atoms of `keys`.
+
+    Each part has the same five entries in the same order, each with a tag, whatever it says. So a
+    part of one form has the key of no other: not one with a deadline that of one without, nor an
+    assumption that says that its moment comes (`sure`) that of one that does not (ADR 133).
+    """
     atoms = keys.atoms
 
     def names(found: Iterable[int]) -> Key:
         return tuple(sorted(atoms[atom].name for atom in found))
 
-    def moment(part: Says) -> Key:
+    def moment(part: Says) -> Key | None:
         """A deadline, or the first moment of something, is part of what is said."""
+        if part.by is None and part.first is None:
+            return None
         by = tuple(keys.formula(one) for one in part.by) if part.by is not None else None
         first = tuple(_claim_keys(keys, [part.first])) if part.first is not None else None
-        return by, first
+        return "today", by, first
 
     says = [
         (
-            names(part.each),
-            *([tuple(_claim_keys(keys, one)) for one in (part.goal, part.always)]),
-            *((moment(part),) if part.by is not None or part.first is not None else ()),
+            ("each", names(part.each)),
+            ("goal", tuple(_claim_keys(keys, part.goal))),
+            ("always", tuple(_claim_keys(keys, part.always))),
+            ("moment", moment(part)),
+            ("sure", part.sure),
         )
         for part in ending.says
     ]

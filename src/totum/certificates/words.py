@@ -1500,6 +1500,13 @@ def _words(
                     f"{_formula_in_words(s.atoms, of, naming)} {kind} 0, then at the first such "
                     f"moment: {claims(part.goal)}"
                 )
+            elif part.goal and part.sure:
+                # Only what is assumed says so: a motion that ends first is not spoken of (ADR 133).
+                moment = f"{every} the motion" if part.each else "the motion"
+                lines.append(
+                    f"{moment} gets to a moment, at the start or later, at which: "
+                    f"{claims(part.goal)}"
+                )
             elif part.goal:
                 # The moment is another one for another N, so neither line may say one for all.
                 moment = f"{every} there is a moment, " if part.each else ""

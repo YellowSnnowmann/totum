@@ -1039,6 +1039,14 @@ _ENDING = re.compile(r"[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+)*", re.ASCII)
 """The name of an ending: plain words. It is printed, so it has no sign, quote, or line break."""
 
 
+_SURE_IN_A_WAY = (
+    "a way of goes, or an ending of tells, says that a moment comes only unless the motion ends "
+    "first, so far: `sure` is for what goes assumes"
+)
+_SURE_OF_NOTHING = "`sure` says that the moment of `once` comes: say in `once` what is so then"
+"""Where `sure` is not taken (ADR 133). The prover says these words too."""
+
+
 def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]:
     """The numbers that an ending says there are, and each thing that it says."""
 
@@ -1057,13 +1065,14 @@ def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]
     for part in data["says"]:
         _only(
             part,
-            ("each", "goal", "always", "by", "first"),
+            ("each", "goal", "always", "by", "first", "sure"),
             "an ending has a field that is not read",
         )
         by, first = _read_moment(part, len(atoms))
-        says.append(
-            Says(names(part["each"]), claims(part["goal"]), claims(part["always"]), by, first)
-        )
+        sure = part.get("sure", False)
+        _ask(type(sure) is bool, "`sure` is true or false")
+        goal, always = claims(part["goal"]), claims(part["always"])
+        says.append(Says(names(part["each"]), goal, always, by, first, sure))
     return names(data["some"]), says
 
 
@@ -1079,6 +1088,7 @@ def _read_endings(data: Json, atoms: Sequence[Atom]) -> list[Ending]:
             "the name of an ending is plain words",
         )
         some, says = _read_says(one, atoms)
+        _ask(not any(part.sure for part in says), _SURE_IN_A_WAY)
         endings.append(Ending(name, some, says))
     _ask(len({one.name.lower() for one in endings}) == len(endings), "two endings have one name")
     return endings
@@ -1198,6 +1208,7 @@ def _ask_how_it_goes(s: Statement) -> None:
         spoken: set[int] = set()
         for part in one.says:
             _ask(bool(part.goal or part.always), "an ending says nothing")
+            _ask(bool(part.goal) or not part.sure, _SURE_OF_NOTHING)
             _ask_its_moment(s, part, one.some | part.each)
             inside = _unknowns_and_wholes(s.atoms, *(of for _, of in [*part.goal, *part.always]))
             _ask(inside <= fixed | moving | one.some | part.each, "an ending has a free unknown")

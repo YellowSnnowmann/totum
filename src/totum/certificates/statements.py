@@ -34,6 +34,9 @@ class Says:
     first: Claim | None = None
     """With `first`, `g >= 0` or `g == 0`: `goal` is so at the first moment at which it is, if
     there is one, as for a "joined" with `first`. There is no `always`."""
+    sure: bool = False
+    """Only in what "goes" assumes: the motion gets to the moment of `goal`, so one that ends first
+    is not spoken of (ADR 133). No step of a proof reads it."""
 
 
 @dataclass(frozen=True)

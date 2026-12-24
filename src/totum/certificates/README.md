@@ -81,7 +81,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `wave_integrals.py` | 232 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 189 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 957 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
-| `statements.py` | 458 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
+| `statements.py` | 461 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 1,185 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
 | `steps.py` | 1,582 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
@@ -89,8 +89,8 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
-| `words.py` | 1,554 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
-| `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
+| `words.py` | 1,561 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
+| `statement_reader.py` | 1,302 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
 | `witnesses.py` | 271 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
@@ -101,14 +101,14 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | --- | --- | --- |
 | `rules_numbers.py` | 519 | `numbers`, `partials` |
 | `rules_cases.py` | 225 | `there_is`, `there_is_by`, `refutes`, `cases`, `each_n` |
-| `rules_motion.py` | 1,537 | `lasts`, `eventually`, `happens`, `returns`, `hits`, `root`, `settles`, `settles_at`, `no_closed_orbit`, `repeats`, `joined` |
+| `rules_motion.py` | 1,541 | `lasts`, `eventually`, `happens`, `returns`, `hits`, `root`, `settles`, `settles_at`, `no_closed_orbit`, `repeats`, `joined` |
 | `tubes.py` | 863 | `reaches`, `periodic_orbit`, with the `Tube` it follows |
 | `rounds.py` | 281 | `handover`, `comes_back` |
 | `questions.py` | 129 | `whether`: a question about numbers, and the earlier statement that shows its side |
-| `rules_methods.py` | 710 | `tells`, with a method that follows the motion (`move_on`) |
+| `rules_methods.py` | 719 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 220 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |
-| `same_for_all.py` | 540 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
+| `same_for_all.py` | 564 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
 | `fields_chosen.py` | 263 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
 | `encloses.py` | 237 | `encloses` |
 | `emerges.py` | 402 | `emerges` |

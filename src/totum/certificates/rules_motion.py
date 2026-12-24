@@ -1188,6 +1188,10 @@ def _assume(
     forgotten. For a motion that ends first, nothing that it adds is used: a joined that waits has
     a goal, and that is met by the motion ending first. One that says only `always` cannot wait
     (`_check_joined`).
+
+    A part with `sure` is read as one without it, and nothing here looks at the flag. It says more
+    of each motion that is spoken of, so what is shown of all that meet the part without it is true
+    of all that meet it (ADR 133). A fact taken from the flag would need an argument of its own.
     """
     _only(link, _ASSUMED_LINK, "a link has a field that is not read")
     goal, always = _assumed_claims(s, link)
