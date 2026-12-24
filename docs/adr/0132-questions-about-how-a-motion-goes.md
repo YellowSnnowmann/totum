@@ -103,19 +103,40 @@ on for ever, as its moment may be later for each value. `never_when` uses `so` a
 ([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no number that a motion defines in the
 rest of O, as `when` takes none.
 
+**Moments one after another** ([ADR 130](0130-moments-one-after-another.md)). `moment` names the moment of a chain that
+fails, by its place, or is left out for what is so from the last moment on. Each moment before the failing place is a
+first moment of a claim with `>=`, and none at or before it says what is so up to it: a moment by a deadline, or one
+that a link waits for, is some moment, and E would fail only the one that F's link chose. So:
+
+| failing place | form | parts of E | needs the motion to go on |
+| --- | --- | --- | --- |
+| the first moment, first g (`after` or not), at it O | `first` | from the start, `once [g >= 0]` (`[g > 0]` with `after`), by D or not; and from the start, the first moment of g with `once [not o]` | until D, or for ever |
+| a later first moment, at it O | `first` | the moments before it, each as it is and with `comes`; then this one, with `comes` and `once [not o]` | for ever |
+| what is so from the last moment on, A | `moment` | the moments, each with `comes`; then a moment that a link waits for, with `once [not a]` | for ever |
+| a moment that comes, not one after another | `never` | the moments before it, with `comes`; then `always [-g > 0]` | for ever |
+| a moment that a link waits for, at it O | `never` | the moments before it, with `comes`; then `always [not o]` | for ever |
+| the first moment, one that a link waits for, at it O | `never_when` | `so [not o]` at the moments of the rest of O | for ever |
+
+With `after` on the first moment, g leaves the level at the point: `-g > 0`, or `-g >= 0` and `-g' > 0`, worked out
+exactly. Otherwise g could come back to zero at moments that close in on the start, there would be no first moment of
+g after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. A moment
+that comes has its `comes` link in F, which with `after` shows that g leaves the level, as for any `joined`.
+
 **How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
 goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
 have and not the clock, in exactly one claim of what it is given, `h > 0` as written, and in no rate and no claim of
 its start. Then H holds at the point for every h > 0, so the motion goes on for ever.
 
-**Refused, so far.** A way with a deadline, or with moments one after another
-([ADR 130](0130-moments-one-after-another.md)), or with `so` after a moment of `once`, has no other side yet. What
+**Refused, so far.** A way with a deadline, or with `so` after a moment of `once`, has no other side yet; nor has a
+part whose first moment is by a deadline, or says what is so up to it, a failing place after a moment that is not a
+first moment, a first moment with `==` that would have to come, or `never` of a moment that comes one after another.
+What
 holds at every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first or
 at every moment, which the point and H work out. No premise at every point, no derivative in the start, nothing that
 moves with a bound of its own, and the atoms that ADR 118 refuses: a root of a box, an unknown named pi, a bound below,
 a range. Claims at the point are polynomials in what the point gives.
 
-**The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=)` says how one way fails, `fails_at(point,
+**The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=, moment=)` says how one way fails, `fails_at(point,
 clock=, fails=, shown_by=, lasting=)` is the side no, and `other_side(ways, fails, clock=, assuming=)` forms E for the
 theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will have them, and
 checks it with the checker's own session (`Book`): what the checker refuses, the prover refuses, in its words.
@@ -137,7 +158,9 @@ assumption, and for each way the parts of E that make it false: a moment by D co
 deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at
 each moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
 `then_never` makes a fail at t*, and o fail from t* on; `first` makes the first moment of g come, as g has no jump, and
-o fail there. So G is false at K0, s0 and M0, and both sides cannot be shown.
+o fail there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
+the same in what is asked and in E: E says that each comes, as M0 goes on for ever, with what is so at it as asked,
+and then that the failing place fails. So G is false at K0, s0 and M0, and both sides cannot be shown.
 
 | attack | what stops it |
 | --- | --- |
@@ -146,6 +169,8 @@ o fail there. So G is false at K0, s0 and M0, and both sides cannot be shown.
 | a motion that ends or is cut, for a way that only waits | such forms need H for ever; H keeps what holds at every moment |
 | a deadline that does not come | 0 <= D <= h0 at the point |
 | a point from which no motion begins | H's box puts it where the rates are smooth |
+| a chain failed at the moment that F's link chose, after some moment | each moment before the failing place is a first moment |
+| a first moment after the start that the motion never has | g leaves the level at the point, or F's `comes` link shows it |
 | F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
 | H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
@@ -176,7 +201,9 @@ statement of it comes within 1% of its allowance. F and H are checked by their o
 
 ## What is not done
 
-- A way with a deadline, moments one after another, or `so` after a moment of `once`.
+- A way with a deadline, or `so` after a moment of `once`. In a chain: `up_to`, a failing place after a moment by a
+  deadline or one that a link waits for, `never` of a moment that comes after another, and `never_when` after first
+  moments, which would need `so` after moments one after another.
 - What holds at every moment with `==` or `!=`; premises, fields and derivatives in the start; a number that a motion
   defines in what is given, at first or at every moment.
 - Numbers the same for all around what is asked: a point would give the lists alone, with formulas for the rest.

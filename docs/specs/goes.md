@@ -199,6 +199,10 @@ these ways". A side yes prints "answer: yes, all of it is so".
 - `fails` says how each way fails: `"moment"` (by a `deadline` or not) for what is so from the start on; `"never"`,
   `"never_when"` (at the moments of the rest of `once`), `"again"` (for each fresh T `after`), and `"then_never"` for
   a way with `once`; `"first"` for one with `first`. `each` gives a formula for each number of `for_each`.
+- A way with moments one after another fails at the moment that `moment=k` names, or at what is so from the last on
+  without it, where each moment before is a first moment: as `"first"`, a later one after the moments before, each
+  with `comes`; as `"never"`, a moment that comes, or one that a theorem waits for. With `after` on the first moment,
+  its formula is below zero at the point, or zero and falling.
 - A deadline D is at least 0 at the point, and at most how long the motion goes on. Every other form needs a motion
   that goes on for ever: a `lasts_for` whose time is a fresh unknown h, given only `h > 0`, and in no rate and no claim
   of its start.
@@ -215,6 +219,7 @@ these ways". A side yes prints "answer: yes, all of it is so".
 - No exact example checks a `goes`, as none follows a motion through time: a stated one stays a listed gap.
 - A field in the rates of a `tangent` is refused, as the tangent needs smooth rates. An assumption that names a field
   and nothing that moves may leave no field, and then the claim says nothing, which is true.
-- A question about a motion takes no way with a deadline, with moments one after another, or with `so` after a moment;
+- A question about a motion takes no way with a deadline, or with `so` after a moment; no chain whose first moment is
+  by a deadline or says what is so up to it, and no failing place after a moment that is not a first moment;
   no `throughout` with `==` or `!=`; no premise, field or derivative in the start; and no number that a motion defines
   in `given`, `start` or `throughout`, so far.
