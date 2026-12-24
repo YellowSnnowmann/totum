@@ -6,7 +6,8 @@ counter as it is made, so the numbers that shapes have depend on what the proces
 Nothing that a check decides, refuses or prints, and nothing that the prover writes, may depend on
 them. A program of `goes`, and one of `follow` whose statements define numbers, are each proved in
 a fresh process and again after the other in one process; and each file, with one that is refused,
-is checked in a fresh process and again among the others, in two orders.
+is checked in a fresh process and again among the others, in two orders. A shape prints without
+its number.
 """
 
 import json
@@ -39,6 +40,23 @@ for path in sys.argv[1:]:
     print(json.dumps([path, said]))
 """
 """Check each file given, in this order, in one process, and say all that came of each."""
+
+
+_PRINT = """
+import json, sys
+from fractions import Fraction
+from totum import certificates
+from totum.certificates.atoms import Atom, Follow
+from totum.certificates.steps import _atom_key
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as source:
+        certificates.check(json.load(source))
+atoms = [Atom("unknown", name="x"), Atom("sin", of={((0, 1),): Fraction(1)})]
+shape = _atom_key(atoms, 1)
+print(repr(shape))
+print(repr(Atom("follow", members=(), follow=Follow(0, 0, key=(shape, _atom_key(atoms, 0))))))
+"""
+"""Check each file given, then print a shape, and an atom whose follow key holds shapes."""
 
 
 def _run(script: str, *arguments: Path) -> str:
@@ -109,3 +127,12 @@ def test_a_file_is_checked_the_same_after_other_files(
     assert all(each[str(path)][1] for path in files[:2]), "the proofs are taken"
     for order in (files, files[::-1]):
         assert _checked(*order) == each
+
+
+def test_a_shape_prints_the_same_whatever_came_before(alone: dict[str, Path]) -> None:
+    """A shape's number depends on what the process made before, so it prints without it, also
+    in the words of an atom whose follow key holds shapes."""
+    fresh = _run(_PRINT)
+    assert fresh.splitlines()[0] == "Shape(...)"
+    assert "key=(Shape(...), Shape(...))" in fresh.splitlines()[1]
+    assert _run(_PRINT, alone["goes"], alone["follow"]) == fresh
