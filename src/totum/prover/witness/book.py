@@ -3,6 +3,13 @@
 A `Book` takes the theorems that a program proved, one at a time, and writes each one with its
 proofs and the laws that it rests on, as the JSON that `certificates.check` reads. `_WRITE` says
 which function writes each kind of statement. A proof that cannot be written is `NotWritten`.
+
+Each statement is checked as it is written, as the file will have it, by the second checker's own
+session (`certificates.driver._Session`), under the same budget that the checker will give it, and
+each statement that a theorem shows is printed there once (ADR 129). So the prover refuses to write
+what the checker would refuse for being read, for its names, its constructions, its words, or for
+work or size, in the checker's words. What a rule refuses otherwise is written, and the checker
+says so when the file is checked again, as before.
 """
 
 import json
@@ -13,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
 from totum.certificates.core import Refused
+from totum.certificates.driver import _Session
 from totum.certificates.lets import (
     _ALL_SIZE,
     _ALL_TOO_LARGE,
@@ -26,8 +34,8 @@ from totum.certificates.lets import (
     _bound_name,
 )
 from totum.certificates.polynomials import _atom, _weight
-from totum.certificates.statement_reader import _constructed_bounds, _read_statement
-from totum.certificates.words import _free, _Frees, in_words
+from totum.certificates.words import _free, _Frees
+from totum.certificates.work import _TooMuchWork, unbounded
 from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
 from totum.prover.core.cases import _a_case, _is_met
@@ -107,6 +115,7 @@ class Book:
         self._law_numbers: dict[int, int] = {}
         self._kept_laws: list[Law] = []
         self._law_tables: dict[int, _Table] = {}
+        self._session = _Session()
 
     def data(self) -> dict[str, Any]:
         """All of it, as `json` can write it."""
@@ -115,6 +124,7 @@ class Book:
             result["laws"] = self.laws
         return result
 
+    @unbounded()
     def add_law(self, law: Law, place: str = "") -> int:
         """Write a classified law and its dependencies before it."""
         if id(law) in self._law_numbers:
@@ -285,8 +295,13 @@ class Book:
         self._kept_laws.append(law)
         return number
 
+    @unbounded()
     def add(self, theorem: Usable, place: str = "") -> bool:
-        """Write down what a theorem showed. Gives whether it showed anything for every case."""
+        """Write down what a theorem showed. Gives whether it showed anything for every case.
+
+        Each statement that it shows, and each open one that those rest on, is printed as the
+        checker prints it, and a theorem whose words the checker would refuse is `NotWritten`.
+        """
         previous = self._theorem_numbers.get(id(theorem))
         if previous is not None:
             if place and not self.theorems[previous]["file"]:
@@ -295,13 +310,21 @@ class Book:
         shown = [one for one in theorem.shown if isinstance(one, Shown)]
         if shown:
             numbers = [self.number(one) for one in shown]
+            resting = frozenset().union(*(self._session.rests[n] for n in numbers))
+            for number in [*numbers, *sorted(resting)]:
+                self._printed(number)
             self._theorem_numbers[id(theorem)] = len(self.theorems)
             self._kept_theorems.append(theorem)
             self.theorems.append({"name": theorem.name, "file": place, "shows": numbers})
         return bool(shown)
 
+    @unbounded()
     def number(self, shown: Shown) -> int:
-        """The number of a statement, which is written down if it was not."""
+        """The number of a statement, which is written down if it was not.
+
+        It is checked first as the checker will read it (`_checked_as_written`), and a statement
+        with names is printed then too, as its names are what its words may refuse (ADR 124).
+        """
         if id(shown) not in self._numbers:
             table = _Table()
             table.premises = shown.everywhere
@@ -316,13 +339,51 @@ class Book:
             statement["atoms"] = table.data()
             # Atoms that were found later have no entry there.
             _fill_places(statement, len(table.atoms))
+            self._checked_as_written(statement)
             if "let" in statement:
-                _printed_as_checked(statement)
+                try:
+                    self._printed(len(self.statements))
+                except NotWritten:
+                    # It is not written, so the session forgets it too.
+                    self._session.drop()
+                    raise
             self.statements.append(statement)
             self.tables.append(table)
             self._numbers[id(shown)] = len(self.statements) - 1
             self._keep.append(shown)
         return self._numbers[id(shown)]
+
+    def _checked_as_written(self, statement: dict[str, Any]) -> None:
+        """Check a statement as the second checker will, in the order of the file, and refuse to
+        write it, in the checker's words, where the checker would refuse it for being read, for its
+        names or its constructions, or for work or size (ADR 127, 128, 129).
+
+        It is read from its `json`, as the file will have it, by the checker's own session, which
+        runs the statement's rule first, as the driver does: so what only the rule fills in, as the
+        binders of `repeats` and what `same_for_all` witnesses, is there when the names are asked
+        and the words are printed. What a rule refuses otherwise is left to the check of the
+        file, as before, and the statement is "refused" to those that build on it there too.
+        """
+        number = len(self._session.statements)
+        refusal = self._session.add(json.loads(json.dumps(statement)))
+        if refusal is None:
+            return
+        if self._session.stages[number] != "rule" or isinstance(refusal, _TooMuchWork):
+            self._session.drop()
+            words = (
+                str(refusal) if isinstance(refusal, Refused) else f"it cannot be read: {refusal!r}"
+            )
+            raise NotWritten(words) from refusal
+
+    def _printed(self, number: int) -> None:
+        """Print a statement as the checker prints it, once, unless the checker refused it, and
+        refuse it in the checker's words where the checker would refuse its words."""
+        if self._session.refused[number] is not None:
+            return
+        try:
+            self._session.words(number)
+        except Refused as error:
+            raise NotWritten(str(error)) from error
 
     def record(self, table: _Table, shown: Shown, without: Sequence[Claim] = ()) -> dict[str, Any]:
         """One statement, written in the atoms of a table, but for the atoms themselves.
@@ -414,7 +475,7 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     atom whose name has the word "stands", a name of a number or of one unknown, pi or a box root
     alone, a formula of a number that derivatives in the start move (`moved`, ADR 125), more
     than 256 names, and a formula, or all of them together, past the caps on their weight. What
-    else the words would refuse, `_printed_as_checked` asks, with the checker's own `in_words`.
+    else the words would refuse, `Book._printed` asks, with the checker's own words.
     """
     if len(table.lets) > _MOST:
         raise ChemError(_TOO_MANY)
@@ -449,24 +510,6 @@ def _let_data(table: _Table, moved: set[int]) -> list[Any]:
     if weight > _ALL_SIZE:
         raise ChemError(_ALL_TOO_LARGE)
     return [[name, _data(formula)] for name, formula in table.lets]
-
-
-def _printed_as_checked(statement: dict[str, Any]) -> None:
-    """Print a statement with names once, as the second checker reads and prints it, and refuse it
-    with the checker's own words where the checker would (ADR 124), rather than write it.
-
-    It is read from its `json`, with the bounds that its constructions give, as the driver reads
-    it, and printed with `in_words`: so the budget of printing, and every refusal made while
-    printing, are the checker's. What only the check of a rule fills in before the words, such as
-    what each step of "repeats" has anew, is asked by the checker alone.
-    """
-    data = json.loads(json.dumps(statement))
-    try:
-        read = _read_statement(data)
-        read.bounds |= _constructed_bounds(read, data)
-        in_words(read)
-    except Refused as error:
-        raise ChemError(str(error)) from error
 
 
 def _moved_numbers(statement: dict[str, Any]) -> set[int]:

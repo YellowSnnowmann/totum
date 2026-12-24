@@ -16,12 +16,13 @@ import sys
 import threading
 from fractions import Fraction
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import pytest
 
 from totum import certificates
-from totum.certificates import Tube, driver, read, report
+from totum.certificates import Tube, driver, read, report, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
@@ -69,6 +70,10 @@ from totum.certificates.work import (
     recording,
     unbounded,
 )
+from totum.checking.checker import Result, check_file, run
+from totum.checking.checker import check as check_program
+from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 
 def refused(action: Any, *arguments: Any) -> str:
@@ -1021,3 +1026,187 @@ def test_what_each_statement_spends_is_reported_with_what_it_was_allowed(tmp_pat
         with recording() as spent:
             assert certificates.check_file(file).problems == problems
         assert spent == found
+
+
+# --- The prover refuses first, in the checker's words. --------------------------------------
+
+
+def proved(program: str) -> Result:
+    """A program that the prover takes."""
+    result = check_program("from totum import *\n" + dedent(program), "program.totum.py")
+    assert result.ok, result.problems
+    return result
+
+
+def written(result: Result) -> Any:
+    """The file that the prover writes of a program's theorems, as `json` reads it back."""
+    book = Book()
+    for theorem in result.theorems:
+        assert book.add(theorem)
+    return json.loads(json.dumps(book.data()))
+
+
+def test_the_prover_refuses_first_a_witness_over_the_cap_on_exact_numbers() -> None:
+    """The prover's own exact numbers allow 2,000,000 bits, so it took x = 3^200 for what is given,
+    and the checker refused the file for x^1000, of 317,000 bits."""
+    program = """
+        x = unknown("x")
+
+        @theorem
+        def big():
+            with given(x > 1, x**1000 > 0, example=[x == 3**{}]):
+                return show(x + 1 > 0)
+        """
+    result = proved(program.format(200))
+    with pytest.raises(NotWritten) as refused:
+        Book().add(result.theorems[0])
+    assert str(refused.value) == TOO_MANY_BITS
+    assert not certificates.check(written(proved(program.format(60)))).problems
+
+
+def test_the_prover_refuses_first_a_statement_nested_deeper_than_a_statement_may() -> None:
+    book = Book()
+    deep = _numbers([], [])
+    deep["proofs"] = [_nested(205)]
+    with pytest.raises(NotWritten, match=r"^a statement nests at most 200 levels deep$"):
+        book._checked_as_written(deep)
+    assert book._session.statements == []
+
+
+def test_the_prover_refuses_first_what_asks_for_more_work_than_its_size_allows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With an allowance of 10 units, a proof that a square is not below zero asks for more."""
+    result = proved(
+        """
+        x = unknown("x")
+
+        @theorem
+        def square():
+            return show(x**2 + 2 * x + 1 >= 0)
+        """
+    )
+    data = written(result)
+    monkeypatch.setattr(work, "_BASE", 10)
+    monkeypatch.setattr(work, "_PER_BYTE", 0)
+    assert certificates.check(data).problems == [f"square: {_TOO_MUCH}"]
+    with pytest.raises(NotWritten) as refused:
+        Book().add(result.theorems[0])
+    assert str(refused.value) == _TOO_MUCH
+
+
+@pytest.mark.parametrize(
+    ("program", "name", "of"),
+    [
+        (
+            """
+            x, y = unknown("x"), unknown("y")
+            A = let("A", x / 2 + y)
+
+            @theorem
+            def it():
+                return repeats([(x, A)], [(x, 0)], keeps=[x <= 1], each=[2 * y <= 1], new=[y])
+            """,
+            "A",
+            "y",
+        ),
+        (
+            """
+            n = unknown("n")
+
+            @theorem
+            def it():
+                def invariant(i):
+                    odd = let("odd", 2 * i.position + 1)
+                    return [i.sum(odd) == n**2]
+                return indexed(n, invariant)
+            """,
+            "odd",
+            "n",
+        ),
+    ],
+    ids=["what each step has anew", "the position of a sum over indices"],
+)
+def test_the_prover_refuses_a_name_over_what_only_the_rule_binds(
+    program: str, name: str, of: str
+) -> None:
+    """What `repeats` has anew at each step, and the position of a sum over indices, are known only
+    once its rule is checked. The prover now checks it before the names, as the checker does."""
+    with pytest.raises(NotWritten) as refused:
+        Book().add(proved(program).theorems[0])
+    assert str(refused.value) == (
+        f"the name {name!r} stands for a formula of {of}, which the words bind after its line; "
+        "write it out where it is bound"
+    )
+
+
+def test_the_prover_prints_a_shown_same_for_all_as_the_checker_does() -> None:
+    """What `same_for_all` witnesses is known once its rule is checked, and is not printed."""
+    result = proved(
+        """
+        x, k, C, y = (unknown(n) for n in ("x", "k", "C", "y"))
+        p = unknown("p", above=0)
+        N = integer("N")
+        F = field("F", "1", of=[y], order=1)
+        P = let("P", p ** (2 * N))
+        SMALL = everywhere([F(y)**2 <= P], at=[y], example=[(F, 0)])
+
+
+        @theorem
+        def one_band():
+            with given(k > 0, p > 0, C > 0), SMALL:
+                return same_for_all([(C, k**2)], of=[k], show=lambda: lasts(
+                    [(x, -k * x + F(x))], [4 * P - C * x**2 > 0]))
+        """
+    )
+    book = Book()
+    assert book.add(result.theorems[0])
+    data = json.loads(json.dumps(book.data()))
+    [(_, [shown])] = certificates.check(data).theorems
+    [number] = data["theorems"][0]["shows"]
+    assert book._session.words(number) == shown
+    assert not [line for line in shown if "-k**2 + C == 0" in line]
+
+
+@pytest.mark.parametrize(
+    "example", ["bouncing_ball", "a_spring_goes_round", "every_case", "sliding_puck"]
+)
+def test_the_prover_and_the_checker_spend_alike_on_each_statement(example: str) -> None:
+    """Each statement's units depend on it and on what it reads alone (ADR 129): what the prover's
+    session spent on it as it was written, and the checker's later, agree, and a book of one
+    theorem, which numbers its statements again, gives each the same allowance."""
+    result = check_file(Path(certificates.__file__).parents[3] / "examples" / f"{example}.totum.py")
+    assert result.ok, result.problems
+    book = Book()
+    for theorem in result.theorems:
+        assert book.add(theorem)
+    data = json.loads(json.dumps(book.data()))
+    found = report(data)
+    assert found
+    assert [(one.units, one.allowance) for one in found] == [
+        (budget.spent(), budget.allowance) for budget in book._session.budgets if budget is not None
+    ]
+    for theorem in result.theorems:
+        alone_book = Book()
+        assert alone_book.add(theorem)
+        for shown, number in alone_book._numbers.items():
+            assert alone_book._session.budgets[number].allowance == (  # type: ignore[union-attr]
+                book._session.budgets[book._numbers[shown]].allowance  # type: ignore[union-attr]
+            )
+
+
+def test_a_long_session_of_the_prover_is_never_refused_for_its_own_work() -> None:
+    """A page of the site checks program after program in one process: the prover's own calls of
+    the checker spend no budget, however many there have been."""
+    program = """
+        x = unknown("x")
+
+        @theorem
+        def square():
+            return show(x**2 + 2 * x + 1 >= 0)
+        """
+    for _ in range(100):
+        result = proved(program)
+        assert run(result) == []
+        assert not certificates.check(written(result)).problems
+    assert work._current() is None
