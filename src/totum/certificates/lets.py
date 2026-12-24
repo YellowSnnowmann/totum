@@ -151,7 +151,7 @@ whose print runs out of the statement's budget (ADR 124, ADR 129)."""
 
 _MOST_WORDS = 16_000_000
 """The most characters that the words of one statement may have, and that one print may keep of
-the words of its atoms: 10.5 times the most that an honest statement prints, 1,520,707 in a
+the words of its atoms: 10.5 times the most that an honest statement prints, 1,520,695 in a
 `partials` of the library (ADR 129)."""
 
 
