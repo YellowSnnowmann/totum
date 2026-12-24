@@ -27,6 +27,7 @@ from totum import certificates
 from totum.certificates import (
     Tube,
     box_roots,
+    check_linear_program_certificate,
     check_markov_certificate,
     check_spectral_certificate,
     crystallographic,
@@ -59,6 +60,7 @@ from totum.certificates.intervals import (
     _scaled,
     _times_interval,
 )
+from totum.certificates.lets import _NUMBER_TOO_LARGE
 from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _dot, _multiply_rational_matrices
 from totum.certificates.rules_motion import _carried as _carried_by_links
@@ -1087,3 +1089,38 @@ def test_a_lasts_of_a_long_chain_with_a_large_allowance_is_refused_for_what_it_k
     statement["atoms"] += [{"name": f"p{n}" + "q" * 990} for n in range(30)]
     problems, _, _ = checked_alone(alone, _file(statement), seconds=10, megabytes=600)
     assert problems == [f"t: {_KEPT_TOO_LARGE}"]
+
+
+def test_a_number_that_a_rule_works_out_is_printed_only_within_the_cap_on_printed_numbers() -> None:
+    """The maximum of a linear program is worked out, and may have twice the digits of what the
+    file wrote: 10^4000 times 10^4000 went to `str`, past the interpreter's limit on digits, which
+    refused the file in its own words. It is refused in the words of the cap on printed numbers."""
+    big = "1" + "0" * 4000
+    program = {
+        "kind": "optimum",
+        "objective": [big],
+        "constraints": [[["1"], big]],
+        "primal": [big],
+        "dual": [big],
+    }
+    assert check_linear_program_certificate(program)
+    statement = {
+        "rule": "linear_program",
+        "linear_program": program,
+        "given": [],
+        "always": [],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [],
+        "atoms": [],
+        "construction": [],
+    }
+    data = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0]}]}
+    assert certificates.check({**data, "statements": [statement]}).problems == [
+        f"t: {_NUMBER_TOO_LARGE}"
+    ]
+    # What the file wrote is printed as before.
+    program["constraints"], program["primal"], program["dual"] = [[["1"], "1"]], ["1"], [big]
+    statement["linear_program"] = program
+    assert not certificates.check({**data, "statements": [statement]}).problems

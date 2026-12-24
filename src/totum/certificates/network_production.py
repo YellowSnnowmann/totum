@@ -19,6 +19,7 @@ from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
 from .rational import _dot
 from .statements import Statement
+from .words import _number_text
 from .work import _add_numbers
 
 
@@ -147,7 +148,7 @@ def _essentiality_words(data: Json) -> list[str]:
         lower = _production_number(intact["reaction_bounds"][forced[0]][0])
         outcome = (
             f"the knockout has no steady state because reaction {forced[0] + 1} is deleted "
-            f"but must carry at least {lower} {intact['unit']}"
+            f"but must carry at least {_number_text(lower)} {intact['unit']}"
         )
     else:
         outcome = _knockout_outcome(intact, knockout, kept)
@@ -158,7 +159,7 @@ def _essentiality_words(data: Json) -> list[str]:
         *descriptions,
         f"deleting {gene!r} removes ordinary reactions: {removed}",
         f"for deletion of {gene!r} in medium {intact['medium']!r}, the intact objective "
-        f"attains {value} {intact['unit']} and {outcome}",
+        f"attains {_number_text(value)} {intact['unit']} and {outcome}",
     ]
 
 
@@ -181,7 +182,7 @@ def _knockout_outcome(intact: Json, knockout: Json, kept: list[int]) -> str:
     _ask(knockout["formula"] == expected, "the knockout must retain the intact objective")
     remaining = _production_value(knockout["program"])
     _ask(remaining >= 0, "the knockout objective must be nonnegative")
-    return f"the knockout objective attains {remaining} {intact['unit']}"
+    return f"the knockout objective attains {_number_text(remaining)} {intact['unit']}"
 
 
 def _production_value(program: Json) -> Fraction:
@@ -379,12 +380,14 @@ def _bounded_production_words(
     required: dict[int, str] = {}
     runs: list[str] = []
     for i, ((lower, _), (lo, hi)) in enumerate(zip(limits, read, strict=True)):
-        bounds = [f"at least {lo} {unit}"] if lower is not None else []
-        bounds += [f"at most {hi} {unit}"] if hi is not None else []
+        bounds = [f"at least {_number_text(lo)} {unit}"] if lower is not None else []
+        bounds += [f"at most {_number_text(hi)} {unit}"] if hi is not None else []
         runs.append(" ".join(["runs forward", *bounds[:1], *(f"and {b}" for b in bounds[1:])]))
         if lower is not None:
             if lo > 0:
-                required[len(expected)] = f"reaction {i + 1} requires at least {lo} {unit}"
+                required[len(expected)] = (
+                    f"reaction {i + 1} requires at least {_number_text(lo)} {unit}"
+                )
             expected.append((unit_row(i, -1), -lo))
             provenance.append(["lower", i])
         if hi is not None:
@@ -397,14 +400,14 @@ def _bounded_production_words(
             uptake, secretion = outside[name]
             expected.append((unit_row(index), secretion))
             provenance.append(["secretion", name])
-            given_off = f"at most {secretion} {unit}"
+            given_off = f"at most {_number_text(secretion)} {unit}"
         else:
             uptake = Fraction(0)
             given_off = "without limit"
         expected.append((unit_row(index + 1), uptake))
         provenance.append(["uptake", name])
         exchanged.append(
-            f"in medium {medium!r}, {name!r} is taken up at most {uptake} {unit} "
+            f"in medium {medium!r}, {name!r} is taken up at most {_number_text(uptake)} {unit} "
             f"and given off {given_off}"
         )
     premises = [
@@ -448,7 +451,7 @@ def _bounded_production_words(
     return [
         *premises,
         f"a primal and dual witness bounds steady-state production of {target!r} "
-        f"in medium {medium!r} above by {value} {unit}",
+        f"in medium {medium!r} above by {_number_text(value)} {unit}",
     ]
 
 
@@ -487,7 +490,8 @@ def _flux_bound_words(
             expected[index : index + 2] = [coefficient, -coefficient]
             label = f"{coordinate!r} exchange"
         if coefficient:
-            terms.append(f"({coefficient}) * {label}")
+            terms.append(f"({_number_text(coefficient)}) * {label}")
     _ask(tuple(expected) == costs, "the LP objective differs from the flux formula")
     expression = " + ".join(terms) or "0"
-    return [f"in medium {medium!r}, the steady-state maximum of {expression} is {value} {unit}"]
+    shown = str(value) if value is None else _number_text(value)
+    return [f"in medium {medium!r}, the steady-state maximum of {expression} is {shown} {unit}"]

@@ -15,6 +15,7 @@ from fractions import Fraction
 from .core import Json, Refused, _ask, _read_number
 from .rational import _dot
 from .statements import Statement
+from .words import _number_text
 from .work import bounded_by_size
 
 
@@ -38,14 +39,17 @@ def _check_linear_statement(s: Statement, data: Json, _before: Sequence[Statemen
     )
 
     def coefficients(row: Sequence[Fraction]) -> str:
-        return "(" + ", ".join(map(str, row)) + ")"
+        return "(" + ", ".join(map(_number_text, row)) + ")"
 
     s.explicit_words = [
         f"linear program with {variables} nonnegative variables",
-        *(f"constraint: {coefficients(row)} dot x <= {bound}" for row, bound in constraints),
+        *(
+            f"constraint: {coefficients(row)} dot x <= {_number_text(bound)}"
+            for row, bound in constraints
+        ),
         "so, no point meets the constraints"
         if value is None
-        else f"so, the maximum of {coefficients(objective)} dot x is {value}",
+        else f"so, the maximum of {coefficients(objective)} dot x is {_number_text(value)}",
     ]
 
 
