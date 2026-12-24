@@ -562,7 +562,8 @@ class Link:
     always: tuple[Claim, ...]
     goal: tuple[Claim, ...]
     known: tuple[Claim, ...] = ()
-    """What was true at every moment when it was reached."""
+    """What was true at every moment when it was reached, with what `ends` and the like said then:
+    what its placement was checked with, which the writer gives it where it has no proof."""
     first: bool = False
     """In a join with `first`: that what it takes for true at every moment is only that `g` is
     not above zero, which is so up to the first moment. So that is not shown."""

@@ -993,7 +993,7 @@ def _about_this_motion(
             f"theorem '{placed.of.name}' is about a motion with an event that has to happen, and "
             "`joined` follows the motion without it"
         )
-    rates, known = shown.rates or {}, tuple(told.known(False))
+    rates = shown.rates or {}
     # What follows only at some moments, by `when`, is not of every moment.
     lasting: Sequence[Claim] = shown.always[: len(shown.start)] if shown.so_when else shown.always
     if shown.rule == "tells":
@@ -1007,6 +1007,10 @@ def _about_this_motion(
     names = {name.number: name for name in (*inside, *(_names[x] for x in (*rates, *shown.fixed)))}
     followed, changes = [], {}
     with told.at(False):
+        # A number that a motion defines in a formula put in has a value by what `ends` says.
+        told._helped()
+        # What the placement is checked with, which the writer gives a link with no proof.
+        known = tuple(_now.given)
         # What it takes as fixed may be `above` a number. It never used that of what moves.
         bounds = _check_formulas(placed, names.values(), bounded=shown.fixed)
         for number, name in names.items():

@@ -7,7 +7,8 @@ Dulac that a planar motion has none in a region.
 """
 
 import sys
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from fractions import Fraction
 from types import CodeType
@@ -187,6 +188,24 @@ def lasts(
 _LASTS = "all claims of `always`, `never_falls`, and `throughout`"
 
 
+@contextmanager
+def _told_at_this_moment(helps: Sequence[Help], caller: CodeType) -> Iterator[str]:
+    """While a claim is shown at a moment: what `ends` and the like say of the numbers at the
+    state then, from what is so then. Each may build on those before it, as `at_end` does on
+    `ends`. Gives why one does not fit, for the message; all they said is gone after."""
+    here = len(_now.given)
+    missing = ""
+    for help_ in helps:
+        try:
+            _now.given.extend(help_.facts(caller))
+        except ChemError as error:
+            missing = f"; `ends` does not fit there: {error}"
+    try:
+        yield missing
+    finally:
+        del _now.given[here:]
+
+
 def _lasts(
     caller: CodeType,
     rates: object,
@@ -302,18 +321,9 @@ def _lasts(
         proofs: list[Proof | InProportion] = []
         for claim in weak:
             rate = Claim(claim.of.change(changing, _field_partial=True), ">=")
-            # What `ends` says of the numbers at the state, from what is so at this moment. It
-            # may need a claim that comes later, and then it helps a later one.
-            # Each may build on those before it, as `at_end` does on `ends`.
-            here = len(_now.given)
-            missing = ""
-            for help_ in helps:
-                try:
-                    _now.given.extend(help_.facts(caller))
-                except ChemError as error:
-                    missing = f"; `ends` does not fit there: {error}"
-            proof = _proof_with(rate, helpers) if _is_defined(claim.of) else None
-            del _now.given[here:]
+            # A help may need a claim that comes later, and then it helps a later one.
+            with _told_at_this_moment(helps, caller) as missing:
+                proof = _proof_with(rate, helpers) if _is_defined(claim.of) else None
             if not proof:
                 raise ChemError(
                     f"cannot show that '{claim}' does not fall: its change is {rate.of}{missing}"
@@ -372,17 +382,21 @@ def _lasts(
                     "why not"
                 )
         for claim in follows:
-            if not _is_defined(claim.of):
-                raise ChemError(
-                    f"'{claim}' may divide by zero, so say in `always` or `throughout` why not"
-                )
-            proof = _proof_with(claim, helpers)
-            if not proof:
-                case = _a_case([*_now.given, claim.opposite()])
-                raise ChemError(
-                    f"cannot show that '{claim}' follows at every moment"
-                    + (f": it fails for {_spoken(case)}" if case else "")
-                )
+            # What lasts is so at each moment, and so is what the helps say of it then.
+            with _told_at_this_moment(helps, caller) as missing:
+                if not _is_defined(claim.of):
+                    raise ChemError(
+                        f"'{claim}' may divide by zero, so say in `always` or `throughout` why not"
+                        + missing
+                    )
+                proof = _proof_with(claim, helpers)
+                if not proof:
+                    case = _a_case([*_now.given, claim.opposite()])
+                    raise ChemError(
+                        f"cannot show that '{claim}' follows at every moment"
+                        + (f": it fails for {_spoken(case)}" if case else "")
+                        + missing
+                    )
             proofs.append(proof)
             _now.given.append(claim.once_shown(proof))
         if not moments:

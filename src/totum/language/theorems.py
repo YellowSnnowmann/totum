@@ -1127,6 +1127,8 @@ def theorem(
     in, as for `lasts`.
     """
     examples = _as_claims(example, "example")
+    # Listed once: what gives them one at a time would be gone after the first statement.
+    meeting_theorems = _listed(meets, "meets", "theorems")
     if example_time is not None and not examples:
         raise ChemError("`example_time` needs an exact start in `example`")
 
@@ -1208,7 +1210,7 @@ def theorem(
                     goals = tuple(one.claim for one in statement.proofs if isinstance(one, Proof))
                 elif isinstance(statement, Shown) and statement.rule == "refutes":
                     goals = tuple(goal.opposite() for goal in statement.always)
-                with meeting(_listed(meets, "meets", "theorems"), None):
+                with meeting(meeting_theorems, None):
                     matches, failure = _instance_counterexample(examples, givens, goals)
                 if not matches:
                     continue

@@ -19,6 +19,7 @@ from types import CodeType
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
 from totum.checking.evidence import use_theorem
 from totum.errors import ChemError
+from totum.prover.core.arithmetic import _multiply
 from totum.prover.core.claims import Claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
@@ -33,6 +34,7 @@ from totum.prover.core.unknowns import (
     _is_ordinary_name,
     _key,
     _named,
+    _one_over,
     _parts_of,
 )
 from totum.prover.motion import Shown
@@ -116,9 +118,14 @@ class Follow:
         return motion([(_itself(one), self.rates[one.number]) for one in self.unknowns])
 
     def starts(self, *, tangents: bool = False) -> list[Claim]:
-        """Where each unknown starts, as claims: of the motion, or of it with its derivatives."""
+        """Where each unknown starts, as claims: of the motion, or of it with its derivatives.
+
+        Each is the unknown less its start as the definition writes it, as the second checker
+        reads the start of what `ends` cites word for word: one over what the start is over is one
+        atom, and is not multiplied out with the unknown, as z - 1/(1 + k2^2) == 0 would be.
+        """
         ones = self.unknowns if tangents else self.base()
-        return [_itself(one) == self.start[one.number] for one in ones]
+        return [_itself(one) == _as_written(self.start[one.number]) for one in ones]
 
     def end(self, unknown: object, by: object = None) -> Number:
         """The number of one unknown at the end, or with `by` its derivative in an argument."""
@@ -193,6 +200,18 @@ def _itself(name: _Name) -> Unknown:
     return Unknown({((name.number, 1),): Fraction(1)}, {}, name.dimension)
 
 
+def _as_written(value: Unknown) -> Unknown:
+    """A start as the definition writes it: what it is over above zero, as `1 + k2^2`, with a name
+    for one over it, the atom that the writer gives it, times what is over it. What is only not
+    zero has no such name, which says it is above zero, so it is left as it is."""
+    if not value.below or not all(key.signed for key in value.below):
+        return value
+    top = value.top
+    for key, power in value.below.items():
+        top = _multiply(top, {((_one_over(key.base, None), power),): Fraction(1)})
+    return Unknown(top, {}, value.dimension, needs=value.needs)
+
+
 @contextmanager
 def _built_where(where: Sequence[object], arguments: Sequence[_Name]) -> Iterator[None]:
     """While a start or a time is built: `where` is taken for true, so that a root or one over
@@ -244,6 +263,10 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
     each argument with derivatives. With derivatives, also that each root is above zero, for the
     one over it that its derivative has. The second checker asks for one fact of each atom of its
     own list (`_values_needed`); the writer picks those from these.
+
+    They are read from the formulas as written, as the checker reads its list, and the arguments
+    are put in each after: at k1 = 4, sqrt(k1) is 2, but its fact 4 > 0 is still asked. Two that
+    print alike are two facts when they are of other unknowns of the same name.
     """
     formulas = list(d.start.values())
     if d.timed:
@@ -258,10 +281,9 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
                 formulas.append((_itself(d.clock) - d.until).change(moved))
     found: list[Claim] = []
     for formula in formulas:
-        value = _replaced(formula, at, True)
-        for key in value.below:
+        for key in formula.below:
             found.append(Claim(Unknown(key.base, {}, _PLAIN), "!="))
-        for one in _all_names_in(*_parts_of(value)):
+        for one in _all_names_in(*_parts_of(formula)):
             if one.square is not None:
                 twice = tuple(2 * n for n in one.dimension)
                 found.append(Claim(Unknown(one.square, {}, twice), ">"))
@@ -271,9 +293,10 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
                 found.append(Claim(one.arg, ">"))
             elif one.inverse is not None:
                 found.append(Claim(Unknown(one.inverse, {}, _PLAIN), "!="))
-    unique: dict[str, Claim] = {}
+    unique: dict[tuple[object, ...], Claim] = {}
     for claim in found:
-        unique.setdefault(f"{claim.kind} {claim.of}", claim)
+        here = Claim(_replaced(claim.of, at, True), claim.kind)
+        unique.setdefault((here.kind, _key(here.of.top), frozenset(here.of.below.items())), here)
     return list(unique.values())
 
 
@@ -476,8 +499,9 @@ def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:
     if shown.first[0].kind != ">=" or not _same(shown.first[0].of, definition.until):
         raise ChemError("what `ends` cites is about the first moment of another formula")
     moving = set(shown.rates or {})
+    # As the checker reads them: each start as the definition writes it.
     starts = [
-        _itself(one) - definition.start[one.number]
+        _itself(one) - _as_written(definition.start[one.number])
         for one in definition.unknowns
         if one.number in moving
     ]
@@ -518,6 +542,9 @@ class EndsStep:
     """The clock above 0, not past the time of `goes`, and the claims of `first`."""
     values: tuple[tuple[Claim, Proof], ...] = ()
     """What makes the start and the time have a value at `at`, for `values` (ADR 126)."""
+    starts: tuple[Unknown, ...] = ()
+    """The start of each unknown at `at`, which the checker works out whole, so that each of its
+    atoms is one of the statement, also where no fact has it."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -619,7 +646,19 @@ class Ends(Help):
             Claim(deadline - clock, ">="),
             *(_put(claim, {**args, **end}) for claim in first.goal),
         )
-        step = EndsStep(d, at, first, first_given, goes, goes_given, begins, below, facts, values)
+        step = EndsStep(
+            d,
+            at,
+            first,
+            first_given,
+            goes,
+            goes_given,
+            begins,
+            below,
+            facts,
+            values,
+            tuple(starts.values()),
+        )
         valued = frozenset(_alone(value).number for value in end.values())  # type: ignore[union-attr]
         shown = [claim.once_shown(Ended(step, n, valued)) for n, claim in enumerate(facts)]
         return shown + _jets(d, at, {**args, **end}, shown[0])

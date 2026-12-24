@@ -625,6 +625,87 @@ def test_a_time_with_a_root_is_shown_to_have_a_value_where_it_ends(drifting: Dat
     assert len(ending_step(statement)) == 12 and len(ending_step(statement)[11]) == 2
 
 
+ROOT_IN_A_START = """
+x, s, z = unknown("x"), unknown("s"), unknown("z")
+k1, k2 = unknown("k1"), unknown("k2")
+drift = follow(
+    "drift", [(x, 1), (s, 1), (z, 0)], of=[k1, k2], start=lambda: [(x, 0), (s, 0), (z, sqrt(k2))],
+    clock=s, at_time=lambda: sqrt(k1), where=[k1 > 0, k2 > 0],
+)
+
+
+def kept():
+    return [s >= 0, x - s >= 0, s - x >= 0, z - sqrt(k2) >= 0, sqrt(k2) - z >= 0]
+
+
+@theorem
+def it_drifts():
+    with given(k2 > 0):
+        return lasts(drift.motion, always=[], never_falls=kept())
+
+
+@theorem
+def where_it_stops():
+    with given(k1 > 0, k2 > 0):
+        return joined(
+            [it_drifts], drift.motion, once=[x - sqrt(k1) == 0, s - sqrt(k1) == 0],
+            start=drift.starts(), first=s - sqrt(k1) >= 0,
+        )
+
+
+@theorem
+def it_stops_in_time():
+    with given(k1 > 0, k2 > 0):
+        return lasts_for(
+            k1 + 1, drift.motion, clock=s, box=[(x, 0, k1 + 1), (z, 0, k2 + 1)], always=[],
+            never_falls=kept(), at_end=[s - sqrt(k1) >= 0],
+        )
+
+
+a, b = unknown("a"), unknown("b")
+
+
+@theorem
+def it_ends_where_it_drifted():
+    with given(a > 0, b > 0):
+        return show(
+            drift.end(x)(a, b) - drift.end(s)(a, b) == 0,
+            using=[ends(drift, at=[a, b], first=where_it_stops, goes=it_stops_in_time)],
+        )
+"""
+
+
+def test_ends_writes_the_start_of_each_unknown_at_the_arguments() -> None:
+    """z starts at sqrt(k2), which `ends` at (a, b) works out as sqrt(b), with the start of each
+    unknown, though no fact here has it: z - sqrt(k2) at the start is 0."""
+    data = written(ROOT_IN_A_START)
+    assert (
+        words_of(data, "it_ends_where_it_drifted")[-1] == "so: drift.x(a, b) - drift.s(a, b) == 0"
+    )
+
+
+ONE_OVER_IN_A_START = (
+    ROOT_IN_A_START.replace("sqrt(k2)", "1 / (1 + k2**2)")
+    .replace(
+        "never_falls=kept())",
+        "never_falls=kept(), example=EXAMPLE)",
+    )
+    .replace("first=s - sqrt(k1) >= 0,", "first=s - sqrt(k1) >= 0, example=EXAMPLE,")
+    .replace("at_end=[s - sqrt(k1) >= 0],", "at_end=[s - sqrt(k1) >= 0], example=EXAMPLE,")
+    .replace("EXAMPLE", "[x == 0, s == 0, z == 1 / 2, k1 == 1, k2 == 1]")
+)
+
+
+def test_the_start_that_ends_cites_is_one_over_something_as_the_definition_writes_it() -> None:
+    """z starts at 1 / (1 + k2^2). `drift.starts()` says z - 1 / (1 + k2^2) == 0 with one over
+    1 + k2^2 as one atom, as the definition writes its start, and not multiplied out, which the
+    checker would not read as that start."""
+    data = written(ONE_OVER_IN_A_START)
+    assert (
+        words_of(data, "it_ends_where_it_drifted")[-1] == "so: drift.x(a, b) - drift.s(a, b) == 0"
+    )
+
+
 def test_refuses_a_root_of_what_is_only_not_below_zero(drifting: Data) -> None:
     """A root of what may be 0 has a value and no derivative there, so `>=` does not do."""
 
@@ -1052,6 +1133,81 @@ def test_a_way_and_an_ending_say_what_a_motion_defines(ball: Data) -> None:
     ]
 
 
+PUT_IN = (
+    TOP
+    + """
+
+p0, w0 = unknown("p0"), unknown("w0")
+ends_there = ends(top, at=[p0, w0], first=where_it_turns, goes=it_turns_in_time)
+
+
+@theorem
+def its_energy_never_rises():
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)], always=[], never_falls=[H - p - w**2 / 2 >= 0],
+            throughout=[w >= 0],
+        )
+
+
+@theorem
+def it_stays_below_the_top_from_its_start():
+    with given(c >= 0, w0 > 0):
+        return joined(
+            [its_energy_never_rises.where([(H, top.end(y)(p0, w0))])],
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[top.end(y)(p0, w0) - p >= 0],
+            start=[p == p0, w == w0],
+            throughout=[w >= 0],
+            using=[ends_there],
+        )
+"""
+)
+
+
+def test_a_theorem_put_in_with_such_a_number_in_joined_takes_what_ends_says() -> None:
+    """The top from the start, top.y(p0, w0), has a value by `ends` at (p0, w0), so it may stand for
+    the fixed H of a theorem about the motion: the formula put in is asked to have a value with
+    what `ends` says, as each claim that the theorem needs is."""
+    lines = words_of(written(PUT_IN), "it_stays_below_the_top_from_its_start")
+    assert lines[-1] == "so, from then on: -p + top.y(p0, w0) >= 0"
+
+
+PUT_IN_WITH_NOTHING_TO_SHOW = (
+    TOP
+    + """
+
+p0, w0 = unknown("p0"), unknown("w0")
+ends_there = ends(top, at=[p0, w0], first=where_it_turns, goes=it_turns_in_time)
+
+
+@theorem
+def its_square_never_falls():
+    return lasts([(p, w), (w, -c * w**2 - 1)], always=[], never_falls=[H**2 >= 0])
+
+
+@theorem
+def the_square_of_the_top_never_falls():
+    with given(c >= 0, w0 > 0):
+        return joined(
+            [its_square_never_falls.where([(H, top.end(y)(p0, w0))])],
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[top.end(y)(p0, w0) ** 2 >= 0],
+            using=[ends_there],
+        )
+"""
+)
+
+
+def test_a_link_with_nothing_to_show_keeps_what_ends_said_where_it_was_put_in() -> None:
+    """The theorem is given nothing, takes nothing for true at every moment, has the same rates
+    and no bound: the link has no proof of its own, and the writer gives it what was true when it
+    was reached. That holds what `ends` said too, with which the placement was checked."""
+    data = written(PUT_IN_WITH_NOTHING_TO_SHOW)
+    lines = words_of(data, "the_square_of_the_top_never_falls")
+    assert lines[-1] == "so, from then on: top.y(p0, w0)**2 >= 0"
+
+
 # --- 10. The new change, at the places that refused it before. ---
 
 
@@ -1094,6 +1250,48 @@ def test_a_partial_derivative_of_such_a_number_is_still_refused() -> None:
             return show(partial(top.end(y)(p, w), p) == 0)
         """)
     assert problem(program) == "partial needs a smooth formula in real unknowns"
+
+
+FOLLOWS_IN_LASTS = (
+    TOP
+    + """
+
+@theorem
+def the_ball_stays_below():
+    with given(c >= 0):
+        return lasts(
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[],
+            never_falls=[H - top.end(y)(p, w) >= 0],
+            throughout=[w > 0],
+            using=[ends_here, at_end(top, at=[p, w], first=where_it_turns_with_the_start)],
+            example=[p == 0, w == 1, c == 0, H == 1],
+            meets=[a_free_ball_from_here_goes_that_high],
+            so=WHAT_FOLLOWS,
+        )
+"""
+)
+
+
+@pytest.mark.parametrize(
+    ("what_follows", "said_as"),
+    [
+        ("[H - p >= 0]", "so, from then on: H - top.y(p, w) >= 0 and -p + H >= 0"),
+        (
+            "[top.end(y)(p, w) - p >= 0]",
+            "so, from then on: H - top.y(p, w) >= 0 and -p + top.y(p, w) >= 0",
+        ),
+    ],
+    ids=["of plain unknowns", "of such a number"],
+)
+def test_what_follows_in_lasts_is_shown_with_what_ends_says(
+    what_follows: str, said_as: str
+) -> None:
+    """H >= top.y(p, w) lasts, and `ends` says that top.y(p, w) is p + w^2/2 at the state, so
+    H >= p and top.y(p, w) >= p follow at each moment: their proofs get what `ends` says then,
+    as the proofs of what lasts do."""
+    data = written(FOLLOWS_IN_LASTS.replace("WHAT_FOLLOWS", what_follows))
+    assert words_of(data, "the_ball_stays_below")[-1] == said_as
 
 
 def test_the_prover_refuses_such_a_number_in_when() -> None:
@@ -1375,6 +1573,132 @@ def test_a_time_with_a_division_ends_where_the_time_has_a_value() -> None:
     assert lines[-1] == "so: -k + k**2 * ratio.x(k) + ratio.x(k) == 0"
 
 
+GROWS = """
+x, s = unknown("x"), unknown("s")
+k1 = unknown("k1")
+grow = follow(
+    "grow", [(x, 1), (s, 1)], of=[k1], start=[(x, 0), (s, 0)], clock=s,
+    at_time=lambda: log(1 + k1**2) + 1,
+)
+kept = [s >= 0, x - s >= 0, s - x >= 0]
+
+
+@theorem
+def it_drifts():
+    return lasts(grow.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_stops():
+    return joined(
+        [it_drifts], grow.motion, once=[x - log(1 + k1**2) - 1 == 0], start=grow.starts(),
+        first=s - log(1 + k1**2) - 1 >= 0,
+    )
+
+
+@theorem
+def it_stops_in_time():
+    return lasts_for(
+        k1**2 + 2, grow.motion, clock=s, box=[(x, 0, k1**2 + 2)], always=[], never_falls=kept,
+        at_end=[s - log(1 + k1**2) - 1 >= 0],
+    )
+"""
+
+
+@pytest.mark.parametrize(
+    ("program", "definition", "at", "claim", "said_as"),
+    [
+        (DRIFT, "drift", "4", "drift.end(x)(4) - 2 == 0", "so: drift.x(4) - 2 == 0"),
+        (RATIO, "ratio", "1", "2 * ratio.end(x)(1) - 1 == 0", "so: 2 * ratio.x(1) - 1 == 0"),
+        (GROWS, "grow", "0", "grow.end(x)(0) - 1 == 0", "so: grow.x(0) - 1 == 0"),
+    ],
+    ids=["a root of a square", "one over a number", "the log of one"],
+)
+def test_ends_at_numbers_shows_a_value_of_each_root_one_over_and_log_as_written(
+    program: str, definition: str, at: str, claim: str, said_as: str
+) -> None:
+    """sqrt(k1) at 4 is 2, 1 / (1 + k1^2) at 1 is 1/2, and log(1 + k1^2) at 0 is 0, so none of
+    them is in the start or the time at those numbers. The checker still asks a fact of each as
+    written, at the numbers: 4 > 0, 2 != 0 and 1 > 0."""
+    data = written(
+        program
+        + f"""
+
+@theorem
+def at_a_number():
+    return show(
+        {claim},
+        using=[ends({definition}, at=[{at}], first=where_it_stops, goes=it_stops_in_time)],
+    )
+"""
+    )
+    assert words_of(data, "at_a_number")[-1] == said_as
+
+
+TWO_ROOTS = """
+x, s = unknown("x"), unknown("s")
+k1, k2 = unknown("k1"), unknown("k2")
+drift = follow(
+    "drift", [(x, 1), (s, 1)], of=[k1, k2], start=[(x, 0), (s, 0)], clock=s,
+    at_time=lambda: sqrt(k1) * sqrt(k2), where=[k1 > 0, k2 > 0],
+)
+kept = [s >= 0, x - s >= 0, s - x >= 0]
+
+
+@theorem
+def it_drifts():
+    return lasts(drift.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_stops():
+    with given(k1 > 0, k2 > 0):
+        return joined(
+            [it_drifts], drift.motion,
+            once=[x - sqrt(k1) * sqrt(k2) == 0, s - sqrt(k1) * sqrt(k2) == 0],
+            start=drift.starts(), first=s - sqrt(k1) * sqrt(k2) >= 0,
+        )
+
+
+@theorem
+def it_stops_in_time():
+    with given(k1 > 0, k2 > 0):
+        return lasts_for(
+            k1 + k2 + 1, drift.motion, clock=s, box=[(x, 0, k1 + k2 + 1)], always=[],
+            never_falls=kept, at_end=[s - sqrt(k1) * sqrt(k2) >= 0],
+        )
+
+
+a, b = unknown("a"), unknown(SECOND)
+
+
+@theorem
+def it_ends_where_it_drifted():
+    with given(a > 0, b > 0):
+        return show(
+            drift.end(x)(a, b) - drift.end(s)(a, b) == 0,
+            using=[ends(drift, at=[a, b], first=where_it_stops, goes=it_stops_in_time)],
+        )
+"""
+
+
+@pytest.mark.parametrize(
+    ("second", "said_as"),
+    [
+        ('"b"', "so: drift.x(a, b) - drift.s(a, b) == 0"),
+        ('"a"', "so: drift.x(a, (a #2)) - drift.s(a, (a #2)) == 0"),
+    ],
+    ids=["two names", "one name"],
+)
+def test_ends_keeps_a_fact_of_each_root_also_of_two_unknowns_of_one_name(
+    second: str, said_as: str
+) -> None:
+    """sqrt(k1) sqrt(k2) at (a, b) has a value as a > 0 and b > 0: two facts, which print alike
+    when a and b are both named a. The checker asks one of each root."""
+    data = written(TWO_ROOTS.replace("SECOND", second))
+    assert words_of(data, "it_ends_where_it_drifted")[-1] == said_as
+
+
 def test_refuses_a_timed_end_whose_clock_is_times_what_is_not_one(drifting: Data) -> None:
     def change(statement: Data, data: Data) -> None:
         [drift] = statement["follows"]
@@ -1582,6 +1906,29 @@ def test_meets_names_the_theorem_that_says_a_claim_at_the_example() -> None:
         "the example's numbers",
     ]
     assert "from_here_it_stays_below_h" in [one.name for one in result.theorems]
+
+
+@pytest.mark.parametrize(
+    "meets",
+    ["[a_free_ball_from_here_goes_that_high]", "iter([a_free_ball_from_here_goes_that_high])"],
+    ids=["a list", "what gives them once"],
+)
+def test_meets_holds_for_each_statement_that_a_theorem_shows(meets: str) -> None:
+    """`meets` may give its theorems one at a time: they are listed once, and the second statement
+    gets them after the first was checked at the example."""
+    program = (
+        TOP
+        + f"""
+
+@theorem(example=[p == 0, w == 1, H == 1], meets={meets})
+def two_shown():
+    with stated("H squared is not below zero"):
+        first = show(H**2 >= 0)
+    with stated("a free ball from (p, w) gets no higher than H"):
+        return first and show(H - top.end(y)(p, w) >= 0)
+"""
+    )
+    assert ran(program).problems == []
 
 
 def test_the_prover_takes_no_gamma_in_a_definition() -> None:
