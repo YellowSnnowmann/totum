@@ -684,6 +684,28 @@ def test_ends_writes_the_start_of_each_unknown_at_the_arguments() -> None:
     )
 
 
+ONE_OVER_IN_A_START = (
+    ROOT_IN_A_START.replace("sqrt(k2)", "1 / (1 + k2**2)")
+    .replace(
+        "never_falls=kept())",
+        "never_falls=kept(), example=EXAMPLE)",
+    )
+    .replace("first=s - sqrt(k1) >= 0,", "first=s - sqrt(k1) >= 0, example=EXAMPLE,")
+    .replace("at_end=[s - sqrt(k1) >= 0],", "at_end=[s - sqrt(k1) >= 0], example=EXAMPLE,")
+    .replace("EXAMPLE", "[x == 0, s == 0, z == 1 / 2, k1 == 1, k2 == 1]")
+)
+
+
+def test_the_start_that_ends_cites_is_one_over_something_as_the_definition_writes_it() -> None:
+    """z starts at 1 / (1 + k2^2). `drift.starts()` says z - 1 / (1 + k2^2) == 0 with one over
+    1 + k2^2 as one atom, as the definition writes its start, and not multiplied out, which the
+    checker would not read as that start."""
+    data = written(ONE_OVER_IN_A_START)
+    assert (
+        words_of(data, "it_ends_where_it_drifted")[-1] == "so: drift.x(a, b) - drift.s(a, b) == 0"
+    )
+
+
 def test_refuses_a_root_of_what_is_only_not_below_zero(drifting: Data) -> None:
     """A root of what may be 0 has a value and no derivative there, so `>=` does not do."""
 

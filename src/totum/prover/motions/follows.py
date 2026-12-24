@@ -18,6 +18,7 @@ from types import CodeType
 
 from totum.checking.evidence import use_theorem
 from totum.errors import ChemError
+from totum.prover.core.arithmetic import _multiply
 from totum.prover.core.claims import Claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
@@ -32,6 +33,7 @@ from totum.prover.core.unknowns import (
     _is_ordinary_name,
     _key,
     _named,
+    _one_over,
     _parts_of,
 )
 from totum.prover.motion import Shown
@@ -115,9 +117,14 @@ class Follow:
         return motion([(_itself(one), self.rates[one.number]) for one in self.unknowns])
 
     def starts(self, *, tangents: bool = False) -> list[Claim]:
-        """Where each unknown starts, as claims: of the motion, or of it with its derivatives."""
+        """Where each unknown starts, as claims: of the motion, or of it with its derivatives.
+
+        Each is the unknown less its start as the definition writes it, as the second checker
+        reads the start of what `ends` cites word for word: one over what the start is over is one
+        atom, and is not multiplied out with the unknown, as z - 1/(1 + k2^2) == 0 would be.
+        """
         ones = self.unknowns if tangents else self.base()
-        return [_itself(one) == self.start[one.number] for one in ones]
+        return [_itself(one) == _as_written(self.start[one.number]) for one in ones]
 
     def end(self, unknown: object, by: object = None) -> Number:
         """The number of one unknown at the end, or with `by` its derivative in an argument."""
@@ -190,6 +197,18 @@ class Number:
 
 def _itself(name: _Name) -> Unknown:
     return Unknown({((name.number, 1),): Fraction(1)}, {}, name.dimension)
+
+
+def _as_written(value: Unknown) -> Unknown:
+    """A start as the definition writes it: what it is over above zero, as `1 + k2^2`, with a name
+    for one over it, the atom that the writer gives it, times what is over it. What is only not
+    zero has no such name, which says it is above zero, so it is left as it is."""
+    if not value.below or not all(key.signed for key in value.below):
+        return value
+    top = value.top
+    for key, power in value.below.items():
+        top = _multiply(top, {((_one_over(key.base, None), power),): Fraction(1)})
+    return Unknown(top, {}, value.dimension, needs=value.needs)
 
 
 @contextmanager
@@ -477,8 +496,9 @@ def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:
     if shown.first[0].kind != ">=" or not _same(shown.first[0].of, definition.until):
         raise ChemError("what `ends` cites is about the first moment of another formula")
     moving = set(shown.rates or {})
+    # As the checker reads them: each start as the definition writes it.
     starts = [
-        _itself(one) - definition.start[one.number]
+        _itself(one) - _as_written(definition.start[one.number])
         for one in definition.unknowns
         if one.number in moving
     ]
