@@ -1,16 +1,20 @@
 """Motions that define numbers, with rates that divide: how they are built, and what is checked."""
 
 import json
+import shutil
 from collections.abc import Callable
+from pathlib import Path
 from textwrap import dedent
 from time import process_time
 from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
+from test_bounded_work import checked_alone
 
 from totum import certificates
 from totum.certificates.stretches import _NO_VALUE as NO_VALUE
+from totum.certificates.work import _TOO_MUCH
 from totum.checking.checker import Result, check
 from totum.prover.witness import definitions
 from totum.prover.witness.book import Book
@@ -693,3 +697,86 @@ def test_a_claim_that_divides_is_not_taken_for_the_closed_set() -> None:
     """`1 / x - 1 >= 0` holds for 0 < x <= 1, which is not closed, and would give 1 / x a value."""
     [problem] = said(HALF.format(time=2, floor="1 / x - 1 >= 0"))
     assert NO_VALUE in problem
+
+
+# --- Hostile files, each checked by the checker's folder alone, in a process of its own. ---
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
+def chained(depth: int) -> Data:
+    """A file whose one definition has the rate c for x, where c is one over 1 plus the one before
+    and its square, `depth` times, from x. Its claim is of x' = 1 / x, whose rate this replaced."""
+    atoms: list[Data] = [{"name": n} for n in ("a", "x", "s", "x1")]
+    atoms += [{"inverse": [["1", [[1, 1]]]]}]
+    atoms += [{"follow": [0, n, [[["1", [[0, 1]]]]], None]} for n in (0, 1)]
+    before = 1
+    for _ in range(depth):
+        atoms.append({"inverse": [["1", []], ["1", [[before, 1]]], ["1", [[before, 2]]]]})
+        before = len(atoms) - 1
+    given = [["-1", []], ["1", [[0, 1]]]]
+    claim = [["-1", [[0, 2]]], ["1", [[5, 2]]], ["-2", [[6, 1]]]]
+    definition = {
+        "name": "rise",
+        "unknowns": [1, 2],
+        "of": [3],
+        "rates": [[["1", [[before, 1]]]], [["1", []]]],
+        "start": [[["1", [[3, 1]]]], []],
+        "clock": 2,
+        "until": [["1", [[2, 1]]], ["-1", [[3, 1]]]],
+        "timed": True,
+    }
+    one = {
+        "rule": "numbers",
+        "proofs": [[]],
+        "given": [[">=", given]],
+        "always": [["==", claim]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [[0, "10"]],
+        "atoms": atoms,
+        "follows": [definition],
+    }
+    data = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0]}], "statements": [one]}
+    return add_normalized_construction(data)
+
+
+@pytest.mark.parametrize("depth", [16, 17])
+def test_a_definition_whose_rate_is_a_long_chain_is_refused_within_its_allowance(
+    alone: Path, depth: int
+) -> None:
+    """Files of 1,615 and 1,668 bytes: the change of each part of the chain has twice the terms of
+    the one before, so the rule for a definition works out a change of about 2^16 or 2^17 terms.
+    It is refused once it spends 5,000,000 units and 10,000 for each byte (ADR 129). Measured alone:
+    1.0 and 1.2 s, 286 and 371 MB, the same as before rates could divide (ADR 134)."""
+    problems, _, _ = checked_alone(alone, chained(depth), seconds=6, megabytes=500)
+    assert problems == [f"t: {_TOO_MUCH}"]
+
+
+def test_a_smooth_proof_that_takes_what_lasts_again_and_again_costs_what_its_size_allows(
+    alone: Path,
+) -> None:
+    """A `lasts_for` with 23 claims of what lasts that are polynomials, whose `smooth` takes each
+    of them 2,500 times: 57,511 steps in 2.8 MB. Each claim taken is looked for among the 28 that
+    it may take, and each comparison is charged (ADR 129), so the work is in proportion to the
+    bytes. Measured alone: 0.75 s and 114 MB. Before rates could divide, the same file was refused
+    at the same place in 0.5 s, as `smooth` could take none of them (ADR 134)."""
+    floors = ", ".join(f"{2 + n} - x >= 0" for n in range(20))
+    kept = f"x**2 + s - 1 >= 0, 1 - s - x**2 >= 0, 1 - x >= 0, {floors}"
+    data = written(HALF.format(time="exact('1/2')", floor=kept))
+    told = statement(data, "lasts_for")
+    lasting = [of for kind, of in told["start"][1:] if kind == ">="]
+    assert len(lasting) == 23
+    told["smooth"] += [["given", ">=", of, False] for of in lasting] * 2500
+    assert checked_alone(alone, data, seconds=5, megabytes=200) == ([], 1, 0)

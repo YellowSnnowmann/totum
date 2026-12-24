@@ -89,10 +89,23 @@ Both conditions on a claim are needed:
 
 ## Work
 
-The second checker looks at each atom of each claim of what lasts once more. A definition is checked as before, under
-the budget of its statement ([ADR 129](0129-bounded-work-for-every-check.md)). A definition whose rate is a chain of
-16 or 17 parts, each `1 / (1 + c + c^2)` of the one before, is refused in the words of that budget, in the time and
-memory that it took before this change.
+The second checker looks at each atom of each claim of what lasts once more, and `smooth` may take a longer list of
+claims, each look through which is charged. A definition is checked as before, under the budget of its statement
+([ADR 129](0129-bounded-work-for-every-check.md)). Two kinds of hostile file hold this, each checked by the checker's
+folder alone, in a process of its own (`tests/test_definitions_that_divide.py`). Measured on CPython 3.14, in CPU
+time, with the checker of this change and with the one before it:
+
+| File, written by hand | Size | Before | Now |
+| --- | --- | --- | --- |
+| a definition whose rate is a chain of 16 parts, each `1 / (1 + c + c^2)` of the one before | 1,615 B | refused, 1.0 s, 286 MB | refused, 1.0 s, 286 MB |
+| the same, of 17 parts | 1,668 B | refused, 1.2 s, 371 MB | refused, 1.2 s, 371 MB |
+| a `lasts_for` whose `smooth` takes each of its 23 polynomials that last 2,500 times: 57,511 steps | 2.8 MB | refused, 0.5 s, 112 MB | taken, 0.75 s, 114 MB |
+
+The change of each part of the chain has twice the terms of the one before, and the chain is refused in the words of
+the budget. It takes about a second and 300 to 370 MB because the budget of a file of that size allows that much
+work, as it did before. On a machine loaded with other work it took up to 2.3 s. Each claim that `smooth` takes is looked for among
+the 28 that it may, and each comparison is charged, so its work is in proportion to its bytes. Before this change
+`smooth` could take none of them, and the same file was refused at the same place.
 
 `follow` runs the same check under a budget of its own. If the definition needs more, it leaves the refusal to the
 check of the statement that names a number of it, whose size sets the budget.
