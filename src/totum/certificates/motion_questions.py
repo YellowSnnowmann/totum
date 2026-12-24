@@ -529,12 +529,7 @@ def _failing(
     if form == "never_when":
         which = pick(part.goal, "claim")
         rest = [one for k, one in enumerate(part.goal) if k != which]
-        _ask(bool(rest), "`never_when` fails one claim of several at the moments of the rest")
-        _ask(
-            all(atoms[one].kind != "follow" for one in _reachable(atoms, *(of for _, of in rest))),
-            "`never_when` takes no number that a motion defines in the rest of what comes, as "
-            "`when` takes none",
-        )
+        _ask_the_rest(atoms, rest)
         return [(says([], so=put([_not(part.goal[which])]), when=put(rest)), True)]
     _ask(bool(part.always), "only a part with what is so from its moment on fails so")
     failed = put([_not(part.always[pick(part.always, "claim")])])[0]
@@ -648,7 +643,7 @@ def _failing_in_turn(
             "what is so at the moments of `when` after them",
         )
         rest = [claim for k, claim in enumerate(one.goal) if k != entry["claim"]]
-        _ask(bool(rest), "`never_when` fails one claim of several at the moments of the rest")
+        _ask_the_rest(asked.atoms, rest)
         return [(says([], so=[failed], when=put(rest)), True)]
     kind, g = put([one.first])[0]
     if form == "never":
@@ -705,6 +700,18 @@ def _check_level(asked: Statement, point: dict[int, Fraction], how: str, g: Poly
         value == 0 and _value(asked.atoms, change, point) < 0,
         "at the point, the formula of a first moment after the start is not below zero, nor zero "
         "and falling: there may be no first such moment",
+    )
+
+
+def _ask_the_rest(atoms: Sequence[Atom], rest: Sequence[Claim]) -> None:
+    """The rest of what comes, the `when` of `never_when`: some claims, and no number that a
+    motion defines, as a `when` takes none (ADR 126, 131). The same for a part of its own and for
+    the first moment of a chain."""
+    _ask(bool(rest), "`never_when` fails one claim of several at the moments of the rest")
+    _ask(
+        all(atoms[one].kind != "follow" for one in _reachable(atoms, *(of for _, of in rest))),
+        "`never_when` takes no number that a motion defines in the rest of what comes, as `when` "
+        "takes none",
     )
 
 

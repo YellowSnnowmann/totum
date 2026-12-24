@@ -1446,3 +1446,33 @@ def _null(word: str) -> Callable[[Data], None]:
         statement["answer"]["fails"][0][word] = None
 
     return change
+
+
+@pytest.mark.parametrize("in_a_chain", [False, True])
+def test_never_when_takes_no_number_that_a_motion_defines_in_the_rest(in_a_chain: bool) -> None:
+    """The rest of what comes is the `when` of the other side, which takes no such number, by
+    its own part or as the first moment of a chain."""
+    from totum.certificates.atoms import Follow
+    from totum.certificates.motion_questions import _failing
+
+    x: certificates.Polynomial = {((0, 1),): Fraction(1)}
+    defined: certificates.Polynomial = {((2, 1),): Fraction(1)}
+    atoms = [
+        certificates.Atom("unknown", "x"),
+        certificates.Atom("unknown", "c"),
+        certificates.Atom("follow", "d.x", follow=Follow(0, 0), members=(x,)),
+    ]
+    goal = [(">", x), (">", defined)]
+    if in_a_chain:
+        later = Moment([(">=", x)], (">=", x))
+        part = Says(set(), [], [], moments=[Moment(goal), later])
+    else:
+        part = Says(set(), goal, [])
+    asked = Statement("goes", atoms, [], [], [], [], [], {0: {(): Fraction(1)}}, set())
+    entry = {"part": 0, "form": "never_when", "claim": 0, **({"moment": 0} if in_a_chain else {})}
+    with pytest.raises(certificates.Refused) as refused:
+        _failing(asked, atoms, 1, None, Ending("e", set(), [part]), set(), entry, [])
+    assert str(refused.value) == (
+        "`never_when` takes no number that a motion defines in the rest of what comes, as `when` "
+        "takes none"
+    )
