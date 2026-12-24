@@ -73,9 +73,11 @@ def _power(a: Polynomial, power: int) -> Polynomial:
 
     A polynomial of one term is raised at once: its monomial with each power `power` times as
     high, and its number to the power, which is what the product of the copies is, with the
-    monomial written as `_times` writes it. Its work no longer grows with the power: `x` to the
-    power 3,000,000 took seconds as 3,000,000 products. A polynomial of more terms is multiplied
-    out one product at a time, as before, so that its terms come in the same order.
+    monomial written as `_times` writes it. The products no longer grow with the power: `x` to the
+    power 3,000,000 took seconds as 3,000,000 of them. The number to the power still grows with it:
+    squared k times, a fact of `(3 y)^1000` asks for 3 to the power 1,000 times 2^k, which only a
+    budget of work bounds. A polynomial of more terms is multiplied out one product at a time, as
+    before, so that its terms come in the same order.
     """
     if power > 0 and len(a) == 1:
         [(monomial, number)] = a.items()
