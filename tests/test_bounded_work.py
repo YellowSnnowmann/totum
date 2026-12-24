@@ -16,8 +16,11 @@ from typing import Any
 
 import pytest
 
+from totum import certificates
+from totum.certificates import Tube
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
 from totum.certificates.work import (
     _BASE,
     _CALL_TOO_MUCH,
@@ -467,3 +470,72 @@ def test_what_json_does_not_hold_counts_as_null() -> None:
         '[null,null,{"2":2,"null":3,"true":4}]'
     )
     assert _bytes({(1, 2): 3}) == len('{"null":3}')
+
+
+# --- The cap on exact numbers refuses for size. -----------------------------------------------
+
+TOO_MANY_BITS = (
+    "an exact bound would need more than 131,072 bits; "
+    "write smaller numbers, lower powers, or formulas that nest less deep"
+)
+
+
+def test_the_cap_on_exact_numbers_is_a_refusal_for_size_in_its_own_words() -> None:
+    """ADR 128's cap is asked where exact arithmetic makes a number, and refuses as the budget
+    does, so that the prover refuses it first."""
+    assert refused(_exact, Fraction(2**_MOST_BITS, 3)) == TOO_MANY_BITS
+    assert refused(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
+    big = Tube({(0,): 2**70_000}, 0, 1)
+    assert refused(big.times, big, (2, 4, 0)) == TOO_MANY_BITS
+
+
+def _numbers(given: list[Any], witness: list[Any], steps: list[Any] | None = None) -> Any:
+    """Given each `given >= 0` at the witness, that 1 >= 0, as the sum of 1, or by `steps`."""
+    always = [["1", []]]
+    return {
+        "rule": "numbers",
+        "proofs": [steps or [["sum", ">=", always, [["1", [], []]]]]],
+        "given": [[">=", one] for one in given],
+        "always": [[">=", always]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [
+            *(["given", n, [["normalized", one]]] for n, one in enumerate(given)),
+            ["always", 0, [["normalized", always]]],
+        ],
+        "witness": witness,
+        "atoms": [{"name": "x"}],
+    }
+
+
+def _chain(levels: int) -> Any:
+    """Given c > 0 at x = 3, where c is one over 1 plus the square of the one before."""
+    statement = _numbers([[["1", [[levels, 1]]]]], [[0, "3"]])
+    for _ in range(levels):
+        before = len(statement["atoms"]) - 1
+        statement["atoms"].append({"inverse": [["1", []], ["1", [[before, 2]]]]})
+    statement["given"][0][0] = ">"
+    return statement
+
+
+def test_a_statement_over_the_cap_on_exact_numbers_leaves_the_others_checked_as_before() -> None:
+    """The words and the outcome of each statement are those of a2d22974, before the cap was a
+    refusal for size: two over the cap, one that uses one of them, and two that are taken."""
+    power = [["1", [[0, 1000]]]]
+    statements = [
+        _numbers([power], [[0, str(10**4299 + 7)]]),
+        _numbers([power], [[0, "3"]]),
+        _chain(20),
+        _numbers([], [], [["use", 0, 0, [], [], []]]),
+        _chain(10),
+    ]
+    theorems = [{"name": f"t{n}", "file": "", "shows": [n]} for n in range(5)]
+    data = {"format": 2, "theorems": theorems, "statements": statements}
+    assert certificates.check(data).problems == [
+        f"t0: {TOO_MANY_BITS}",
+        f"t2: {TOO_MANY_BITS}",
+        "t3: only a claim about every number or a checked row or start can be used at one moment",
+    ]
+    taken = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0, 1]}]}
+    assert not certificates.check({**taken, "statements": [statements[1], statements[4]]}).problems
