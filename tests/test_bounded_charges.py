@@ -804,8 +804,14 @@ with open(sys.argv[2], encoding="utf-8") as source:
 began = time.process_time()
 taken = getattr(certificates, sys.argv[3])(data)
 took = time.process_time() - began
-peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-peak *= 1 if sys.platform == "darwin" else 1024
+# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
+# started from a large test worker would report the worker's memory. VmHWM is this process's own.
+try:
+    with open("/proc/self/status", encoding="ascii") as status:
+        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
+except OSError:
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak *= 1 if sys.platform == "darwin" else 1024
 print(json.dumps({"taken": taken, "seconds": took, "peak": peak}))
 """
 """Check one certificate with a public check of the checker's folder alone, with no budget open:

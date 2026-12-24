@@ -509,8 +509,14 @@ else:
     with open(sys.argv[2], encoding="utf-8") as source:
         checked = certificates.check(json.load(source))
 took = time.process_time() - began
-peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-peak *= 1 if sys.platform == "darwin" else 1024
+# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
+# started from a large test worker would report the worker's memory. VmHWM is this process's own.
+try:
+    with open("/proc/self/status", encoding="ascii") as status:
+        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
+except OSError:
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak *= 1 if sys.platform == "darwin" else 1024
 words = sum(len(line) for _, shown, _ in checked.resting for lines in shown for line in lines)
 print(json.dumps({"problems": checked.problems, "seconds": took, "peak": peak, "words": words}))
 """
