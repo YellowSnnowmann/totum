@@ -237,6 +237,8 @@ these ways". A side yes prints "answer: yes, all of it is so".
   without it, where each moment before is a first moment: as `"first"`, a later one after the moments before, each
   with `comes`; as `"never"`, a moment that comes, or one that a theorem waits for. With `after` on the first moment,
   its formula is below zero at the point, or zero and falling.
+- A moment that what is asked assumes to come (`sure`) comes in the other side by a deadline of `fails_at(...,
+  sure=[(i, j, D)])`, above zero at the point, or needs a motion that goes on for ever.
 - A deadline D is at least 0 at the point, and at most how long the motion goes on. Only `"moment"` and `"first"` take
   one, and `"first"` of a chain only at its first moment. A way that fails by a deadline, and not for each number of
   the way, needs the motion to go on until D; every other needs a motion that goes on for ever: a `lasts_for` whose

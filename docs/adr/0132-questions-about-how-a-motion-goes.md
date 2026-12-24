@@ -132,6 +132,13 @@ a polynomial of unknowns alone, which has a value at every moment: of one that m
 hold from a moment on but not at it, and there is no first such moment. A moment that comes is one that F says comes,
 which says that it is there.
 
+**A moment that is assumed to come** ([ADR 133](0133-a-moment-that-is-assumed-to-come.md)). E copies an assumption
+with `sure` without it, as F's way can say no `sure`, and the copy says that its moment comes unless the motion ends
+first, which a motion that ends before the moment meets. So the answer gives the copy a deadline, `"sure":
+[{"assumption": i, "part": j, "deadline": D}]`, made of what is fixed, with 0 < D at the point and D at most h0; a copy
+with none needs a motion that goes on for ever. A deadline is for a part with `sure` that is not said for each of a
+number, one for each part, and the field is there only when it holds one.
+
 **How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
 goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
 have and not the clock, in exactly one claim of what it is given, `h > 0` as written, and in no rate and no claim of
