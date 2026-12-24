@@ -32,6 +32,7 @@ from totum.certificates.atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, Follow, Je
 from totum.certificates.core import Polynomial, Refused, _ask
 from totum.certificates.formulas import (
     _AT_AN_END,
+    _CLEARING_A_ROOT,
     _TOO_MANY_TIMES,
     _add_within,
     _at,
@@ -977,12 +978,20 @@ def test_what_an_end_rebuilds_and_the_even_parts_that_wait_count_as_kept() -> No
     atoms.append(Atom("exp", of=x_(3)))
     assert _at(atoms, x_(4), 0, x_(1)) == x_(5)
     assert refused_within(keeping_all_but(2), _at, atoms, x_(4), 0, x_(1)) == _KEPT_TOO_LARGE
-    # r = sqrt(x): of r y + r^2, the even part x waits while the odd part y is asked, which is no
-    # zero.
-    roots = [Atom("unknown", "x"), Atom("unknown", "y"), Atom("root", of=x)]
-    formula = _add(_times(x_(2), x_(1)), _times(x_(2), x_(2)))
-    assert not _vanishes(roots, formula)
-    assert refused_within(keeping_all_but(1), _vanishes, roots, formula) == _KEPT_TOO_LARGE
+    # r = sqrt(x) and s = sqrt(z0 + z1 + z2): of a r^2 + s^2 r, the even part a x, of weight 3,
+    # waits while the odd part s^2 is asked, which makes z0 + z1 + z2, of weight 6. With room for 8
+    # that would be made, but not with what waits; with room for 9 it is.
+    roots = [Atom("unknown", "x"), Atom("unknown", "a")]
+    roots += [Atom("unknown", f"z{n}") for n in range(3)]
+    roots += [Atom("root", of=_add(_add(x_(2), x_(3)), x_(4))), Atom("root", of=x_(0))]
+    formula = _add(_times(x_(1), x_(6, 2)), _times(x_(5, 2), x_(6)))
+    budget = keeping_all_but(9)
+    with _opened(budget):
+        assert not _vanishes(roots, formula)
+    assert budget.kept == _MOST_HELD - 9
+    assert refused_within(keeping_all_but(8), _vanishes, roots, formula) == (
+        f"{_CLEARING_A_ROOT}; {_KEPT_TOO_LARGE}"
+    )
 
 
 def test_a_wave_at_an_end_of_more_than_1000_times_an_angle_is_refused_in_words_of_its_own() -> None:

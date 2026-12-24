@@ -25,6 +25,7 @@ from totum import certificates
 from totum.certificates import Tube, driver, read, report, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.formulas import _CLEARING_A_ROOT
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
 from totum.certificates.polynomials import _power, _times
 from totum.certificates.stream import _too_unpacked
@@ -839,25 +840,25 @@ def _root_of_squares(count: int, half: int) -> Any:
 
 
 @pytest.mark.parametrize(
-    ("statement", "megabytes"),
+    ("statement", "megabytes", "words"),
     [
-        (_product_of_one_over(13), 300),
-        (_product_of_one_over(16), 300),
-        (_chain_lasts(16), 450),
-        (_chain_lasts(18), 450),
-        (_root_of_squares(12, 10), 200),
-        (_root_of_squares(21, 8), 200),
+        (_product_of_one_over(13), 300, _TOO_MUCH),
+        (_product_of_one_over(16), 300, _TOO_MUCH),
+        (_chain_lasts(16), 450, _TOO_MUCH),
+        (_chain_lasts(18), 450, _TOO_MUCH),
+        (_root_of_squares(12, 10), 200, f"{_CLEARING_A_ROOT}; {_TOO_MUCH}"),
+        (_root_of_squares(21, 8), 200, f"{_CLEARING_A_ROOT}; {_TOO_MUCH}"),
     ],
     ids=["product 13", "product 16", "lasts 16", "lasts 18", "root 12 10", "root 21 8"],
 )
 def test_a_small_file_that_asks_for_much_work_is_refused_within_its_allowance(
-    alone: Path, statement: Any, megabytes: int
+    alone: Path, statement: Any, megabytes: int, words: str
 ) -> None:
     """Files of 1.4 to 3 KB that held the checker for 8 to 40 s and up to 2 GB, refused once they
     spend 5,000,000 units and 10,000 for each of their bytes: about 2.5 s on CPython. The last of
     the change's memory is bounded by its memos (ADR 129), for which "lasts 18" holds 390 MB."""
     problems, _, _ = checked_alone(alone, _file(statement), seconds=8, megabytes=megabytes)
-    assert problems == [f"t: {_TOO_MUCH}"]
+    assert problems == [f"t: {words}"]
 
 
 def test_a_product_too_large_to_hold_is_refused_as_its_terms_are_put_in(alone: Path) -> None:

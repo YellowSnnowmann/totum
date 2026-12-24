@@ -50,6 +50,7 @@ from .work import (
     _number_work,
     _pass_work,
     _spend,
+    _within,
 )
 
 # ADR 125's budget of work, which `work` now holds: named here too for those that took it from here.
@@ -170,6 +171,15 @@ def _reachable(atoms: Sequence[Atom], *formulas: Polynomial) -> set[int]:
     return found
 
 
+_CLEARING_A_ROOT = (
+    "a root is cleared by powers of what it is the root of: write a square of the root as what the "
+    "root is of"
+)
+"""What a refusal of the statement's budget says first while `_vanishes` clears a root
+(`work._within`): each even power of the root is a power of what it is the root of, which may be
+much work, and a proof that writes the square of the root as that does less."""
+
+
 def _vanishes(atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = None) -> bool:
     """Whether a formula is zero wherever all its atoms have a value. A "no" can be wrong.
 
@@ -185,6 +195,7 @@ def _vanishes(atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = Non
 
     B is asked first and then A, as a call for B would. While B is asked, A waits on a list and not
     in a call, so roots inside roots need no call in a call, and A counts as kept while it waits.
+    A refusal for work while a root is cleared says `_CLEARING_A_ROOT` first.
     """
     waves = _WavePairs(atoms)
     with _keeping() as kept:
@@ -224,13 +235,14 @@ def _vanishes(atoms: Sequence[Atom], a: Polynomial, budget: _Budget | None = Non
             _ask(atoms[last].kind == "root", "an atom of an unknown kind")
             even: Polynomial = {}
             odd: Polynomial = {}
-            for power, part in parts.items():
-                whole = _times_within(part, _power_within(of, power // 2, budget), budget)
-                even, odd = (
-                    (even, _add_within(odd, whole, budget))
-                    if power % 2
-                    else (_add_within(even, whole, budget), odd)
-                )
+            with _within(_CLEARING_A_ROOT):
+                for power, part in parts.items():
+                    whole = _times_within(part, _power_within(of, power // 2, budget), budget)
+                    even, odd = (
+                        (even, _add_within(odd, whole, budget))
+                        if power % 2
+                        else (_add_within(even, whole, budget), odd)
+                    )
             if odd:
                 waiting.append(even)
                 kept.add(_weight(even))
