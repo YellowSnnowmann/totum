@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterator, Sequence
 from fractions import Fraction
 from types import CodeType
-from typing import Literal
+from typing import Literal, cast
 
 from totum.checking.evidence import keep_shown, note_answer, stating
 from totum.errors import ChemError
@@ -373,7 +373,7 @@ def whether(
         raise ChemError(f"whether takes a comparison of unknowns, such as x > 0, not {claim!r}")
     if type(yes) is not bool:
         raise ChemError("`yes` takes True, to show the claim")
-    if no is False or not (no is None or no is True or isinstance(no, Sequence)):
+    if no is False:
         raise ChemError("`no` takes an exact point, as in no=[(x, 1)], or True to search for one")
     given = tuple(_now.given)
     names = [
@@ -436,7 +436,8 @@ def whether(
             )
         other = claim.opposite()
         # `no` is True here, to search, or the point: `no=False` was refused above.
-        point_given = no if isinstance(no, Sequence) and not isinstance(no, str) else None
+        # The point as it was given, which `_point_witness` reads, and refuses if it is no point.
+        point_given = cast("Sequence[object] | None", None if isinstance(no, bool) else no)
         case = _point_witness((*given, other), point_given)
         side = Shown("there_is", given, (other,), witness_case=case)
         point = ", ".join(f"{_names[n].text} = {value}" for n, value in case.items())
