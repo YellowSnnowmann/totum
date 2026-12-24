@@ -242,7 +242,10 @@ before it does it, so that no rule is bounded only by the formulas that it happe
   atom that it works out, whatever its table already holds, so that what a statement spends depends on it alone. The
   matching of the endings and premises of another motion in `rules_goes`, and of the lists of each place of a method
   in `rules_methods`, cost 10 for each pair. The public methods of `Run`, `Placed` and `Tube` are bounded
-  (`work.bounded`).
+  (`work.bounded`). Each step of a proof costs 10 before it is taken, whatever it makes then (`steps._STEP`):
+  `pi_positive` and `gamma_positive` make nothing that a primitive charges, and a million of them, 44 KB of gzip, took
+  19 s and 650 MB with 8ad67c17 and spent 1,743 units, which no `most_work` stopped. One takes 3.8 µs, so 10 is about
+  the 3 units a µs that honest steps spend.
 - **What is kept.** The facts of a run count by their weight toward what a statement may hold for as long as the run
   lasts, however they are set: the facts of every live run count together, also those of the run around the proof of
   an increase or an integral, and a run that is done keeps nothing. So do what a `Placed` puts in for each atom, what

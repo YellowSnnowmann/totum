@@ -68,7 +68,7 @@ from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
-from totum.certificates.steps import Placed, Run
+from totum.certificates.steps import _STEP, Placed, Run
 from totum.certificates.tubes import _product_work
 from totum.certificates.work import (
     _CALL_TOO_MUCH,
@@ -1068,6 +1068,47 @@ def _assumed_over_a_chain(data: Any, length: int, *, own: bool) -> Any:
     [assumed] = statement["inner"]["assuming"]
     assumed["says"][0]["goal"] = [[">=", [["1", [[t, 1]]], ["-1", [[top, 1]]]]]]
     return statement
+
+
+_PI_ABOVE_ZERO = """
+    x = unknown("x")
+
+
+    @theorem
+    def it():
+        with given(x >= 0):
+            return show(pi_angle + x > 0)
+"""
+
+
+def test_a_step_is_spent_before_it_is_taken_whatever_it_makes() -> None:
+    """`pi_positive` makes nothing that a primitive charges, so each step spends its own."""
+    atoms = [Atom("unknown", "x"), Atom("pi")]
+    with _opened(_Budget(10**9, _TOO_MUCH)):
+        run = Run(atoms, [])
+        _, units = spent(run.go, [["pi_positive", 1]] * 3)
+    assert units == 3 * _STEP
+    with _opened(_Budget(10**9, _TOO_MUCH)):
+        run = Run(atoms, [])
+        assert refused_within(_STEP - 1, run.go, [["pi_positive", 1]]) == _TOO_MUCH
+        assert not run.facts
+
+
+def test_many_steps_that_make_nothing_are_refused_at_the_work_that_a_site_allows(
+    alone: Path,
+) -> None:
+    """A step of `pi_positive` takes about 3.8 µs and spent nothing, so a site's `most_work` did
+    not stop a file of them: a million, 44 KB of gzip, took 19 s and 650 MB to check, and spent
+    1,743 units. Each step spends `_STEP` now, as honest steps spend about 3 units a µs."""
+    data = written(proved(_PI_ABOVE_ZERO))
+    [statement] = data["statements"]
+    pi = next(n for n, one in enumerate(statement["atoms"]) if "pi" in one)
+    [proof] = statement["proofs"]
+    # Before its last step, which adds up facts before them, so the proof is still a proof.
+    proof[-1:] = [["pi_positive", pi]] * 100_000 + proof[-1:]
+    assert checked_alone(alone, data) == ([], 1, 0)
+    refused = [f"it: {_file_too_much(500_000)}"]
+    assert checked_alone(alone, data, how="data 500000") == (refused, 0, 0)
 
 
 def _product_work_by_pairs(ours: Any, theirs: Any, most: list[int], width: int) -> int:

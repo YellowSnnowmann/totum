@@ -609,9 +609,10 @@ import gzip, json, resource, sys, time
 sys.path.insert(0, sys.argv[1])
 import certificates
 began = time.process_time()
-if sys.argv[3] == "data":
+if sys.argv[3].split()[0] == "data":
+    most = int(sys.argv[3].split()[1]) if " " in sys.argv[3] else None
     with open(sys.argv[2], encoding="utf-8") as source:
-        checked = certificates.check(json.load(source))
+        checked = certificates.check(json.load(source), most_work=most)
 else:
     most = None if sys.argv[3] == "file" else int(sys.argv[3])
     checked = certificates.check_file(sys.argv[2], most_work=most)
@@ -648,8 +649,9 @@ def checked_alone(
 ) -> tuple[list[str], int, int]:
     """What the checker alone refuses of a file, and how many theorems it takes and rests, in a
     process of its own, which must check it within `seconds` of CPU and `megabytes`. `how` is
-    "data" for `check`, "file" for `check_file`, or a number for `check_file` with that
-    `most_work`; a gzip file is written for `check_file` if `data` is bytes."""
+    "data" for `check`, "data N" for `check` with `most_work` N, "file" for `check_file`, or a
+    number for `check_file` with that `most_work`; a gzip file is written for `check_file` if
+    `data` is bytes."""
     path = alone / ("hostile.json.gz" if isinstance(data, bytes) else "hostile.json")
     if isinstance(data, bytes):
         path.write_bytes(data)
