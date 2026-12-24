@@ -899,8 +899,8 @@ def test_a_change_spends_ten_for_each_atom_of_each_formula_that_it_visits(
 
 def test_a_take_down_of_sin_to_the_40000_makes_each_binomial_from_the_one_before() -> None:
     """sin(x)^40000 is (1 - cos(x)^2)^20000: 20,001 terms whose binomials have up to 6,000 digits.
-    Each was worked out from the start, `comb` for each term, for over a minute; each is made from
-    the one before it now, within a second, and its work is spent first."""
+    Each was worked out from the start, `comb` for each term, for 96 s; each is made from the one
+    before it now, within a second, and its work is spent first."""
     atoms = [Atom("unknown", "x"), Atom("sin", of=x_(0)), Atom("cos", of=x_(0))]
     began = time.process_time()
     budget = _Budget(10**10, _TOO_MUCH)
@@ -920,8 +920,9 @@ def test_a_take_down_of_sin_to_the_40000_makes_each_binomial_from_the_one_before
 
 
 def test_the_change_of_a_high_power_of_one_atom_is_made_at_once() -> None:
-    """The change of x^3,000,000 made x^2,999,999 one product at a time, for seconds; it is made at
-    once now, and spends little."""
+    """The change of x^3,000,000 made x^2,999,999 one product at a time, for seconds, until a power
+    of one term was made at once: the change, now with no call in a call, makes it at once still,
+    and spends little."""
     atoms = [Atom("unknown", "x")]
     began = time.process_time()
     units = spent(_change, atoms, x_(0, 3_000_000), {0: _number(1)}, set())
