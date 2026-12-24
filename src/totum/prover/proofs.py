@@ -213,6 +213,9 @@ class Ended:
     each atom of it (`follows._put_claims`): each root and log in it, by the number of its name, and
     each divisor. `signs` shows of each divisor that is written as above zero that it is, from
     the facts of the step and what was given before it (ADR 134).
+
+    `alike` is whether the second checker reads this fact as it is here (`witness/at_the_end.py`).
+    One that is not alike is never given to a proof.
     """
 
     step: object
@@ -220,6 +223,7 @@ class Ended:
     valued: frozenset[int]
     defined: frozenset[int | _Below] = frozenset()
     signs: Mapping[_Key, PolynomialProof] = field(default_factory=dict)
+    alike: bool = True
 
 
 @dataclass(frozen=True, eq=False)

@@ -13,10 +13,8 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
-from totum.certificates.core import Refused
-from totum.certificates.follows import _VALUE_KINDS, _carried, _values_needed
-from totum.certificates.formulas import _change, _reachable, _vanishes, _window_parts
-from totum.certificates.polynomials import _add, _made_of, _power, _times
+from totum.certificates.formulas import _change, _reachable, _window_parts
+from totum.certificates.polynomials import _made_of, _power, _times
 from totum.certificates.steps import _total_integral
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
@@ -49,6 +47,7 @@ from totum.prover.proofs import (
     _Fact,
     _Part,
 )
+from totum.prover.witness.at_the_end import _end_as_made, _jet_as_made, _start_values
 from totum.prover.witness.table import (
     _ONE,
     NotWritten,
@@ -56,7 +55,6 @@ from totum.prover.witness.table import (
     Step,
     _alone,
     _data,
-    _definition_of,
     _digits_of,
     _Table,
 )
@@ -85,8 +83,6 @@ class _Writer:
         self.claims: dict[int, int] = {}
         self.proofs: dict[int, int] = {}
         self.signs: dict[tuple[int, str], int] = {}
-        self.ending: set[int] = set()
-        """The steps of `ends`, `at_end` and derivatives that are being written now, by `id`."""
         self.keep: list[object] = []
         """What the numbers in the tables above are the `id` of, so that none is used again."""
 
@@ -191,7 +187,6 @@ class _Writer:
             if (
                 isinstance(step, Ended)
                 and step.defined
-                and id(step.step) not in self.ending
                 and atom in self._closed(_atoms_in(self.table.formula(claim.of)))
             ):
                 self.claim(claim, given)
@@ -272,11 +267,7 @@ class _Writer:
         """That what an atom is one over is above zero."""
         if (atom, "base") not in self.signs:
             base, squared = self.table.made_of[atom]
-            ended = self.sign_at_the_end(base, given)
-            if ended is not None:
-                self.signs[atom, "base"] = ended
-                return ended
-            given = self.without(atom, given)
+            everything, given = given, self.without(atom, given)
             with self.within(given):
                 found = _shown(base, True)
                 why = _not_zero(squared) if not found and squared is not None else None
@@ -285,7 +276,10 @@ class _Writer:
             elif why:
                 fact = self.add("square", self.not_zero(why, given))
             else:
-                return None
+                ended = self.sign_at_the_end(base, everything)
+                if ended is None:
+                    return None
+                fact = ended
             self.signs[atom, "base"] = fact
         return self.signs[atom, "base"]
 
@@ -433,19 +427,20 @@ class _Writer:
 
         step = why.step
         if id(step) not in self.proofs:
-            self.ending.add(id(step))
+            # What the step rests on was given before its first fact, and does not lean on it.
+            place = next((n for n, one in enumerate(given) if _of_step(one, step)), len(given))
+            given = given[:place]
             if isinstance(step, JetStep):
                 for one in step.after:
                     self.claim(one, given)
                 first = self.add("jet", self.table.name(step.name))
                 for claim in step.facts:
                     self.table.formula(claim.of)
-                self.jet_as_the_checker_makes_it(step.name)
+                _jet_as_made(step.name, self.table)
                 self.exist.add(self.table.name(step.name))
             else:
                 assert isinstance(step, EndsStep | AtEndStep)
                 first = self.end_step(step, given)
-            self.ending.discard(id(step))
             self.proofs[id(step)] = first
             self.keep.append(step)
         return self.proofs[id(step)] + why.which
@@ -472,7 +467,7 @@ class _Writer:
             goes_given = [self.proof(one) for one in step.goes_given]
             begins = [self.proof(one) for one in step.begins]
             below = self.proof(step.below)
-            values = self.start_values(step, index, at)
+            values = [self.proof(step.values[n][1]) for n in _start_values(step, self.table)]
         # Every number at the end is an atom here, and so is each atom of what is said of them.
         for k in range(len(d.unknowns)):
             self.table.formula(d._entry(k, None, step.at))
@@ -498,119 +493,12 @@ class _Writer:
         self.count += len(step.facts)
         for k in range(len(d.unknowns)):
             self.exist.add(self.table.name(_names[_alone_number(d._entry(k, None, step.at))]))
-        for formula in self.as_the_checker_makes_it(step, index, at, first, first_names):
+        made = _end_as_made(
+            step, self.table, lambda shown: self.book.tables[self.book.number(shown)]
+        )
+        for formula in made.facts:
             self.exist |= _reachable(self.table.atoms, formula)
         return start
-
-    def as_the_checker_makes_it(
-        self,
-        step: Any,
-        index: int,
-        at: Sequence[Polynomial],
-        first: int,
-        first_names: Sequence[int | None],
-    ) -> list[Polynomial]:
-        """What the checker makes of the cited statements for `ends` or `at_end`, with each atom of
-        it in the table. Gives the facts of the step: their atoms have a value, and no others."""
-        from totum.prover.motions.follows import EndsStep
-
-        d, table = step.definition, self.table
-        written = _definition_of(table.follows()[index], len(table.atoms))
-        own = (*d.unknowns, *d.arguments)
-        args = dict(zip(d.arguments, at, strict=True))
-        end = {x: table.formula(d._entry(k, None, step.at)) for k, x in enumerate(d.unknowns)}
-
-        def there(
-            shown: Shown,
-            claims: Sequence[Unknown],
-            put: Mapping[_Name, Polynomial],
-            number: int,
-            names: Sequence[int | None],
-        ) -> list[Polynomial]:
-            other = self.book.tables[number]
-            by = {n: put[x] for x, n in zip(own, names, strict=True) if n is not None and x in put}
-            return [table.carried(other.atoms, other.formula(one), by) for one in claims]
-
-        there(step.first, [claim.of for claim in step.first.given], args, first, first_names)
-        facts = there(
-            step.first, [c.of for c in step.first.goal], {**args, **end}, first, first_names
-        )
-        if isinstance(step, EndsStep):
-            here = dict(zip(written.arguments, at, strict=True))
-            start = {
-                x: table.carried(table.atoms, written.begins(n), here)
-                for x, n in zip(d.unknowns, written.unknowns, strict=True)
-            }
-            begun = {n: start[x] for x, n in zip(d.unknowns, written.unknowns, strict=True)}
-            table.carried(table.atoms, written.until, {**here, **begun})
-            goes, stretch = self.book.number(step.goes), step.goes.stretch
-            assert stretch is not None
-            names = [self.book.tables[goes]._names.get(one.number) for one in own]
-            there(step.goes, [claim.of for claim in step.goes.given], args, goes, names)
-            begins = [claim.of for claim in step.goes.start[1:]]
-            facts += there(step.goes, [stretch.until], args, goes, names)
-            there(step.goes, begins, {**args, **start}, goes, names)
-        return facts
-
-    def jet_as_the_checker_makes_it(self, name: _Name) -> None:
-        """Put in the table each atom of the fact of a derivative, as the checker makes it
-        (`follows._jet`): the rate of `until`, or that of the unknown, at the end."""
-        applied, table = name.follow, self.table
-        assert applied is not None and applied.by is not None
-        d, i = applied.definition, applied.by
-        written = _definition_of(table.follows()[table.definition(d)], len(table.atoms))
-        put = {
-            n: table.formula(one)
-            for n, one in zip(written.arguments, applied.arguments, strict=True)
-        }
-        for k, n in enumerate(written.unknowns):
-            put[n] = table.formula(d._entry(k, None, applied.arguments))
-        x = written.unknowns[applied.unknown]
-        formulas = [written.rate(x)]
-        if x == written.clock:
-            along = {y: _alone(w) for y, j, w in written.tangents if j == i}
-            along[written.arguments[i]] = _ONE
-            base = {y: written.rate(y) for y in written.base()}
-            formulas = [_change(table.atoms, written.until, by, set()) for by in (base, along)]
-        for formula in formulas:
-            table.carried(table.atoms, formula, put)
-
-    def start_values(self, step: Any, index: int, at: Sequence[Polynomial]) -> list[int]:
-        """`values` of `ends`: a fact for each atom that the second checker lists (ADR 126).
-
-        The list is the checker's own (`_values_needed`), of the definition as it is written here.
-        Each fact is one that the prover showed (`EndsStep.values`), about what the atom is of, with
-        the arguments put in.
-        """
-        record = self.table.follows()[index]
-        n = len(self.table.atoms)
-        written = _definition_of(record, n)
-        needed = _values_needed(self.table.atoms, written)
-        if not needed:
-            return []
-        put = dict(zip(written.arguments, at, strict=True))
-        shown = [(claim, self.table.formula(claim.of)) for claim, _ in step.values]
-        facts = []
-        for atom in needed:
-            one = self.table.atoms[atom]
-            try:
-                wanted = _carried(self.table.atoms, self.table.atoms, one.of, put)
-            except Refused as error:
-                raise NotWritten(f"the start has no value at these arguments: {error}") from error
-            kinds = _VALUE_KINDS[one.kind]
-            found = next(
-                (
-                    k
-                    for k, (claim, formula) in enumerate(shown)
-                    if claim.kind in kinds
-                    and _vanishes(self.table.atoms, _add(formula, wanted, -1))
-                ),
-                None,
-            )
-            if found is None:
-                raise NotWritten("no proof was found that the start has a value at these arguments")
-            facts.append(self.proof(step.values[found][1]))
-        return facts
 
     def at_point(self, at: AtPoint, given: Sequence[Claim], claim: Claim) -> int:
         """A premise at every point, at one point: with formulas for its points, all at once.
@@ -1209,6 +1097,11 @@ def _write_witness(
             raise NotWritten(f"the exact witness has no value for {name.text}")
         result.append([table.name(name), _digits_of(witness[name.number])])
     return result
+
+
+def _of_step(claim: Claim, step: object) -> bool:
+    """Whether a claim is a fact of this step of `ends`, `at_end` or a derivative."""
+    return isinstance(claim.shown_by, Ended) and claim.shown_by.step is step
 
 
 def _runner_number(variable: object) -> int:

@@ -667,11 +667,17 @@ def _ended_facts(
     nothing shows. A fact that divides by such a divisor is not used to show its own sign, as what
     it says is read with that sign: so they are shown in turn, first from what was given before the
     step, and then each from the facts whose divisors were shown before.
+
+    A fact that the second checker does not read as it is here is marked so, and is not used
+    (`_used`).
     """
+    # Imported here: the writers import the words about motion, which import this module.
+    from totum.prover.witness.at_the_end import _read_alike
+
     signs: dict[_Key, PolynomialProof] = {}
     found = [
-        claim.once_shown(Ended(step, n, valued, _parts_with_a_value(claim.of), signs))
-        for n, claim in enumerate(facts)
+        claim.once_shown(Ended(step, n, valued, _parts_with_a_value(claim.of), signs, alike))
+        for n, (claim, alike) in enumerate(zip(facts, _read_alike(step), strict=True))
     ]
     waiting = dict(formal.signed)
     before = _now.given[:]
@@ -687,7 +693,7 @@ def _ended_facts(
                 *before,
                 *(
                     claim
-                    for claim in found
+                    for claim in _used(found)
                     if isinstance(claim.shown_by, Ended)
                     and not any(
                         isinstance(part, _Below) and part.signed and part.terms in waiting
@@ -710,6 +716,19 @@ def _ended_facts(
     finally:
         _now.given[:] = before
     return found
+
+
+def _used(found: Sequence[Claim]) -> list[Claim]:
+    """The facts of a step that the second checker reads as they are here: no other may be used."""
+    return [one for one in found if isinstance(one.shown_by, Ended) and one.shown_by.alike]
+
+
+def _why_not_used(found: Sequence[Claim]) -> str:
+    """Of the first fact that may not be used: why, for the message of a claim not shown."""
+    from totum.prover.witness.at_the_end import _not_alike
+
+    used = {id(one) for one in _used(found)}
+    return "".join([f"; {_not_alike(one)}" for one in found if id(one) not in used][:1])
 
 
 def _given_here(shown: Shown, put: dict[int, Unknown], word: str) -> tuple[Proof, ...]:
@@ -788,8 +807,10 @@ class Ends(Help):
             tuple(starts.values()),
         )
         valued = frozenset(_alone(value).number for value in end.values())  # type: ignore[union-attr]
-        shown = _ended_facts(step, facts, valued, formal)
-        return shown + _jets(d, at, {**args, **end}, shown)
+        found = _ended_facts(step, facts, valued, formal)
+        found += _jets(d, at, {**args, **end}, found)
+        self.unused = _why_not_used(found)
+        return _used(found)
 
 
 def _jets(
@@ -832,7 +853,7 @@ def _jets(
         claim = Claim(fact, "==")
         step = JetStep(name, after, (claim,))
         before = len(_now.given)
-        _now.given.extend([*shown_there, *found])
+        _now.given.extend(_used([*shown_there, *found]))
         try:
             [shown] = _ended_facts(step, (claim,), frozenset({name.number}), formal)
         finally:
@@ -875,7 +896,9 @@ class AtEnd(Help):
         formal = _Formal()
         facts = tuple(_put_at_the_end(claim, {**args, **end}, formal) for claim in first.goal)
         step = AtEndStep(d, at, first, given, facts)
-        return _ended_facts(step, facts, frozenset(), formal)
+        found = _ended_facts(step, facts, frozenset(), formal)
+        self.unused = _why_not_used(found)
+        return _used(found)
 
 
 def _moment_value(d: Follow, at: tuple[Unknown, ...]) -> Unknown:
