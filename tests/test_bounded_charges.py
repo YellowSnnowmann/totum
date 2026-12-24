@@ -51,7 +51,7 @@ from totum.certificates.intervals import (
     _times_interval,
 )
 from totum.certificates.polynomials import _weight
-from totum.certificates.rational import _determinant, _multiply_rational_matrices
+from totum.certificates.rational import _determinant, _dot, _multiply_rational_matrices
 from totum.certificates.rules_motion import _carried as _carried_by_links
 from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.same_for_all import _value_at
@@ -703,3 +703,32 @@ def test_each_public_method_of_a_run_and_of_what_it_places_takes_an_allowance_of
     with pytest.raises(_TooMuchWork) as refused:
         Run(many, [])
     assert str(refused.value) == _CALL_TOO_MUCH
+
+
+def test_a_product_of_tubes_may_have_a_tube_with_no_term() -> None:
+    """The prover makes tubes of no term, and multiplies them: the charge asks either for the
+    powers of a term."""
+    other = _tube(3, 2)
+    empty = Tube({}, 0, other.one)
+    assert empty.times(other, [3, 3, 1]) == other.times(empty, [3, 3, 1]) == empty
+
+
+def test_a_sum_of_products_passes_over_zeros_and_is_the_same_sum() -> None:
+    chooser = random.Random(97)
+    for _ in range(500):
+        pairs = [
+            (
+                Fraction(chooser.randrange(-3, 4), chooser.randrange(1, 4)),
+                Fraction(chooser.randrange(-2, 3)),
+            )
+            for _ in range(chooser.randrange(0, 12))
+        ]
+        found, units = spent(_dot, pairs)
+        assert found == sum((x * y for x, y in pairs), Fraction())
+        # Each product, and each sum, of a pair with no zero in it.
+        total, charged = Fraction(), 0
+        for x, y in pairs:
+            if x and y:
+                charged += _number_work(x, y) + _number_work(total, x * y)
+                total += x * y
+        assert units == charged
