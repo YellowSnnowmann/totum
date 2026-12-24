@@ -61,6 +61,10 @@ WRITE_IT_IN = (
 )
 NOT_ABOUT_IT = "`where` holds claims about the unknowns and arguments of the motion alone"
 PLAIN_NAME = "a motion that defines numbers has a plain name of letters, digits and _"
+NO_BOUND = (
+    "an unknown or an argument of a motion that defines numbers has no bound: say it in what is "
+    "given"
+)
 
 
 # --- What `follow` takes, and refuses in the second checker's words. ---
@@ -219,14 +223,34 @@ def test_a_definition_whose_check_runs_out_of_work_is_refused_by_both_in_the_sam
     assert refused_definition(WAVES) == _TOO_MUCH
 
 
-@pytest.mark.parametrize("name", ["pi", "sin", "sqrt", "floor"])
+@pytest.mark.parametrize("name", ["pi", "sin", "sqrt", "floor", "1x", "f.g", "_a", "x y"])
 def test_a_motion_may_not_have_the_name_of_a_function(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Nor a name that is not a letter and then letters, digits and _."""
     program = dedent(defined("1", name=name))
     assert said(program) == [PLAIN_NAME]
     monkeypatch.setattr(definitions, "_ask_definition", lambda made: None)
     assert refused_definition(program) == PLAIN_NAME
+
+
+@pytest.mark.parametrize(
+    "bounded",
+    [
+        'k = unknown("k", above=0)',
+        'k = unknown("k", between=(0, 1))',
+        'x = unknown("x", below=9)',
+        's = unknown("s", above=0)',
+    ],
+)
+def test_an_unknown_of_a_motion_with_a_bound_is_refused_by_both_in_the_same_words(
+    bounded: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    head, rest = dedent(defined("1")).split("\n", 2)[1:]
+    program = f"{head}\n{bounded}\n{rest}"
+    assert said(program) == [NO_BOUND]
+    monkeypatch.setattr(definitions, "_ask_definition", lambda made: None)
+    assert refused_definition(program) == NO_BOUND
 
 
 @pytest.mark.parametrize("where", ["x > 0, y > 0", "x"])

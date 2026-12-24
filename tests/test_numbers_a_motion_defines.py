@@ -1107,7 +1107,8 @@ def test_refuses_the_motion_s_own_unknowns_in_a_claim() -> None:
         (
             "follow('f', [(y, v), (v, -1), (s, 1)], of=[unknown('b', above=0)], start=[(y, 0), "
             "(v, 1), (s, 0)], clock=s, until=-y >= 0)",
-            "b has a bound",
+            "an unknown or an argument of a motion that defines numbers has no bound: say it in "
+            "what is given",
         ),
         (
             "follow('f', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, 0), (v, u1), (s, 0)], "
@@ -1122,7 +1123,7 @@ def test_refuses_the_motion_s_own_unknowns_in_a_claim() -> None:
         (
             "follow('f.g', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, 0), (v, u1), (s, 0)], "
             "clock=s, until=-y >= 0)",
-            "give the motion a plain name",
+            "a motion that defines numbers has a plain name of letters, digits and _",
         ),
     ],
 )

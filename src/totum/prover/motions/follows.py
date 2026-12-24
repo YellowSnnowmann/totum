@@ -44,8 +44,6 @@ from totum.prover.motions.tangents import _smooth
 from totum.prover.polynomials import constant
 from totum.prover.proofs import Ended, PolynomialProof, Proof
 
-_NAME_OF = "give the motion a plain name of letters, digits and _, as follow('flight', ...)"
-
 
 @dataclass(frozen=True)
 class _Applied:
@@ -385,9 +383,9 @@ def follow(
     write it multiplied through. `follow` refuses rates that may have no derivative where they have
     a value, as the second checker does, also if no number of the motion is used.
     """
-    if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
-        raise ChemError(_NAME_OF)
-    if len(name) > _LONGEST_NAME:
+    # The second checker reads the length of a name first, and asks the rest of it of the
+    # definition: `_ask_definition` does that below, in its words.
+    if isinstance(name, str) and len(name) > _LONGEST_NAME:
         raise ChemError(_TOO_LONG)
     claims = _where_claims(where)
     if callable(rates):
@@ -405,12 +403,6 @@ def follow(
     own = [*base, *(one.number for one in arguments)]
     if len(set(own)) != len(own):
         raise ChemError("a motion that defines numbers names an unknown twice")
-    for one in (*(_names[n] for n in base), *arguments):
-        if one.above is not None or one.below is not None or one.between is not None:
-            raise ChemError(
-                f"{one.text} has a bound: an unknown or an argument of a motion that defines "
-                "numbers has none, so say it in what is given"
-            )
     if tick.number not in base:
         raise ChemError("the clock is one of the unknowns that move")
     rate = base[tick.number]
