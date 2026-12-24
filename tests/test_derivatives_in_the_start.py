@@ -712,6 +712,32 @@ def test_the_prover_refuses_a_tangent_of_another_unit(
     assert problems == [message]
 
 
+def test_the_prover_takes_a_tangent_along_a_move_with_a_unit() -> None:
+    """x in m and v in m/s, moved by h metres along (1, 0): dx has no unit, and dv is in s^-1."""
+    data = written(
+        """
+        x, v = unknown("x", "m"), unknown("v", "m/s")
+        dx, dv = unknown("dx"), unknown("dv", "s^-1")
+        k = unknown("k", "s^-2", above=0)
+        spring = tangent([(x, v), (v, -k * x)], along=[(x, dx), (v, dv)], direction=[1, 0])
+
+        @theorem
+        def kept():
+            return lasts(
+                spring,
+                always=[],
+                never_falls=[k * dx**2 + dv**2 - k >= 0, k - k * dx**2 - dv**2 >= 0],
+            )
+
+        @theorem
+        def it_swings_as_the_spring():
+            return joined([kept], spring, always=[k * dx**2 + dv**2 - k == 0])
+        """
+    )
+    lines = said(data)["it_swings_as_the_spring"]
+    assert lines[-1] == "so, from then on: -k + k * dx**2 + dv**2 == 0"
+
+
 def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
     page = (Path(__file__).parent.parent / "docs/specs/every-case/joining.md").read_text(
         encoding="utf-8"

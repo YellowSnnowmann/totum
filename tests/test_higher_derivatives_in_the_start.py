@@ -330,6 +330,39 @@ def test_a_spring_has_no_curve_in_its_start() -> None:
     ]
 
 
+SPRING_IN_METRES = """
+x, v = unknown("x", "m"), unknown("v", "m/s")
+x1, v1 = unknown("x1"), unknown("v1", "s^-1")
+x2, v2 = {second}
+k = unknown("k", "s^-2", above=0)
+spring = tangent([(x, v), (v, -k * x)], along=[(x, x1, x2), (v, v1, v2)], direction=[1, 0])
+
+@theorem
+def kept():
+    return lasts(spring, always=[], never_falls=[-k * x2**2 - v2**2 >= 0])
+
+@theorem
+def it_is_straight_in_its_start():
+    return joined([kept], spring, always=[-k * x2**2 - v2**2 >= 0])
+"""
+
+
+def test_each_order_along_a_move_with_a_unit_divides_by_that_unit_once_more() -> None:
+    """Moved by h metres, x1 has no unit and x2 is in m^-1; v1 is in s^-1 and v2 in m^-1 s^-1."""
+    data = written(
+        SPRING_IN_METRES.format(second='unknown("x2", "m^-1"), unknown("v2", "m^-1 s^-1")')
+    )
+    lines = said(data)["it_is_straight_in_its_start"]
+    assert lines[-1] == "so, from then on: -k * x2**2 - v2**2 >= 0"
+
+
+def test_a_derivative_of_the_second_order_in_the_unit_of_the_first_is_refused() -> None:
+    assert refused(SPRING_IN_METRES.format(second='unknown("x2"), unknown("v2", "m^-1 s^-1")')) == [
+        "x2 is a derivative of order 2 of x, so it has the unit of x over the unit of the move to "
+        "the power 2"
+    ]
+
+
 def test_three_directions_and_a_table_without_the_highest_block_are_taken() -> None:
     """A rotation x' = y z, y' = -x z, z' = 0 along three directions gives every mixed block. A
     table closed downwards without (1, 1, 1), as the order-2 part of a Hessian, is taken too."""

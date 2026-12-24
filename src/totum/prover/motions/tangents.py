@@ -468,7 +468,8 @@ def _direction(
                     "derivative of the start, which the direction does not move"
                 )
             continue
-        unit = tuple(a - b for a, b in zip(v.dimension, x.dimension, strict=True))
+        # The unit of the move: x over its derivative along it, as v = dx/dh.
+        unit = tuple(a - b for a, b in zip(x.dimension, v.dimension, strict=True))
         if scale not in (None, unit):
             raise ChemError(
                 "each derivative in the start has the unit of its unknown over one unit, the same "
