@@ -34,6 +34,12 @@ class Says:
     first: Claim | None = None
     """With `first`, `g >= 0` or `g == 0`: `goal` is so at the first moment at which it is, if
     there is one, as for a "joined" with `first`. There is no `always`."""
+    so: list[Claim] = field(default_factory=list)
+    """True at each moment at which all of `when` is, from the moment of `goal` on, or from the
+    start on if there is no `goal`. Never with `first`. A file writes `so` and `when` together, or
+    neither, and neither empty."""
+    when: list[Claim] = field(default_factory=list)
+    """The moments at which `so` is said."""
 
 
 @dataclass(frozen=True)
@@ -298,7 +304,13 @@ class Statement:
     below zero at the start. The event happens at the first moment at which the level is not below
     zero, after the start and after each event, and at no other moment."""
     so_when: list[Claim] = field(default_factory=list)
-    """For "lasts": the claims of `always` after `start` are said only where all of these are."""
+    """For "lasts": the claims of `always` after `start` are said only where all of these are. For
+    the "joined" that shows one part of an ending or a way: the `when` of that part, where `so` is
+    said."""
+    so: list[Claim] = field(default_factory=list)
+    """For the "joined" that shows one part of an ending or a way (`_Method._say`): its `so`, true
+    at each moment at which all of `so_when` is, from the moment reached on. No file writes it for
+    a "joined": it is no link of any other."""
     limits: dict[int, Polynomial] = field(default_factory=dict)
     """For "settles" and "joined": what settles at each of these unknowns."""
     each: list[Claim] = field(default_factory=list)

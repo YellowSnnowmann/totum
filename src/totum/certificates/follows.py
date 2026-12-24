@@ -249,8 +249,8 @@ def _without_held(s: Statement) -> Statement:
     - "joined": its start, what holds at every moment, and what it shows (`always`, `once`); not
       the moment of `by` or `first`, nor a limit.
     - "goes": its start, what holds at every moment, and what its ways and what it assumes say;
-      not the moment of a way's `by` or `first`.
-    - "tells": what its endings say, but for the moment of `by` or `first`.
+      not the moment of a way's `by` or `first`, nor the `when` of its `so`.
+    - "tells": what its endings say, but for the moment of `by` or `first`, and `when`.
 
     Everything else that the words name holds none. Nothing given ever does. The parts are left
     out by their fields, and not by which formulas they are, so a formula that two parts share
@@ -258,9 +258,10 @@ def _without_held(s: Statement) -> Statement:
     """
 
     def said_less(endings: Sequence[Ending]) -> list[Ending]:
-        """Each ending, with what it says left out, but the moment of its `by` or `first`."""
+        """Each ending, with what it says left out, but the moment of its `by` or `first`, and the
+        `when` of its `so`, which a joined takes for true where it is so."""
         return [
-            replace(one, says=[replace(part, goal=[], always=[]) for part in one.says])
+            replace(one, says=[replace(part, goal=[], always=[], so=[]) for part in one.says])
             for one in endings
         ]
 
