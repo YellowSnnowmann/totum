@@ -916,14 +916,23 @@ def test_the_prover_asks_what_shows_that_a_moment_comes(change: str, message: st
 
 
 def test_the_prover_asks_for_a_theorem_that_waits_for_a_moment_that_comes() -> None:
+    """In `joined`, the theorem that `comes` names is the one that shows it: it has to wait, and no
+    other theorem of its stretch may."""
     program = TOP.replace("comes=it_gets_below_the_floor", "comes=it_keeps_its_energy")
-    assert problem(program) == (
-        "moment 2 comes, so one theorem of its stretch waits for a moment at which '- y >= 0' is so"
+    assert problem(program).endswith(
+        "theorem 'it_keeps_its_energy' does not wait: the link that shows that the moment comes "
+        "waits for a later moment"
     )
-    program = TOP.replace(
-        "[[it_keeps_its_energy]", "[[it_keeps_its_energy, it_gets_below_the_floor]"
+    other = "waits for a later moment, and with `first` none may but the one that shows that the "
+    for theorems in ("[[it_keeps_its_energy, it_gets_below_the_floor]", "[[it_gets_to_the_top]"):
+        program = TOP.replace("[[it_keeps_its_energy]", theorems)
+        assert f"{other}moment comes" in problem(program)
+    program = TOP.replace("[[it_keeps_its_energy]", "[[it_keeps_its_energy, it_gets_to_the_top]")
+    program = program.replace("comes=it_gets_to_the_top,", "comes=it_keeps_its_energy,")
+    assert problem(program).endswith(
+        "theorem 'it_gets_to_the_top' waits for a later moment, and with `first` none may but the "
+        "one that shows that the moment comes"
     )
-    assert "waits for a later moment, and with `first` none may" in problem(program)
 
 
 @pytest.mark.parametrize(
@@ -939,10 +948,9 @@ def test_the_prover_asks_what_a_part_that_comes_is(part: str, message: str) -> N
     assert problem(TOP + f"\nsays(once=[v == 0], {part})\n").startswith(message)
 
 
-def test_a_way_comes_by_the_theorem_of_its_stretch_that_waits() -> None:
-    program = (
-        TOP
-        + """
+WAY = (
+    TOP
+    + """
 lands = ending(
     "it lands",
     says(
@@ -968,7 +976,11 @@ def it_goes_and_lands():
             example=[y == 4, v == 1, u == 1, h == 4, s == 3],
         )
 """
-    )
+)
+
+
+def test_a_way_comes_by_the_theorem_of_its_stretch_that_waits() -> None:
+    program = WAY
     assert said(written(program))["it_goes_and_lands"][-3:] == [
         "the way 'it lands' says that all of this is so",
         "the first moment, at the start or later, at which -v >= 0 comes, unless the motion ends "
@@ -976,6 +988,13 @@ def it_goes_and_lands():
         "then, the first moment after that one at which -y >= 0 comes, unless the motion ends "
         "first, and at it: v + s == 0",
     ]
+
+
+def test_a_way_that_comes_needs_a_theorem_of_its_stretch_that_waits() -> None:
+    program = WAY.replace("[[it_keeps_its_energy, it_gets_to_the_top]", "[[it_keeps_its_energy]")
+    assert problem(program).endswith(
+        "moment 1 comes, so one theorem of its stretch waits for a moment at which '- v >= 0' is so"
+    )
 
 
 def test_the_second_checker_asks_what_shows_that_a_moment_comes(top: Data) -> None:

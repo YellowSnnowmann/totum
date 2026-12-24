@@ -139,6 +139,9 @@ class _Told:
     came: list[Claim] | None = None
     """The goal of that theorem, once it is followed. It is used for nothing but to show that the
     moment comes."""
+    named: Placed | None = None
+    """In `joined`, the theorem that `comes` names: it is that one that waits, and no other. In a
+    part of an ending or a way, None: the one theorem of the stretch that waits."""
 
     helps: Sequence[Help] = ()
     """Steps such as `ends` (ADR 126), which give facts at the state at a moment."""
@@ -334,10 +337,13 @@ def _joined(
     if comes is True or any(at.comes and at.theorem is None for at in chain):
         raise ChemError(_COMES_IN_JOINED)
     stretches = _stretches(theorems, chain, "theorems", _placed)
-    # The theorem that shows that a moment comes is the last of its stretch.
+    # The theorem that shows that a moment comes is the last of its stretch, and the one that waits.
+    named: list[Placed | None] = []
     for stretch, at in zip(stretches, chain, strict=False):
-        if at.theorem is not None:
-            stretch.append(_placed(at.theorem))
+        coming = _placed(at.theorem) if at.theorem is not None else None
+        named.append(coming)
+        if coming is not None:
+            stretch.append(coming)
     chain = tuple(replace(at, theorem=None) for at in chain)
     placed = [one for stretch in stretches for one in stretch]
     if moment is not None and not chain and not at_last:
@@ -377,6 +383,7 @@ def _joined(
                 held=turned.held(begun) if turned is not None else (),
                 helps=helps,
                 caller=caller,
+                named=named,
             )
         else:
             shown, said = put_together(
@@ -649,6 +656,7 @@ def put_in_turn(
     held: Sequence[Unknown] = (),
     helps: Sequence[Help] = (),
     caller: CodeType | None = None,
+    named: Sequence[Placed | None] = (),
 ) -> tuple[Shown, list[str]]:
     """What `joined` does with moments one after another: what is shown, and what it assumes.
 
@@ -686,6 +694,7 @@ def put_in_turn(
         for number, (one, stretch) in enumerate(zip(moments, stretches, strict=False)):
             told.first, told.by = one.first, one.by
             told.coming, told.came = one.comes, None
+            told.named = named[number] if named else None
             known = told.known(True)
             count = len(told.links)
             waited = []
@@ -698,7 +707,7 @@ def put_in_turn(
                 )
             goes_on += _going_on(one, waited)
             told.links.append(_reached(told, number, one, known, values[number], rates[number]))
-        told.first = told.by = None
+        told.first = told.by = told.named = None
         told.coming = False
         for link in stretches[-1]:
             if isinstance(link, Assumed):
@@ -1163,8 +1172,19 @@ def _follow(told: _Told, placed: Placed) -> list[Claim]:
             )
         moves = shown.rule == "encloses" or (bool(shown.goal) and not shown.at_once)
         # In the stretch of a first moment that comes, one theorem waits, and shows that it comes.
-        coming = moves and told.coming and told.came is None
+        named = told.named is None or placed is told.named
+        coming = moves and told.coming and told.came is None and named
+        if told.coming and told.named is not None and placed is told.named and not moves:
+            raise ChemError(
+                f"theorem '{placed.of.name}' does not wait: the link that shows that the moment "
+                "comes waits for a later moment"
+            )
         if moves and told.first is not None and not coming:
+            if told.coming:
+                raise ChemError(
+                    f"theorem '{placed.of.name}' waits for a later moment, and with `first` none "
+                    "may but the one that shows that the moment comes"
+                )
             raise ChemError(
                 f"theorem '{placed.of.name}' waits for a later moment, and with `first` none may: "
                 "the first moment is the first from the start of this motion"
