@@ -20,7 +20,7 @@ from .emerges import _check_emerges
 from .encloses import _check_encloses
 from .finite_states import _check_finite_statement
 from .gene_reaction import _check_gene_reaction_statement
-from .laws import _check_laws
+from .laws import _check_law, _check_laws, _LawFormula
 from .linear_programs import _check_linear_statement
 from .lyapunov import _check_hopf_statement
 from .names import _theorem_name
@@ -181,6 +181,10 @@ class _Session:
         any (`work._TooMuchWork`)."""
         self._words: dict[int, list[str]] = {}
         self._stage = ""
+        self.laws: list[_LawFormula] = []
+        """The laws checked so far, in their order, for the laws after them (`law`)."""
+        self.law_words: list[tuple[str, list[str]]] = []
+        self._laws_refused = False
 
     def add(self, data: Json) -> Exception | None:
         """Check one more statement, as the file writes it, and give why it is refused, if it is.
@@ -210,6 +214,27 @@ class _Session:
         self.refused.append(refusal)
         self.stages.append(self._stage)
         return refusal
+
+    def law(self, data: Json, theorems: Json) -> Exception | None:
+        """Check one more law, as the file writes it, after the laws before it and with the theorems
+        written so far, as `laws._check_laws` does, and give why it is refused, if it is.
+
+        A law refused for work or size is not one of the laws after it, as the prover does not
+        write it. The check of a file stops at the first law refused for any other reason, so no
+        law after one is asked.
+        """
+        if self._laws_refused:
+            return None
+        number = len(self.laws)
+        words = self.law_words
+        try:
+            _check_law(data, number, self.laws, theorems, self.statements, self.rests, words)
+        except _TooMuchWork as error:
+            return error
+        except Exception as error:  # As the check of the file, which refuses the laws there.
+            self._laws_refused = True
+            return error
+        return None
 
     def drop(self) -> None:
         """Forget the statement added last, as the prover does one that it refuses to write."""

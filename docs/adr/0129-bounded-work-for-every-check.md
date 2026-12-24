@@ -247,7 +247,9 @@ before it does it, so that no rule is bounded only by the formulas that it happe
   follows and knows, the goals of a matrix rank, what a construction makes for one claim, the values of the example
   and witness fields, and the products of tubes that one step of `reaches` makes.
 - **Laws.** `laws._check_law` checks one law. It may nest no deeper than a statement, also through `check`, and it
-  spends from a budget of its own, sized by its bytes, as a part of the current one; what it spent is recorded.
+  spends from a budget of its own, sized by its bytes, as a part of the current one; what it spent is recorded. The
+  prover's book checks each law that it writes so, after the laws before it, through the checker's session, and
+  does not write one that the checker would refuse for work or size, in the checker's words.
 - **The numbers of a `sum` step** are read by the reader of every number of the file (`core._read_number`).
 
 Three checks do less work for the same answer. The states of a Markov chain that reach a target are found by one
@@ -377,5 +379,4 @@ copying, and bound nothing that the caps do not.
   definitions changes in place once they are read, so an index of a list could be read for atoms that are no longer
   the ones it was made of. It needs the driver to make one of a tuple after reading, and the rules to pass that
   tuple. Until then each look-up of `formulas` is a pass over the atoms, spent.
-- **The prover's check of a law as it is written**, with the check of one law alone (`laws._check_law`).
 - **Pyodide** was not measured: none is installed here.

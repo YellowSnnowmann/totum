@@ -1124,3 +1124,37 @@ def test_a_number_that_a_rule_works_out_is_printed_only_within_the_cap_on_printe
     program["constraints"], program["primal"], program["dual"] = [[["1"], "1"]], ["1"], [big]
     statement["linear_program"] = program
     assert not certificates.check({**data, "statements": [statement]}).problems
+
+
+def test_the_prover_refuses_first_a_law_that_asks_for_more_than_its_size_allows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The book checks each law that it writes as the file will have it, with the check of one law
+    alone, through the checker's own session: with an allowance of 10 units, the checker refuses
+    the law, and the prover refuses to write it, in the same words; with the full one, both take
+    it."""
+    result = proved(
+        """
+        x = unknown("x")
+
+        def positive(value):
+            '''The value is positive.'''
+            return value > 0
+
+        @law(when=positive, over=(x,), source="A positive number has a positive square")
+        def positive_square(value):
+            '''The square is positive.'''
+            return value**2 > 0
+        """
+    )
+    [square] = result.laws
+    book = Book()
+    book.add_law(square)
+    data = book.data()
+    assert len(data["laws"]) == 1 and not certificates.check(data).problems
+    monkeypatch.setattr(work, "_BASE", 10)
+    monkeypatch.setattr(work, "_PER_BYTE", 0)
+    assert certificates.check(data).problems == [_LAW_TOO_MUCH]
+    with pytest.raises(NotWritten) as refused:
+        Book().add_law(square)
+    assert str(refused.value) == _LAW_TOO_MUCH

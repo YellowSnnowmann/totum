@@ -39,6 +39,7 @@ _HANDLERS = {
         for site in _CERTIFICATE_CHECKS
     },
     ("driver", "_printed"): (2, "a refused print is raised again, with the theorem's name"),
+    ("driver", "law"): (2, "a law refused for work is not written; another stops the laws"),
     ("driver", "add"): (1, "a statement that cannot be read is refused, and the next is checked"),
     ("driver", "_checked_file"): (1, "a file that cannot be read is a problem of the file"),
     ("formulas", "_run_change"): (1, "a step of a change that is done gives its rate"),

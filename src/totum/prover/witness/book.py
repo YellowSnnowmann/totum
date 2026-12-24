@@ -129,8 +129,11 @@ class Book:
         return result
 
     @unbounded()
+    @unbounded()
     def add_law(self, law: Law, place: str = "") -> int:
-        """Write a classified law and its dependencies before it."""
+        """Write a classified law and its dependencies before it. Each law is checked as the file
+        will have it, after the laws before it, by the checker's own session, and one that the
+        checker would refuse for work or size is `NotWritten`, in its words (ADR 129)."""
         with self._writing_proofs():
             return self._add_law(law, place)
 
@@ -297,6 +300,9 @@ class Book:
         }
 
     def _remember_law(self, law: Law, record: dict[str, Any]) -> int:
+        refusal = self._session.law(json.loads(json.dumps(record)), self.theorems)
+        if isinstance(refusal, _TooMuchWork):
+            raise NotWritten(str(refusal)) from refusal
         number = len(self.laws)
         self.laws.append(record)
         self._law_numbers[id(law)] = number
