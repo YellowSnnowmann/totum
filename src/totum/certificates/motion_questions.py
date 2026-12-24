@@ -16,19 +16,19 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask, _only, _read_number
 from .follows import _key
-from .formulas import _reachable, _unknowns
+from .formulas import _change, _reachable, _unknowns
 from .intervals import _exact, _exact_power
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms
 from .rules_cases import _other_side as _not
 from .rules_methods import _claim_keys, _ending_key
 from .shapes import Shape, _Keys
-from .statements import Ending, Says, Statement
+from .statements import Ending, Moment, Says, Statement
 from .steps import Key
 from .witnesses import _check_open, _in_declared_bounds
 from .words import _number_text, _shown_name
@@ -79,8 +79,9 @@ def _ask_motion_question(s: Statement) -> None:
     - One text is one question, as for a question about numbers (ADR 118): no root of a box, no
       unknown named pi, no bound below or range; and nothing that moves has a bound, which the
       words would print as given.
-    - Each part of each way has another side in the forms of `_failing`: no deadline, no moments
-      one after another, and `so` only from the start on.
+    - Each part of each way has another side in the forms of `_failing`: no deadline, `so` only
+      from the start on, and moments one after another whose first is neither by a deadline nor
+      says what is so up to it.
     """
     asked = s.asked
     assert asked is not None
@@ -120,9 +121,12 @@ def _ask_motion_question(s: Statement) -> None:
     for way in asked.endings:
         for part in way.says:
             _ask(part.by is None, "a part of a way with a deadline has no other side yet")
+            # A chain fails at a moment before which each is a first moment (`_failing_in_turn`):
+            # one whose first moment is by a deadline, or says what is so up to it, has none.
             _ask(
-                not part.moments,
-                "a part of a way with moments one after another has no other side yet",
+                not part.moments or (part.moments[0].by is None and not part.moments[0].up_to),
+                "a part of a way whose first moment is by a deadline, or says what is so up to "
+                "it, has no other side yet",
             )
             _ask(
                 not (part.so and part.goal),
@@ -179,7 +183,9 @@ def _check_whether_it_goes(s: Statement, data: Json, before: Sequence[Statement]
     lasting = _earlier(before, answer.get("lasting"))
     _ask(lasting.rule == "lasts_for", "how long the motion goes on is shown by `lasts_for`")
     virtual, clock, afters = _fresh(asked, shown, answer.get("clock"), answer.get("fails"))
-    way, needs = _other_side(asked, virtual, clock, afters, answer["fails"])
+    way, needs, leaves = _other_side(asked, virtual, clock, afters, answer["fails"])
+    for g in leaves:
+        _check_leaves(asked, point, g)
     _check_shown(asked, point, shown, virtual, clock, way)
     horizon = _check_lasting(asked, point, lasting, virtual[clock])
     _check_horizon(asked, point, way, needs, horizon)
@@ -370,10 +376,11 @@ def _other_side(
     clock: int,
     afters: dict[int, int],
     fails: list[Json],
-) -> tuple[Ending, list[bool]]:
+) -> tuple[Ending, list[bool], list[Polynomial]]:
     """E, the way that F has to go: what is assumed, as written, and then the failing parts of
-    each way (`_failing`), in `atoms`. Gives E, and for each part of it whether it needs a motion
-    that goes on for ever (`_check_horizon`).
+    each way (`_failing`), in `atoms`. Gives E, for each part of it whether it needs a motion that
+    goes on for ever (`_check_horizon`), and each formula g whose first moment after the start
+    E speaks of, which has to leave the level at the point (`_check_leaves`).
 
     Its `some` numbers are those of the assumptions, which F shows there are, as the motion has to
     meet them. They need no horizon: what an assumption says is what F's parts say.
@@ -381,14 +388,15 @@ def _other_side(
     assumed_some = {atom for one in asked.assumed for atom in one.some}
     parts = [part for one in asked.assumed for part in one.says]
     needs = [False] * len(parts)
+    leaves: list[Polynomial] = []
     for way, (ending, entry) in enumerate(zip(asked.endings, fails, strict=True)):
         _spend(_TERM * (len(ending.says) + len(entry)))
         for part, needed in _failing(
-            asked, atoms, clock, afters.get(way), ending, assumed_some, entry
+            asked, atoms, clock, afters.get(way), ending, assumed_some, entry, leaves
         ):
             parts.append(part)
             needs.append(needed)
-    return Ending("", assumed_some, parts), needs
+    return Ending("", assumed_some, parts), needs, leaves
 
 
 def _failing(
@@ -399,6 +407,7 @@ def _failing(
     way: Ending,
     assumed_some: set[int],
     entry: Json,
+    leaves: list[Polynomial],
 ) -> list[tuple[Says, bool]]:
     """The parts of E that make one part of a way false, whatever the way's own numbers are, each
     with whether it needs a motion that goes on for ever.
@@ -429,7 +438,7 @@ def _failing(
     the motion to go on for ever, and so does a part said for each of a number, whose moment may
     be later for each value.
     """
-    fields = ("part", "form", "claim", "then", "each", "deadline", "after")
+    fields = ("part", "form", "claim", "then", "each", "deadline", "after", "moment")
     _only(entry, fields, "a failing part has a field that is not read")
     number = entry.get("part")
     _ask(type(number) is int and 0 <= number < len(way.says), "a way has no such part")
@@ -466,16 +475,24 @@ def _failing(
         when: Sequence[Claim] = (),
         by: tuple[Polynomial, Polynomial] | None = None,
         first: Claim | None = None,
+        moments: Sequence[Moment] = (),
     ) -> Says:
         """A part, said for each of the way's own numbers that it names, and the fresh one."""
         named = [*goal, *always, *so, *when, *([first] if first is not None else [])]
+        named += [claim for one in moments for claim in _moment_claims(one)]
         spoken = _unknowns(atoms, *(of for _, of in named))
         own = (way.some & spoken) | ({after} if after is not None else set())
         made = Says(own, _by_the_deadline(goal, by), list(always), by, first)
-        made.so, made.when = list(so), list(when)
+        made.so, made.when, made.moments = list(so), list(when), list(moments)
         return made
 
     by = _deadline(asked, atoms, clock, entry)
+    _ask(
+        bool(part.moments) or "moment" not in entry,
+        "only a part with moments one after another fails at one of them",
+    )
+    if part.moments:
+        return _failing_in_turn(asked, part, entry, by, put, pick, says, leaves)
     if form == "moment":
         _ask(
             not part.goal and part.first is None,
@@ -523,6 +540,144 @@ def _failing(
     assert form == "then_never"
     then = put([_not(part.goal[pick(part.goal, "then")])])
     return [(says([failed], always=then), True)]
+
+
+def _moment_claims(one: Moment) -> list[Claim]:
+    """All that a moment says: what is so at it and up to it, and what it is the first of."""
+    return [*one.goal, *one.up_to, *([one.first] if one.first is not None else [])]
+
+
+_IN_TURN = (
+    "a part with moments one after another fails only at a moment before which each is a first "
+    "moment, or at what is so from the last on if each is one: a moment by a deadline, or one "
+    "that a link waits for, is some moment, and the other side would fail only the one it chose"
+)
+"""Why a failing place after a moment that is not a first moment is refused (shared rule 3)."""
+
+
+def _failing_in_turn(
+    asked: Statement,
+    part: Says,
+    entry: Json,
+    by: tuple[Polynomial, Polynomial] | None,
+    put: Callable[[Sequence[Claim]], list[Claim]],
+    pick: Callable[[Sequence[Claim], str], int],
+    says: Callable[..., Says],
+    leaves: list[Polynomial],
+) -> list[tuple[Says, bool]]:
+    """The parts of E that make a part with moments one after another false (ADR 130, 132).
+
+    `moment` names the moment that fails, by its place, or is left out for what is so from the
+    last moment on. Each moment before the failing place is a first moment of a claim with `>=`,
+    and none at or before it says what is so up to it. Then with c the clock and D a deadline:
+
+    - the first moment, with `first`: as a part of its own from the start, `once [g >= 0]`, or
+      `once [g > 0]` with `after`, by D or not; and, as a part of its own from the start, the
+      first moment of g with `once [not o]`. With `after`, g leaves the level at the point
+      (`_check_leaves`), so that there is a first moment after the start once g > 0 comes;
+    - a later first moment, with `first`: the moments before it, each as it is and with `comes`,
+      then this one with `comes` and `once [not o]`;
+    - what is so from the last moment on, with `moment`: the moments, each with `comes`, then a
+      moment that a link waits for, with `once [not a]`;
+    - a moment that comes, with `never`, if it is not one after another: the moments before it
+      with `comes`, then `always [-g > 0]`;
+    - a moment that a link waits for, with `never`: the moments before it with `comes`, then
+      `always [not o]`; with `never_when`, as the first moment alone, `so [not o]` at the moments
+      of the rest of what is so at it.
+
+    Each but the first row needs a motion that goes on for ever: the moments come with no
+    deadline. What is so at the moments before the failing one is copied, as each is the moment
+    that the part speaks of, which comes: so the part fails where E says it does.
+    """
+    moments = part.moments
+    where = entry.get("moment")
+    _ask(
+        where is None or (type(where) is int and 0 <= where < len(moments)),
+        "a part has no such moment",
+    )
+    form = entry["form"]
+    before = moments if where is None else moments[:where]
+    _ask(all(one.first is not None for one in before), _IN_TURN)
+    reached = moments if where is None else moments[: where + 1]
+    _ask(
+        not any(one.up_to for one in reached),
+        "a part that says what is so up to a moment has no other side there yet",
+    )
+    _ask(
+        where == 0 or by is None,
+        "only the first moment of a part fails by a deadline: the moments before a later one come "
+        "with none",
+    )
+
+    def coming(one: Moment, goal: list[Claim]) -> Moment:
+        assert one.first is not None
+        _ask(
+            one.first[0] == ">=",
+            "a first moment with == has no other side yet where it has to come: one that comes is "
+            "of a claim with >=",
+        )
+        (level,) = put([one.first])
+        return Moment(goal, level, one.after, None, True)
+
+    came = [coming(one, put(one.goal)) for one in before]
+    if where is None:
+        _ask(form == "moment", "what is so from the last moment on fails at a moment")
+        failed = _not(put([part.always[pick(part.always, "claim")]])[0])
+        return [(says([], moments=[*came, Moment([failed])]), True)]
+    one = moments[where]
+    _ask(one.by is None, "a moment by a deadline has no other side yet")
+    if one.first is None:
+        # A moment that a link waits for: o never holds once the moments before have come.
+        failed = _not(put([one.goal[pick(one.goal, "claim")]])[0])
+        if form == "never":
+            return [(says([], always=[failed], moments=came), True)]
+        _ask(
+            form == "never_when", "a moment that a link waits for fails as `never` or `never_when`"
+        )
+        _ask(
+            where == 0,
+            "`never_when` after moments one after another has no other side yet: nothing says "
+            "what is so at the moments of `when` after them",
+        )
+        rest = [claim for k, claim in enumerate(one.goal) if k != entry["claim"]]
+        _ask(bool(rest), "`never_when` fails one claim of several at the moments of the rest")
+        return [(says([], so=[failed], when=put(rest)), True)]
+    kind, g = put([one.first])[0]
+    if form == "never":
+        _ask("claim" not in entry, "the `never` of a moment that comes fails no claim")
+        _ask(
+            one.comes and not one.after,
+            "only a moment that comes, and not one after another, fails as `never`",
+        )
+        return [(says([], always=[(">", _add({}, g, -1))], moments=came), True)]
+    _ask(form == "first", "a first moment fails as `first`, or as `never` if it comes")
+    failed = _not(put([one.goal[pick(one.goal, "claim")]])[0])
+    if where > 0:
+        return [(says([], moments=[*came, coming(one, [failed])]), True)]
+    reached_part = says([(">", g) if one.after else (">=", g)], by=by)
+    if one.after:
+        leaves.append(g)
+        at_it = says([], moments=[Moment([failed], (kind, g), True)])
+    else:
+        at_it = says([failed], first=(kind, g))
+    return [(reached_part, by is None or bool(reached_part.each)), (at_it, False)]
+
+
+def _check_leaves(asked: Statement, point: dict[int, Fraction], g: Polynomial) -> None:
+    """At the point, g is below zero, or it is zero and falls: so its first moment after the start
+    at which it is not below zero, once it is above zero at a later moment, is a moment after the
+    start. Otherwise g could come back to zero at moments that close in on the start, there would
+    be no first such moment, and the part of E that speaks of it would say nothing."""
+    value = _value(asked.atoms, g, point)
+    if value < 0:
+        return
+    needed: set[int] = set()
+    change = _change(asked.atoms, g, asked.rates, needed)
+    _ask(
+        value == 0 and _value(asked.atoms, change, point) < 0,
+        "at the point, the formula of a first moment after the start is not below zero, nor zero "
+        "and falling: there may be no first such moment",
+    )
 
 
 def _formulas(
