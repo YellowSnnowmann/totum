@@ -44,6 +44,7 @@ from totum.certificates import (
 from totum.certificates.atom_reader import _read_atoms
 from totum.certificates.atoms import Atom, _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.driver import _Session
 from totum.certificates.finite_states import _reaching
 from totum.certificates.follows import _again, _carried
 from totum.certificates.formulas import _TOO_MANY_TIMES
@@ -1047,6 +1048,50 @@ def test_what_a_table_of_what_atoms_name_holds_counts_against_what_a_statement_k
     _assumed_over_a_chain(data, 4000, own=True)
     problems, _, _ = checked_alone(alone, data, megabytes=400)
     assert problems == [f"it: {_KEPT_TOO_LARGE}"]
+
+
+def test_statements_refused_while_they_keep_something_give_all_of_it_back() -> None:
+    """A file's session keeps why each statement was refused, and each refusal kept the frames of
+    the check that raised it: the run with its facts, the table of what atoms name, and their
+    weight against the statement's budget, for as long as the session lasted. A refused statement
+    now keeps nothing of its check, and is refused in the same words."""
+    atoms = [{"name": f"y{i}"} for i in range(5)] + [{"name": f"z{j}"} for j in range(3)]
+    fat = _fat(0, 5, 3)
+    # The run keeps the given and its square as facts, and is refused at the next step.
+    proof = [["given", ">", fat, True], ["square", 0], ["square", 9]]
+    [facts] = _shown(_given(atoms, fat, proof, _ones(0, 8)))["statements"]
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    named = _assumed_over_a_chain(data, 30, own=True)
+    # What is taken for true says that C, a number, is past the top of the chain, and names nothing
+    # that moves: refused once the table has walked the chain.
+    c = next(n for n, one in enumerate(named["atoms"]) if one.get("name") == "C")
+    [assumed] = named["inner"]["assuming"]
+    top = len(named["atoms"]) - 1
+    assumed["says"][0]["goal"] = [[">=", [["1", [[c, 1]]], ["-1", [[top, 1]]]]]]
+    session = _Session()
+    for statement in (facts, named, facts, named):
+        session.add(json.loads(json.dumps(statement)))
+    moves = (
+        "what is taken for true at every moment, at first, or at an event names a number and "
+        "nothing that moves: say it in `given`, where it is claimed and shown"
+    )
+    assert [str(why) for why in session.refused] == ["there is no such fact", moves] * 2
+    assert session.stages == ["rule"] * 4
+    assert [budget.kept for budget in session.budgets if budget is not None] == [0] * 4
+
+
+def test_statements_refused_one_after_another_for_what_they_keep_hold_no_more_than_one(
+    alone: Path,
+) -> None:
+    """Four statements, each the chain of 4,000 atoms above, in one file checked with no cap on the
+    file, so that each is checked after the one before it is refused: each refusal kept its table
+    of 4.5 million names, and the four held 906 MB at once, where one holds 250 MB."""
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    _assumed_over_a_chain(data, 4000, own=True)
+    data["statements"] *= 4
+    data["theorems"] = [{"name": f"it{n}", "file": "", "shows": [n]} for n in range(4)]
+    problems, _, _ = checked_alone(alone, data, seconds=4, megabytes=400)
+    assert problems == [f"it{n}: {_KEPT_TOO_LARGE}" for n in range(4)]
 
 
 def _assumed_over_a_chain(data: Any, length: int, *, own: bool) -> Any:

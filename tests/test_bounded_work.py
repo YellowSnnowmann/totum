@@ -7,6 +7,7 @@ calls, inside `unbounded()`, spend nothing. These tests hold the budgets, the si
 and the charges of the primitives to what ADR 129 says.
 """
 
+import gc
 import gzip
 import json
 import random
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import weakref
 from fractions import Fraction
 from pathlib import Path
 from textwrap import dedent
@@ -29,7 +31,7 @@ from totum.certificates.formulas import _CLEARING_A_ROOT
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
 from totum.certificates.polynomials import _power, _times
 from totum.certificates.stream import _too_unpacked
-from totum.certificates.words import in_words
+from totum.certificates.words import _Frees, in_words
 from totum.certificates.work import (
     _BASE,
     _CALL_TOO_MUCH,
@@ -1035,6 +1037,54 @@ def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
         checked = certificates.check(data)
         assert checked.problems == ["t1: the words would ask for too much"]
         assert checked.theorems == [] and checked.resting == [] and checked.rests == []
+
+
+def test_what_a_refused_print_kept_is_gone_once_the_check_returns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check of a file held why it was refused past the handler that caught it, and so the
+    frames of the print that raised it, with what they kept, and the whole session of the file,
+    until the garbage collector found the cycle that this made."""
+    tables: list[weakref.ref[_Frees]] = []
+
+    def refusing(statement: Any) -> Any:
+        table = _Frees(statement.atoms)
+        tables.append(weakref.ref(table))
+        raise Refused("the words would ask for too much")
+
+    monkeypatch.setattr(driver, "in_words", refusing)
+    gc.disable()
+    try:
+        checked = certificates.check(_file(_numbers([], [])))
+        kept = [table() is not None for table in tables]
+    finally:
+        gc.enable()
+    assert checked.problems == ["t: the words would ask for too much"]
+    assert kept == [False]
+
+
+def test_the_refusal_of_a_law_that_its_caller_keeps_keeps_nothing_of_its_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The session gives the prover's book why a law is refused, for work or for another reason,
+    and the book may keep it, as the cause of what it raises: it held the frames of the check of
+    the law, with what they kept, for as long as it was kept."""
+    tables: list[weakref.ref[_Frees]] = []
+
+    def refusing(*_: object) -> None:
+        table = _Frees([])
+        tables.append(weakref.ref(table))
+        kind = _TooMuchWork if len(tables) == 1 else Refused
+        raise kind("the law would ask for too much")
+
+    monkeypatch.setattr(driver, "_check_law", refusing)
+    session = driver._Session()
+    refusals = [session.law({}, []), session.law({}, [])]
+    assert [(type(one), str(one)) for one in refusals] == [
+        (_TooMuchWork, "the law would ask for too much"),
+        (Refused, "the law would ask for too much"),
+    ]
+    assert [table() is not None for table in tables] == [False, False]
 
 
 def test_each_statement_is_printed_once_and_each_theorem_gets_the_same_lines(
