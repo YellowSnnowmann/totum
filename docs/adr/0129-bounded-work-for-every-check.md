@@ -258,8 +258,7 @@ as passing over every rate until none is added, which was cubic in the rates. Th
 the calls that it replaces, so that its value and its first refusal are the same.
 
 Two tests read the source: each `except` of the checker is one of a known few, which refuse or raise again, and no
-module but `polynomials` and `work` adds the numbers of a formula into its terms, or sums them from zero, itself. Four
-functions are still listed there, of `formulas`, `lets` and `words`, for the parts that charge them.
+module but `polynomials` and `work` adds the numbers of a formula into its terms, or sums them from zero, itself.
 
 **What the charges cost.** Measured over the 58 examples and the 17 layers but `cosmos`, each file alone in a
 process, alternating which went first, on a machine at a load of about 25. With these charges too, no statement of

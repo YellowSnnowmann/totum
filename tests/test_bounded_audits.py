@@ -46,7 +46,6 @@ _HANDLERS = {
     ("files", "_cached_report"): (1, "a verdict on disk that cannot be read is not used"),
     ("files", "_write_cached_report"): (2, "a verdict that cannot be written is not kept"),
     ("files", "check_file"): (2, "a file that cannot be opened is refused; a verdict is not kept"),
-    ("lets", "_fraction"): (1, "a number that cannot be read is raised again as a refusal"),
     ("shapes", "_waited"): (1, "a step of a walk that is done gives its answer"),
     ("stream", "_value"): (1, "a statement nested too deep is read past, and then refused"),
     ("words", "_run_words"): (1, "a step of the words that is done gives them"),
@@ -167,16 +166,7 @@ def _combined() -> set[tuple[str, str, str]]:
     return found
 
 
-_STILL_UNCHARGED = {
-    ("lets", "_expanded", "a term's number"): "a name's formula, under the names' own cap",
-    ("words", "_divided", "a term's number"): "the words' division, under the words' own cap",
-    ("words", "_put_names", "a term's number"): "the words with names, under the words' own cap",
-}
-"""Places that still combine numbers of a formula themselves, each under a cap of its own, until
-they are charged where formulas are worked out and printed: so this table only shrinks."""
-
-
 def test_no_module_combines_the_numbers_of_a_formula_itself() -> None:
     """Every number of a formula is worked out by a primitive or by `work`'s charged operations
-    (ADR 129). A site that is listed and no longer there fails too, so the list stays true."""
-    assert _combined() == set(_STILL_UNCHARGED)
+    (ADR 129): no module adds a term's number in, or sums numbers from zero, itself."""
+    assert _combined() == set()
