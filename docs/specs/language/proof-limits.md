@@ -244,5 +244,6 @@ A proof may use rational bounds below and above [the exact pi](numbers.md#exact-
 out itself ([ADR 135](../../adr/0135-bounds-on-the-exact-pi.md)).
 
 - A root or a log whose domain rests on the bounds is refused, and so are the sides of `!=`.
+- Only a quick search has the bounds, so a claim that needs them in a long search among products is not shown.
 - The time and box of `lasts_for` take no pi, and there are no bounds on other constants, such as e.
 - A file with the step needs a checker that knows it.

@@ -176,8 +176,9 @@ class _Now(threading.local):
         self.everywhere: list[Premise] = []
         """What is taken for true at every point, in `with everywhere(...)` blocks (ADR 113)."""
         self.pi_bounds = False
-        """While a claim that was not shown runs for the second time: every search has the two
-        bounds of the exact angle pi (ADR 135)."""
+        """While a claim that was not shown runs for the second time: every quick search has the
+        two bounds of the exact angle pi (ADR 135). A long search does not, so one that found
+        nothing in the first run is not made again."""
         self.met_pi = False
         """That a search met the exact angle pi, so that a second run may show more."""
         self.not_found: set[tuple[object, ...]] | None = None

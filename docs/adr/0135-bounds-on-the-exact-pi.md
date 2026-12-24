@@ -25,10 +25,11 @@ multiples of 2^-128, so their numbers have about 40 digits. They are less than 2
 arithmetic with fractions.
 
 **The prover uses them in a second run of the whole claim.** A theorem, or an assert, runs as before, without the
-bounds. If it is not shown, and a search met pi, it runs once more, and then every search has the bounds. So a claim
-that was shown before never sees them: its file is the same, byte for byte, and so is each formula that an answer
-picked in it. If the second run fails too, the refusal of the first one stands, in its words. A claim that prints, or
-that changes what is outside it, has no second run (`prover/second_run.py`).
+bounds. If it is not shown, and a search met pi, it runs once more, and then every quick search has the bounds: a search
+for sums of facts, each times a product of names. A long search, among products of all that is known, does not have
+them. So a claim that was shown before never sees them: its file is the same, byte for byte, and so is each formula that
+an answer picked in it. If the second run fails too, the refusal of the first one stands, in its words. A claim that
+prints, or that changes what is outside it, has no second run (`prover/second_run.py`).
 
 **A search among many products gets short numbers.** The exact bounds have numbers of 40 digits, which made one
 failing search 18 times slower. So a claim about pi alone gets the exact bounds, and another gets 333/106 and 355/113,
@@ -77,6 +78,10 @@ two terms. What later steps do with the fact is spent from the budget of the sta
 
 - **A root or a log whose domain rests on the bounds**, such as `sqrt(4 - pi_angle)`, is refused, as before. Outside a
   claim there is no second run, and inside one the prover does not carry its domain to the claim.
+- **A long search with the bounds.** Only a quick search has them, so a claim that needs both a bound and products of
+  what is known, which only a long search finds, is not shown. No such claim is known: two that look as if they need
+  products of the bounds, `(pi_angle - 3)**3 > 0` and `(pi_angle - 3) * (4 - pi_angle) * (x + 1) > 0` with `x >= 0`,
+  are shown by the quick search.
 - **Sides of `!=`.** `show(pi_angle != 3, using=[pi_angle - 3 > 0])` needs its side by name.
 - **A time or a box of `lasts_for` with pi in it.** Both are polynomials in fixed unknowns, and pi is not one. Take a
   time of 7 and show that `7 - 2 * pi_angle > 0`.
