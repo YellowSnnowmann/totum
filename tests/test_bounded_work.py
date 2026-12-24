@@ -1438,7 +1438,8 @@ def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_no
     """An open statement of 200 names, whose words are 201 lines, shown 400,000 times by one
     theorem: each entry of `shows` got a copy of every line, outside any budget, 778 MB for 825 KB.
     Each now gets the same lines, which may not be changed, and the theorem spends for each entry
-    and for what they rest on from a budget of its own."""
+    and for what they rest on from a budget of its own. The copies cost memory, not time: the file
+    takes about 1 s of CPU here with them and without, so it has 8 s, as other large files do."""
     claims = [[">=", [["1", [[0, 1]]], [str(k + 1), []]]] for k in range(200)]
     statement = {
         "rule": "numbers",
@@ -1458,7 +1459,7 @@ def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_no
         "theorems": [{"name": "t", "file": "", "shows": [0] * 400_000}],
         "statements": [statement],
     }
-    assert checked_alone(alone, data, megabytes=100) == ([], 0, 1)
+    assert checked_alone(alone, data, seconds=8, megabytes=100) == ([], 0, 1)
     checked = certificates.check(
         {**data, "theorems": [{"name": "t", "file": "", "shows": [0] * 3}]}
     )
