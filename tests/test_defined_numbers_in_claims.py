@@ -1151,6 +1151,41 @@ def test_a_theorem_put_in_with_such_a_number_in_joined_takes_what_ends_says() ->
     assert lines[-1] == "so, from then on: -p + top.y(p0, w0) >= 0"
 
 
+PUT_IN_WITH_NOTHING_TO_SHOW = (
+    TOP
+    + """
+
+p0, w0 = unknown("p0"), unknown("w0")
+ends_there = ends(top, at=[p0, w0], first=where_it_turns, goes=it_turns_in_time)
+
+
+@theorem
+def its_square_never_falls():
+    return lasts([(p, w), (w, -c * w**2 - 1)], always=[], never_falls=[H**2 >= 0])
+
+
+@theorem
+def the_square_of_the_top_never_falls():
+    with given(c >= 0, w0 > 0):
+        return joined(
+            [its_square_never_falls.where([(H, top.end(y)(p0, w0))])],
+            [(p, w), (w, -c * w**2 - 1)],
+            always=[top.end(y)(p0, w0) ** 2 >= 0],
+            using=[ends_there],
+        )
+"""
+)
+
+
+def test_a_link_with_nothing_to_show_keeps_what_ends_said_where_it_was_put_in() -> None:
+    """The theorem is given nothing, takes nothing for true at every moment, has the same rates
+    and no bound: the link has no proof of its own, and the writer gives it what was true when it
+    was reached. That holds what `ends` said too, with which the placement was checked."""
+    data = written(PUT_IN_WITH_NOTHING_TO_SHOW)
+    lines = words_of(data, "the_square_of_the_top_never_falls")
+    assert lines[-1] == "so, from then on: top.y(p0, w0)**2 >= 0"
+
+
 # --- 10. The new change, at the places that refused it before. ---
 
 
