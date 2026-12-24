@@ -71,9 +71,9 @@ from totum.certificates.work import (
     _bytes,
     _current,
     _number_work,
-    _one_term_power_work,
     _opened,
     _pass_work,
+    _power_bits,
     _statement_bytes,
     _TooMuchWork,
     _words,
@@ -139,7 +139,9 @@ def test_a_sum_and_a_product_of_intervals_are_charged_by_the_words_of_their_ends
 def test_a_power_is_charged_by_the_words_that_it_will_have_after_its_bits_are_asked() -> None:
     three = Fraction(3, 7)
     found, units = spent(_exact_power, three, 1000)
-    assert found == three**1000 and units == _one_term_power_work(three, 0, 1000)
+    # The top and the bottom apart, each by the square of the words that it will have at least.
+    words = [1 + _power_bits(part, 1000) // 64 for part in (3, 7)]
+    assert found == three**1000 and units == 2 * _TERM + sum(w * w for w in words)
     # One over the cap is refused for its size, in its own words, before any of it is spent.
     with _opened(_Budget(1, _TOO_MUCH)), pytest.raises(Refused, match="131,072 bits"):
         _exact_power(Fraction(3), _MOST_BITS)
@@ -152,8 +154,12 @@ def test_a_formula_over_a_box_is_charged_for_each_power_product_and_sum() -> Non
     box = {0: (Fraction(-1, 3), Fraction(5, 2))}
     found, units = spent(_interval_of, x, box)
     assert found == _interval_of(x, box)
-    # Three terms: each a scale and a sum, and two of them a power and a product.
-    assert units > 3 * (4 * _TERM + 2 * _TERM) + 2 * 10 * _TERM
+    # Three terms: each a scale and a sum, and two of them a power of each end and a product of
+    # it with the point 1.
+    assert units >= 2 * (2 * 2 * _TERM + 4 * _TERM) + 2 * 4 * _TERM + _TERM + 3 * 2 * _TERM
+    # At an exact point, as at a witness, each is made once, and costs less.
+    found, once = spent(_interval_of, x, {0: (Fraction(3), Fraction(3))})
+    assert found == (Fraction(1, 7), Fraction(1, 7)) and once < units
 
 
 def test_the_series_of_exp_and_log_are_charged_by_their_grid() -> None:

@@ -24,6 +24,7 @@ from .work import (
     _multiply_numbers,
     _number_work,
     _pass_work,
+    _power_bits,
     _spend,
     _TooMuchWork,
     _words,
@@ -62,20 +63,26 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
     cap, but by less than twice.
     """
     times = abs(power)
-    least = 0
+    work = 2 * _TERM
     for part in (number.numerator, number.denominator):
-        bits = part.bit_length()
-        if bits > 1 and times * (bits - 1) + 1 > _MOST_BITS:
+        bits = _power_bits(part, times)
+        if bits > _MOST_BITS:
             raise _TooMuchWork(_TOO_MANY_BITS)
-        least += times * (bits - 1) + 1 if bits else 1
-    # Repeated squaring: the last square is of half the words that the power will have at least,
-    # so the square of them all bounds its work (`work._one_term_power_work`).
-    words = 1 + least // 64
-    _spend(2 * _TERM + words * words)
+        # The top and the bottom are raised apart, each by repeated squaring, whose last square is
+        # of half the words that the power will have at least: the square of them all bounds it.
+        words = 1 + bits // 64
+        work += words * words
+    _spend(work)
     return _exact(number if power == 1 else number**power)
 
 
 def _interval_sum(a: Interval, b: Interval) -> Interval:
+    """The sum of two intervals, end by end. The sum of two exact points, as at a witness, is made
+    once: the comparisons that find them cost less than the sum."""
+    if a[0] == a[1] and b[0] == b[1]:
+        _spend(_number_work(a[0], b[0]))
+        total = _exact(a[0] + b[0])
+        return total, total
     _spend(_number_work(a[0], b[0]) + _number_work(a[1], b[1]))
     return _exact(a[0] + b[0]), _exact(a[1] + b[1])
 
@@ -218,7 +225,12 @@ def _log_series_bounds(argument: Fraction) -> Interval:
 
 
 def _scaled(a: Interval, number: Fraction) -> Interval:
-    # Two products, and the two comparisons, which cost less than they do.
+    """An interval times a number. Its two products, and the comparisons, which cost less than
+    they do; one product for an exact point."""
+    if a[0] == a[1]:
+        _spend(_number_work(a[0], number))
+        one = _exact(a[0] * number)
+        return one, one
     _spend(4 * _TERM + 2 * max(_words(a[0]), _words(a[1])) * _words(number))
     one, two = _exact(a[0] * number), _exact(a[1] * number)
     return (min(one, two), max(one, two))
@@ -229,11 +241,15 @@ def _times_interval(a: Interval, b: Interval) -> Interval:
 
     Its work is that of the four products, of the largest ends of each, and `_TERM` for each of
     the six comparisons that find the least and the most: measured, these cost less than the
-    products do at every size (ADR 129), so their words are in the products' charge.
+    products do at every size (ADR 129), so their words are in the products' charge. An exact
+    point, as at a witness, is one end twice, and its products are made once: with two points,
+    one product and no comparison.
     """
-    first, second = max(_words(a[0]), _words(a[1])), max(_words(b[0]), _words(b[1]))
-    _spend(10 * _TERM + 4 * first * second)
-    products = [_exact(x * y) for x in a for y in b]
+    ours = (a[0],) if a[0] == a[1] else a
+    theirs = (b[0],) if b[0] == b[1] else b
+    count = len(ours) * len(theirs)
+    _spend(_TERM * (3 * count - 2) + count * max(map(_words, ours)) * max(map(_words, theirs)))
+    products = [_exact(x * y) for x in ours for y in theirs]
     return (min(products), max(products))
 
 
@@ -242,7 +258,9 @@ def _power_interval(a: Interval, power: int) -> Interval:
 
     Each end is raised with `_exact_power`, so a power too large to make is refused before it is.
     """
-    low, high = _exact_power(a[0], power), _exact_power(a[1], power)
+    low = _exact_power(a[0], power)
+    # An exact point, as at a witness, is raised once.
+    high = low if a[0] == a[1] else _exact_power(a[1], power)
     if power % 2 == 0 and a[0] < 0 < a[1]:
         _spend(_number_work(low, high))
         return (Fraction(0), max(low, high))
