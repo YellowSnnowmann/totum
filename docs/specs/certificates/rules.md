@@ -318,8 +318,13 @@ interaction, and a site potential. The proof of the density claim is in the prog
 A `tells` statement has `endings`, and a `method`. `fixed` are the exact numbers of the start. Each ending has its `name`, the
 unknowns in `some`, and what it `says`: a list of parts with `each`, `goal`, and `always`, and perhaps `by` as
 `[clock, deadline]` or `first` as `[kind, g]`, as a `joined` has them. With `by`, the last claim of `goal` is that the
-clock is not past the deadline. The words are made of these. The checker reads them also without a `method`, so a
-question can be put in words before it is answered. The `joined` that shows a part has its `by` or `first`.
+clock is not past the deadline. A part may also have `so` and `when`, two lists of claims, together and neither empty,
+and never with `first`. The words are made of these. The checker reads them also without a `method`, so a
+question can be put in words before it is answered. The `joined` that shows a part has its `by` or `first`, and its
+`so` and `when`: its `proofs` end with one for each claim of `so`, which may take for true what is given, what holds at
+every moment, what the links say from the moment reached on, and the claims of `when`, and nothing that is so only at
+the start or at that moment. An answer with `later` has no part with `so`
+([ADR 131](../../adr/0131-claims-at-the-moments-at-which-something-is-so.md)).
 
 The `method` is in no words. `starts` has what each number that it keeps in mind is at first, `value` that this has a value,
 `keeps` the claims that it keeps, and `first` that they are so at first. `count` is what counts down and by how much, and
