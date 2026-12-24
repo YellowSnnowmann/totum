@@ -1210,3 +1210,67 @@ def test_a_long_session_of_the_prover_is_never_refused_for_its_own_work() -> Non
         assert run(result) == []
         assert not certificates.check(written(result)).problems
     assert work._current() is None
+
+
+_FOLLOWED = {
+    "root": (
+        "u, r = unknown('u'), unknown('r')\n@theorem\ndef it():\n"
+        "    return root_between(u**3 + u - 2, by=u, start=0, end=2, rising_by=1, at=r)\n"
+    ),
+    "periodic_orbit": (
+        "x, y = unknown('x'), unknown('y')\nradial = 1 - x**2 - y**2\n"
+        "rates = [(x, -y + x * radial), (y, x + y * radial)]\n@theorem\ndef it():\n"
+        "    return periodic_orbit(rates, section=y, level=0, "
+        "interval=(-1001/1000, -999/1000), direction='decreasing', within=7, digits=6)\n"
+    ),
+    "emerges": (
+        "x, th, u = unknown('x'), unknown('th'), unknown('u')\n@theorem\ndef it():\n"
+        "    with given(x > 0):\n"
+        "        rates = [(x, 1), (th, x * u), (u, -(th + 3 * u) / x)]\n"
+        "    return emerges(rates, clock=x, series=[(th, 1 - x**2 / 6 + x**4 / 120),"
+        " (u, -exact('1/3') + x**2 / 30)], until=exact('0.5'), goal=[th > exact('0.95885')])\n"
+    ),
+    "reaches": (
+        "x, t = unknown('x'), unknown('t')\n@theorem\ndef it():\n"
+        "    return reaches([(x, -x), (t, 1)], start=[x >= 1, x <= exact('1.1'), t == 0],"
+        " goal=[x == exact('0.5'), t >= exact('0.69'), t <= exact('0.79')], within=1)\n"
+    ),
+    "handover": (
+        "x, t = unknown('x'), unknown('t')\n@theorem\ndef first():\n"
+        "    return reaches([(x, -x), (t, 1)], start=[x >= 1, x <= exact('1.1'), t == 0],"
+        " goal=[x == exact('0.5'), t >= exact('0.69'), t <= exact('0.79')], within=1)\n"
+        "@theorem\ndef second():\n"
+        "    return reaches([(x, -2 * x), (t, 1)], start=[x == exact('0.5'), t >= exact('0.6'),"
+        " t <= exact('0.8')], goal=[x == exact('0.25'), t >= exact('0.94'), t <= exact('1.15')],"
+        " within=1)\n@theorem\ndef it():\n    return handed_over(first, second)\n"
+    ),
+    "encloses": (
+        "x = unknown('x')\n@theorem\ndef it():\n"
+        "    return encloses([(x, -x)], start=[x == 1], time=1, steps=8, goal=[x > exact('0.3')])\n"
+    ),
+}
+"""A program for each motion or root that the library follows, writes with `Book.number`, and checks
+at once with `certificates.check`, by the rule of the statement that it writes."""
+
+
+@pytest.mark.parametrize(("rule", "program"), list(_FOLLOWED.items()), ids=list(_FOLLOWED))
+def test_a_motion_that_the_library_checks_at_once_refuses_first_what_asks_too_much(
+    rule: str, program: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The library writes such a statement alone and checks it at once, so the prover's session does
+    not check it again as it is written. With 10 units for a statement of its rule, the check
+    refuses it before anything is written, and the library says so in the checker's words."""
+    real = _budget_for
+
+    def tight(data: Any, why: str = _TOO_MUCH) -> _Budget:
+        budget = real(data, why)
+        if isinstance(data, dict) and data.get("rule") == rule:
+            budget.left = budget.allowance = 10
+        return budget
+
+    monkeypatch.setattr(driver, "_budget_for", tight)
+    checked: list[object] = []
+    monkeypatch.setattr(Book, "_checked_as_written", lambda book, data: checked.append(data))
+    result = check_program("from totum import *\n" + program, "program.totum.py")
+    assert result.problems and _TOO_MUCH in result.problems[0].message
+    assert checked == []

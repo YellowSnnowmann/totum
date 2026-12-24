@@ -4,16 +4,19 @@ A `Book` takes the theorems that a program proved, one at a time, and writes eac
 proofs and the laws that it rests on, as the JSON that `certificates.check` reads. `_WRITE` says
 which function writes each kind of statement. A proof that cannot be written is `NotWritten`.
 
-Each statement is checked as it is written, as the file will have it, by the second checker's own
-session (`certificates.driver._Session`), under the same budget that the checker will give it, and
-each statement that a theorem shows is printed there once (ADR 129). So the prover refuses to write
-what the checker would refuse for being read, for its names, its constructions, its words, or for
-work or size, in the checker's words. What a rule refuses otherwise is written, and the checker
-says so when the file is checked again, as before.
+Each statement that `add` and `add_law` write is checked as it is written, as the file will have it,
+by the second checker's own session (`certificates.driver._Session`), under the same budget that the
+checker will give it, and each statement that a theorem shows is printed there once (ADR 129). So
+the prover refuses to write what the checker would refuse for being read, for its names, its
+constructions, its words, or for work or size, in the checker's words. What a rule refuses
+otherwise is written, and the checker says so when the file is checked again, as before. A
+statement written by `number` alone, as a motion of the library writes one to check it at once with
+`certificates.check`, is not checked twice.
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -116,6 +119,7 @@ class Book:
         self._kept_laws: list[Law] = []
         self._law_tables: dict[int, _Table] = {}
         self._session = _Session()
+        self._writing = 0
 
     def data(self) -> dict[str, Any]:
         """All of it, as `json` can write it."""
@@ -127,6 +131,10 @@ class Book:
     @unbounded()
     def add_law(self, law: Law, place: str = "") -> int:
         """Write a classified law and its dependencies before it."""
+        with self._writing_proofs():
+            return self._add_law(law, place)
+
+    def _add_law(self, law: Law, place: str) -> int:
         if id(law) in self._law_numbers:
             return self._law_numbers[id(law)]
         if law.standing not in ("core", "empirical", "derived"):
@@ -302,6 +310,22 @@ class Book:
         Each statement that it shows, and each open one that those rest on, is printed as the
         checker prints it, and a theorem whose words the checker would refuse is `NotWritten`.
         """
+        with self._writing_proofs():
+            return self._add(theorem, place)
+
+    @contextmanager
+    def _writing_proofs(self) -> Iterator[None]:
+        """Check each statement written meanwhile as the checker will (`_checked_as_written`).
+        The session reads first what `number` wrote alone before, to number as the file does."""
+        for statement in self.statements[len(self._session.statements) :]:
+            self._session.add(json.loads(json.dumps(statement)))
+        self._writing += 1
+        try:
+            yield
+        finally:
+            self._writing -= 1
+
+    def _add(self, theorem: Usable, place: str) -> bool:
         previous = self._theorem_numbers.get(id(theorem))
         if previous is not None:
             if place and not self.theorems[previous]["file"]:
@@ -322,8 +346,9 @@ class Book:
     def number(self, shown: Shown) -> int:
         """The number of a statement, which is written down if it was not.
 
-        It is checked first as the checker will read it (`_checked_as_written`), and a statement
-        with names is printed then too, as its names are what its words may refuse (ADR 124).
+        Inside `add` and `add_law`, it is checked first as the checker will read it
+        (`_checked_as_written`), and a statement with names is printed then too, as its names are
+        what its words may refuse (ADR 124).
         """
         if id(shown) not in self._numbers:
             table = _Table()
@@ -339,8 +364,9 @@ class Book:
             statement["atoms"] = table.data()
             # Atoms that were found later have no entry there.
             _fill_places(statement, len(table.atoms))
-            self._checked_as_written(statement)
-            if "let" in statement:
+            if self._writing:
+                self._checked_as_written(statement)
+            if self._writing and "let" in statement:
                 try:
                     self._printed(len(self.statements))
                 except NotWritten:
