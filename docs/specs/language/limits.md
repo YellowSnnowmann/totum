@@ -148,7 +148,8 @@ proof.
 
 The limits of proofs for every case, of motions, matrices, methods and the numbers that a motion defines, are on
 [a page of their own](proof-limits.md), with those of moments one after another, of claims at the moments of `when`,
-and of questions about how a motion goes.
+of questions about how a motion goes, of a moment that is assumed to come, of definitions whose rates divide, and of
+bounds on pi.
 
 ## Integrals
 

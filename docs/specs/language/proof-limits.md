@@ -215,3 +215,34 @@ a `goes` from it that goes the other side, and a `lasts_for`
   numbers, nor a horizon from anything but `lasts_for`.
 - A question is no fact that another proof may use. The prover's `fails_at` refuses a point that gives a whole unknown
   its value, which the checker takes.
+
+## A moment that is assumed to come
+
+[`sure=True`](../goes.md#a-moment-that-is-assumed-to-come) in what `goes` assumes says that the motion gets to the
+moment of `once` ([ADR 133](../../adr/0133-a-moment-that-is-assumed-to-come.md)).
+
+- It is in no way of `goes` and no ending of a method, and takes no `by` or `first`. It needs a `once`.
+- It can be stated, but no proof uses the moment yet, so where `sure` changes what is claimed nothing shows it.
+- A moment that `throughout` puts out of reach leaves no motion to speak of, and nothing refuses it.
+- Only the `once` of a `sure` part is asked of the numbers that `same_for_all` chooses.
+
+## Definitions whose rates divide
+
+[A motion that defines numbers](../every-case/numbers-a-motion-defines.md#rates-that-divide) may have rates and an end
+that divide by its unknowns, built where they have a value
+([ADR 134](../../adr/0134-definitions-whose-rates-divide.md)).
+
+- A `where` that is wrong is not refused: the rate is printed as it is written.
+- A root, a log, a wave or e to a power in what is said of the end may not be usable at an argument that divides.
+- An `until` that divides by an unknown cannot be used yet; write it multiplied through.
+- A rate such as `sqrt(1 + x**2)` is refused unless one over the root is in the rates too, and the faces of a box are
+  polynomials in what is fixed.
+
+## Bounds on pi
+
+A proof may use rational bounds below and above [the exact pi](numbers.md#exact-amplitudes), which the checker works
+out itself ([ADR 135](../../adr/0135-bounds-on-the-exact-pi.md)).
+
+- A root or a log whose domain rests on the bounds is refused, and so are the sides of `!=`.
+- The time and box of `lasts_for` take no pi, and there are no bounds on other constants, such as e.
+- A file with the step needs a checker that knows it.
