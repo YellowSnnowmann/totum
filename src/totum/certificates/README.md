@@ -90,7 +90,8 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
 | `words.py` | 1,729 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
-| `statement_reader.py` | 1,656 | Reads a statement: how deep it nests, its fields, claims, construction, and names; what moments one after another have to be |
+| `constructions.py` | 327 | The construction of each claim: the exact operations that make its formula from the atoms, rebuilt and held to the formula written, before any proof is read |
+| `statement_reader.py` | 1,354 | Reads a statement: how deep it nests, its fields, claims, construction (by `constructions`), and names; what moments one after another have to be |
 | `witnesses.py` | 271 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
