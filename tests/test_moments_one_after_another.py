@@ -1535,3 +1535,70 @@ def test_a_statement_of_many_moments_is_refused_before_they_are_read(
     assert problems == [
         "it_goes_back: a statement has at most 16 moments one after another, in all its parts"
     ]
+
+
+# A ball let go from h at rest: the first moment after the start at which it is at the floor comes.
+FALL = """
+y, v = unknown("y"), unknown("v")
+h, s = unknown("h", above=0), unknown("s", above=0)
+falls = [(y, v), (v, -1)]
+
+
+@theorem
+def it_keeps_its_energy():
+    kept = [v**2 + 2 * y - 2 * h >= 0, 2 * h - v**2 - 2 * y >= 0]
+    return lasts(falls, always=[], never_falls=kept)
+
+
+@theorem
+def it_gets_past_its_landing_speed():
+    return hits(-v - s - 1, falls, rising_by=1)
+
+
+@theorem
+def it_lands():
+    with given(s**2 == 2 * h):
+        return joined(
+            [it_keeps_its_energy],
+            falls,
+            once=[v + s == 0],
+            start=[y == h, v == 0],
+            first=-y >= 0,
+            after=True,
+            comes=it_gets_past_its_landing_speed,
+            example=[y == 2, v == 0, h == 2, s == 2],
+        )
+"""
+
+
+def test_leaving_the_level_by_a_fact_that_clears_a_root_is_refused_within_its_allowance(
+    alone: Path,
+) -> None:
+    """With `after` and `comes`, y > 0 at the start, that the formula is left at once, is shown by
+    a last fact y + (r^20 - p r^18) u > 0, with r the root of p, a sum of 12 squares: comparing
+    the two clears the root by its square (ADR 129). The `comes` proof and the fact are taken from
+    `throughout`, so that `leaves` is reached. The statement is 4.2 KB, and its allowance is what
+    the comparison spends: measured 2.7 s and 173 MB, as the same comparison costs in any rule."""
+    data = written(FALL)
+    one = data["statements"][number_of(data, "it_lands")]
+    names = {n: theorem["name"] for theorem in data["theorems"] for n in theorem["shows"]}
+    one["links"] = [
+        link
+        for link in one["links"]
+        if "moment" in link or names.get(link["statement"]) == "it_gets_past_its_landing_speed"
+    ]
+    r, u, p = _with_a_root(one, 12)
+    y = atom(one, "y")
+    below = [["-1", [[y, 1]]]]
+    fact = [["1", [[y, 1]]], ["1", [[u, 1], [r, 20]]]]
+    fact += [["-1", sorted([*term[1], [r, 18], [u, 1]])] for term in p]
+    for claim in (below, fact):
+        one["throughout"].append([">", claim])
+        one["construction"].append(
+            ["throughout", len(one["throughout"]) - 1, [["normalized", claim]]]
+        )
+    [marker] = markers(one)
+    marker["comes"] = [["given", ">", below, True]]
+    marker["leaves"] = [[["given", ">", fact, True]]]
+    problems, _, _ = checked_alone(alone, data, seconds=8, megabytes=300)
+    assert problems == [f"it_lands: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
