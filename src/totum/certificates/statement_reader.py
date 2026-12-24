@@ -833,6 +833,7 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         time=time,
         root_at=data["at"] if data["rule"] == "root" and type(data.get("at")) is int else -1,
         events=_read_events(data.get("events", []), atoms) if data["rule"] == "lasts" else [],
+        must=_read_must(data.get("events", []), n) if data["rule"] == "lasts" else None,
         endings=(
             _read_endings(data["endings"], atoms)
             if data["rule"] == "tells"
@@ -1030,6 +1031,25 @@ def _read_events(
         )
         events.append((steps, when))
     return events
+
+
+def _read_must(data: Json, n: int) -> Polynomial | None:
+    """The level of the one event that has to happen, if a motion has one.
+
+    Read here for the same reason as the events themselves: the words of a statement say something
+    else without it. `in_words` prints the level ("at the first moment after the start at which it
+    is not below zero ... an event happens, and at no other"), and with no level it prints the other
+    branch instead, "at each event, if ... just before it". That branch says the event may be
+    skipped, which the file does not say, so a statement read alone claimed that what lasts does so
+    through a motion whose reset need never happen.
+
+    The shape rule is the one `_check_lasts` asks as it reads the level. What only a proof needs
+    stays there: that the level is held still and has no jump of its own.
+    """
+    listed = data if type(data) is list else []
+    musts = [one for one in listed if type(one) is dict and "first" in one]
+    _ask(not musts or len(listed) == 1, "an event that has to happen is the only one of a motion")
+    return _polynomial(musts[0]["first"], n) if musts else None
 
 
 def _ask_events_move_what_has_a_rate(s: Statement) -> None:
