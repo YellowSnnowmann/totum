@@ -1860,6 +1860,13 @@ def test_a_moment_assumed_to_come_with_no_deadline_needs_a_motion_for_ever() -> 
     )
 
 
+def test_a_moment_assumed_to_come_after_the_horizon_is_refused() -> None:
+    """A deadline of 3 for t = 1, with a motion shown to go on only to 2: the motion may end
+    before the moment, and the assumption not."""
+    program = SURE.replace("SURE_E", "[(0, 0, 3)]").replace("deadline=2)", "deadline=3)")
+    assert problem(program) == "a deadline is after the time that the motion goes on for"
+
+
 @pytest.fixture(scope="module")
 def sure_by_two() -> Data:
     return written(SURE.replace("SURE_E", "[(0, 0, 2)]"))
@@ -1895,6 +1902,11 @@ def _not_sure(statement: Data) -> None:
         (
             _sure_entries(lambda found: found[0].__setitem__("part", 1)),
             "there is no such assumption",
+        ),
+        (
+            # F shows the way with a deadline of 2, so the way with 3 is not the one it shows.
+            _sure_entries(lambda found: found[0].__setitem__("deadline", [["3", []]])),
+            "the motion from the point goes another way than the other side of the question",
         ),
     ],
 )
