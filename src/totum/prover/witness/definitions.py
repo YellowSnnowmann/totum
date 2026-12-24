@@ -10,7 +10,7 @@ from typing import Any
 
 from totum.certificates.core import Refused
 from totum.certificates.follows import _NO_DERIVATIVE, _check_definition
-from totum.certificates.work import _TOO_MUCH, _budget_for, _opened
+from totum.certificates.work import _budget_for, _opened
 from totum.errors import ChemError
 from totum.prover.witness.table import _definition_of, _Table
 
@@ -23,9 +23,10 @@ _WRITE_IT_IN = (
 def _ask_definition(definition: Any) -> None:
     """Refuse a definition that the second checker refuses, with its words.
 
-    The work is held to what the bytes of the definition allow. A statement has more bytes than the
-    definition in it, and so may do more: a definition that runs out here is left to the check of
-    the statement, which refuses it if it runs out there too.
+    The work is held to what the bytes of the definition allow, as a file of it alone would be
+    (ADR 129). A statement that names one of its numbers has more bytes, and so may do a little
+    more, but `follow` does not know that statement: a definition that runs out here is refused
+    with the budget's words, as such a file would be.
     """
     table = _Table()
     record = table.follows()[table.definition(definition)]
@@ -34,6 +35,5 @@ def _ask_definition(definition: Any) -> None:
             written = _definition_of(record, len(table.atoms))
             _check_definition(tuple(table.atoms), written, set(), set(), {})
     except Refused as refused:
-        if str(refused) != _TOO_MUCH:
-            more = _WRITE_IT_IN if str(refused) == _NO_DERIVATIVE else ""
-            raise ChemError(f"{refused}{more}") from None
+        more = _WRITE_IT_IN if str(refused) == _NO_DERIVATIVE else ""
+        raise ChemError(f"{refused}{more}") from None

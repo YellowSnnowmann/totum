@@ -26,10 +26,10 @@ has no value. So nothing that goes round a centre could be shown to go on.
 - **`follow` asks the second checker's own rule.** It writes the definition as a proof file has it, and runs
   `certificates.follows._check_definition` on it, the function that the checker runs on each definition of a
   statement. What that refuses, `follow` refuses, in its words: a rate that may have no derivative where it has a
-  value, and a name such as `sin`. **This refuses some programs that ran before:** those that made such a definition
-  and used only its motion, as in `lasts(m.motion, ...)`, and none of its numbers. No proof could name one of its
-  numbers. Write the rates with `motion` there, or as the refusal says, `(1 + x^2) / sqrt(1 + x^2)` for
-  `sqrt(1 + x^2)`.
+  value, a name such as `sin`, and a check that asks for more work than the definition's bytes allow ("Work").
+  **This refuses some programs that ran before:** those that made such a definition and used only its motion, as in
+  `lasts(m.motion, ...)`, and none of its numbers. No proof could name one of its numbers. Write the rates with
+  `motion` there, or as the refusal says, `(1 + x^2) / sqrt(1 + x^2)` for `sqrt(1 + x^2)`.
 - **What was so at the end is put in with nothing asked.** `ends`, `at_end` and a derivative carry claims from the
   moment at which the motion ends to the numbers that it defines. Each part of such a claim had a value then, and the
   second checker gives it one. So the prover does not ask again that a divisor is not zero. It does ask that a
@@ -103,12 +103,16 @@ time, with the checker of this change and with the one before it:
 
 The change of each part of the chain has twice the terms of the one before, and the chain is refused in the words of
 the budget. It takes about a second and 300 to 370 MB because the budget of a file of that size allows that much
-work, as it did before. On a machine loaded with other work it took up to 2.3 s. Each claim that `smooth` takes is looked for among
-the 28 that it may, and each comparison is charged, so its work is in proportion to its bytes. Before this change
-`smooth` could take none of them, and the same file was refused at the same place.
+work, as it did before. On a machine loaded with other work it took up to 2.3 s. Each claim that `smooth` takes is
+looked for among the 28 that it may, and each comparison is charged, so its work is in proportion to its bytes.
+Before this change `smooth` could take none of them, and the same file was refused at the same place.
 
-`follow` runs the same check under a budget of its own. If the definition needs more, it leaves the refusal to the
-check of the statement that names a number of it, whose size sets the budget.
+`follow` runs the same check under a budget sized by the bytes of the definition alone, as a file of it alone would
+be, and refuses what runs out with that budget's words. A statement that names one of its numbers has more bytes, so
+the second checker may take a definition there that `follow` refuses: one whose check needs more than the first
+allowance and no more than the second, which is 10,000 units larger for each byte of the rest of the statement. That
+is the safe side. The rate `sin(c) + cos(c)`, 16 times from x, needs 26 million units: `follow` allows it 19.6
+million, and a file that names one of its numbers 23 million, so both refuse it in the same words.
 
 ## Decided against
 

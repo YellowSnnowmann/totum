@@ -192,6 +192,33 @@ def test_the_motion_of_a_planet_for_one_period_is_a_definition() -> None:
     assert refused_definition(KEPLER) == refused_definition(dedent(defined("1 / x", where="x > 0")))
 
 
+WAVES = """
+x, s, k, a = (unknown(n) for n in ("x", "s", "k", "a"))
+
+
+def rates():
+    c = x
+    for _ in range(16):
+        c = sin(c) + cos(c)
+    return [(x, c), (s, 1)]
+
+
+m = follow("m", rates, of=[k], start=[(x, k), (s, 0)], clock=s, until=x - 9 >= 0)
+"""
+"""x' = c, with c the sum of both waves of the one before, 16 times from x."""
+
+
+def test_a_definition_whose_check_runs_out_of_work_is_refused_by_both_in_the_same_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The change of each part has twice the terms of the one before: the rule for a definition
+    spends 26 million units on it. `follow` asks it under the budget of the definition's bytes
+    alone, 19.6 million, and a file that names one of its numbers allows 23 million."""
+    assert said(WAVES) == [_TOO_MUCH]
+    monkeypatch.setattr(definitions, "_ask_definition", lambda made: None)
+    assert refused_definition(WAVES) == _TOO_MUCH
+
+
 @pytest.mark.parametrize("name", ["pi", "sin", "sqrt", "floor"])
 def test_a_motion_may_not_have_the_name_of_a_function(
     name: str, monkeypatch: pytest.MonkeyPatch
