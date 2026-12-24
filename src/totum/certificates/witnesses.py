@@ -20,7 +20,7 @@ from .formulas import _exact_square_root, _exact_wave, _reachable
 from .intervals import _exp_point, _interval_of, _rational_log_bounds, _times_interval
 from .statements import Statement
 from .steps import Run, _total_integral
-from .work import _TERM, _number_work, _one_term_power_work, _spend
+from .work import _TERM, _current, _number_work, _one_term_power_work, _spend
 
 
 def _in_declared_bounds(atom: Atom, value: Fraction) -> bool:
@@ -263,10 +263,12 @@ def _allow(run: Run, whole: Iterable[Claim], taken: Iterable[Claim] = ()) -> Non
     """
     whole, taken = list(whole), list(taken)
     # The lists, as the caller made them, and each claim of the proof looked for in them.
-    _spend(_TERM + 2 * (len(whole) + len(taken)) + _looked_for(run.whole, len(whole)))
+    if (current := _current()) is not None:
+        current.spend(_TERM + 2 * (len(whole) + len(taken)) + _looked_for(run.whole, len(whole)))
     _ask(all(claim in whole for claim in run.whole), "a proof assumes what it may not")
     both = [*whole, *taken]
-    _spend(_looked_for(run.taken, len(both)))
+    if (current := _current()) is not None:
+        current.spend(_looked_for(run.taken, len(both)))
     _ask(all(claim in both for claim in run.taken), "a proof assumes what it may not")
 
 

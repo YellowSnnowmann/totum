@@ -43,6 +43,7 @@ from .polynomials import (
 from .work import (
     _TERM,
     _add_numbers,
+    _current,
     _divide_numbers,
     _keeping,
     _Kept,
@@ -385,7 +386,9 @@ def _settled(
                 break
         else:
             # The highest power of each atom, in one pass, for each sine to be asked of.
-            _spend(_pass_work(a))
+            current = _current()
+            if current is not None:
+                current.spend(_pass_work(a))
             highest: dict[int, int] = {}
             for monomial in a:
                 for atom, power in monomial:

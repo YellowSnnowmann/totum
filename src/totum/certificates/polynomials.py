@@ -149,8 +149,8 @@ def _times(a: Polynomial, b: Polynomial) -> Polynomial:
 
     With a budget current, its work but for its merges is spent first (`work._times_work`). Each
     merge of a product of two numbers into the term that it meets is spent as it comes, before it
-    is made, by the words of the two (BL-1 and R-1 of ADR 129: a sum of two large numbers is as much
-    work as their product). Each new term counts its weight as it is put in, and the product is
+    is made, by the words of the two, as a sum of two large numbers is as much work as their product
+    (ADR 129). Each new term counts its weight as it is put in, and the product is
     refused there if it would weigh more than a formula may (`_Budget.making`).
     """
     budget = _current()
@@ -196,7 +196,11 @@ def _times(a: Polynomial, b: Polynomial) -> Polynomial:
                 budget.too_large(made)
             total[monomial] = value if type(value) is Fraction else Fraction(0) + value
         else:
-            merged += _words(have) * _words(value)
+            # `_words(have) * _words(value)`, worked out here: most merges are of numbers of one
+            # word each, and the two calls cost more than the sum.
+            merged += (1 + (have.numerator.bit_length() + have.denominator.bit_length()) // 64) * (
+                1 + (value.numerator.bit_length() + value.denominator.bit_length()) // 64
+            )
             if merged > room:
                 # Refused here if that is past its budget, or else measured, and asked again.
                 budget.spend(merged)

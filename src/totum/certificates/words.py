@@ -45,6 +45,7 @@ from .polynomials import _add, _atom, _number, _says
 from .statements import Ending, Let, Premise, Says, Statement
 from .work import (
     _TERM,
+    _current,
     _pass_work,
     _spend,
     _TooMuchWork,
@@ -65,8 +66,10 @@ def _witness_bound_claims(atom: Atom, term: Polynomial) -> Iterable[Claim]:
 
 
 def _atoms_in_all(*formulas: Polynomial) -> set[int]:
-    """The atoms of some formulas, once a pass over each is spent."""
-    _spend(sum(map(_pass_work, formulas)))
+    """The atoms of some formulas, once a pass over each is spent, if a budget is open."""
+    budget = _current()
+    if budget is not None:
+        budget.spend(sum(map(_pass_work, formulas)))
     return {atom for one in formulas for atom in _atoms_in(one)}
 
 

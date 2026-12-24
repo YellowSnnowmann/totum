@@ -14,12 +14,14 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .core import Interval, Polynomial
-from .work import _pass_work, _spend
+from .work import _current, _pass_work, _spend
 
 
 def _atoms_in(a: Polynomial) -> set[int]:
-    """The atoms of a formula, each once: a pass over it."""
-    _spend(_pass_work(a))
+    """The atoms of a formula, each once: a pass over it, spent if a budget is open."""
+    budget = _current()
+    if budget is not None:
+        budget.spend(_pass_work(a))
     return {atom for monomial in a for atom, _ in monomial}
 
 
