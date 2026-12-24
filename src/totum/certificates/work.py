@@ -43,10 +43,13 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import wraps
-from typing import Any, Concatenate, NoReturn
+from typing import TYPE_CHECKING, Any, Concatenate, NoReturn
 
-from .atoms import Atom
 from .core import Json, Monomial, Polynomial, Refused
+
+if TYPE_CHECKING:
+    # Only for what a budget's index is of: `atoms` imports this module, to charge its walks.
+    from .atoms import Atom
 
 _BASE = 5_000_000
 """A: the units that any statement may spend, whatever its size, and any public call that is made
