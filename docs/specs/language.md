@@ -460,6 +460,8 @@ Each page below is a part of this reference. Start with the one that matches wha
   [ADR 105](../adr/0105-fields-of-unknown-shape-and-first-order-parts.md) records fields of unknown shape and the design for first-order parts.
   [ADR 112](../adr/0112-fields-in-motions.md) to [ADR 114](../adr/0114-differentiate-an-identity-on-an-open-set.md)
   record fields in motions, what holds at every point, and its derivatives.
+- [Limits of proofs for every case](language/proof-limits.md): where proofs for every case stop, of motions,
+  matrices and methods.
 
 - [Finite state graphs](finite-states.md) describes explicit Boolean states, paths, and attractors.
 - [Finite Markov processes](markov.md) describes exact finite transition matrices, two-state relaxation, and checked escape bounds.
