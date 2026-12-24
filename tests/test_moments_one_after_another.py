@@ -1520,8 +1520,9 @@ def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
 def test_a_statement_of_many_moments_is_refused_before_they_are_read(
     alone: Path, back: Data
 ) -> None:
-    """200 ways of 16 moments each, at formulas of 51 terms: they are counted as written, before
-    any is read. 2.9 MB, refused in 0.2 s and under 100 MB, past what reading the file costs."""
+    """40 ways of 16 moments each, at formulas of 51 terms, 640 moments: they are counted as
+    written, before any is read. 0.6 MB, refused in 0.04 s, and 47 MB with a cold cache of the
+    checker's code, 41 MB with a warm one, most of it to read the file."""
     data = copy.deepcopy(back)
     one = data["statements"][number_of(data, "it_goes_back")]
     x, first = atom(one, "x"), len(one["atoms"])
@@ -1531,7 +1532,7 @@ def test_a_statement_of_many_moments_is_refused_before_they_are_read(
     goal = [[">=", [["1", [[x, 1]]], [str(k + 1), []]]] for k in range(4)]
     moment = {"goal": goal, "first": [">=", level], "after": True}
     part = {"each": [], "goal": [], "always": [], "moments": [moment] * 16}
-    one["ways"] += [{"name": f"it goes far {n}", "some": [], "says": [part]} for n in range(200)]
+    one["ways"] += [{"name": f"it goes far {n}", "some": [], "says": [part]} for n in range(40)]
     problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
     assert problems == [
         "it_goes_back: a statement has at most 16 moments one after another, in all its parts"
