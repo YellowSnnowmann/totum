@@ -1,7 +1,8 @@
 """The rule `encloses`: a motion followed in boxes, its rates worked out again in whole numbers.
 
 `_check_encloses` goes through each box, takes each rate over the box with exact intervals, and
-asks that the motion stays in the next box.
+asks that the motion stays in the next box. Each number that it keeps has at most
+`intervals._MOST_BITS` bits a part (ADR 128).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -12,7 +13,7 @@ from fractions import Fraction
 from .atoms import Atom, _atoms_in
 from .core import _MOST_POWER, Interval, Json, Polynomial, _ask
 from .formulas import _change
-from .intervals import _exp_point, _fraction, _interval_of, _log_point
+from .intervals import _exact, _exp_point, _fraction, _interval_of, _log_point
 from .polynomials import _number
 from .statements import Statement
 from .stream import _StreamSteps
@@ -164,7 +165,8 @@ def _check_encloses(s: Statement, data: Json, before: Sequence[Statement]) -> No
             end[atom] = (low, high)
         for atom in moving:
             hull[atom] = (min(hull[atom][0], box[atom][0]), max(hull[atom][1], box[atom][1]))
-        place, elapsed = end, elapsed + h
+        # The bottom of the sum of the times may grow with each step that has a bottom of its own.
+        place, elapsed = end, _exact(elapsed + h)
     _ask(elapsed == s.time, "the steps take another time than the one that is said")
     for claims, where in ((s.goal, place), (s.always, hull)):
         for kind, of in claims:

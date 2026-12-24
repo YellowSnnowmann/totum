@@ -2,7 +2,8 @@
 
 `_run` starts a proof of a statement, `_allow` and `_shows` take what it may use and ask what it
 must show. `_check_witness` and its helpers ask that the given values and witnesses of a statement
-sit inside its declared bounds, with exact enclosures of pi, waves, and roots.
+sit inside its declared bounds, with exact enclosures of pi, waves, and roots, each made of at most
+`intervals._MOST_BITS` bits a part (ADR 128).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -33,7 +34,14 @@ def _check_witness(
     witness: dict[int, Fraction],
     moving: Container[int] = (),
 ) -> None:
-    """Check an exact rational assignment against every given claim."""
+    """Check an exact rational assignment against every given claim.
+
+    Each claim, and each atom that it reaches, is worked out at the witness with exact intervals.
+    A power has no cap of its own here, as a claim may say `x^100 >= 0`. It is asked by its size
+    before it is made, and every other number once it is made, so that `x^100000000` at 3 is
+    refused at once, and twenty atoms, each one over 1 plus the square of the one before, in a
+    fraction of a second (ADR 128).
+    """
     reachable = _reachable(atoms, *(of for _, of in claims))
     _ask(
         set(witness)

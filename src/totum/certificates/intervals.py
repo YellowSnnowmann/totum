@@ -3,6 +3,8 @@
 An `Interval` is a pair of fractions. This adds, multiplies, and raises intervals to powers,
 brackets `exp` and `log` of a point with series, and takes the derivative of a polynomial.
 No float appears. Every bound is outward: what it says holds for every number in the interval.
+Each sum, product and power that it makes is asked to have at most `_MOST_BITS` bits in its top
+and its bottom (ADR 128); the series of `exp` and `log` round each term to their grid instead.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -13,9 +15,50 @@ from math import ceil, floor
 
 from .core import _MOST_POWER, Interval, Json, Polynomial, _ask
 
+_MOST_BITS = 131_072
+"""The most bits in the top or the bottom of a number that exact arithmetic of a check makes and
+keeps (ADR 128): an end of an interval, a value at a witness, a whole number of a tube.
+
+Exact bounds grow as they are worked out. At a witness, one over 1 plus a square doubles the digits
+of the number before it, and a power p of a part of k bits has at least p (k - 1) + 1 bits (ADR 98).
+So the work of a check is bounded by its numbers and not by how long the machine is given. No number
+that the proofs of the library and the examples make has more than 3,564 bits in its top or its
+bottom, 36 times below this."""
+
+
+_TOO_MANY_BITS = (
+    f"an exact bound would need more than {_MOST_BITS:,} bits; "
+    "write smaller numbers, lower powers, or formulas that nest less deep"
+)
+
+
+def _exact(number: Fraction) -> Fraction:
+    """The number, if neither its top nor its bottom has more than `_MOST_BITS` bits."""
+    _ask(
+        number.numerator.bit_length() <= _MOST_BITS
+        and number.denominator.bit_length() <= _MOST_BITS,
+        _TOO_MANY_BITS,
+    )
+    return number
+
+
+def _exact_power(number: Fraction, power: int) -> Fraction:
+    """A whole power of an exact number, refused before it is made if it would be too large.
+
+    A part of k bits is at least 2^(k - 1), so its power p has at least p (k - 1) + 1 bits, as
+    ADR 98 says. A power that this puts over `_MOST_BITS` is refused before it is made, as 3 to the
+    power 100,000,000 took over a minute. One that passes is made, and asked again: it may pass the
+    cap, but by less than twice.
+    """
+    times = abs(power)
+    for part in (number.numerator, number.denominator):
+        bits = part.bit_length()
+        _ask(bits <= 1 or times * (bits - 1) + 1 <= _MOST_BITS, _TOO_MANY_BITS)
+    return _exact(number**power)
+
 
 def _interval_sum(a: Interval, b: Interval) -> Interval:
-    return a[0] + b[0], a[1] + b[1]
+    return _exact(a[0] + b[0]), _exact(a[1] + b[1])
 
 
 def _dyadic_interval(low: Fraction, high: Fraction, one: int) -> Interval:
@@ -120,18 +163,21 @@ def _log_series_bounds(argument: Fraction) -> Interval:
 
 
 def _scaled(a: Interval, number: Fraction) -> Interval:
-    one, two = a[0] * number, a[1] * number
+    one, two = _exact(a[0] * number), _exact(a[1] * number)
     return (min(one, two), max(one, two))
 
 
 def _times_interval(a: Interval, b: Interval) -> Interval:
-    products = [x * y for x in a for y in b]
+    products = [_exact(x * y) for x in a for y in b]
     return (min(products), max(products))
 
 
 def _power_interval(a: Interval, power: int) -> Interval:
-    """All powers that a number in the interval may have, as tight as an interval can be."""
-    low, high = a[0] ** power, a[1] ** power
+    """All powers that a number in the interval may have, as tight as an interval can be.
+
+    Each end is raised with `_exact_power`, so a power too large to make is refused before it is.
+    """
+    low, high = _exact_power(a[0], power), _exact_power(a[1], power)
     if power % 2 == 0 and a[0] < 0 < a[1]:
         return (Fraction(0), max(low, high))
     if power % 2 == 0 and a[1] <= 0:
@@ -142,7 +188,12 @@ def _power_interval(a: Interval, power: int) -> Interval:
 def _interval_of(
     a: Polynomial, box: dict[int, Interval], *, most_power: int | None = _MOST_POWER
 ) -> Interval:
-    """An interval that holds the formula at every point of the box. It may be wider than needed."""
+    """An interval that holds the formula at every point of the box. It may be wider than needed.
+
+    Each power is asked by its size before it is made (`_exact_power`), and each product and sum
+    after (`_exact`), also with `most_power` None, as at an exact witness, where a power has no
+    cap of its own.
+    """
     low = high = Fraction(0)
     for monomial, number in a.items():
         part: Interval = (Fraction(1), Fraction(1))
@@ -150,7 +201,7 @@ def _interval_of(
             _ask(most_power is None or power <= most_power, "a power is too high to be followed")
             part = _times_interval(part, _power_interval(box[atom], power))
         part = _scaled(part, number)
-        low, high = low + part[0], high + part[1]
+        low, high = _exact(low + part[0]), _exact(high + part[1])
     return (low, high)
 
 
