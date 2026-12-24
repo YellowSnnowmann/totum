@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from test_bounded_work import checked_alone
+from test_defined_numbers_in_claims import PUT_IN
 from test_goes import SLIDE, SPLIT
 from test_methods_that_follow import LATE
 
@@ -1602,3 +1603,159 @@ def test_leaving_the_level_by_a_fact_that_clears_a_root_is_refused_within_its_al
     marker["leaves"] = [[["given", ">", fact, True]]]
     problems, _, _ = checked_alone(alone, data, seconds=8, megabytes=300)
     assert problems == [f"it_lands: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
+
+
+# --- More files changed by hand. ---
+
+# An enclosure from the start shows that the first moment comes; a hit, the second.
+ENCLOSED = """
+x, t = unknown("x"), unknown("t")
+rates = [(x, 1), (t, 1)]
+
+
+@theorem
+def it_is_enclosed():
+    return encloses(rates, start=[x == 1, t == 0], time=1, goal=[2 * x - 3 > 0], always=[x < 3])
+
+
+@theorem
+def they_keep_apart():
+    return lasts(rates, always=[], never_falls=[x - t - 1 >= 0, t + 1 - x >= 0])
+
+
+@theorem
+def it_rings():
+    return hits(t - 3, rates, rising_by=1)
+
+
+@theorem
+def it_gets_past_four():
+    return joined(
+        [[they_keep_apart], [], []],
+        rates,
+        once=[2 * x - 3 == 0],
+        start=[x == 1, t == 0],
+        first=2 * x - 3 >= 0,
+        comes=it_is_enclosed,
+        then=[moment(once=[x - 4 == 0], first=x - 4 >= 0, comes=it_rings)],
+    )
+"""
+
+# The first moment after the start at which x reaches a whole number n.
+WHOLE = """
+x = unknown("x")
+n = unknown("n", whole=True)
+
+
+@theorem
+def it_gets_to_a_whole_number():
+    square = [x**2 >= 0]
+    return joined(
+        [], [(x, 1)], once=square, start=[x == 0], first=x - n >= 0, after=True, up_to=square
+    )
+"""
+
+# A ball in a field of potential V: the first moment at which V is as high as its energy.
+FIELD = """
+x, v, E = unknown("x"), unknown("v"), unknown("E")
+q = unknown("q")
+V = field("V", "1", of=[q], order=2)
+FALL = [(x, v), (v, -partial(V(x), x))]
+
+
+@theorem
+def energy():
+    return lasts(FALL, [], never_falls=[E - v**2 / 2 - V(x) >= 0])
+
+
+@theorem
+def it_meets_its_energy():
+    return joined(
+        [energy],
+        FALL,
+        once=[V(x) - E == 0],
+        up_to=[E - V(x) >= 0],
+        start=[E - v**2 / 2 - V(x) >= 0],
+        first=V(x) - E >= 0,
+    )
+"""
+
+# A ball with air goes up, from p0 at w0 > 0: at its top it is below the top with no air.
+DEFINED = PUT_IN.replace(
+    "            always=[top.end(y)(p0, w0) - p >= 0],",
+    "            once=[top.end(y)(p0, w0) - p >= 0],\n"
+    "            first=-w >= 0,\n"
+    "            after=True,",
+)
+
+
+def test_an_enclosure_shows_only_that_a_first_moment_from_the_start_comes() -> None:
+    """An enclosure is of the motion from its exact start: a marker counts as a link that waits,
+    so one in a later stretch is refused, also as the link that shows that its moment comes."""
+    data = written(ENCLOSED)
+    assert said(data)["it_gets_past_four"][-2:] == [
+        "so, the first moment, at the start or later, at which 2 * x - 3 >= 0 comes, unless the "
+        "motion ends first, and at it: 2 * x - 3 == 0",
+        "then, the first moment, at that one or later, at which x - 4 >= 0 comes, unless the "
+        "motion ends first, and at it: x - 4 == 0",
+    ]
+
+    def later(one: Data, _: Data) -> None:
+        enclosure, ring = comes_links(one)
+        del ring["comes"]
+        one["links"].insert(one["links"].index(ring), copy.deepcopy(enclosure))
+
+    assert forged(data, "it_gets_past_four", later) == (
+        "it_gets_past_four: an enclosure has to start at the exact start of the joined motion"
+    )
+
+
+def test_the_second_checker_takes_nothing_at_a_later_moment_from_the_one_before(top: Data) -> None:
+    """At the top v == 0; at the landing it is not. A claim at the landing may not take it."""
+
+    def from_the_top(one: Data, _: Data) -> None:
+        v = atom(one, "v")
+        markers(one)[1]["goal"][0].append(["given", "==", poly(("1", [[v, 1]])), False])
+
+    assert forged(top, "it_lands", from_the_top) == "it_lands: a proof assumes what it may not"
+
+
+def test_the_second_checker_reads_what_the_formula_of_a_first_moment_may_name() -> None:
+    """Through files: a number that a motion defines, a whole number that is not fixed, and, with
+    `after`, a field, each in the formula of a first moment."""
+
+    def defined(one: Data, _: Data) -> None:
+        top = next(n for n, atom in enumerate(one["atoms"]) if "follow" in atom)
+        level = one["moments"][0]["first"][1]
+        one["moments"][0]["first"][1] = [[c, sorted([*m, [top, 1]])] for c, m in level]
+
+    def moving(one: Data, _: Data) -> None:
+        [n] = [k for k, atom in enumerate(one["atoms"]) if atom.get("whole") == "n"]
+        one["fixed"].remove(n)
+
+    def after(one: Data, _: Data) -> None:
+        one["moments"][0]["after"] = True
+
+    for program, name, change, message in [
+        (
+            DEFINED,
+            "it_stays_below_the_top_from_its_start",
+            defined,
+            "a number that a motion defines is not in this part of what the rule joined says, so "
+            "far",
+        ),
+        (
+            WHOLE,
+            "it_gets_to_a_whole_number",
+            moving,
+            "a whole number of a motion is fixed: it never changes",
+        ),
+        (
+            FIELD,
+            "it_meets_its_energy",
+            after,
+            "a field is not in the formula of the first moment after another, as in the level of "
+            "an event: its change would need its own argument that it has no jump",
+        ),
+    ]:
+        assert forged(written(program), name, change) == f"{name}: {message}"
