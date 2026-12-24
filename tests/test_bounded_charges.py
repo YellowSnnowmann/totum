@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
-from test_bounded_work import checked_alone, proved, written
+from test_bounded_work import _chain_lasts, _file, checked_alone, proved, written
 
 from totum import certificates
 from totum.certificates import (
@@ -1074,3 +1074,16 @@ def test_a_wave_that_a_definition_makes_of_more_than_1000_times_an_angle_is_refu
     assert time.process_time() - began < 0.5
     fifty = _again(here, "sin", {((0, 1),): Fraction(50)})
     assert fifty and all(atom in (1, 2) for monomial in fifty for atom, _ in monomial)
+
+
+def test_a_lasts_of_a_long_chain_with_a_large_allowance_is_refused_for_what_it_keeps(
+    alone: Path,
+) -> None:
+    """That one over 1 plus the one before and its square, 18 times, stays above zero, with 30
+    unknowns of 1,000 characters that nothing uses: they give it an allowance of about 320 million
+    units, and its change, with what the memos of the change keep, passes what a statement may keep.
+    The chain alone took 15 s and 1.6 GB before its work was charged."""
+    statement = _chain_lasts(18)
+    statement["atoms"] += [{"name": f"p{n}" + "q" * 990} for n in range(30)]
+    problems, _, _ = checked_alone(alone, _file(statement), seconds=10, megabytes=600)
+    assert problems == [f"t: {_KEPT_TOO_LARGE}"]
