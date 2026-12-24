@@ -46,7 +46,11 @@ def _least_alone(goal: Polynomial) -> tuple[_Name, Polynomial] | None:
 
 
 def _by_least(
-    goal: Polynomial, strict: bool, hints: Sequence[Polynomial], quick: bool = False
+    goal: Polynomial,
+    strict: bool,
+    hints: Sequence[Polynomial],
+    quick: bool = False,
+    pi_bounds: bool = False,
 ) -> ByLeast | None:
     """A goal `least + rest`, with each member of the least plus `rest` shown, if that can be.
 
@@ -61,7 +65,7 @@ def _by_least(
     assert name.least is not None
     shown = []
     for member in name.least:
-        one = _shown(add(member, rest), strict, hints, quick=quick)
+        one = _shown(add(member, rest), strict, hints, quick=quick, pi_bounds=pi_bounds)
         if one is None:
             return None
         shown.append(one)

@@ -175,6 +175,9 @@ class _Now(threading.local):
         their lines. They stay refused if the program catches the error."""
         self.everywhere: list[Premise] = []
         """What is taken for true at every point, in `with everywhere(...)` blocks (ADR 113)."""
+        self.no_pi_bounds = False
+        """While one way to show a claim is tried and there are others: no bounds of pi are used, so
+        that they never take the place of a proof found without them (ADR 135)."""
         self.instancing = False
         """That the premises are being put in at points now, so that a proof does not ask again."""
         self.proved: list[tuple[Claim, Proof]] | None = None

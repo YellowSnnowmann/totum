@@ -442,6 +442,16 @@ def _use_if_shown(claims: Sequence[Claim], quickly: bool = True) -> None:
             _now.given.append(claim.once_shown(proof))
 
 
+@contextmanager
+def _without_pi_bounds() -> Iterator[None]:
+    """Use no bounds of pi while one way to show something is tried and there are others."""
+    before, _now.no_pi_bounds = _now.no_pi_bounds, True
+    try:
+        yield
+    finally:
+        _now.no_pi_bounds = before
+
+
 def _proof_with(claim: Claim, helpers: Sequence[Claim]) -> Proof | None:
     """A proof of a claim, with a long search for what helps only if it is needed."""
     _use_if_shown(helpers)
@@ -449,4 +459,4 @@ def _proof_with(claim: Claim, helpers: Sequence[Claim]) -> Proof | None:
     if quick:
         return quick
     _use_if_shown(helpers, quickly=False)
-    return claim.proof()
+    return claim.proof() or claim.proof_by_pi_bounds()

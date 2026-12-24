@@ -110,21 +110,43 @@ class Claim:
                 _chose(_Choice(self, said))
         return found
 
-    def _proof(self, hints: Sequence[Polynomial], quickly: bool) -> Proof | None:
+    def proof_by_pi_bounds(self, hints: Sequence[Polynomial] = ()) -> Proof | None:
+        """A proof that may use the two bounds of the exact angle pi, where pi is here (ADR 135).
+
+        It is a second search, for a claim that a theorem needs and that `proof` did not show. So
+        what `proof` shows is shown as before, and it does not answer a program that asks whether
+        a claim is so, as the answer may pick how a formula is written.
+        """
+        if _now.no_pi_bounds:
+            return None
+        formulas = [
+            part
+            for one in (self, *_now.given)
+            for part in (one.of.top, *(key.base for key in one.of.below))
+        ]
+        if not any(name.pi_symbol for name in _all_names_in(*formulas)):
+            return None
+        return self._proof(hints, False, pi_bounds=True)
+
+    def _proof(
+        self, hints: Sequence[Polynomial], quickly: bool, pi_bounds: bool = False
+    ) -> Proof | None:
         """A proof, with each premise at every point put in where the claim needs it."""
         if not _now.everywhere or _now.instancing:
-            return self._proof_here(hints, quickly)
+            return self._proof_here(hints, quickly, pi_bounds)
         # Imported here, not at the top: `premises.py` imports this module.
         from totum.prover.core.premises import _instances
 
         added = _instances(self)
         _now.given.extend(added)
         try:
-            return self._proof_here(hints, quickly)
+            return self._proof_here(hints, quickly, pi_bounds)
         finally:
             _now.given[:] = [one for one in _now.given if not any(one is a for a in added)]
 
-    def _proof_here(self, hints: Sequence[Polynomial], quickly: bool) -> Proof | None:
+    def _proof_here(
+        self, hints: Sequence[Polynomial], quickly: bool, pi_bounds: bool
+    ) -> Proof | None:
         names = _all_names_in(self.of.top, *(key.base for key in self.of.below))
         _note_measurements(names)
         if any(name.trig is not None or name.pi_symbol or name.whole_turn for name in names):
@@ -185,8 +207,8 @@ class Claim:
                 return Proof(self, given)
             if not quickly and not every and _a_case([*_now.given, self.opposite()]) is not None:
                 return None
-            above = _shown(top, False, hints)
-            below = _shown(add({}, top, -1), False, hints) if above else None
+            above = _shown(top, False, hints, pi_bounds=pi_bounds)
+            below = _shown(add({}, top, -1), False, hints, pi_bounds=pi_bounds) if above else None
             return Proof(self, given, by=(above, below)) if above and below else None
         strict = self.kind == ">"
         forms = [(top, False)]
@@ -199,7 +221,7 @@ class Claim:
             if not quick and not every and _a_case([*_now.given, self.opposite()]) is not None:
                 return None  # A long search would end the same way, much later.
             for form, split in forms:
-                found = _shown(form, strict, hints, split, quick)
+                found = _shown(form, strict, hints, split, quick, pi_bounds)
                 if found:
                     return Proof(self, given, split, (found,))
         return None

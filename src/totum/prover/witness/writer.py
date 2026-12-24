@@ -680,6 +680,11 @@ class _Writer:
             return self.add("exp_bound", atom)
         if why.says == "pi sign":
             return self.add("pi_positive", atom)
+        if why.says in ("pi lower", "pi upper"):
+            if (atom, why.says) not in self.signs:
+                side = why.says.removeprefix("pi ")
+                self.signs[atom, why.says] = self.add("pi_between", atom, side)
+            return self.signs[atom, why.says]
         if why.says == "gamma sign":
             return self.add("gamma_positive", atom)
         if why.name.log is not None:
