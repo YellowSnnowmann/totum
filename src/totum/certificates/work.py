@@ -205,8 +205,14 @@ class _Budget:
         return _MOST_HELD - self.held()
 
     def too_large(self, made: int) -> NoReturn:
-        """Refuse a polynomial that would weigh `made`, past what `making` allows."""
-        raise _TooMuchWork(self._said(_TOO_LARGE if made > _MOST_HELD else _KEPT_TOO_LARGE))
+        """Refuse a polynomial that would weigh `made`, past what `making` allows: in the words of a
+        formula if it is too large by itself or weighs at least what is kept, and else in those of
+        what is kept. As it is refused once it passes what `making` allows, it is below the cap
+        whenever anything is kept, so the cap alone would always blame what is kept."""
+        held = self.held()
+        raise _TooMuchWork(
+            self._said(_TOO_LARGE if made > _MOST_HELD or made >= held else _KEPT_TOO_LARGE)
+        )
 
     def _said(self, why: str) -> str:
         """The words of a refusal here: those of the cap that is open inside first, if one is."""
