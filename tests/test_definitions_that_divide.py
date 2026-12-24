@@ -380,12 +380,20 @@ def test_a_number_of_a_motion_whose_rates_divide_is_shown_and_checked(program: s
     assert certificates.check(written(program)).problems == []
 
 
-def test_a_divisor_whose_sign_nothing_says_at_the_end_is_refused() -> None:
-    """`rise` is built where x > 0, and what `ends` cites says of x only that 1 / x > 0."""
+LEANS = (
+    "the rates of the motion, or what is said of its end, divide by rise.x(a) as what is above "
+    "zero, and what is so at the end does not show that without leaning on it: say it in `once` "
+    "of what is cited"
+)
+
+
+def test_a_divisor_whose_sign_is_shown_only_by_leaning_on_it_is_refused() -> None:
+    """`rise` is built where x > 0, and what `ends` cites says of x only that 1 / x > 0, which
+    says that x > 0 only where 1 / x has a value already."""
     [problem, *_] = said(
         RISE.replace("once=[x > 0, rise.rises(), x - 2 * x1 == 0, ", "once=[rise.rises(), ")
     )
-    assert "as what is above zero, and nothing says that it is so at the end" in problem
+    assert problem == LEANS
 
 
 def test_a_fact_that_divides_does_not_show_the_sign_of_its_own_divisor() -> None:
@@ -398,7 +406,7 @@ def test_a_fact_that_divides_does_not_show_the_sign_of_its_own_divisor() -> None
     )
     assert "once=[part" in program
     [problem, *_] = said(program)
-    assert "as what is above zero, and nothing says that it is so at the end" in problem
+    assert problem == LEANS
 
 
 FLAT = """

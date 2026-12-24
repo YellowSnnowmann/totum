@@ -696,10 +696,13 @@ def _ended_facts(
             shown = {key: _found_above(base, True) for key, base in waiting.items()}
             if not any(shown.values()):
                 [first, *_] = waiting.values()
+                # A fact that divides by it may say so, as 1 / x > 0 does, but only where it has
+                # a value: so the words say what is missing, and not that nothing says it.
                 raise ChemError(
                     f"the rates of the motion, or what is said of its end, divide by "
-                    f"{Unknown(first, {}, _PLAIN)} as what is above zero, and nothing says that it "
-                    "is so at the end: say it in `once` of what is cited"
+                    f"{Unknown(first, {}, _PLAIN)} as what is above zero, and what is so at the "
+                    "end does not show that without leaning on it: say it in `once` of what is "
+                    "cited"
                 )
             for key, proof in shown.items():
                 if proof is not None:
