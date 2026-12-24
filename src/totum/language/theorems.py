@@ -575,6 +575,8 @@ def _ask_no_defined_numbers(
     taken = [*(inner.rates or {}).values()]
     taken += [claim.of for claim in (*inner.start, *inner.throughout)]
     taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    # And the `when` of a part of an ending or a way, which its `so` takes for true.
+    taken += [c.of for one in inner.endings for p in one.parts for c in p.when]
     table = _Table()
     table.premises = inner.everywhere
     written = [table.formula(one) for one in taken]
@@ -671,18 +673,21 @@ def _ask_said(
     taken += [*inner.so_when, *(j.below for j in inner.events if j.below is not None)]
     # And what `goes` assumes of each motion, which is taken for true of it as `throughout` is.
     taken += assumed
-    for claim in taken:
+    any_moment = "is taken for true at every moment, at first, or at an event"
+    # And the `when` of a part of an ending or a way, which its `so` takes for true at its moments.
+    its_own = "is a `when`, which is taken for true at its own moments"
+    whens = [one for ending in inner.endings for part in ending.parts for one in part.when]
+    taking = [*((claim, any_moment) for claim in taken), *((claim, its_own) for claim in whens)]
+    for claim, how in taking:
         if _fields_in(claim.of, fields) and not _named(claim.of) & (moving | numbered):
             raise ChemError(
-                f"'{claim}' is taken for true at every moment, at first, or at an event, and names "
-                "a field that `same_for_all` chooses and nothing that moves: claim it with "
-                "`claimed_everywhere`, where it is shown"
+                f"'{claim}' {how}, and names a field that `same_for_all` chooses and nothing that "
+                "moves: claim it with `claimed_everywhere`, where it is shown"
             )
         if _named(claim.of) & numbered and not _named(claim.of) & moving:
             raise ChemError(
-                f"'{claim}' is taken for true at every moment, at first, or at an event, and names "
-                "a number and nothing that moves: say it in a `given` around `same_for_all`, "
-                "where it is claimed and shown"
+                f"'{claim}' {how}, and names a number and nothing that moves: say it in a `given` "
+                "around `same_for_all`, where it is claimed and shown"
             )
     firsts = [inner.first[0]] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.parts if part.first is not None]
@@ -744,6 +749,7 @@ def _ask_fields_said(
     said += [c.of for c in (*inner.given, *inner.always, *inner.start, *inner.throughout)]
     said += [c.of for c in inner.goal]
     said += [c.of for e in inner.endings for part in e.parts for c in (*part.always, *part.once)]
+    said += [c.of for e in inner.endings for part in e.parts for c in (*part.so, *part.when)]
     said += [c.of for jump in inner.events for c in jump.when]
     said += [c.of for c in inner.so_when]
     said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]

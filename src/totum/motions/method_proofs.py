@@ -472,6 +472,8 @@ class _Going:
                         [],
                         by=_by_the_deadline(part.by, self.changing),
                         first=part.first,
+                        so=part.so,
+                        when=part.when,
                         helps=helps,
                         caller=self.caller,
                     )
@@ -522,7 +524,9 @@ def _is_one_motion(shown: Shown, changing: Mapping[int, Unknown], begun: Sequenc
 
 def _ask_from_later(node: Answers, what: str) -> None:
     """An answer from later says no first moment of something, so far: it would be the first after
-    the method's own moment, and one may have come before it, from the start."""
+    the method's own moment, and one may have come before it, from the start. Nor anything at the
+    moments of `when` alone: it would be shown from the method's moment on, and no proof from
+    `so_far` is asked of it for the moments before."""
     firsts = [part.first for part in node.ending.parts]
     firsts += [one.first for part in node.ending.parts for one in part.moments]
     if node.later and any(first is not None for first in firsts):
@@ -530,6 +534,12 @@ def _ask_from_later(node: Answers, what: str) -> None:
             f"{what}, an answer from later says no first moment of something, so far: it would "
             "be the first after the method's moment, and one may have come before it. Show it "
             "from the start"
+        )
+    if node.later and any(part.so for part in node.ending.parts):
+        raise ChemError(
+            f"{what}, an answer from later says nothing at the moments of `when` alone, so far: "
+            "it would be shown from the method's moment on, and not of the moments before. Show "
+            "it from the start"
         )
 
 
@@ -557,6 +567,8 @@ def _is_one_ending(one: Ending, other: Ending) -> bool:
                     )
                     for one in part.moments
                 ),
+                len(part.so),
+                len(part.when),
             )
             for part in ending.parts
         ]

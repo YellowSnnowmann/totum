@@ -617,7 +617,9 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
 
     With `first`, the proofs of `goal` take `g == 0` for true, and not `start`, and the last two
     are that `-g >= 0` at the start and that `g` has a value. With `by`, each link that waits has
-    the proof that its deadline is not after that of the join, from what is given alone.
+    the proof that its deadline is not after that of the join, from what is given alone. With `so`,
+    for a part of an ending or a way, the last proofs are of its claims, which take `so_when` for
+    true, and not `start`.
     """
     rates, data = _motion(table, shown)
     moving = frozenset(shown.rates or {})
@@ -696,6 +698,9 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
             written["deadline"] = alone.end(link.deadline)
         links.append(written)
     many, proofs = len(shown.always), _proofs(shown)
+    # The last are of `so`, at the moments of `so_when`, from what is so at every moment then.
+    at_some = len(proofs) - len(shown.so)
+    proofs, at_some_moments = proofs[:at_some], proofs[at_some:]
     more: dict[str, Any] = {}
     if shown.moments:
         more["moments"] = [_moment_data(table, one) for one in shown.moments]
@@ -712,4 +717,5 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
         level = table.formula(comparison.of)
         proofs_of.append(writer(False).end(exists, _atoms_in(level)))
         more["first"] = [comparison.kind, _data(level)]
+    proofs_of += [writer(False, *shown.so_when).end(proof) for proof in at_some_moments]
     return {**data, "at_once": shown.at_once, "links": links, "proofs": proofs_of, **more}

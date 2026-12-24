@@ -816,7 +816,8 @@ def test_a_key_holds_every_field_of_each_moment(back: Data) -> None:
     says = keyed[0][2]
     assert isinstance(says, tuple) and isinstance(says[0], tuple)
     tags = [entry[0] for entry in says[0] if isinstance(entry, tuple)]
-    assert tags == ["each", "goal", "always", "moment", "sure"]
+    # Six entries, in this order whatever the part holds; the last is `so` with `when`.
+    assert tags == ["each", "goal", "always", "moment", "sure", "so"]
 
 
 # --- That a moment comes. ---

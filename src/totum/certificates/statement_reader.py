@@ -1123,16 +1123,36 @@ def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]
     for part in data["says"]:
         _only(
             part,
-            ("each", "goal", "always", "by", "first", "moments"),
+            ("each", "goal", "always", "by", "first", "moments", "so", "when"),
             "an ending has a field that is not read",
         )
         by, first = _read_moment(part, len(atoms))
-        says.append(
-            Says(names(part["each"]), claims(part["goal"]), claims(part["always"]), by, first)
-        )
+        one = Says(names(part["each"]), claims(part["goal"]), claims(part["always"]), by, first)
         if "moments" in part:
-            says[-1].moments = _read_moments(part["moments"], len(atoms))
+            one.moments = _read_moments(part["moments"], len(atoms))
+        if "so" in part or "when" in part:
+            # Each is there with the other, and neither is empty: so a part has one file form.
+            so, when = part.get("so"), part.get("when")
+            _ask(
+                isinstance(so, list) and isinstance(when, list) and bool(so) and bool(when),
+                _SO_WHEN,
+            )
+            one.so, one.when = claims(so), claims(when)
+            # As for `always`: that moment says nothing of the moments after it.
+            _ask(first is None, "the first moment of something says what is so then")
+            # Nor are they said after moments one after another: no joined shows them there.
+            _ask(not one.moments, _CHAIN_SO)
+        says.append(one)
     return names(data["some"]), says
+
+
+_SO_WHEN = "`so` and `when` go together, and neither is empty"
+"""Why a part with only one of `so` and `when`, or with an empty one, is refused."""
+
+
+_CHAIN_SO = "with moments one after another, nothing is said at the moments of `when`, so far"
+"""Why a part with both moments one after another and `so` is refused, by the checker and the
+prover alike: the joined that shows a chain has no proof of what is so at those moments."""
 
 
 def _read_endings(data: Json, atoms: Sequence[Atom]) -> list[Ending]:
@@ -1167,6 +1187,12 @@ def _read_assumed(data: Json, atoms: Sequence[Atom]) -> list[Ending]:
         _ask(
             all(not part.moments for part in says),
             "an assumption has no moments one after another, so far",
+        )
+        # A link that takes an assumption for true gives its proofs what is so at every moment
+        # from one on, and a claim said only at some moments is no such fact.
+        _ask(
+            all(not part.so for part in says),
+            "an assumption says nothing only at the moments of `when`, so far",
         )
         assumed.append(Ending("", some, says))
     return assumed
@@ -1212,10 +1238,12 @@ def _ask_what_it_tells(s: Statement) -> None:
         _ask(bool(ending.says), "an ending says nothing")
         spoken: set[int] = set()
         for part in ending.says:
-            _ask(bool(part.goal or part.always or part.moments), "an ending says nothing")
+            _ask(
+                bool(part.goal or part.always or part.moments or part.so), "an ending says nothing"
+            )
             _ask_its_moment(s, part, ending.some | part.each)
             _ask_its_chain(s, part, ending.some | part.each)
-            inside = _unknowns(s.atoms, *(of for _, of in [*part.goal, *part.always]))
+            inside = _unknowns(s.atoms, *(of for _, of in _part_claims(part)))
             inside |= _unknowns(
                 s.atoms, *(of for one in part.moments for _, of in [*one.goal, *one.up_to])
             )
@@ -1273,10 +1301,12 @@ def _ask_how_it_goes(s: Statement) -> None:
         _ask(bool(one.says), "an ending says nothing")
         spoken: set[int] = set()
         for part in one.says:
-            _ask(bool(part.goal or part.always or part.moments), "an ending says nothing")
+            _ask(
+                bool(part.goal or part.always or part.moments or part.so), "an ending says nothing"
+            )
             _ask_its_moment(s, part, one.some | part.each)
             _ask_its_chain(s, part, one.some | part.each)
-            inside = _unknowns_and_wholes(s.atoms, *(of for _, of in [*part.goal, *part.always]))
+            inside = _unknowns_and_wholes(s.atoms, *(of for _, of in _part_claims(part)))
             inside |= _unknowns_and_wholes(
                 s.atoms, *(of for moment in part.moments for _, of in [*moment.goal, *moment.up_to])
             )
@@ -1284,6 +1314,12 @@ def _ask_how_it_goes(s: Statement) -> None:
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
         _ask(one.some <= spoken, "an ending chooses a number that it does not speak of")
+
+
+def _part_claims(part: Says) -> list[Claim]:
+    """Every claim of one thing that an ending says, but its moment: `goal`, `always`, `so` and
+    `when`. Each names only what moves, what is fixed, and the ending's own numbers."""
+    return [*part.goal, *part.always, *part.so, *part.when]
 
 
 def _ask_its_moment(s: Statement, part: Says, own: set[int]) -> None:

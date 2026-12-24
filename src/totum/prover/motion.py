@@ -147,7 +147,11 @@ class Shown:
     events: tuple[Jump, ...] = ()
     """For `lasts`: the events that the motion may have, between its flights."""
     so_when: tuple[Claim, ...] = ()
-    """For `lasts`: the claims of `always` after `start` are said only where all of these are."""
+    """For `lasts`: the claims of `always` after `start` are said only where all of these are. For
+    the `joined` that shows a part of an ending or a way: that part's `when`."""
+    so: tuple[Claim, ...] = ()
+    """For the `joined` that shows a part of an ending or a way: its `so`, said at each moment at
+    which all of `so_when` is, from the moment reached on. Its last proofs are of these."""
     limits: Mapping[int, Unknown] = field(default_factory=dict)
     """Each in terms of those before it."""
     settling: Settling | None = None
@@ -326,7 +330,9 @@ class Shown:
             for jump in self.events
             for one in (*jump.steps.values(), *(c.of for c in jump.when))
         ]
-        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when)])
+        # And the `when` of a part of an ending or a way, as that of `lasts`.
+        whens = [c.of for ending in self.endings for part in ending.parts for c in part.when]
+        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when), *whens])
         if self.rule == "lasts" and self.events:
             _refuse_numbers_said([*self.start, *self.throughout])
         if rates and any(name.follow is not None for name in names_in(*rates)):
@@ -698,6 +704,7 @@ def _about_motion(
     first: tuple[Claim, Claim] | None = None,
     so_when: Iterable[Claim] = (),
     moments: Iterable[Moment] = (),
+    so: Iterable[Claim] = (),
 ) -> Shown:
     """Build the common record for a theorem about a motion."""
     return Shown(
@@ -723,4 +730,5 @@ def _about_motion(
         convergence=convergence,
         so_when=tuple(so_when),
         moments=tuple(moments),
+        so=tuple(so),
     )

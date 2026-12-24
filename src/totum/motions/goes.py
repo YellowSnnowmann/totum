@@ -267,6 +267,8 @@ class _Ways(_Going):
                         [],
                         by=_by_the_deadline(part.by, self.changing),
                         first=part.first,
+                        so=part.so,
+                        when=part.when,
                         helps=helps,
                         caller=self.caller,
                     )
@@ -526,6 +528,11 @@ def _assumption(one: object) -> Ending:
     parts = one.parts if isinstance(one, Ending) else (one,) if isinstance(one, Says) else ()
     if any(part.by is not None or part.first is not None for part in parts):
         raise ChemError("an assumption has no `by` and no `first`, so far")
+    if any(part.so for part in parts):
+        raise ChemError(
+            "an assumption says nothing only at the moments of `when`, so far: what a way takes "
+            "for true of it is so at every moment from one on"
+        )
     if isinstance(one, Says):
         return Ending("", (one,), ())
     if isinstance(one, Ending):

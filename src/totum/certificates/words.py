@@ -806,6 +806,8 @@ def _said(s: Statement) -> list[Polynomial]:
     said += [of for pair in s.steps.values() for of in pair]
     said += [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
     said += [of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]]
+    # The words of a part that says something at the moments of its `when` name these.
+    said += [of for one in s.endings for part in one.says for _, of in [*part.so, *part.when]]
     # The words of a part with a deadline, or with a first moment, name these.
     said += [of for one in s.endings for part in one.says for of in _moment_of(part)]
     # And those of moments one after another, of a part and of a "joined" (ADR 130).
@@ -1599,6 +1601,15 @@ def _words(
             elif part.always:
                 before = f"{every}, " if part.each else ""
                 lines.append(f"{before}from the start on: {claims(part.always)}")
+            if part.so:
+                # As `always` is said, but only at the moments at which all of `when` is so.
+                at_each = f"at each moment at which {claims(part.when)}: {claims(part.so)}"
+                if part.goal:
+                    those = f", for {'those' if several else 'that'} {each}" if part.each else ""
+                    lines.append(f"from that moment on{those}, {at_each}")
+                else:
+                    before = f"{every}, " if part.each else ""
+                    lines.append(f"{before}from the start on, {at_each}")
 
     if s.rule == "tells":
         lines.append(

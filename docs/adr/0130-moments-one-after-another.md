@@ -94,9 +94,11 @@ checks of `by` of ADR 109; for `first`, `>=` (or `==` without `after` and `comes
 what is fixed and the part's own numbers, no integral in it that may jump (`_ask_held_still`), no number that a motion
 defines ([ADR 126](0126-numbers-a-motion-defines-in-claims.md)), no field with `after`, and every whole number fixed,
 through `_said`; `up_to`, `after` and `comes` only with `first`; something said at each moment; at most 16 in all; the
-one way to write it. `_ending_key` keys each part in five tagged entries, in a fixed order whatever it holds (the
-numbers it is said for each of, `goal`, `always`, its moment, and whether that moment is sure to come, which none is
-yet), and each field of each moment in a place of its own, by its value. So no key of one form equals a key of another,
+one way to write it. `_ending_key` keys each part in six tagged entries, in a fixed order whatever it holds (the
+numbers it is said for each of, `goal`, `always`, its moment, whether that moment is sure to come, which none is yet,
+and last what is so at the moments of `when`, with those moments, of
+[ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and each field of each moment in a place of its
+own, by its value. So no key of one form equals a key of another,
 and a side of `either` or a method of `goes_by` matches a chain only if each moment is the same. An answer from
 `later` takes no part with a first moment; it takes chains of waited and `by` moments, as it takes one.
 

@@ -83,7 +83,8 @@ rates and begins as `start` says, and that goes as each of `assuming` says, one 
 - `throughout` cuts the motion where one of its claims first fails, as for `joined`, and is printed as `at every
   moment: ...`. What is assumed is assumed of the motion so cut.
 - A way is an [`ending`](methods.md#what-an-ending-is), printed as an answer of `tells` is. What it says of a later
-  moment is so unless the motion ends first.
+  moment is so unless the motion ends first. It may say what is so at the moments at which something is, with
+  [`so` and `when`](methods.md#claims-at-some-moments).
 
 ## What is assumed of each motion
 
@@ -97,7 +98,8 @@ from the start on: -x + R >= 0
 each such motion goes one of these ways, which is then true of it:
 ```
 
-A proof takes a part of an assumption for true by naming it in `because`, as a theorem is named. One with `for_each`
+An assumption has no `so` and `when`, and no `by` and no `first`, so far. A proof takes a part of an assumption for
+true by naming it in `because`, as a theorem is named. One with `for_each`
 needs a formula for each of its numbers, of what never changes: `far.where([(M, N / 2)])`.
 
 - **Only `always`.** It is true at every moment, as what is in `throughout` is. So it lets a proof show nothing that

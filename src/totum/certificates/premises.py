@@ -125,6 +125,7 @@ def _check_premises(
         _ask(isinstance(pair, list) and len(pair) == 2, "a claim is of no known kind")
         said.append(_polynomial(pair[1], len(atoms)))
     said += [of for one in s.endings for part in one.says for _, of in [*part.goal, *part.always]]
+    said += [of for one in s.endings for part in one.says for _, of in [*part.so, *part.when]]
     # And what "goes" assumes of each motion (ADR 122): a point of a premise is not one of its
     # unknowns either. An assumption says no moment, as `_read_assumed` asks.
     said += [of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]]

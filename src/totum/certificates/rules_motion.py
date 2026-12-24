@@ -43,7 +43,7 @@ from .polynomials import (
     _weight,
 )
 from .rules_cases import _check_fixed
-from .statement_reader import _ASSUMED_LINK, _PARTS, _read_given_witness
+from .statement_reader import _ASSUMED_LINK, _CHAIN_SO, _PARTS, _read_given_witness
 from .statements import Statement
 from .steps import Placed, Run
 from .witnesses import _allow, _check_witness, _run, _shows
@@ -1239,6 +1239,13 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
     A link may also take a part of what a "goes" assumes of its motion for true (`_assume`), but
     only in the joined that `_check_goes` makes for one of its ways: no other has `assumed`.
 
+    The joined that shows one part of an ending or a way may have `so`, said at each moment at
+    which all of `so_when` is so, from the moment reached on. Its proofs end with one for each
+    claim of `so`, from what is given, what holds at every moment, `ever` and `so_when`: at each
+    such moment all of that is so, and so is the claim. Not from `begun` or `now`, which are so at
+    the start, or at the moment reached, alone. It never has `first`, whose moment says nothing of
+    the moments after it.
+
     What it follows of each link, and what it knows from one link to the next, is kept by its
     weight while it works.
     """
@@ -1264,6 +1271,9 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
     # Moments one after another: each stretch has the clock or the formula of its own moment.
     chain = _Chain(s) if s.moments else None
     if chain is not None:
+        # Its stretches end in proofs of what is so at each moment and from the last one on, and
+        # in none of what is so at the moments of `when`, which `_say` would ask of it otherwise.
+        _ask(not s.so and not s.so_when, _CHAIN_SO)
         tick, cut = chain.tick(), chain.cut()
 
     def at(steps: Json, moment: bool) -> Run:
@@ -1444,7 +1454,9 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
     )
     proofs = data["proofs"]
     more = 2 if s.first is not None else 0
-    _ask(len(proofs) == len(s.always) + len(s.goal) + more, "each claim needs a proof")
+    _ask(bool(s.so) == bool(s.so_when), "`so` and `when` go together, and neither is empty")
+    _ask(not s.so or s.first is None, "the first moment of something says what is so then")
+    _ask(len(proofs) == len(s.always) + len(s.goal) + more + len(s.so), "each claim needs a proof")
     claims = [*s.always, *s.goal]
     for number, ((kind, wanted), steps) in enumerate(zip(claims, proofs, strict=False)):
         if s.first is None:
@@ -1457,6 +1469,13 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
         _shows(run, kind, wanted)
     if s.first is not None:
         _ask_where_it_starts(s, proofs[len(claims) :], before)
+    # At each moment from the one reached on at which all of `so_when` is so: from what is so at
+    # every moment, from then on, and at that moment by `so_when`. Not from what was so at the start
+    # alone, or at the moment reached alone. Every limit has been shown to be there by now.
+    for (kind, wanted), steps in zip(s.so, proofs[len(claims) + more :], strict=True):
+        run = _run(s, steps, before)
+        _allow(run, [*whole, *s.so_when], ever)
+        _shows(run, kind, wanted)
     # What has no rate in a deadline, or in what may not jump, has to be fixed too.
     _check_fixed(s, *followed, *(s.by or ()), *([s.first[1]] if s.first is not None else []))
     # A claim at every moment may stop being true first, and the motion ends there. What is given

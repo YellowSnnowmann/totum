@@ -64,3 +64,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 129](0129-bounded-work-for-every-check.md) gives each statement and each law a budget of work sized by its bytes, which the arithmetic of the checker spends before it works, holds what a statement keeps and makes, lets a caller cap the whole file, and has the prover refuse first what the checker would refuse for work or size.
 
 [ADR 130](0130-moments-one-after-another.md) says moments one after another in `joined` and in the parts of endings and ways: the first moment after the start (`after`), later moments (`then`), that one comes (`comes`), what is so up to it (`up_to`), and what is so from the last one on, each stretch checked in turn.
+
+[ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md) lets a part of an ending or a way say what is so at the moments at which something is, with `so` and `when` as `lasts` has them, shown from `when` and from what holds from the moment reached on, and refused in an answer from later.

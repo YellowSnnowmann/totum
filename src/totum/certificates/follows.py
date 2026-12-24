@@ -250,8 +250,10 @@ def _without_held(s: Statement) -> Statement:
       what is so at each of its moments); not the moment of `by` or `first`, nor the deadline or
       the formula of the first moment of each of its moments, nor a limit.
     - "goes": its start, what holds at every moment, and what its ways and what it assumes say;
-      not the moment of a way's `by` or `first`, nor that of a moment of a way.
-    - "tells": what its endings say, but for the moment of `by` or `first`, or of a moment.
+      not the moment of a way's `by` or `first`, nor that of a moment of a way, nor the `when` of
+      its `so`.
+    - "tells": what its endings say, but for the moment of `by` or `first`, or of a moment, and
+      `when`.
 
     Everything else that the words name holds none. Nothing given ever does. The parts are left
     out by their fields, and not by which formulas they are, so a formula that two parts share
@@ -259,13 +261,14 @@ def _without_held(s: Statement) -> Statement:
     """
 
     def said_less(endings: Sequence[Ending]) -> list[Ending]:
-        """Each ending, with what it says left out, but the moment of its `by` or `first`, and
-        the deadline or the first moment of each of its moments one after another (ADR 130)."""
+        """Each ending, with what it says left out, but the moment of its `by` or `first`, the
+        deadline or the first moment of each of its moments one after another (ADR 130), and the
+        `when` of its `so`, which a joined takes for true where it is so."""
         return [
             replace(
                 one,
                 says=[
-                    replace(part, goal=[], always=[], moments=chain_less(part.moments))
+                    replace(part, goal=[], always=[], so=[], moments=chain_less(part.moments))
                     for part in one.says
                 ],
             )

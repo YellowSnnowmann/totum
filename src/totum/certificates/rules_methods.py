@@ -26,6 +26,10 @@ from .work import _TERM, _spend
 _OTHER_WAY = {"==": "!=", "!=": "==", **_OPPOSITE}
 
 
+_LATER_SO = "an answer from later says nothing at the moments of `when` alone, so far"
+"""Why an answer from later is refused with a part that has `so` and `when`."""
+
+
 def _not(claim: Claim) -> Claim:
     """What is true of numbers exactly where a claim is not."""
     kind, of = claim
@@ -255,7 +259,12 @@ class _Method:
         then on it is one of those. What an ending says from the start on is shown of the moments
         before by `so_far`, in `before`, one proof for each claim. What it says of a moment at the
         start or later holds of a moment then or later, which is so too. Only a method has a place:
-        a way of "goes" has no `later`.
+        a way of "goes" has no `later`. An answer from later has no part with `so`: what that says
+        from the start on, at the moments of its `when`, would be unshown before the method's
+        moment, and no `before` proof is asked for it.
+
+        A part with `so` and `when` gives them to its joined, whose proofs end with one for each
+        claim of `so`, shown at each moment of `when` (`_check_joined`).
         """
         fields = (word, "some", "value", "says", *(["later"] if word == "say" else []))
         _only(node, fields, "an answer has a field that is not read")
@@ -273,6 +282,12 @@ class _Method:
         _ask(
             not later or all(one.first is None for part in ending.says for one in part.moments),
             "an answer from later says no first moment of something, so far",
+        )
+        # Nor what is so at the moments of `when` from the start on: its joined is shown from the
+        # method's moment on, and nothing shows it of the moments before.
+        _ask(
+            not later or all(not part.so for part in ending.says),
+            _LATER_SO,
         )
         chosen = {atom: _polynomial(of, len(s.atoms)) for atom, of, _ in node["some"]}
         _ask(len(chosen) == len(node["some"]), "a number of an ending is chosen twice")
@@ -346,6 +361,8 @@ class _Method:
                 by=part.by,
                 first=part.first,
                 moments=part.moments,
+                so_when=part.when,
+                so=part.so,
                 everywhere=s.everywhere,
                 examples=s.examples,
                 # Its proofs may give the numbers that a motion defines a value by `ends`, at a
@@ -618,12 +635,13 @@ def _moves_alike(s: Statement, keys: _Keys) -> tuple[dict[str, Shape], set[Key]]
 def _ending_key(keys: _Keys, ending: Ending) -> Key:
     """What an ending says, and what it is called, of the atoms of `keys`.
 
-    Each part has one key of five entries, each tagged, in this order whatever the part holds:
-    the numbers it is said for each of, `goal`, `always`, its moment, and whether that moment is
-    sure to come, which no part of an ending or a way is. The moment is None, a deadline, the first
-    moment of something, or moments one after another (ADR 130), each moment with each of its
-    fields in a place of its own, keyed by its value. So no key of one form is the key of another,
-    and two parts have one key only if each moment of them is the same.
+    Each part has one key of six entries, each tagged, in this order whatever the part holds:
+    the numbers it is said for each of, `goal`, `always`, its moment, whether that moment is sure
+    to come, which no part of an ending or a way is, and what is so at the moments of `when`, with
+    those moments (ADR 131). The moment is None, a deadline, the first moment of something, or
+    moments one after another (ADR 130), each moment with each of its fields in a place of its
+    own, keyed by its value. So no key of one form is the key of another, and two parts have one
+    key only if each moment of them is the same.
     """
     atoms = keys.atoms
 
@@ -667,6 +685,7 @@ def _ending_key(keys: _Keys, ending: Ending) -> Key:
             ("always", claims(part.always)),
             ("moment", moment(part)),
             ("sure", False),
+            ("so", claims(part.so), claims(part.when)),
         )
         for part in ending.says
     ]

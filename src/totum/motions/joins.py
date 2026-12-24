@@ -160,6 +160,24 @@ class _Told:
             self._helped()
             return _need(claim, why, self.helpers)
 
+    def need_when(self, claim: Claim, when: Sequence[Claim], why: str) -> Proof:
+        """Show a claim at each moment from the one that we have come to at which all of `when` is
+        so: from what is true at every one of them, and from `when`, as the checker asks.
+
+        What is true at the start alone, or at the moment that we have come to alone, is not taken.
+        Each claim of `when` has to have a value there, from what is so then.
+        """
+        with self.at(False):
+            for _ in when:
+                _use_if_defined(when)
+            for one in when:
+                if not _is_defined(one.of):
+                    raise ChemError(
+                        f"'{one}' in `when` may divide by zero, so say in `throughout` why not"
+                    )
+            self._helped()
+            return _need(claim, why, self.helpers)
+
     def _helped(self) -> None:
         """What `ends` and the like say at the state, from what is known at this moment. One
         that does not fit there gives nothing: the claim may not need it."""
@@ -476,6 +494,8 @@ def put_together(
     held: Sequence[Unknown] = (),
     helps: Sequence[Help] = (),
     caller: CodeType | None = None,
+    so: Sequence[Claim] = (),
+    when: Sequence[Claim] = (),
 ) -> tuple[Shown, list[str]]:
     """What `joined` does once it has read what it was told: what is shown, and what that assumes.
 
@@ -484,6 +504,9 @@ def put_together(
     the method never gets there. Then what is shown is true of no motion, and harms nothing. It
     also has only the claims that the answer says, and not all that is known of their moment.
     `tells` gives no `by` and no `first`.
+
+    A part of an ending or a way may have `so` with `when`: each claim of `so` is shown, last, at
+    each moment from the one reached on at which all of `when` is so (`_Told.need_when`).
     """
     before, was_moving, was_held = _now.given[:], _now.moving, _now.held[:]
     fixed = [claim for claim in before if not _mentions(claim.of, changing)]
@@ -555,12 +578,13 @@ def put_together(
             assert sign is not None and value is not None
             proofs += [told.need_at_first(claim, zero, why) for claim in goal]
             proofs += [sign, value]
+        proofs += [told.need_when(claim, when, why) for claim in so]
     finally:
         # What was taken as so here is so of this motion alone (`_take`).
         _now.given[:], _now.moving, _now.held[:] = before, was_moving, was_held
 
     # What was given is about every moment, and so is each bound that an unknown is `above`.
-    seen = [claim.of for claim in (*begun, *nature, *wanted, *at_last, *fixed)]
+    seen = [claim.of for claim in (*begun, *nature, *wanted, *at_last, *fixed, *so, *when)]
     # `held` has the rates of a motion with derivatives in its start: what they lean on is fixed.
     still = _taken_as_fixed(changing, [*told.followed, *held], seen)
     if by is not None:
@@ -587,6 +611,8 @@ def put_together(
         limits=told.limits,
         by=by,
         first=None if first is None or zero is None else (first, zero),
+        so_when=when,
+        so=so,
     )
     return shown, [*_said_of_fixed(unnamed), *goes_on, *_said_of_limits(told.limits)]
 

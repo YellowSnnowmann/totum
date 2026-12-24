@@ -59,7 +59,13 @@ class Says:
     moments: list[Moment] = field(default_factory=list)
     """Moments one after another, the first from the start, each later one from the one before
     (ADR 130). Then `goal` is empty, there is no `by` or `first`, and `always` is true from the
-    last moment on, as for a "joined" with `moments`."""
+    last moment on, as for a "joined" with `moments`. Never with `so`."""
+    so: list[Claim] = field(default_factory=list)
+    """True at each moment at which all of `when` is, from the moment of `goal` on, or from the
+    start on if there is no `goal`. Never with `first` or `moments`. A file writes `so` and `when`
+    together, or neither, and neither empty."""
+    when: list[Claim] = field(default_factory=list)
+    """The moments at which `so` is said."""
 
 
 @dataclass(frozen=True)
@@ -324,7 +330,13 @@ class Statement:
     below zero at the start. The event happens at the first moment at which the level is not below
     zero, after the start and after each event, and at no other moment."""
     so_when: list[Claim] = field(default_factory=list)
-    """For "lasts": the claims of `always` after `start` are said only where all of these are."""
+    """For "lasts": the claims of `always` after `start` are said only where all of these are. For
+    the "joined" that shows one part of an ending or a way: the `when` of that part, where `so` is
+    said."""
+    so: list[Claim] = field(default_factory=list)
+    """For the "joined" that shows one part of an ending or a way (`_Method._say`): its `so`, true
+    at each moment at which all of `so_when` is, from the moment reached on. No file writes it for
+    a "joined": it is no link of any other."""
     limits: dict[int, Polynomial] = field(default_factory=dict)
     """For "settles" and "joined": what settles at each of these unknowns."""
     each: list[Claim] = field(default_factory=list)
