@@ -575,6 +575,8 @@ def _ask_no_defined_numbers(
     taken = [*(inner.rates or {}).values()]
     taken += [claim.of for claim in (*inner.start, *inner.throughout)]
     taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    # And the `when` of a part of an ending or a way, which its `so` takes for true.
+    taken += [c.of for one in inner.endings for p in one.parts for c in p.when]
     table = _Table()
     table.premises = inner.everywhere
     written = [table.formula(one) for one in taken]
@@ -669,6 +671,8 @@ def _ask_said(
     taken = [*inner.throughout, *inner.start, *(one for j in inner.events for one in j.when)]
     # And the moments of `so` in `lasts`, and each flight before an event that has to happen.
     taken += [*inner.so_when, *(j.below for j in inner.events if j.below is not None)]
+    # And the `when` of a part of an ending or a way, which its `so` takes for true.
+    taken += [one for ending in inner.endings for part in ending.parts for one in part.when]
     # And what `goes` assumes of each motion, which is taken for true of it as `throughout` is.
     taken += assumed
     for claim in taken:
@@ -738,6 +742,7 @@ def _ask_fields_said(
     said += [c.of for c in (*inner.given, *inner.always, *inner.start, *inner.throughout)]
     said += [c.of for c in inner.goal]
     said += [c.of for e in inner.endings for part in e.parts for c in (*part.always, *part.once)]
+    said += [c.of for e in inner.endings for part in e.parts for c in (*part.so, *part.when)]
     said += [c.of for jump in inner.events for c in jump.when]
     said += [c.of for c in inner.so_when]
     said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]

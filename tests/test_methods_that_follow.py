@@ -1352,6 +1352,36 @@ def test_an_answer_from_later_says_no_first_moment(monkeypatch: pytest.MonkeyPat
     assert why(data) == "an answer from later says no first moment of something, so far"
 
 
+SO_LATE = (
+    LATE.replace("ENDING", "says(so=[x - 2 >= 0], when=[w + 2 >= 0])")
+    .replace("WHEN", "")
+    .replace("SO_FAR", "")
+)
+
+
+def test_an_answer_from_later_says_nothing_at_the_moments_of_when_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """x = t - 1 and w = t - 2, so w + 2 >= 0 at every moment, and x - 2 >= 0 fails at the start.
+    From the method's moment, t = 3, x >= 2 lasts, but nothing shows it of the moments before.
+    The file is the one that the prover wrote before it asked this."""
+    assert problem(SO_LATE) == (
+        "for the answer 'it is late', an answer from later says nothing at the moments of `when` "
+        "alone, so far: it would be shown from the method's moment on, and not of the moments "
+        "before. Show it from the start"
+    )
+    from totum.motions import method_proofs
+
+    monkeypatch.setattr(method_proofs, "_ask_from_later", lambda *_: None)
+    data = _the_file(ran(SO_LATE))
+    monkeypatch.undo()
+    # It says nothing from the start on but at the moments of `when`, so it needs no proof before.
+    tree = statement(data, "tells")["method"]["tree"]
+    [part] = tree["yes"]["says"]
+    part["before"] = []
+    assert why(data) == "an answer from later says nothing at the moments of `when` alone, so far"
+
+
 def _the_file(result: Result) -> dict[str, Any]:
     """The proofs that the prover wrote, which the second checker may refuse."""
     assert result.ok, result.problems

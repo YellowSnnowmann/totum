@@ -1316,6 +1316,45 @@ def not_when():
     )
 
 
+def test_a_way_says_such_a_number_in_so_and_not_in_when(ball: Data) -> None:
+    """`so` is said, as `always` is, and its proof gets what `ends` says at the state then. `when`
+    is taken for true at its moments, as in `lasts`, so it holds none."""
+    way = """
+
+when_up = ending("stays low when up", says(SAYS))
+
+
+@theorem
+def a_ball_with_air_stays_below_its_no_air_top_when_up():
+    with given(c >= 0):
+        return goes(
+            [(p, w), (w, -c * w**2 - 1)],
+            start=[H - top.end(y)(p, w) >= 0],
+            throughout=[w > 0],
+            ways=[when_up],
+            by=answers(when_up, BECAUSE),
+            example=[p == 0, w == 1, c == 0, H == 1],
+            meets=[a_free_ball_from_here_goes_that_high],
+        )
+"""
+    in_so = way.replace("SAYS", "so=[H - top.end(y)(p, w) >= 0], when=[w - 1 >= 0]").replace(
+        "BECAUSE", "[the_top_with_no_air_never_rises], using=[ends_here]"
+    )
+    assert words_of(written(TOP + in_so), "a_ball_with_air_stays_below_its_no_air_top_when_up")[
+        -1
+    ] == ("from the start on, at each moment at which w - 1 >= 0: H - top.y(p, w) >= 0")
+    in_when = way.replace("SAYS", "so=[w > 0], when=[H - top.end(y)(p, w) >= 0]")
+    assert problem(TOP + in_when.replace("BECAUSE", "[]")) == (
+        "a number that a motion defines is not in this part of what the rule says, so far"
+    )
+
+    def change(statement: Data, data: Data) -> None:
+        [part] = statement["ways"][0]["says"]
+        part["so"], part["when"] = [[">=", [["1", []]]]], part["always"]
+
+    assert forged(ball, GOES, change) == other_part("goes")
+
+
 # --- 11. Means and changes over one turn are formulas of one definition (Decision 4). ---
 
 
