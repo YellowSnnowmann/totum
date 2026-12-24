@@ -57,8 +57,30 @@ _COLUMNS = 600
 """The most products that one search looks at. More would take minutes and seldom help."""
 
 
+_NEAR_PI = Fraction(333, 106), Fraction(355, 113)
+"""Bounds of pi with short numbers, each less than 10^-4 from it."""
+
+
+def _bounds_of_pi(name: _Name, exactly: bool) -> list[_Fact]:
+    """The two bounds of the exact angle pi: the checker's own, or `_NEAR_PI`, shown from them."""
+    from totum.certificates.intervals import _pi_bounds
+
+    alone: Polynomial = {((name.number, 1),): Fraction(1)}
+    facts = []
+    for end, near, sign, says in zip(
+        _pi_bounds(), _NEAR_PI, (1, -1), ("pi lower", "pi upper"), strict=True
+    ):
+        fact = _Fact(add({}, add(alone, constant(end), -1), sign), True, FromName(name, says))
+        if not exactly:
+            parts: list[_Part] = [(Fraction(1), (fact,), ()), (sign * (end - near), (), ())]
+            of = add({}, add(alone, constant(near), -1), sign)
+            fact = _Fact(of, True, Sum(of, True, parts))
+        facts.append(fact)
+    return facts
+
+
 def _known(
-    *about: Polynomial, split: bool = False, helped: bool = False, pi_bounds: bool = False
+    *about: Polynomial, split: bool = False, helped: bool = False, quick: bool = False
 ) -> list[_Fact]:
     """All that is given, and what the names in it and in `about` say of themselves.
 
@@ -66,10 +88,10 @@ def _known(
     to a power or a log. Then the names that the laws of e and log need are made and are here too,
     and the order of two powers is looked for where it is not given word for word.
 
-    With `pi_bounds`, the two bounds of the exact angle pi are here too, wherever it is (ADR 135).
-    They are the checker's own, so the two never differ.
+    In a claim's second run, a `quick` search has two bounds of the exact angle pi too. They are the
+    checker's own for a goal about pi alone. Those have numbers of 40 digits, which make a search
+    among many products slow, so another goal gets bounds with short numbers (ADR 135).
     """
-    from totum.certificates.intervals import _pi_bounds
     from totum.prover.finite_sets import _least_facts
     from totum.prover.integrals.records import _apart, _between_shown
     from totum.prover.integrals.windows import _window_facts
@@ -130,11 +152,9 @@ def _known(
             facts.append(_Fact(gap, False, FromName(name, "exp bound")))
         elif name.pi_symbol:
             facts.append(_Fact(alone, True, FromName(name, "pi sign")))
-            if pi_bounds:
-                low, high = _pi_bounds()
-                lower, upper = add(alone, constant(low), -1), add(constant(high), alone, -1)
-                facts.append(_Fact(lower, True, FromName(name, "pi lower")))
-                facts.append(_Fact(upper, True, FromName(name, "pi upper")))
+            _now.met_pi = True
+            if _now.pi_bounds and quick:
+                facts += _bounds_of_pi(name, exactly=_all_names_in(about[0]) == [name])
         elif name.complex_rule is not None:
             rule = name.complex_rule
             equations = [
@@ -707,13 +727,11 @@ def _shown(
     hints: Sequence[Polynomial] = (),
     split: bool = False,
     quick: bool = False,
-    pi_bounds: bool = False,
 ) -> PolynomialProof | None:
     """A proof that the goal is above zero, or at least not below it, if one was found.
 
     With `split`, what is given is used as `_in_parts` writes it. A `quick` search tries only sums
-    of facts, each times a product of names. With `pi_bounds`, it may use the bounds of the exact
-    angle pi (`_known`).
+    of facts, each times a product of names.
     """
     from totum.prover.finite_sets import _by_least, _least_alone
 
@@ -725,8 +743,8 @@ def _shown(
     if not split and _least_alone(goal) is not None:
         # `least + rest` is above zero just where each member plus `rest` is. So if one is not
         # shown there is nothing more to look for, and the search for the least itself is slow.
-        return _by_least(goal, strict, hints, quick, pi_bounds)
-    found: PolynomialProof | None = _found(goal, strict, hints, split, quick, pi_bounds)
+        return _by_least(goal, strict, hints, quick)
+    found: PolynomialProof | None = _found(goal, strict, hints, split, quick)
     if found or split or quick:
         return found
     for root in _names_in(goal):
@@ -738,8 +756,8 @@ def _shown(
         rest = add(goal, part, -1)
         gap = _written_out(add(_multiply(rest, rest), _multiply(part, part), -1))
         for larger, by in ((rest, gap), (part, add({}, gap, -1))):
-            first = _found(larger, False, hints, pi_bounds=pi_bounds)
-            second = _found(by, strict, hints, pi_bounds=pi_bounds) if first else None
+            first = _found(larger, False, hints)
+            second = _found(by, strict, hints) if first else None
             if first and second:
                 return ByRoot(goal, strict, first, second)
     return None
@@ -759,12 +777,11 @@ def _found(
     hints: Sequence[Polynomial],
     split: bool = False,
     quick: bool = False,
-    pi_bounds: bool = False,
 ) -> Sum | None:
     """Facts and squares that add up to the goal, if the search found them."""
     if set(goal) <= {ONE}:
         return _plainly(goal, strict)
-    known = _with_signs(_known(goal, *hints, split=split, pi_bounds=pi_bounds))
+    known = _with_signs(_known(goal, *hints, split=split, quick=quick))
     # A goal of high degree that has waves is a wave of a multiple, or a product of waves. Even
     # the quick search is long for it, so the bounds of the waves that it is a sum of come first.
     high = _degree(goal) >= _HIGH_DEGREE
@@ -783,7 +800,7 @@ def _found(
     if parts is None and _has_e_or_log(goal, *hints, *(fact.of for fact in known)):
         # A law of e and log may need a name that is not here. The names are made only now, so a
         # claim that was shown without them is shown as before.
-        helped = _with_signs(_known(goal, *hints, split=split, helped=True, pi_bounds=pi_bounds))
+        helped = _with_signs(_known(goal, *hints, split=split, helped=True, quick=quick))
         parts = _searched(goal, strict, hints, helped, sorted(goal), quick=True)
         if parts is None:
             enclosures = _rational_log_facts(goal, *hints, *(fact.of for fact in known))
@@ -802,6 +819,36 @@ def _found(
     if quick:
         parts = _searched({}, True, hints, [against, *known], start, quick=True)
         return None if parts is None else Sum(goal, strict, parts, against)
+    before = _now.not_found if _now.met_pi else None
+    asked = None if before is None else _asked(goal, strict, hints, known)
+    if before is not None and _now.pi_bounds and asked in before:
+        return None  # The first run of the claim looked for the same, and did not find it.
+    found = _found_at_length(goal, strict, hints, known, against)
+    if before is not None and asked is not None and found is None:
+        before.add(asked)
+    return found
+
+
+def _asked(
+    goal: Polynomial, strict: bool, hints: Sequence[Polynomial], known: Sequence[_Fact]
+) -> tuple[object, ...]:
+    """All that a long search starts from, to see whether it was made before."""
+    return (
+        tuple(sorted(goal.items())),
+        strict,
+        tuple(tuple(sorted(hint.items())) for hint in hints),
+        tuple((tuple(sorted(fact.of.items())), fact.strict) for fact in known),
+    )
+
+
+def _found_at_length(
+    goal: Polynomial,
+    strict: bool,
+    hints: Sequence[Polynomial],
+    known: list[_Fact],
+    against: _Fact,
+) -> Sum | None:
+    """What a long search finds, once a quick one found nothing: products of all that is known."""
     for near in _nearest_first(goal, known):
         parts = _searched(goal, strict, hints, near, sorted(goal))
         if parts is not None:

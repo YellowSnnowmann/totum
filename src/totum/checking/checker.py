@@ -29,6 +29,7 @@ from totum.numbers.exactness import FUNCTIONS, without_floats
 from totum.numbers.sources import Source, _source_scope
 from totum.prover import _Choice, refused_here, set_aside
 from totum.prover.branches import every_path
+from totum.prover.second_run import with_pi_bounds_if_needed
 from totum.search.questions import Question
 from totum.search.records import Record, opened
 
@@ -553,16 +554,19 @@ def _check_assertion(
             reason = f" ({message})"
         return f"this is false: {claim}{reason}"
 
-    with gather(f"assert {claim}", code) as evidence:
-        every_path(
-            f"'assert {claim}'",
-            code,
-            evidence,
-            lambda: eval(code, namespace),
-            wrong,
-            (namespace, []),
-        )
-    return evidence
+    def attempt() -> Evidence:
+        with gather(f"assert {claim}", code) as evidence:
+            every_path(
+                f"'assert {claim}'",
+                code,
+                evidence,
+                lambda: eval(code, namespace),
+                wrong,
+                (namespace, []),
+            )
+        return evidence
+
+    return with_pi_bounds_if_needed(attempt, code, (namespace, []))
 
 
 def _line_of(error: Exception, filename: str) -> int:

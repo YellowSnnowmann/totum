@@ -180,6 +180,7 @@ def set_aside() -> Iterator[list[_Choice]]:
     given_here, moving, cases, path = _now.given[:], _now.moving, _now.cases, _now.path
     chosen, watch, used, refused = _now.choices, _now.watch, _now.used, _now.refused
     given_case, _now.given_case = _now.given_case, None
+    pi_bounds, _now.pi_bounds = _now.pi_bounds, False
     _now.given[:], _now.moving, _now.cases, _now.path = [], frozenset(), None, []
     _now.choices, _now.watch, _now.used, _now.refused = [], None, [], []
     try:
@@ -189,6 +190,7 @@ def set_aside() -> Iterator[list[_Choice]]:
         _now.choices, _now.watch, _now.used = chosen, watch, used
         _now.refused = refused
         _now.given_case = given_case
+        _now.pi_bounds = pi_bounds
 
 
 def take_choices(chosen: Sequence[_Choice]) -> None:
@@ -442,16 +444,6 @@ def _use_if_shown(claims: Sequence[Claim], quickly: bool = True) -> None:
             _now.given.append(claim.once_shown(proof))
 
 
-@contextmanager
-def _without_pi_bounds() -> Iterator[None]:
-    """Use no bounds of pi while one way to show something is tried and there are others."""
-    before, _now.no_pi_bounds = _now.no_pi_bounds, True
-    try:
-        yield
-    finally:
-        _now.no_pi_bounds = before
-
-
 def _proof_with(claim: Claim, helpers: Sequence[Claim]) -> Proof | None:
     """A proof of a claim, with a long search for what helps only if it is needed."""
     _use_if_shown(helpers)
@@ -459,4 +451,4 @@ def _proof_with(claim: Claim, helpers: Sequence[Claim]) -> Proof | None:
     if quick:
         return quick
     _use_if_shown(helpers, quickly=False)
-    return claim.proof() or claim.proof_by_pi_bounds()
+    return claim.proof()

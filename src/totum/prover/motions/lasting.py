@@ -25,7 +25,6 @@ from totum.prover.core.given import (
     _listed,
     _proof_with,
     _use_if_defined,
-    _without_pi_bounds,
 )
 from totum.prover.core.placement import Help, _help_from, _refuse_wave_placement, _wave_angles_in
 from totum.prover.core.state import _PLAIN, _names, _now
@@ -344,14 +343,12 @@ def _lasts(
         while waiting:
             tried = [(claim, claim.proof(quickly=True)) for claim in waiting]
             if not any(proof for _, proof in tried):
-                with _without_pi_bounds():
-                    tried = [(claim, _proof_with(claim, helpers)) for claim in waiting]
+                tried = [(claim, _proof_with(claim, helpers)) for claim in waiting]
             settled = [claim.once_shown(proof) for claim, proof in tried if proof]
             proofs += [proof for _, proof in tried if proof]
             done = [claim for claim, proof in tried if proof]
             if not settled:
-                with _without_pi_bounds():
-                    why = {id(c): _in_proportion(c, changing, while_true, helpers) for c in waiting}
+                why = {id(c): _in_proportion(c, changing, while_true, helpers) for c in waiting}
                 shares = [one for one in why.values() if isinstance(one, InProportion)]
                 for found in shares:
                     # It is added up over time, so it may not jump.
@@ -359,19 +356,13 @@ def _lasts(
                 # Such a claim is taken as it is by those after it, which the checker allows.
                 done = [one.claim for one in shares]
                 proofs += shares
-                settled = done
-                if not done:
-                    # No way without them is left, so the bounds of the angle pi may be used.
-                    tried = [(claim, claim.proof_by_pi_bounds()) for claim in waiting]
-                    settled = [claim.once_shown(proof) for claim, proof in tried if proof]
-                    proofs += [proof for _, proof in tried if proof]
-                    done = [claim for claim, proof in tried if proof]
                 if not done:
                     # One that cannot be shown may be why another cannot, so all of them are named.
                     more = "".join(f"; nor that '{c}' lasts{why[id(c)]}" for c in waiting[1:])
                     raise ChemError(
                         f"cannot show that '{waiting[0]}' lasts{why[id(waiting[0])]}{more}"
                     )
+                settled = done
             _now.given.extend(settled)
             waiting = [claim for claim in waiting if not any(claim is one for one in done)]
         # All that is given now was shown from what is true at each moment of a flight, the last
@@ -521,9 +512,8 @@ def _leaves(
     and its `when`, which `_keep_through` took.
     """
     plain = Claim(-level, ">")
-    below = _after(plain, one, "`always` or `throughout`")
-    with _without_pi_bounds():
-        proof = _proof_with(below, helpers)
+    later = _after(plain, one, "`always` or `throughout`")
+    proof = _proof_with(later, helpers)
     if proof:
         return ((plain, proof),)
     # Not above zero, and falling: then it is below zero for a while.
@@ -533,9 +523,6 @@ def _leaves(
         later = _after(claim, one, "`always` or `throughout`")
         shown = _proof_with(later, helpers)
         if not shown:
-            proof = below.proof_by_pi_bounds()
-            if proof:
-                return ((plain, proof),)
             case = _a_case([*_now.given, later.opposite()])
             raise ChemError(
                 f"cannot show that '{level}' is below zero just after the event '{one}', as it has "

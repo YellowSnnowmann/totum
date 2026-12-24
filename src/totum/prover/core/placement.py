@@ -167,7 +167,7 @@ def _help_from(using: Sequence[object], caller: CodeType) -> list[Polynomial]:
             helpers.append(hint.top)
             continue
         for step in _as_claims([hint], "using"):
-            proof = step.proof() or step.proof_by_pi_bounds()
+            proof = step.proof()
             if not proof:
                 raise _not_shown(step)
             _now.given.append(step.once_shown(proof))

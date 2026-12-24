@@ -139,7 +139,7 @@ def _proof_of(
                 # gets more, so that no proof is lost or made slower by the facts that are added.
                 from totum.prover.monotone import term_by_term  # It builds on this module.
 
-                proof = term_by_term(claim, hints) or claim.proof_by_pi_bounds(hints)
+                proof = term_by_term(claim, hints)
         if not proof:
             raise _not_shown(claim)
         if _now.proved is not None:

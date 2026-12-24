@@ -69,6 +69,7 @@ from totum.prover.motion import FIELDS_IN_MOTION, Shown
 from totum.prover.motions.follows import meeting
 from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
+from totum.prover.second_run import with_pi_bounds_if_needed
 
 
 @dataclass(frozen=True)
@@ -1140,7 +1141,11 @@ def theorem(
             raise ChemError(
                 f"a theorem is a plain function, so take the other decorator away from '{name}'"
             )
+        return with_pi_bounds_if_needed(
+            lambda: check_once(function, name, body), body, reached_by(function)
+        )
 
+    def check_once(function: Callable[[], bool], name: str, body: CodeType) -> Theorem:
         def wrong(result: object) -> str | None:
             if not isinstance(result, bool):
                 return f"theorem '{name}' must return True or False, not {result!r}"

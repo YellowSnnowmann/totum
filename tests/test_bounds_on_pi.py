@@ -142,15 +142,159 @@ def test_what_is_shown_without_the_bounds_does_not_use_them() -> None:
         assert "pi_between" not in json.dumps(data)
 
 
-def test_a_question_that_may_pick_a_formula_does_not_use_the_bounds() -> None:
-    """How a formula is written may rest on the answer, so an old question is answered as before."""
-    result = ran("""
+def words_of(data: Data, name: str) -> list[list[str]]:
+    return dict(certificates.check(data).theorems)[name]
+
+
+def test_a_formula_that_an_answer_picks_is_picked_as_before() -> None:
+    """The first run shows the claim with `x + 2`. The bounds would pick `x + 1`."""
+    asked = "f = x + 1 if (4 - pi_angle > 0).holds() else x + 2"
+    tried = """try:
+            show(4 - pi_angle > 0)
+            f = x + 1
+        except ChemError:
+            f = x + 2"""
+    for choice in (asked, tried):
+        data = written(
+            'x = unknown("x")\n\n\n@theorem\ndef it():\n    with given(x >= 0):\n'
+            f"        {choice}\n        return show(f > 0)\n"
+        )
+        assert words_of(data, "it") == [["given: x >= 0", "so: x + 2 > 0"]]
+        assert "pi_between" not in json.dumps(data)
+
+
+def test_a_choice_by_a_bound_of_pi_does_not_stop_a_motion_that_was_shown() -> None:
+    data = written("""
+        x = unknown("x")
+
         @theorem
         def it():
-            assert not (4 - pi_angle > 0).holds()
+            try:
+                show(x**2 + 4 - pi_angle > 0)
+                f = x + 1
+            except ChemError:
+                f = x + 1
+            return lasts([(x, x)], always=[f + x**2 > 0])
+        """)
+    assert "pi_between" not in json.dumps(data)
+
+
+def test_a_motion_takes_the_same_statement_of_a_theorem_as_before() -> None:
+    """At pi, the statement for `c > 3` fits only by the bounds, and would change what is said."""
+    data = written("""
+        x, c = unknown("x"), unknown("c")
+
+        @theorem
+        def two():
+            with given(c > 3):
+                eventually(x <= 0, [(x, -1)], by=1)
+            with given(c > 0):
+                lasts([(x, -1)], always=[c - x > 0])
+            return True
+
+        @theorem
+        def it():
+            return joined([two.where([(c, pi_angle)])], [(x, -1)],
+                          start=[pi_angle - x > 0, x >= 1], always=[pi_angle - x > 0],
+                          once=[2 * pi_angle - x > 0])
+        """)
+    [lines] = words_of(data, "it")
+    assert "so, at that moment too: -x + 2 * pi > 0" in lines
+    assert "pi_between" not in json.dumps(data)
+
+
+def test_a_help_with_more_than_one_statement_is_used_as_before() -> None:
+    data = written("""
+        x, y = unknown("x"), unknown("y")
+
+        @theorem
+        def sums():
+            with given(x > 3):
+                show(x**4 - x + 5 > 0)
+            with given(x > 0):
+                show(x**4 - x + 1 > 0)
+            return True
+
+        @theorem
+        def it():
+            with given(y > 0):
+                return show(y * (pi_angle**4 - pi_angle) + 6 * y > 0,
+                            using=[sums.where([(x, pi_angle)])])
+        """)
+    assert "pi_between" not in json.dumps(data)
+
+
+# --- The second run of a claim. ---
+
+
+def test_a_claim_that_fails_in_both_runs_is_refused_in_the_words_of_the_first() -> None:
+    """In the second run the first `show` holds, and the second is what fails."""
+    [problem] = ran("""
+        x = unknown("x")
+
+        @theorem
+        def it():
+            show(4 - pi_angle > 0)
+            return show(x > 0)
+        """).problems
+    assert problem.message.startswith("cannot show '4 - pi > 0' for every case")
+
+
+def test_an_assert_has_a_second_run_too() -> None:
+    assert ran("assert (4 - pi_angle > 0).holds()\n").ok
+    assert not ran("assert (3 - pi_angle > 0).holds()\n").ok
+
+
+@pytest.mark.parametrize("does", ["seen.append(1)", "print('here')"])
+def test_a_claim_that_does_more_than_show_has_no_second_run(does: str) -> None:
+    result = ran(f"""
+        seen = []
+
+        @theorem
+        def it():
+            {does}
             return show(4 - pi_angle > 0)
         """)
-    assert result.ok, result.problems
+    [problem] = result.problems
+    assert problem.message.startswith("cannot show '4 - pi > 0' for every case")
+
+
+def test_the_second_run_does_not_make_a_long_search_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The claim is false at one place only, which no example is tried at."""
+    from totum.prover.core import search
+
+    made: list[tuple[object, ...]] = []
+    at_length = search._found_at_length
+
+    def noted(*asked: Any) -> Any:
+        made.append(search._asked(*asked[:4]))
+        return at_length(*asked)
+
+    monkeypatch.setattr(search, "_found_at_length", noted)
+    result = ran("""
+        x = unknown("x")
+
+        @theorem
+        def it():
+            return show(pi_angle * (x - exact("12345/7")) ** 2 > 0)
+        """)
+    assert not result.ok
+    assert made
+    assert len(made) == len(set(made))
+
+
+def test_a_rule_that_searches_for_itself_has_the_bounds_too() -> None:
+    written("""
+        x = unknown("x")
+
+        @theorem
+        def it():
+            return repeats([(x, x + pi_angle - 3)], start=[(x, 4 - pi_angle)], keeps=[x > 0])
+
+        @theorem
+        def in_proportion():
+            return lasts([(x, x * (pi_angle - 3) + 4 - pi_angle)], always=[x > 0])
+        """)
 
 
 # --- One whole turn inside a definition. ---

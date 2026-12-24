@@ -105,6 +105,7 @@ where it imports. A folder's `__init__.py` has its own table and a longer accoun
 | `iterations.py` | the proof step for claims that hold for every n from some point on |
 | `branches.py` | taking cases: each way through an `if` on unknowns, run by itself |
 | `outside.py` | what a claim can reach outside itself, and whether it changed it |
+| `second_run.py` | a second run, with the bounds of pi, of a claim that was not shown |
 | `monotone.py` | bigger term by term: shows the parts of a claim and gives them to its proof |
 | `intervals.py` | a polynomial that does not fall on an interval, the mean value theorem, Taylor bounds |
 | `roots.py` | `root_between`: exactly one root on an interval |

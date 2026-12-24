@@ -24,13 +24,16 @@ pi / 4 = 4 atan(1/5) - atan(1/239), with 24 terms of each series. `_pi_bounds` r
 multiples of 2^-128, so their numbers have about 40 digits. They are less than 2^-113 apart. All of it is exact
 arithmetic with fractions.
 
-**The prover asks for them last.** It looks for a proof without the bounds first, in every way that it knows, and
-offers them only when that finds nothing. So a proof that was found before is found the same way, and its file is the
-same, byte for byte.
+**The prover uses them in a second run of the whole claim.** A theorem, or an assert, runs as before, without the
+bounds. If it is not shown, and a search met pi, it runs once more, and then every search has the bounds. So a claim
+that was shown before never sees them: its file is the same, byte for byte, and so is each formula that an answer
+picked in it. If the second run fails too, the refusal of the first one stands, in its words. A claim that prints, or
+that changes what is outside it, has no second run (`prover/second_run.py`).
 
-**A question never uses them.** `holds(...)`, `if claim:`, the domain of a root, and the other questions that may
-pick how a formula is written are answered as before. Else an old formula could be written another way, and its words
-would change.
+**A search among many products gets short numbers.** The exact bounds have numbers of 40 digits, which made one
+failing search 18 times slower. So a claim about pi alone gets the exact bounds, and another gets 333/106 and 355/113,
+each shown from the exact one. A claim that needs a closer bound names it in `using`. A long search that found nothing
+in the first run is not made again in the second.
 
 No statement and no printed word changes: a proof step is never printed.
 
@@ -65,13 +68,16 @@ two terms. What later steps do with the fact is spent from the budget of the sta
 - **A step that names its bound**, as `log_enclosure` does. The checker would have to ask it against its own bound
   anyway, and nothing is lost at a width of 2^-113.
 - **The exact ends, not rounded.** Their numbers have 167 digits, in every product that a proof makes of them.
-- **Offering the bounds in the first search.** Old proof files would change for nothing.
+- **Offering the bounds in the first run.** Old proof files would change for nothing.
+- **A second search for each claim, in one run.** A rule asks whether a claim can be shown to choose how to go on,
+  such as which statement of a theorem fits at pi. An answer that changes changes what is said, or stops a proof that
+  was found.
 
 ## What is not done
 
-- **The prover does not use the bounds to answer a question**, as above. So `sqrt(4 - pi_angle)` is refused, as
-  before, as its domain is not shown. A claim with `!=` needs its side by name:
-  `show(pi_angle != 3, using=[pi_angle - 3 > 0])`.
+- **A root or a log whose domain rests on the bounds**, such as `sqrt(4 - pi_angle)`, is refused, as before. Outside a
+  claim there is no second run, and inside one the prover does not carry its domain to the claim.
+- **Sides of `!=`.** `show(pi_angle != 3, using=[pi_angle - 3 > 0])` needs its side by name.
 - **A time or a box of `lasts_for` with pi in it.** Both are polynomials in fixed unknowns, and pi is not one. Take a
   time of 7 and show that `7 - 2 * pi_angle > 0`.
 - **Bounds on other constants**, such as e. The log of a rational has `log_enclosure`.
