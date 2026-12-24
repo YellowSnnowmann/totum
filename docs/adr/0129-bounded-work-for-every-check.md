@@ -97,7 +97,7 @@ as ADR 125's products of derivatives in the start, says its own words first when
 inside it (`work._within`). The words:
 
 - "the statement asks for more work than its size allows: 5,000,000 and 10,000 for each byte of it; write its
-  proof in more, smaller steps, as a square of a root as what the root is of";
+  proof in more, smaller steps", which a rule may say more of first, with `_within`, where it knows the cause;
 - "the file asks for more work than this check allows (N)";
 - "a formula would have more than 4,500,000 terms and factors"; "a proof keeps more than 4,500,000 terms and
   factors";
@@ -134,9 +134,9 @@ print the same bytes by `python -I -S certificates` of a2d22974 and of this chan
 Files written by hand change where they ask for more work than their size allows, or hold too much: each file of
 the table above is refused, some in other words than before, which refused them later or not at all. A true
 statement, that r^20 u >= 0 given r^18 p u >= 0, with r the root of p, a sum of 12 squares, was taken after 30 s
-and 786 MB (measured by the review), more than a site's worker holds: it is refused now, in words that say how to
-write it. Two tests of the stream now expect `check`'s words for a statement nested too deep, and a test of a
-power of one term sees 2 to the 1,000,000 refused by its size.
+and 786 MB (measured by the review), more than a site's worker holds: it is refused now, in words that say to
+write it in more, smaller steps. Two tests of the stream now expect `check`'s words for a statement nested too deep,
+and a test of a power of one term sees 2 to the 1,000,000 refused by its size.
 
 The prover checks each statement of a theorem once more as it writes it: `totum --proofs` took 0.3% more CPU time
 on `do_they_part`, 5% on `a_spring_goes_round` and 19% on `follow_an_orbit`, whose long orbit is checked again.
