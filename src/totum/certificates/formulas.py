@@ -1080,7 +1080,7 @@ def _at_an_end(atoms: Sequence[Atom], one: Atom, of: Polynomial) -> Polynomial:
         return _number(0)
     same = _first_of(atoms, one.kind, of)
     if same is None and one.kind in ("sin", "cos"):
-        return _settle_waves(atoms, _wave_by_laws(atoms, one.kind, of))
+        return _settle_waves(atoms, _wave_by_laws(atoms, one.kind, of, most=_MOST_TIMES))
     _ask(same is not None, "an atom at an end is not in the list of atoms")
     assert same is not None
     return _atom(same)
@@ -1090,8 +1090,27 @@ _Waves = tuple[Polynomial | None, Polynomial | None]
 """The sine and the cosine of one angle. One that is `None` is not in the list of atoms."""
 
 
+_MOST_TIMES = 1_000
+"""The most times an angle of the list that `_at` makes the wave of an angle at an end from. Each
+time is one more use of the addition law, and the waves grow with each: a sine at 10^9 times an
+angle would take 10^9 of them. The proofs of the library and the examples make no wave at an end
+by these laws (ADR 129), and the prover gives a wave of more than ten times an angle an atom of
+its own."""
+
+
+_TOO_MANY_TIMES = (
+    f"a wave at an end is more than {_MOST_TIMES:,} times an angle of the list of atoms: give "
+    "the wave an atom of its own"
+)
+
+
 def _wave_by_laws(
-    atoms: Sequence[Atom], kind: str, angle: Polynomial, *, budget: int | None = None
+    atoms: Sequence[Atom],
+    kind: str,
+    angle: Polynomial,
+    *,
+    budget: int | None = None,
+    most: int | None = None,
 ) -> Polynomial:
     """The sine or cosine of an angle that has no atom of its own, from waves that are in the list.
 
@@ -1102,14 +1121,16 @@ def _wave_by_laws(
     of this angle, whichever way the prover wrote it. If the prover wrote it another way, the two
     differ as formulas only by the circle, which `same` settles.
 
-    Every wave that a law needs has to be an atom in the list, or to have an exact value.
+    Every wave that a law needs has to be an atom in the list, or to have an exact value. With
+    `budget`, an angle has at most that many terms, and only waves of at most that many times an
+    angle of the list are made; with `most`, a wave of more than that many times one is refused.
     """
     missing = "an atom at an end is not in the list of atoms"
     # A term with zero in front adds nothing, and is no multiple of any angle.
     angle = {monomial: share for monomial, share in angle.items() if share}
     _ask(budget is None or len(angle) <= budget, "too many terms in a wave expansion")
     terms = [
-        _waves_of_term(atoms, monomial, share, max_multiple=budget)
+        _waves_of_term(atoms, monomial, share, max_multiple=budget, most=most)
         for monomial, share in sorted(angle.items())
     ]
     if len(terms) == 1:
@@ -1136,7 +1157,12 @@ def _waves_added(
 
 
 def _waves_of_term(
-    atoms: Sequence[Atom], monomial: Monomial, share: Fraction, *, max_multiple: int | None = None
+    atoms: Sequence[Atom],
+    monomial: Monomial,
+    share: Fraction,
+    *,
+    max_multiple: int | None = None,
+    most: int | None = None,
 ) -> _Waves:
     """The sine and cosine of one term of an angle: `share` times a product of atoms.
 
@@ -1169,6 +1195,7 @@ def _waves_of_term(
     if not parts:
         return None, None
     times = min(parts, key=lambda times: (abs(times), times < 0))
+    _ask(most is None or abs(times) <= most, _TOO_MANY_TIMES)
     found = parts[times]
     sine = _atom(found["sin"]) if "sin" in found else None
     cosine = _atom(found["cos"]) if "cos" in found else None

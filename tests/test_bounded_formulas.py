@@ -29,6 +29,7 @@ from totum.certificates.atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, Follow, Je
 from totum.certificates.core import Polynomial, Refused, _ask
 from totum.certificates.formulas import (
     _AT_AN_END,
+    _TOO_MANY_TIMES,
     _add_within,
     _at,
     _between_parts,
@@ -49,6 +50,7 @@ from totum.certificates.formulas import (
     _times_within,
     _unknowns,
     _vanishes,
+    _wave_by_laws,
     _waves_added,
     _window_parts,
 )
@@ -976,6 +978,33 @@ def test_what_an_end_rebuilds_and_the_even_parts_that_wait_count_as_kept() -> No
     formula = _add(_times(x_(2), x_(1)), _times(x_(2), x_(2)))
     assert not _vanishes(roots, formula)
     assert refused_within(keeping_all_but(1), _vanishes, roots, formula) == _KEPT_TOO_LARGE
+
+
+def test_a_wave_at_an_end_of_more_than_1000_times_an_angle_is_refused_in_words_of_its_own() -> None:
+    """sin(u) at u = 2000 a, with sin(a) and cos(a) in the list and no atom of sin(2000 a): it
+    would be made by 1,999 uses of the addition law, each larger. It is refused at once, with what
+    to write instead. At 50 times it is made as before, and a step that allows ten still refuses
+    it as before."""
+    a = x_(0)
+    atoms = [Atom("unknown", "a"), Atom("unknown", "u"), Atom("sin", of=a), Atom("cos", of=a)]
+    atoms.append(Atom("sin", of=x_(1)))
+    began = time.process_time()
+    for times in (1001, 2000, 10**9):
+        assert outcome(_at, atoms, x_(4), 1, _times(_number(times), a)) == (
+            "refused",
+            True,
+            _TOO_MANY_TIMES,
+        )
+    assert time.process_time() - began < 0.5
+    assert _TOO_MANY_TIMES == (
+        "a wave at an end is more than 1,000 times an angle of the list of atoms: give the wave an "
+        "atom of its own"
+    )
+    fifty = _times(_number(50), a)
+    assert _at(atoms, x_(4), 1, fifty) == then_at(atoms, x_(4), 1, fifty)
+    assert outcome(_wave_by_laws, atoms, "sin", fifty, budget=10) == outcome(
+        then_wave_by_laws, atoms, "sin", fifty, budget=10
+    )
 
 
 def springs_derivative() -> Data:
