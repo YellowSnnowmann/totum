@@ -999,8 +999,8 @@ def test_a_statement_nested_too_deep_is_refused_in_the_same_words_by_check_and_c
 def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """As a refusal before printing leaves none (ADR 129). Another refusal of a print leaves the
-    theorems printed before it, as before."""
+    """As a refusal before printing leaves none (ADR 129), and so does a print refused for any
+    other reason: no consumer sees the theorems printed before beside the problem."""
     data = {
         "format": 2,
         "theorems": [
@@ -1012,7 +1012,7 @@ def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
     printed = certificates.check(data)
     assert [name for name, _ in printed.theorems] == ["t0", "t1"]
     original = in_words
-    for kind, left in ((_TooMuchWork, []), (Refused, ["t0"])):
+    for kind in (_TooMuchWork, Refused):
         calls: list[object] = []
 
         def refusing(
@@ -1026,8 +1026,7 @@ def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
         monkeypatch.setattr(driver, "in_words", refusing)
         checked = certificates.check(data)
         assert checked.problems == ["t1: the words would ask for too much"]
-        assert [name for name, _ in checked.theorems] == left
-        assert checked.rests == [False] * len(left)
+        assert checked.theorems == [] and checked.resting == [] and checked.rests == []
 
 
 def test_each_statement_is_printed_once_and_each_theorem_gets_its_own_lines(
@@ -1346,3 +1345,39 @@ def test_a_motion_that_the_library_checks_at_once_refuses_first_what_asks_too_mu
     result = check_program("from totum import *\n" + program, "program.totum.py")
     assert result.problems and _TOO_MUCH in result.problems[0].message
     assert checked == []
+
+
+def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_not_copied(
+    alone: Path,
+) -> None:
+    """An open statement of 200 names, whose words are 201 lines, shown 400,000 times by one
+    theorem: each entry of `shows` got a copy of every line, outside any budget, 778 MB for 825 KB.
+    Each now gets the same lines, which may not be changed, and the theorem spends for each entry
+    and for what they rest on from a budget of its own."""
+    claims = [[">=", [["1", [[0, 1]]], [str(k + 1), []]]] for k in range(200)]
+    statement = {
+        "rule": "numbers",
+        "open": "a note",
+        "given": [],
+        "always": claims,
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["always", k, [["normalized", c[1]]]] for k, c in enumerate(claims)],
+        "witness": [],
+        "atoms": [{"name": "x"}],
+        "let": [[f"A{k}", [["1", [[0, 1]]], [str(k + 1), []]]] for k in range(200)],
+    }
+    data = {
+        "format": 2,
+        "theorems": [{"name": "t", "file": "", "shows": [0] * 400_000}],
+        "statements": [statement],
+    }
+    assert checked_alone(alone, data, megabytes=100) == ([], 0, 1)
+    checked = certificates.check(
+        {**data, "theorems": [{"name": "t", "file": "", "shows": [0] * 3}]}
+    )
+    [(_, shown, _)] = checked.resting
+    assert shown[0] is shown[1] is shown[2] and len(shown[0]) == 201
+    with pytest.raises(TypeError):
+        shown[0].append("another line")

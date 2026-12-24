@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from functools import partial
+from typing import NoReturn
 
 from .core import _TOO_DEEP, FORMAT, Json, Refused, _ask, _only
 from .emerges import _check_emerges
@@ -55,6 +56,7 @@ from .tubes import _check_periodic_orbit, _check_reaches
 from .witnesses import _check_open, _check_witness
 from .words import _ask_names_bind_nothing, in_words
 from .work import (
+    _TERM,
     Spent,
     _Budget,
     _budget_for,
@@ -62,6 +64,7 @@ from .work import (
     _file_too_much,
     _opened,
     _record,
+    _spend,
     _TooMuchWork,
     recording,
 )
@@ -150,6 +153,23 @@ def _printed(theorem: str, session: _Session, number: int) -> list[str]:
         raise Refused(f"{theorem}: {error}") from error
 
 
+class _Lines(list[str]):
+    """The lines of a statement's words, printed once and given to each theorem that shows it as
+    this one list, which nothing may change: a statement shown many times is not copied for each."""
+
+    __slots__ = ()
+
+    def _frozen(self, *_: object, **__: object) -> NoReturn:
+        raise TypeError("the words of a statement are not changed")
+
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _frozen
+    append = extend = insert = pop = remove = clear = sort = reverse = _frozen
+
+    def __reduce__(self) -> tuple[type[list[str]], tuple[list[str]]]:
+        """A copy, or a pickle, is a plain list of the same lines."""
+        return (list, (list(self),))
+
+
 class _Session:
     """The statements of one file, checked one at a time in its order, each under a budget of its
     own.
@@ -179,7 +199,7 @@ class _Session:
         "read" (its size, and reading it), "rule", "names" or "bounds". The prover refuses to write
         a statement refused in any of these but the rule, and one refused for work or size in
         any (`work._TooMuchWork`)."""
-        self._words: dict[int, list[str]] = {}
+        self._words: dict[int, _Lines] = {}
         self._stage = ""
         self.laws: list[_LawFormula] = []
         """The laws checked so far, in their order, for the laws after them (`law`)."""
@@ -280,12 +300,12 @@ class _Session:
 
     def words(self, number: int) -> list[str]:
         """The words of a statement, printed under its own budget the first time that they are
-        asked for. Each call gets a list of its own, of the same lines."""
+        asked for, and then the same lines, which may not be changed, for each call (`_Lines`)."""
         if number not in self._words:
             budget = self.budgets[number]
             with nullcontext() if budget is None else _opened(budget):
-                self._words[number] = in_words(self.statements[number])
-        return list(self._words[number])
+                self._words[number] = _Lines(in_words(self.statements[number]))
+        return self._words[number]
 
 
 @dataclass
@@ -387,17 +407,30 @@ def _checked_file(data: Json, stop: bool) -> Checked:
             known = all(type(n) is int and 0 <= n < len(statements) for n in one["shows"])
             _ask(known and bool(one["shows"]), f"{one['name']} shows nothing")
             if not problems:
-                shown = [_printed(one["name"], session, n) for n in one["shows"]]
-                rest = frozenset().union(*(session.rests[n] for n in one["shows"]))
-                checked.rests.append(bool(rest))
-                if rest:
-                    opened = [
-                        (names.get(n, ""), statements[n].open, _printed(one["name"], session, n))
-                        for n in sorted(rest)
-                    ]
-                    checked.resting.append((one["name"], shown, opened))
-                else:
-                    checked.theorems.append((one["name"], shown))
+                # What a theorem joins of the words that it shows, and of what they rest on, is
+                # spent from a budget of its own, sized by its bytes: an entry of `shows` costs
+                # `_TERM`, and so does each open statement that one rests on.
+                with _opened(_budget_for(one)):
+                    _spend(_TERM * len(one["shows"]))
+                    shown = [_printed(one["name"], session, n) for n in one["shows"]]
+                    rest: set[int] = set()
+                    for n in one["shows"]:
+                        _spend(_TERM * len(session.rests[n]))
+                        rest |= session.rests[n]
+                    checked.rests.append(bool(rest))
+                    if rest:
+                        _spend(_TERM * len(rest))
+                        opened = [
+                            (
+                                names.get(n, ""),
+                                statements[n].open,
+                                _printed(one["name"], session, n),
+                            )
+                            for n in sorted(rest)
+                        ]
+                        checked.resting.append((one["name"], shown, opened))
+                    else:
+                        checked.theorems.append((one["name"], shown))
         printing = False
         if "laws" in data and not problems:
             checked.laws = _check_laws(
@@ -406,9 +439,9 @@ def _checked_file(data: Json, stop: bool) -> Checked:
     except Exception as error:
         why = error if isinstance(error, Refused) else f"the file cannot be read: {error!r}"
         note(str(why))
-        if printing and isinstance(error, _TooMuchWork):
-            # No consumer sees an earlier theorem beside a print refused for work or for size, as
-            # none would beside a refusal before printing.
+        if printing:
+            # No consumer sees an earlier theorem beside a refused print, as none would beside a
+            # refusal before printing.
             checked.theorems.clear()
             checked.resting.clear()
             checked.rests.clear()

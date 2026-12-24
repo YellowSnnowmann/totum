@@ -103,11 +103,12 @@ inside it (`work._within`). The words:
   factors";
 - "a compressed proof file unpacks to at most 1,000 times its size, and at most 1,073,741,824 bytes".
 
-A print refused for work or size leaves no theorem beside the problem, as a refusal before printing does. Each
-statement is printed once for its file, and each theorem that shows it gets its own lines. A file is told of its
-first 100 problems word for word, and of how many more, as each names a theorem of up to 1,000 characters. A
-statement nested deeper than 200 levels is refused by `check_file` with its theorem's name, in the words of
-`check`, and the next is checked: the stream reads past it.
+A refused print leaves no theorem beside the problem, as a refusal before printing does. Each statement is
+printed once for its file, and each theorem that shows it gets the same lines, which may not be changed; what a
+theorem joins, an entry of `shows` and each open statement that one rests on, costs `_TERM` from a budget of its
+own, sized by its bytes. A file is told of its first 100 problems word for word, and of how many more, as each
+names a theorem of up to 1,000 characters. A statement nested deeper than 200 levels is refused by `check_file`
+with its theorem's name, in the words of `check`, and the next is checked: the stream reads past it.
 
 **The prover refuses first, in the checker's words.** `Book.add` and `Book.add_law` check each statement as they
 write it, as the file will have it, through the checker's own session (`driver._Session`), which the driver goes
