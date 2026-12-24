@@ -67,7 +67,7 @@ any monomial `m`, of either sign. That is written as a `sum` with two parts, `e 
 | `settles_at` | replay the `lasts` proofs that supply a closed box and every comparison in `at_limit`. Check the equilibrium and Lyapunov minimum, differentiate the Lyapunov polynomial along the field, and check that the common zero set of the selected derivatives isolates the equilibrium. Derive the two margin inequalities and evaluate the closed comparisons at the limit. |
 | [`each_n`](../each-n.md) | each claim of `always` from `given`, `each`, and `large`, with no unknown of `varies` in `given` or `always`. Each claim of `large` is `grows * a + b >= 0`, with `a` and `b` of unknowns outside `varies`, and `a > 0` among `given`, or a constant above 0 |
 | `repeats` | each claim for what the unknowns start at, and for what one step makes of them |
-| `joined` | that each theorem speaks of this motion, and that what it needs is true at that moment. With `by`, that each that waits does so by a deadline not after this one, and with `first`, the sign at the start and that no link waits. See [a moment by a deadline, and the first one](#a-moment-by-a-deadline-and-the-first-one) |
+| `joined` | that each theorem speaks of this motion, and that what it needs is true at that moment. With `by`, that each that waits does so by a deadline not after this one, and with `first`, the sign at the start and that no link waits. See [a moment by a deadline, and the first one](#a-moment-by-a-deadline-and-the-first-one). With `moments`, each moment in its stretch of links, and `always` from the last one on: see [moments one after another](#moments-one-after-another) |
 | `reaches` | that no motion from the box can leave a tube, step by step, and that the goal is true at the end. Replay checks the starting Taylor models of exp and log, reciprocal residuals, and log domains |
 | `periodic_orbit` | a positive-time transverse return with a checked Krawczyk inclusion on a planar section |
 | `hopf` | zero trace, positive determinant, nonzero trace derivative along the equilibrium branch, and the first Lyapunov coefficient sign at an exact planar equilibrium |
@@ -222,6 +222,46 @@ so, if at some moment, at the start or later, g >= 0, then at the first such mom
 
 [ADR 109](../../adr/0109-moments-by-a-deadline-and-the-first-one.md) says why that is enough.
 
+## Moments one after another
+
+A `joined` may have `moments` in place of a `goal`, `by` and `first` of its own, as [the
+file](format.md#moments-one-after-another) writes them ([ADR 130](../../adr/0130-moments-one-after-another.md)). When it
+is read, each moment by a deadline is asked what `by` is asked above: its clock is one unknown of rate 1, its deadline
+has no unknown that moves, and the last claim of its `goal` is that the clock is not past it. Each first moment is
+`[kind, g]` with `>=` or `==`, and no integral in g whose value is not known may move. Besides, `after`, `comes` and
+`up_to` are only for a first moment; `after` and `comes` take `>=` alone; and with `after` no field is in g, as in the
+level of an event ([ADR 117](../../adr/0117-clocks-that-restart-at-events.md)). Nothing builds on such a statement, as a
+later moment may not come: no link is one. It has no limit and is not `at_once`, and no link of it waits for what is
+assumed.
+
+Its links are gone through in order, in stretches, each up to the marker of its moment. Each link of a stretch begins at
+the moment reached: the start, or the moment of the marker before it. Each moment is marked once, in order.
+
+- **A first moment of g.** No link of the stretch waits but the one marked `comes`. A link with `first: true` is one
+  whose one claim of `throughout`, put in, is exactly `-g >= 0`, as above; what it says from its start on is so up to
+  the moment and at it, and of no later moment. The marker shows `sign`, that `-g >= 0` at the moment reached, from what
+  is so at every moment and what was known there, and from no link of the stretch (not with `after`); `value`, that
+  `g * g >= 0` from what is given and `throughout` alone, with each atom of g, and with `after` of its change, valued;
+  `comes`, that `g > 0` (with `after`) or `g >= 0` (without), from the goal of the link marked `comes`, what is so at
+  every moment and what holds from the moment reached on; `leaves`, with `after` and `comes`, that at the moment reached
+  `-g > 0`, or `-g >= 0` and minus its change `> 0`, from what was known there; each claim of `up_to`, from what is so
+  at every moment, `-g >= 0`, what holds from the moment reached on and what the links that hold up to the moment say;
+  and each claim of `goal` from the same, with `g == 0` (and with `after` its change `>= 0`) and `up_to` in place of
+  `-g >= 0`, and not from what was so at the moment reached alone. Each unknown of g, and of its change, has a rate or
+  is fixed.
+- **A moment that a link waits for, or one by a deadline,** as a `joined` with a goal, or with `by`: a link of the
+  stretch waits, and each claim of `goal` is shown at the moment that the last of them reaches.
+- **After the last marker** no link waits, and `proofs` shows each claim of `always` from what is so at every moment and
+  what holds from the last moment on.
+
+The checker prints a line for each moment, the first after "so, " and each later one after "then, ". The ball of
+[joining motions](../every-case/joining.md#moments-one-after-another) that lands prints, last:
+
+```text
+so, the first moment, at the start or later, at which -b >= 0 comes, unless the motion ends first, and at it: b == 0
+then, the first moment after that one at which -y >= 0 comes, unless the motion ends first; at every moment from that one up to it: y >= 0, and at it: b + s == 0
+```
+
 ## Derivatives in the start
 
 A `joined` statement may have `tangent`: a list of `[x, vx, d]`, an unknown that moves, a new unknown, and the
@@ -316,7 +356,7 @@ interaction, and a site potential. The proof of the density claim is in the prog
 ## A method
 
 A `tells` statement has `endings`, and a `method`. `fixed` are the exact numbers of the start. Each ending has its `name`, the
-unknowns in `some`, and what it `says`: a list of parts with `each`, `goal`, and `always`, and perhaps `by` as
+unknowns in `some`, and what it `says`: a list of parts with `each`, `goal`, and `always`, and perhaps `moments`, or `by` as
 `[clock, deadline]` or `first` as `[kind, g]`, as a `joined` has them. With `by`, the last claim of `goal` is that the
 clock is not past the deadline. A part may also have `so` and `when`, two lists of claims, together and neither empty,
 and never with `first`. The words are made of these. The checker reads them also without a `method`, so a

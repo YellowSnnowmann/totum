@@ -155,8 +155,8 @@ moves with a bound of its own, and the atoms that ADR 118 refuses: a root of a b
 a range. Claims at the point are polynomials in what the point gives.
 
 **The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=, moment=)` says how one way fails,
-`fails_at(point, clock=, fails=, shown_by=, lasting=)` is the side no, and `other_side(ways, fails, clock=, assuming=)`
-forms E for the theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will
+`fails_at(point, clock=, fails=, shown_by=, lasting=, sure=)` is the side no, and `other_side(ways, fails, clock=,
+assuming=, sure=)` forms E for the theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will
 have them, and checks it with the checker's own session (`Book`): what the checker refuses, the prover refuses, in its
 words.
 

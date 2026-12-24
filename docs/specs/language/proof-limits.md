@@ -225,6 +225,9 @@ moment of `once` ([ADR 133](../../adr/0133-a-moment-that-is-assumed-to-come.md))
 - It can be stated, but no proof uses the moment yet, so where `sure` changes what is claimed nothing shows it.
 - A moment that `throughout` puts out of reach leaves no motion to speak of, and nothing refuses it.
 - Only the `once` of a `sure` part is asked of the numbers that `same_for_all` chooses.
+- In the answer no of [a question](#questions-about-how-a-motion-goes), a `sure` part with `for_each` takes no
+  deadline, as its moment may be later for each value. So that question has an answer no only with a motion that goes
+  on for ever.
 
 ## Definitions whose rates divide
 

@@ -260,6 +260,40 @@ those values, with each power, product and sum held to 131,072 bits a part, as f
 the claim to hold; `refutes` requires it to fail. Both check the declared bounds and whole-number domains. A
 refutation names the earlier statement in `of`.
 
+## Moments one after another
+
+A `joined`, and a part of an ending of `tells`, of a way of `goes` or of a way that a question asks, may have `moments`:
+a list of 1 to 16 moments, in order, each from the one before ([ADR 130](../../adr/0130-moments-one-after-another.md)).
+The first is the moment that the program writes with `once`, `first=`, `by=`, `after=`, `comes=` and `up_to=`, and the
+rest are those of `then=`. Then its own `goal` is empty and it has no `by` or `first`, and a `joined` is not `at_once`
+and has no `limits`. A statement has at most 16 moments in all, in its own list and its parts, counted as they are
+written. An assumption has none.
+
+Each moment has `goal`, what is so at it, and at most one of `by`, as `[clock, deadline]`, and `first`, as `[kind, g]`.
+One with neither is a moment that a link waits for. A first moment may also have `"after": true`, the first moment after
+the one before and not at it; `"comes": true`, it comes unless the motion ends first; and `up_to`, the claims at every
+moment from the one before up to it, and at it. Its `goal` may be empty only beside `up_to`. `after` and `comes` take
+`>=` alone. `by`, `first`, `after`, `comes` and `up_to` are there only when they say something: `false`, `null` and `[]`
+are refused. One moment without `after`, `comes` or `up_to` is written as before, with `goal`, and `by` or `first` if it
+has one, and not as `moments`, unless it is a first moment with `always` after it. The ball of [joining
+motions](../every-case/joining.md#moments-one-after-another) that lands, with the atoms y, b, u, h and s in that order,
+has:
+
+```json
+"moments": [
+  {"goal": [["==", [["1", [[1, 1]]]]]], "first": [">=", [["-1", [[1, 1]]]]], "comes": true},
+  {"goal": [["==", [["1", [[1, 1]]], ["1", [[4, 1]]]]]], "first": [">=", [["-1", [[0, 1]]]]], "after": true,
+   "comes": true, "up_to": [[">=", [["1", [[0, 1]]]]]]}
+]
+```
+
+The links of a `joined` with moments are in stretches. A marker `{"moment": k, ...}` ends the stretch of moment k, in
+order, with the proofs of what is so at it: for a first moment `sign` (not with `after`), `value`, `comes` with `comes`,
+`leaves` with `after` and `comes` (one proof or two), `up_to` with `up_to` and `goal` (one for each claim); for any
+other moment, `goal`. A link with `"first": true` holds up to the first moment of its stretch, and the one link with
+`"comes": true` shows that the moment of its stretch comes. The links after the last marker begin at the last moment,
+and `proofs` shows `always`. [The rules](rules.md#moments-one-after-another) say what each proof may take for true.
+
 ## Questions
 
 A `whether` statement has one claim in `always`, and `answer`: `{"side": "yes" | "no", "statement": n}`, where `n`
