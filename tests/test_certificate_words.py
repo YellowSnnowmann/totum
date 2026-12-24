@@ -83,7 +83,9 @@ def test_refuses_a_theorem_name_that_is_not_one_plain_name(name: object) -> None
 
 
 @pytest.mark.parametrize(
-    "name", ["it", "a_square_is_not_below_zero", chr(0x3C8) + "_stays", "x" * 5000]
+    # The longest name is the most characters that a name may have (ADR 127).
+    "name",
+    ["it", "a_square_is_not_below_zero", chr(0x3C8) + "_stays", "x" * 1000],
 )
 def test_takes_the_name_of_any_python_function(name: str) -> None:
     data = square()

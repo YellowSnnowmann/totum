@@ -6,6 +6,7 @@ its coordinates and its list. The statement inside takes the witness for true as
 every point, `F(y) == W(y)`, and what is claimed of the field is a premise too, which is shown here
 with the witness put in. `_check_field_choice` checks the witness and its premise,
 `_ask_premises_claimed` what may be claimed, and `_check_claimed_premises` the proofs of it.
+Each look through the atoms for the field of a witness is charged before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -15,11 +16,12 @@ from collections.abc import Callable, Mapping, Sequence
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _change, _reachable, _unknowns, _unknowns_and_wholes
-from .polynomials import _add, _atom, _number, _polynomial, _put_atoms
+from .polynomials import _add, _atom, _number, _polynomial, _put_atoms, _weight
 from .statements import Statement
 from .steps import Run
 from .witnesses import _shows
 from .words import _fields_named, _free, _premises_split
+from .work import _TERM, _keeping, _Kept, _spend
 
 
 def _jet_of(atoms: Sequence[Atom], name: str) -> tuple[tuple[int, ...], int]:
@@ -89,6 +91,7 @@ def _check_field_choice(s: Statement, data: Json) -> dict[str, Polynomial]:
             "each coordinate",
         )
         [(kind, said)] = premise.claims
+        _spend(_TERM * len(atoms))
         field = next(
             (
                 n
@@ -192,11 +195,12 @@ def _ask_premises_claimed(s: Statement) -> None:
 
 
 def _witness_values(
-    atoms: Sequence[Atom], witnesses: Mapping[str, Polynomial]
+    atoms: Sequence[Atom], witnesses: Mapping[str, Polynomial], kept: _Kept
 ) -> dict[int, Polynomial]:
     """Each jet of a chosen field, as its witness differentiated by each coordinate as often as its
     count, at the arguments of the jet. An argument may have a jet in it, which is worked out
-    before, as an atom comes after what it is made of. Other jets stay as they are."""
+    before, as an atom comes after what it is made of. Other jets stay as they are. Each is kept in
+    `kept` by its weight, for as long as the caller holds them."""
     values: dict[int, Polynomial] = {}
     for number, one in enumerate(atoms):
         jet = one.jet
@@ -211,6 +215,7 @@ def _witness_values(
             for (axis, _), argument in zip(jet.coordinates, one.members, strict=True)
         }
         values[number] = _put_atoms(found, arguments, keep=True)
+        kept.add(_weight(values[number]))
     return values
 
 
@@ -232,26 +237,27 @@ def _check_claimed_premises(
     """
     inner = s.inner
     assert inner is not None
-    values = _witness_values(inner.atoms, witnesses)
+    with _keeping() as kept:
+        values = _witness_values(inner.atoms, witnesses, kept)
 
-    def put(of: Polynomial) -> Polynomial:
-        # The jets first: then all that is left is a polynomial in unknowns, in which a number's
-        # formula is put in for it as a plain factor.
-        return _put_atoms(_put_atoms(of, values, keep=True), dict(formulas), keep=True)
+        def put(of: Polynomial) -> Polynomial:
+            # The jets first: then all that is left is a polynomial in unknowns, in which a number's
+            # formula is put in for it as a plain factor.
+            return _put_atoms(_put_atoms(of, values, keep=True), dict(formulas), keep=True)
 
-    claimed, _ = _premises_split(s)
-    proofs = data.get("field_claimed")
-    _ask(
-        isinstance(proofs, list) and len(proofs) == len(claimed),
-        "each premise that is claimed of a field needs its proofs",
-    )
-    for index, shown in zip(claimed, proofs, strict=True):
-        premise = inner.everywhere[index]
+        claimed, _ = _premises_split(s)
+        proofs = data.get("field_claimed")
         _ask(
-            isinstance(shown, list) and len(shown) == len(premise.claims),
-            "each claim of a premise that is claimed of a field needs a proof",
+            isinstance(proofs, list) and len(proofs) == len(claimed),
+            "each premise that is claimed of a field needs its proofs",
         )
-        where = [(kind, put(of)) for kind, of in premise.where]
-        for (kind, of), steps in zip(premise.claims, shown, strict=True):
-            _ask(isinstance(steps, list), "a proof is a list of steps")
-            _shows(prove(steps, where), kind, put(of))
+        for index, shown in zip(claimed, proofs, strict=True):
+            premise = inner.everywhere[index]
+            _ask(
+                isinstance(shown, list) and len(shown) == len(premise.claims),
+                "each claim of a premise that is claimed of a field needs a proof",
+            )
+            where = [(kind, put(of)) for kind, of in premise.where]
+            for (kind, of), steps in zip(premise.claims, shown, strict=True):
+                _ask(isinstance(steps, list), "a proof is a list of steps")
+                _shows(prove(steps, where), kind, put(of))

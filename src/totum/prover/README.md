@@ -90,7 +90,7 @@ where it imports. A folder's `__init__.py` has its own table and a longer accoun
 | `witness/motions.py` | writers of statements about motions |
 | `witness/statements.py` | writers of statements about numbers, and facts with their own witness |
 | `witness/paths.py` | writers of statements that follow a motion through boxes |
-| `witness/book.py` | `Book`: the theorems of a program, and the writer for each statement |
+| `witness/book.py` | `Book`: the theorems of a program, and the writer for each statement; what `add` and `add_law` write is checked as written by the second checker's session, which refuses first what the checker would (ADR 129) |
 
 ### Modules of one file
 

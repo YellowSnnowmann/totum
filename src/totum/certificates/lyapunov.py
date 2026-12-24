@@ -3,7 +3,10 @@
 `check_stability_certificate` recomputes the field, its Jacobian, and the Sylvester tests of a
 quadratic Lyapunov witness. `check_instability_certificate` checks a positive eigenpair,
 `check_routh_hurwitz_certificate` all leading Hurwitz determinants, and the Hopf check the first
-Lyapunov coefficient. All with exact fractions.
+Lyapunov coefficient. All with exact fractions. Each that is made here and worked with again has
+at most `intervals._MOST_BITS` bits a part (ADR 128). Each operation of a loop on two numbers, of a
+matrix, a series of derivatives or a sum, is charged to the current budget before it is made
+(ADR 129); the few formulas of the Hopf point are worked out once, on numbers under that cap.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -15,10 +18,11 @@ from math import comb
 from .atoms import Atom
 from .box_roots import _read_box_polynomial
 from .core import Json, Polynomial, Refused, _ask
-from .intervals import _derivative, _fraction
+from .intervals import _derivative, _exact, _exact_power, _fraction
 from .polynomials import _add
 from .rational import (
     _determinant,
+    _dot,
     _evaluate_box_polynomial,
     _evaluate_vector_field,
     _multiply_rational_matrices,
@@ -26,12 +30,15 @@ from .rational import (
     _read_rational_list,
     _read_rational_matrix,
     _symmetric,
+    _total,
     _transpose_rational_matrix,
 )
 from .statements import Statement
 from .words import _formula_in_words
+from .work import _add_numbers, _divide_numbers, _multiply_numbers, bounded_by_size
 
 
+@bounded_by_size
 def check_stability_certificate(data: object) -> bool:
     """Check an exact equilibrium and a strict quadratic Lyapunov witness."""
     try:
@@ -41,6 +48,7 @@ def check_stability_certificate(data: object) -> bool:
     return True
 
 
+@bounded_by_size
 def check_routh_hurwitz_certificate(data: object) -> bool:
     """Check exact Routh-Hurwitz evidence for a rational matrix using only exact arithmetic."""
     try:
@@ -50,6 +58,7 @@ def check_routh_hurwitz_certificate(data: object) -> bool:
     return True
 
 
+@bounded_by_size
 def check_instability_certificate(data: object) -> bool:
     """Check an exact positive-eigenpair witness for a polynomial equilibrium."""
     try:
@@ -106,16 +115,21 @@ def _check_hopf_certificate(
         [_evaluate_box_polynomial(poly, point) for poly in row]
         for row in ((fx, fy, fm), (gx, gy, gm))
     ]
-    det = a * d - b * c
+    det = _exact(a * d - b * c)
     _ask(det > 0, "the determinant must be positive at a Hopf point")
     _ask(a + d == 0, "the trace must be zero at a Hopf point")
 
     # The invertible state Jacobian gives a local equilibrium branch. Its derivative is
     # -J^{-1} times the parameter derivative of the field.
-    tangent = ((b * q - d * p) / det, (c * p - a * q) / det, Fraction(1))
-    slope = sum(
-        weight * _evaluate_box_polynomial(_add(_derivative(fx, axis), _derivative(gy, axis)), point)
-        for axis, weight in enumerate(tangent)
+    tangent = (_exact((b * q - d * p) / det), _exact((c * p - a * q) / det), Fraction(1))
+    slope = _exact(
+        _dot(
+            (
+                weight,
+                _evaluate_box_polynomial(_add(_derivative(fx, axis), _derivative(gy, axis)), point),
+            )
+            for axis, weight in enumerate(tangent)
+        )
     )
     _ask(slope != 0, "the trace derivative is zero along the equilibrium branch")
     _ask((slope > 0) == (crossing == "increasing"), "the trace crosses in the wrong direction")
@@ -140,6 +154,8 @@ def _hopf_lyapunov_sign_value(
 
     # In the basis (e_x, J e_x), the linear part is U' = -det V, V' = U.
     # c cannot vanish because the trace-zero determinant would then be -a².
+    # Each number that is kept is asked as it is made (`_exact`), so that none is made of others
+    # more than a few times its size before it is refused.
     def directional(poly: Polynomial, u_order: int, v_order: int) -> Fraction:
         total = Fraction()
         for y_order in range(v_order + 1):
@@ -148,25 +164,27 @@ def _hopf_lyapunov_sign_value(
                 term = _derivative(term, 0)
             for _ in range(y_order):
                 term = _derivative(term, 1)
-            scale = comb(v_order, y_order) * a ** (v_order - y_order) * c**y_order
-            total += scale * _evaluate_box_polynomial(term, point)
+            scale = _multiply_numbers(comb(v_order, y_order), _exact_power(a, v_order - y_order))
+            scale = _exact(_multiply_numbers(scale, _exact_power(c, y_order)))
+            value = _evaluate_box_polynomial(term, point)
+            total = _exact(_add_numbers(total, _multiply_numbers(scale, value)))
         return total
 
     def f(i: int, j: int) -> Fraction:
-        return directional(first, i, j) - a * g(i, j)
+        return _exact(directional(first, i, j) - a * g(i, j))
 
     def g(i: int, j: int) -> Fraction:
-        return directional(second, i, j) / c
+        return _exact(directional(second, i, j) / c)
 
     f20, f11, f02 = f(2, 0), f(1, 1), f(0, 2)
     g20, g11, g02 = g(2, 0), g(1, 1), g(0, 2)
     # Scaling the second basis coordinate by sqrt(det) gives Kuznetsov's rotation form.
     # In the planar formula, multiplying by 8 sqrt(det) then cancels every square root.
-    cubic = f(3, 0) + f(1, 2) / det + g(2, 1) + g(0, 3) / det
-    quadratic = (
+    cubic = _exact(f(3, 0) + f(1, 2) / det + g(2, 1) + g(0, 3) / det)
+    quadratic = _exact(
         f11 * (f20 + f02 / det) - g11 * (det * g20 + g02) - det * f20 * g20 + f02 * g02 / det
     )
-    return cubic + quadratic / det
+    return _exact(cubic + quadratic / det)
 
 
 def _check_stability_certificate(data: object) -> None:
@@ -199,7 +217,8 @@ def _check_stability_certificate(data: object) -> None:
     product = _multiply_rational_matrices(lyapunov, jacobian)
     transpose_product = _multiply_rational_matrices(_transpose_rational_matrix(jacobian), lyapunov)
     symmetric = [
-        [product[i][j] + transpose_product[i][j] for j in range(size)] for i in range(size)
+        [_exact(_add_numbers(product[i][j], transpose_product[i][j])) for j in range(size)]
+        for i in range(size)
     ]
     _ask(_symmetric(symmetric), "the Lyapunov derivative matrix is symmetric")
     negative = [[-value for value in row] for row in symmetric]
@@ -231,11 +250,11 @@ def _check_instability_certificate(data: object) -> None:
         for poly in polynomials
     ]
     image = [
-        sum((jacobian[row][column] * eigenvector[column] for column in range(size)), Fraction())
+        _dot((jacobian[row][column], eigenvector[column]) for column in range(size))
         for row in range(size)
     ]
     _ask(
-        image == [eigenvalue * value for value in eigenvector],
+        image == [_multiply_numbers(eigenvalue, value) for value in eigenvector],
         "the vector is not an eigenvector for the stated eigenvalue",
     )
 
@@ -280,10 +299,12 @@ def _characteristic_coefficients(
     current = [[Fraction(int(row == column)) for column in range(size)] for row in range(size)]
     coefficients: list[Fraction] = []
     for order in range(1, size + 1):
-        product = _multiply_rational_matrices(matrix, current)
-        coefficient = -sum((product[i][i] for i in range(size)), Fraction()) / order
+        product = [
+            [_exact(value) for value in row] for row in _multiply_rational_matrices(matrix, current)
+        ]
+        coefficient = _exact(_divide_numbers(-_total(product[i][i] for i in range(size)), order))
         coefficients.append(coefficient)
         for diagonal in range(size):
-            product[diagonal][diagonal] += coefficient
+            product[diagonal][diagonal] = _add_numbers(product[diagonal][diagonal], coefficient)
         current = product
     return coefficients

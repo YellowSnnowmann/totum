@@ -3,11 +3,21 @@
 A `Tube` is a polynomial in `s0` (time, from 0 to 1 in each step) and in numbers that each range
 over -1 to 1. `_check_reaches` follows every motion that starts in a box, step by step, with whole
 numbers. `_turned` asks that new tubes hold all that old ones do, and `_check_return_fixed_point`
-shows that a return map has a fixed point.
+shows that a return map has a fixed point. No whole number of a product of tubes, and no number of
+the intervals and powers here, has more than `intervals._MOST_BITS` bits (ADR 128).
+
+**Work** (ADR 129). Each operation of a tube is charged to the current budget before it is made:
+`work._TERM` for each term that it goes through, and for a product each pair of terms that it
+multiplies, with the words of one number times those of the other. A product may not have more
+terms, one for each and one for each of their powers, than the statement may make
+(`work._Budget.making`), as a formula may not. What the tubes of one step make of products is kept
+while the step is checked. A public method called with no budget open takes an allowance of its
+own (`work.bounded`).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -17,7 +27,11 @@ from .atoms import Atom, _atoms_in
 from .core import Claim, Interval, Json, Polynomial, _ask
 from .formulas import _change, _unknowns
 from .intervals import (
+    _MOST_BITS,
+    _TOO_MANY_BITS,
     _derivative,
+    _exact,
+    _exact_power,
     _exp_point,
     _fraction,
     _interval_of,
@@ -29,6 +43,19 @@ from .intervals import (
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms, _says, _times
 from .statements import Statement
 from .stream import _StreamSteps
+from .work import (
+    _TERM,
+    _add_numbers,
+    _current,
+    _keeping,
+    _Kept,
+    _number_work,
+    _pass_work,
+    _spend,
+    _TooMuchWork,
+    _words,
+    bounded,
+)
 
 
 def _moved(a: Polynomial, to: Mapping[int, int]) -> Polynomial:
@@ -38,6 +65,10 @@ def _moved(a: Polynomial, to: Mapping[int, int]) -> Polynomial:
         _ask(all(atom in to for atom, _ in monomial), "it builds on what is not a plain unknown")
         found[tuple(sorted((to[atom], power) for atom, power in monomial))] = number
     return found
+
+
+_Groups = dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]]
+"""The terms of a tube for each power of time and degree, with the sum of their sizes."""
 
 
 @dataclass(frozen=True)
@@ -52,22 +83,44 @@ class Tube:
     off: int
     one: int
 
+    @bounded
     def plus(self, other: Tube, scale: int = 1) -> Tube:
         """The sum, with the other taken a whole number of times."""
+        # Each term of both is gone through; a scale of more than one word multiplies each number.
+        work = _TERM * (1 + len(self.terms) + len(other.terms))
+        if _words(scale) > 1:
+            work += _words(scale) * sum(map(_words, other.terms.values()))
+        _spend(work)
         total = dict(self.terms)
         for powers, number in other.terms.items():
             total[powers] = total.get(powers, 0) + scale * number
         return Tube(total, self.off + abs(scale) * other.off, self.one)
 
+    @bounded
     def times(self, other: Tube, most: Sequence[int]) -> Tube:
         """The product. `most` has the highest power of time, and the highest degree of a term.
 
         Its third number is how many of s1, s2, ... count once for each power. Those after them are
         for small errors. They count as the highest degree, so that they stay alone in a term.
+
+        A product is the one operation of tubes whose numbers grow with each use, as a power is a
+        product of products. So each of its whole numbers is asked against `_MOST_BITS`.
+
+        Each pair of terms that it multiplies is charged before it is made: its powers, and the
+        words of its two numbers, which are no more than those of the sizes of their groups. The
+        terms that it makes are asked against what the statement may make as they are made.
         """
         exact: dict[tuple[int, ...], int] = {}
-        off = self.off * other.size() + other.off * self.size() + self.off * other.off
+        sizes = (self.size(), other.size())
+        _spend(3 * _number_work(max(self.off, other.off, 1), max(*sizes, 1)))
+        off = self.off * sizes[1] + other.off * sizes[0] + self.off * other.off
         ours, theirs = self._sorted(most), other._sorted(most)
+        # One for each term, and one for each of its powers: a tube may have no term.
+        width = 1 + len(next(iter(self.terms or other.terms), ()))
+        _spend(_product_work(ours, theirs, most, width))
+        budget = _current()
+        # The most terms that it may make, each of `width`; with no budget open, no fewer than any.
+        most_terms = sys.maxsize if budget is None else budget.making() // width
         for (time, degree), (some, large) in ours.items():
             for (later, more), (others, wide) in theirs.items():
                 if time + later > most[0] or degree + more > most[1]:
@@ -77,15 +130,24 @@ class Tube:
                     for two, q in others:
                         powers = tuple(map(int.__add__, one, two, strict=True))
                         exact[powers] = exact.get(powers, 0) + p * q
-        # Each is rounded down, which leaves out less than 1.
+                    if len(exact) > most_terms:
+                        assert budget is not None
+                        budget.too_large(len(exact) * width)
+        # Each is rounded down, which leaves out less than 1. No number is larger than the product
+        # of the two sizes.
+        _spend(len(exact) * (_TERM + (_words(sizes[0]) + _words(sizes[1])) * _words(self.one)))
         terms = {powers: number // self.one for powers, number in exact.items()}
-        return Tube(terms, -(-off // self.one) + len(exact), self.one)
+        off = -(-off // self.one) + len(exact)
+        if off.bit_length() > _MOST_BITS or any(
+            number.bit_length() > _MOST_BITS for number in terms.values()
+        ):
+            raise _TooMuchWork(_TOO_MANY_BITS)
+        return Tube(terms, off, self.one)
 
-    def _sorted(
-        self, most: Sequence[int]
-    ) -> dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]]:
+    def _sorted(self, most: Sequence[int]) -> _Groups:
         """The terms for each power of time and degree, with the sum of their sizes."""
-        found: dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]] = {}
+        _spend(_TERM * (1 + len(self.terms)))
+        found: _Groups = {}
         first = 1 + most[2]
         for powers, number in self.terms.items():
             if number:
@@ -95,20 +157,26 @@ class Tube:
                 found[key] = (terms, size + abs(number))
         return found
 
+    @bounded
     def size(self) -> int:
         """At least the size of the polynomial, without `off`, as no power is above 1."""
+        _spend(_TERM + len(self.terms))
         return sum(map(abs, self.terms.values()))
 
+    @bounded
     def least(self) -> int:
         """No number that it stands for is below this. An even power of s1, ... is not below 0."""
+        _spend(_TERM * (1 + len(self.terms)))
         low = -self.off
         for powers, number in self.terms.items():
             even = all(power % 2 == 0 for power in powers[1:])
             low += 0 if even and number > 0 and any(powers) else number if even else -abs(number)
         return low
 
+    @bounded
     def at(self, time: int) -> Tube:
         """The same at the start of the step, or at its end."""
+        _spend(_TERM * (1 + len(self.terms)))
         total: dict[tuple[int, ...], int] = {}
         for powers, number in self.terms.items():
             if time or not powers[0]:
@@ -116,8 +184,10 @@ class Tube:
                 total[rest] = total.get(rest, 0) + number
         return Tube(total, self.off, self.one)
 
+    @bounded
     def when(self, time: Tube, most: Sequence[int]) -> Tube:
         """The same at a time that depends on s1, s2, ..., and is from 0 to 1 for all of them."""
+        _spend(_TERM * (1 + len(self.terms)))
         powers_of: dict[int, dict[tuple[int, ...], int]] = {}
         for powers, number in self.terms.items():
             powers_of.setdefault(powers[0], {})[(0, *powers[1:])] = number
@@ -126,8 +196,10 @@ class Tube:
             total = total.times(time, most).plus(Tube(powers_of.get(power, {}), 0, self.one))
         return Tube(total.terms, total.off + self.off, self.one)
 
+    @bounded
     def slope(self) -> Tube:
         """How fast the polynomial changes with time, without `off`."""
+        _spend(_TERM * (1 + len(self.terms)))
         terms = {(p[0] - 1, *p[1:]): p[0] * number for p, number in self.terms.items() if p[0]}
         return Tube(terms, 0, self.one)
 
@@ -137,21 +209,34 @@ def _value(
     tubes: Sequence[Tube],
     most: Sequence[int],
     made: dict[tuple[int, ...], Tube] | None = None,
+    kept: _Kept | None = None,
 ) -> Tube:
-    """A formula, for what each atom can be. `made` keeps the products of these same tubes."""
+    """A formula, for what each atom can be. `made` keeps the products of these same tubes.
+
+    With `kept`, each product that `made` comes to hold is kept in it by its weight, for as long as
+    the caller holds `made`.
+    """
     made = {} if made is None else made
     one = tubes[0].one
     nothing = (0,) * len(next(iter(tubes[0].terms)))
     total = Tube({nothing: 0}, 0, one)
+    _spend(_pass_work(formula))
     for monomial, number in formula.items():
         part = Tube({nothing: one}, 0, one)
         atoms = tuple(atom for atom, power in monomial for _ in range(power))
+        # Each factor, and each first part of the product that is looked for in `made`.
+        _spend(_TERM * len(atoms) + len(atoms) * len(atoms) // 2)
         for n, atom in enumerate(atoms):
             if atoms[: n + 1] not in made:
-                made[atoms[: n + 1]] = part.times(tubes[atom], most) if n else tubes[atom]
+                made[atoms[: n + 1]] = product = part.times(tubes[atom], most) if n else tubes[atom]
+                if kept is not None and n:
+                    kept.add(len(product.terms) * (1 + len(nothing)))
             part = made[atoms[: n + 1]]
         # Times p / q: each term is rounded down, and so is off by less than 1.
         p, q = number.numerator, number.denominator
+        # Each number of the tube, no larger than its size, times p and over q.
+        scale = _words(number)
+        _spend(len(part.terms) * (_TERM + _words(part.size()) * scale) + _words(part.off) * scale)
         terms = {powers: n * p // q for powers, n in part.terms.items()}
         total = total.plus(Tube(terms, -(-part.off * abs(p) // q) + len(terms), one))
     return total
@@ -221,7 +306,8 @@ def _check_reaches(
             integrated = _interval_sum(
                 integrated, _scaled(_tube_bounds(_value(divergence, tubes, most)), lasting)
             )
-            elapsed += lasting
+            # The bottom of the sum of the times may grow with each step of a bottom of its own.
+            elapsed = _exact(_add_numbers(elapsed, lasting))
         tubes = _read_tubes(step["tubes"], one, many, n, most)
         starts = [tube.at(0) for tube in tubes]
         if ready is None:
@@ -249,11 +335,13 @@ def _check_reaches(
         made: dict[tuple[int, ...], Tube] = {}
         around = close.beside(wide, most)
         _check_log_tubes(s.atoms, close.of, around, most)
-        for change, tube, more in zip(close.changes, tubes, grow, strict=True):
-            rate = _times(_number(lasting), change)
-            if rate or any(powers[0] and number for powers, number in tube.terms.items()):
-                gap = _value(rate, around, most, made).plus(tube.slope(), -1)
-                _ask(gap.size() + gap.off < more, "a motion may leave its tube")
+        with _keeping() as kept:
+            for change, tube, more in zip(close.changes, tubes, grow, strict=True):
+                rate = _times(_number(lasting), change)
+                _spend(_TERM * (1 + len(tube.terms)))
+                if rate or any(powers[0] and number for powers, number in tube.terms.items()):
+                    gap = _value(rate, around, most, made, kept).plus(tube.slope(), -1)
+                    _ask(gap.size() + gap.off < more, "a motion may leave its tube")
         tubes = wide
         ready = [tube.at(1) for tube in wide]
     assert ready is not None
@@ -492,6 +580,9 @@ def _turned(
     left: list[Tube] = []
     times: list[list[int]] = []
     for atom, (tube, what) in enumerate(zip(new, s.atoms, strict=True)):
+        # Two passes over its terms, and for an unknown that moves a term for each error.
+        width = len(next(iter(tube.terms), ()))
+        _spend(_TERM * (2 * len(tube.terms) + len(moving) * width))
         plain = {powers: number for powers, number in tube.terms.items() if not any(powers[first:])}
         if what.kind != "unknown":
             continue
@@ -513,8 +604,12 @@ def _turned(
         for number, gap in zip(row, left, strict=True):
             error = error.plus(gap, number)
         _ask(error.size() + error.off <= one * one, "an error is more than 1")
+    # Each B C is a sum of products of the numbers of the errors and of `back`.
+    most_times = max((_words(b) for row in times for b in row), default=1)
+    most_back = max((_words(c) for row in back for c in row), default=1)
     for at, atom in enumerate(moving):
         missed = 0
+        _spend(len(left) * (len(back) * (_TERM + most_times * most_back) + _TERM))
         for n, gap in enumerate(left):
             # What B C is off from 1 here, or from 0.
             product = sum(b * row[n] for b, row in zip(times[at], back, strict=True))
@@ -555,7 +650,7 @@ def _elementary_tube(kind: str, of: Tube, most: Sequence[int]) -> Tube:
     if kind == "exp":
         at = _exp_point(middle, one)
         coefficients = [_scaled(at, Fraction(1, factorial(n))) for n in range(degree + 1)]
-        tail = _exp_point(high, one)[1] * radius ** (degree + 1) / factorial(degree + 1)
+        tail = _exp_point(high, one)[1] * _exact_power(radius, degree + 1) / factorial(degree + 1)
     else:
         _ask(low > 0, "a log argument may be zero or negative")
         # On a positive interval the log is increasing. A constant model is tighter when
@@ -566,9 +661,9 @@ def _elementary_tube(kind: str, of: Tube, most: Sequence[int]) -> Tube:
             return Tube({zero: center}, ceil(max(center - a * one, b * one - center)), one)
         coefficients = [_log_point(middle, one)]
         for n in range(1, degree + 1):
-            c = Fraction((-1) ** (n - 1), n) / middle**n
+            c = Fraction((-1) ** (n - 1), n) / _exact_power(middle, n)
             coefficients.append((c, c))
-        tail = (radius / low) ** (degree + 1) / (degree + 1)
+        tail = _exact_power(radius / low, degree + 1) / (degree + 1)
     result = Tube({zero: 0}, 0, one)
     for a, b in reversed(coefficients):
         center = round((a + b) * one / 2)
@@ -609,28 +704,108 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
 
     Each unknown is between two numbers, with an s of its own for where, or is said to be equal to a
     formula in others. See `_solves` for derived atoms.
+
+    The atoms are gone through again and again, in order, until each is settled, so a chain of
+    starts that are each written in the next is gone through once for each link. Each time, an
+    unknown is asked only of the claims in which it stands alone with a number (`_starts_at` reads
+    no other), found once, in the order of `known`: with them all asked each time, 400 unknowns
+    started so took 24 seconds.
     """
     known = [*s.given, *s.start]
+    alone_in: dict[int, list[Claim]] = {}
+    for claim in known:
+        for monomial in claim[1]:
+            if len(monomial) == 1 and monomial[0][1] == 1:
+                alone_in.setdefault(monomial[0][0], []).append(claim)
     beside = close.beside(tubes, most)
     taken: set[int] = set()
     settled: set[int] = set()
+    made_of: dict[int, set[int]] = {}
     waiting = [atom for atom, what in enumerate(s.atoms)]
     while waiting:
+        _spend(_TERM * len(waiting))
         left = []
         for atom in waiting:
             what, tube = s.atoms[atom], tubes[atom]
             _ask(what.kind in ("unknown", "root", "inverse", "exp", "log"), "a reach has no wave")
             if what.kind != "unknown":
-                if not close.made_of(atom) <= settled:
+                if atom not in made_of:
+                    made_of[atom] = close.made_of(atom)
+                if not made_of[atom] <= settled:
                     left.append(atom)
                     continue
                 _solves(what.kind, close.of[atom], tube, beside, most)
-            elif not _starts_at(atom, known, tubes, settled, taken, most):
+            elif not _starts_at(atom, alone_in.get(atom, ()), tubes, settled, taken, most):
                 left.append(atom)
                 continue
             settled.add(atom)
         _ask(len(left) < len(waiting), "nothing says where an unknown starts")
         waiting = left
+
+
+def _product_work(ours: _Groups, theirs: _Groups, most: Sequence[int], width: int) -> int:
+    """The work of a product of tubes, before it is made, from the groups of their terms by power
+    of time and degree: for each pair of groups that it multiplies, 10, the `width` of a term and
+    the words of the sizes of the two groups, which bound those of their numbers, for each pair of
+    their terms; and for each pair of groups that it leaves out, 10 and the words of their sizes,
+    as it multiplies the sizes.
+
+    With few groups it goes through their pairs. With more pairs than powers of time and degree, it
+    sums the groups of `theirs` no higher than each power of time and degree, as a group of ours
+    meets those no higher than what it leaves of `most`: so no pass goes over the pairs, which
+    took as long as the product. The two give the same number; the sums cost 10 for each power.
+    """
+    top_time, top_degree = most[0], most[1]
+    cells = (top_time + 1) * (top_degree + 1)
+    if top_time < 0 or top_degree < 0 or len(ours) * len(theirs) <= cells:
+        each = [
+            (later, more, len(others), _words(wide))
+            for (later, more), (others, wide) in theirs.items()
+        ]
+        work = 0
+        for (time, degree), (some, size) in ours.items():
+            count, words = len(some), _words(size)
+            for later, more, many, wide in each:
+                if time + later > top_time or degree + more > top_degree:
+                    work += _TERM + words * wide
+                else:
+                    work += count * many * (_TERM + width + words * wide)
+        return work
+    _spend(_TERM * cells)
+    # For each power of time t and degree d, of the groups of `theirs` at t and d: how many, their
+    # terms, their terms times the words of their sizes, and the words of their sizes.
+    columns = top_degree + 1
+    tables = [[0] * cells for _ in range(4)]
+    met, terms, terms_words, met_words = tables
+    groups = words_of_all = 0
+    for (later, more), (others, wide) in theirs.items():
+        wide_words = _words(wide)
+        groups += 1
+        words_of_all += wide_words
+        if later <= top_time and more <= top_degree:
+            at = later * columns + more
+            met[at] += 1
+            terms[at] += len(others)
+            terms_words[at] += len(others) * wide_words
+            met_words[at] += wide_words
+    # Summed over those no higher in degree, then no higher in time.
+    for table in tables:
+        for at in range(cells):
+            if at % columns:
+                table[at] += table[at - 1]
+        for at in range(columns, cells):
+            table[at] += table[at - columns]
+    work = 0
+    for (time, degree), (some, size) in ours.items():
+        words = _words(size)
+        if time <= top_time and degree <= top_degree:
+            at = (top_time - time) * columns + top_degree - degree
+            n, k, kw, w = met[at], terms[at], terms_words[at], met_words[at]
+        else:
+            n = k = kw = w = 0
+        work += len(some) * (k * (_TERM + width) + words * kw)
+        work += (groups - n) * _TERM + words * (words_of_all - w)
+    return work
 
 
 def _any(tube: Tube) -> tuple[int, ...]:
@@ -651,6 +826,7 @@ def _starts_at(
     high: list[Fraction] = []
     for kind, of in known:
         times = of.get(alone, Fraction(0))
+        _spend(_TERM + sum(_number_work(number, times) for number in of.values()))
         rest = (
             {monomial: -number / times for monomial, number in of.items() if monomial != alone}
             if times
@@ -668,6 +844,9 @@ def _starts_at(
             high += [number] if kind == "==" or times < 0 else []
     if not low or not high:
         return False
+    _spend(
+        sum(_number_work(number, tube.one) for number in (*low, *high)) + _TERM * len(tube.terms)
+    )
     least, largest = max(low) * tube.one, min(high) * tube.one
     used = [powers for powers, number in tube.terms.items() if number and any(powers)]
     middle = sum(number for powers, number in tube.terms.items() if not any(powers))

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from types import CodeType
 
+from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
 from totum.checking.evidence import use_theorem
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _multiply
@@ -336,6 +337,8 @@ def follow(
     """
     if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
         raise ChemError(_NAME_OF)
+    if len(name) > _LONGEST_NAME:
+        raise ChemError(_TOO_LONG)
     base = _rates(rates if isinstance(rates, Motion) else motion(rates))
     arguments = tuple(
         _number_of(one, "an argument of a motion that defines numbers")

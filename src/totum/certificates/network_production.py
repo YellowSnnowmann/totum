@@ -2,7 +2,10 @@
 
 Rebuilds the stoichiometry and the exchange bounds from the file, checks each linear program
 (the intact one and the knockout) with its witness or Farkas ray, and writes the words that say
-what was shown.
+what was shown. The program has to have one row for each bound, which the file writes as its rows:
+so their count is asked before any is rebuilt, as each has a number for every reaction and
+exchange, and a few kilobytes of reactions would make millions of them (ADR 127). Each product and
+sum of two numbers is charged to the current budget before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -11,10 +14,13 @@ from collections.abc import Sequence
 from fractions import Fraction
 from itertools import pairwise
 
-from .core import Json, Refused, _ask
+from .core import Json, _ask, _read_number
 from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
+from .rational import _dot
 from .statements import Statement
+from .words import _number_text
+from .work import _add_numbers
 
 
 def _check_production_statement(s: Statement, data: Json, _before: Sequence[Statement]) -> None:
@@ -28,11 +34,7 @@ def _check_production_statement(s: Statement, data: Json, _before: Sequence[Stat
 
 
 def _production_number(value: Json) -> Fraction:
-    _ask(type(value) is str, "a production certificate number must be an exact rational string")
-    try:
-        return Fraction(value)
-    except (ValueError, ZeroDivisionError) as error:
-        raise Refused("a production certificate number must be an exact rational string") from error
+    return _read_number(value, "a production certificate number must be an exact rational string")
 
 
 def _production_names(data: Json) -> list[str]:
@@ -146,7 +148,7 @@ def _essentiality_words(data: Json) -> list[str]:
         lower = _production_number(intact["reaction_bounds"][forced[0]][0])
         outcome = (
             f"the knockout has no steady state because reaction {forced[0] + 1} is deleted "
-            f"but must carry at least {lower} {intact['unit']}"
+            f"but must carry at least {_number_text(lower)} {intact['unit']}"
         )
     else:
         outcome = _knockout_outcome(intact, knockout, kept)
@@ -157,7 +159,7 @@ def _essentiality_words(data: Json) -> list[str]:
         *descriptions,
         f"deleting {gene!r} removes ordinary reactions: {removed}",
         f"for deletion of {gene!r} in medium {intact['medium']!r}, the intact objective "
-        f"attains {value} {intact['unit']} and {outcome}",
+        f"attains {_number_text(value)} {intact['unit']} and {outcome}",
     ]
 
 
@@ -180,16 +182,13 @@ def _knockout_outcome(intact: Json, knockout: Json, kept: list[int]) -> str:
     _ask(knockout["formula"] == expected, "the knockout must retain the intact objective")
     remaining = _production_value(knockout["program"])
     _ask(remaining >= 0, "the knockout objective must be nonnegative")
-    return f"the knockout objective attains {remaining} {intact['unit']}"
+    return f"the knockout objective attains {_number_text(remaining)} {intact['unit']}"
 
 
 def _production_value(program: Json) -> Fraction:
-    return sum(
-        (
-            _production_number(c) * _production_number(v)
-            for c, v in zip(program["objective"], program["primal"], strict=True)
-        ),
-        Fraction(),
+    return _dot(
+        (_production_number(c), _production_number(v))
+        for c, v in zip(program["objective"], program["primal"], strict=True)
     )
 
 
@@ -286,7 +285,7 @@ def _weak_production_words(
         )
         _ask(
             all(
-                sum(value * coefficient for value, coefficient in zip(values, col, strict=True))
+                _dot((value, coefficient) for value, coefficient in zip(values, col, strict=True))
                 == 0
                 for col in zip(*matrix, strict=True)
             ),
@@ -302,7 +301,10 @@ def _weak_production_words(
     intake = dict(zip(nutrients, values[width:], strict=True))
     _ask(all(value >= 0 for value in intake.values()), "a nutrient input is negative")
     for name, row in zip(names, matrix, strict=True):
-        net = sum(x * v for x, v in zip(row, values[:width], strict=True)) + intake.get(name, 0)
+        net = _add_numbers(
+            _dot((x, v) for x, v in zip(row, values[:width], strict=True)),
+            intake.get(name, 0),
+        )
         _ask(net >= int(name == target), "the weak flux fails the net production requirements")
     return [
         *_network_words(names, matrix),
@@ -344,6 +346,29 @@ def _bounded_production_words(
     def unit_row(index: int, sign: int = 1) -> tuple[Fraction, ...]:
         return tuple(Fraction(sign if i == index else 0) for i in range(width))
 
+    limits = data["reaction_bounds"]
+    _ask(
+        isinstance(limits, list)
+        and len(limits) == reactions
+        and all(isinstance(pair, list) and len(pair) == 2 for pair in limits),
+        "give two bound entries per reaction",
+    )
+    read: list[tuple[Fraction, Fraction | None]] = []
+    for lower, upper in limits:
+        lo = Fraction(0) if lower is None else _production_number(lower)
+        hi = None if upper is None else _production_number(upper)
+        _ask(
+            lo >= 0 and (hi is None or hi >= lo),
+            "ordinary flux bounds must be ordered and nonnegative",
+        )
+        read.append((lo, hi))
+    # Two rows for each species, one for each bound that a reaction has, and one or two for each
+    # exchange: the program's rows have to be these, so any other count is refused here, with the
+    # words that the comparison below would give, before a row is made.
+    count = 2 * len(names) + sum(lower is not None for lower, _ in limits)
+    count += sum(hi is not None for _, hi in read)
+    count += len(boundary) + sum(name in outside for name in boundary)
+    _ask(len(constraints) == count, _ROWS_DIFFER)
     expected: list[tuple[tuple[Fraction, ...], Fraction]] = []
     provenance: list[list[str | int]] = []
     for name, internal in zip(names, matrix, strict=True):
@@ -352,28 +377,17 @@ def _bounded_production_words(
         )
         expected.extend([(row, Fraction(0)), (tuple(-x for x in row), Fraction(0))])
         provenance.extend([["balance+", name], ["balance-", name]])
-    limits = data["reaction_bounds"]
-    _ask(
-        isinstance(limits, list)
-        and len(limits) == reactions
-        and all(isinstance(pair, list) and len(pair) == 2 for pair in limits),
-        "give two bound entries per reaction",
-    )
     required: dict[int, str] = {}
     runs: list[str] = []
-    for i, (lower, upper) in enumerate(limits):
-        lo = Fraction(0) if lower is None else _production_number(lower)
-        hi = None if upper is None else _production_number(upper)
-        _ask(
-            lo >= 0 and (hi is None or hi >= lo),
-            "ordinary flux bounds must be ordered and nonnegative",
-        )
-        bounds = [f"at least {lo} {unit}"] if lower is not None else []
-        bounds += [f"at most {hi} {unit}"] if hi is not None else []
+    for i, ((lower, _), (lo, hi)) in enumerate(zip(limits, read, strict=True)):
+        bounds = [f"at least {_number_text(lo)} {unit}"] if lower is not None else []
+        bounds += [f"at most {_number_text(hi)} {unit}"] if hi is not None else []
         runs.append(" ".join(["runs forward", *bounds[:1], *(f"and {b}" for b in bounds[1:])]))
         if lower is not None:
             if lo > 0:
-                required[len(expected)] = f"reaction {i + 1} requires at least {lo} {unit}"
+                required[len(expected)] = (
+                    f"reaction {i + 1} requires at least {_number_text(lo)} {unit}"
+                )
             expected.append((unit_row(i, -1), -lo))
             provenance.append(["lower", i])
         if hi is not None:
@@ -386,14 +400,14 @@ def _bounded_production_words(
             uptake, secretion = outside[name]
             expected.append((unit_row(index), secretion))
             provenance.append(["secretion", name])
-            given_off = f"at most {secretion} {unit}"
+            given_off = f"at most {_number_text(secretion)} {unit}"
         else:
             uptake = Fraction(0)
             given_off = "without limit"
         expected.append((unit_row(index + 1), uptake))
         provenance.append(["uptake", name])
         exchanged.append(
-            f"in medium {medium!r}, {name!r} is taken up at most {uptake} {unit} "
+            f"in medium {medium!r}, {name!r} is taken up at most {_number_text(uptake)} {unit} "
             f"and given off {given_off}"
         )
     premises = [
@@ -408,7 +422,7 @@ def _bounded_production_words(
         )
         and data["rows"] == provenance
         and constraints == expected,
-        "LP rows or their reaction provenance differ from the stated network constraints",
+        _ROWS_DIFFER,
     )
     if data["kind"] == "flux_infeasible":
         return [*premises, f"a Farkas ray rules out steady state in medium {medium!r}"]
@@ -437,8 +451,11 @@ def _bounded_production_words(
     return [
         *premises,
         f"a primal and dual witness bounds steady-state production of {target!r} "
-        f"in medium {medium!r} above by {value} {unit}",
+        f"in medium {medium!r} above by {_number_text(value)} {unit}",
     ]
+
+
+_ROWS_DIFFER = "LP rows or their reaction provenance differ from the stated network constraints"
 
 
 def _flux_bound_words(
@@ -473,7 +490,8 @@ def _flux_bound_words(
             expected[index : index + 2] = [coefficient, -coefficient]
             label = f"{coordinate!r} exchange"
         if coefficient:
-            terms.append(f"({coefficient}) * {label}")
+            terms.append(f"({_number_text(coefficient)}) * {label}")
     _ask(tuple(expected) == costs, "the LP objective differs from the flux formula")
     expression = " + ".join(terms) or "0"
-    return [f"in medium {medium!r}, the steady-state maximum of {expression} is {value} {unit}"]
+    shown = str(value) if value is None else _number_text(value)
+    return [f"in medium {medium!r}, the steady-state maximum of {expression} is {shown} {unit}"]

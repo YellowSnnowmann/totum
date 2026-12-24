@@ -18,11 +18,12 @@ from .atoms import Atom, _atoms_in
 from .core import _FIELDS_IN_MOTION, _KINDS, Claim, Json, Polynomial, _ask, _only
 from .formulas import _change, _reachable, _unknowns_and_wholes
 from .points import _premise_formulas
-from .polynomials import _number, _polynomial, _put_atoms
+from .polynomials import _number, _polynomial, _put_atoms, _weight
 from .statements import Premise, Statement
 from .steps import Run
 from .witnesses import _allow, _shows
 from .words import _moment_of
+from .work import _keeping, _Kept
 
 
 def _read_premises(data: Json, atoms: Sequence[Atom]) -> list[Premise]:
@@ -289,42 +290,44 @@ def _check_examples(
             "an example is a polynomial in the field's coordinates and in what never changes",
         )
         _ask(not coordinates & s.fixed, "a coordinate of a field with an example is not fixed too")
-    values = _example_values(atoms, s.examples)
-    shown = data.get("examples_shown")
-    _ask(
-        isinstance(shown, list) and len(shown) == len(s.everywhere),
-        "each premise needs proofs that the example meets it",
-    )
-    for place, (premise, proofs) in enumerate(zip(s.everywhere, shown, strict=True)):
-        if place in open_ones:
-            _ask(
-                proofs == [],
-                "what is claimed at every point has no proof that an example meets it: it is shown "
-                "with the witness put in, or it is open",
-            )
-            continue
+    with _keeping() as kept:
+        values = _example_values(atoms, s.examples, kept)
+        shown = data.get("examples_shown")
         _ask(
-            isinstance(proofs, list) and len(proofs) == len(premise.claims),
-            "each claim of a premise needs a proof that the example meets it",
+            isinstance(shown, list) and len(shown) == len(s.everywhere),
+            "each premise needs proofs that the example meets it",
         )
-        where = [(kind, _put_atoms(of, values, keep=True)) for kind, of in premise.where]
-        for (kind, of), steps in zip(premise.claims, proofs, strict=True):
-            run = Run(s.atoms, before)
-            run.go(steps)
-            _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
-            _allow(run, [*taken, *where])
-            _shows(run, kind, _put_atoms(of, values, keep=True))
-            s.bounds |= run.bounds
+        for place, (premise, proofs) in enumerate(zip(s.everywhere, shown, strict=True)):
+            if place in open_ones:
+                _ask(
+                    proofs == [],
+                    "what is claimed at every point has no proof that an example meets it: it "
+                    "is shown with the witness put in, or it is open",
+                )
+                continue
+            _ask(
+                isinstance(proofs, list) and len(proofs) == len(premise.claims),
+                "each claim of a premise needs a proof that the example meets it",
+            )
+            where = [(kind, _put_atoms(of, values, keep=True)) for kind, of in premise.where]
+            for (kind, of), steps in zip(premise.claims, proofs, strict=True):
+                run = Run(s.atoms, before)
+                run.go(steps)
+                _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
+                _allow(run, [*taken, *where])
+                _shows(run, kind, _put_atoms(of, values, keep=True))
+                s.bounds |= run.bounds
 
 
 def _example_values(
-    atoms: Sequence[Atom], examples: dict[str, Polynomial]
+    atoms: Sequence[Atom], examples: dict[str, Polynomial], kept: _Kept
 ) -> dict[int, Polynomial]:
     """Each jet of the statement, as the polynomial that it is for the example fields.
 
     The jet with an index is the example differentiated by each coordinate as often as its count,
     at the arguments of the jet. An argument may itself have a jet in it, which is worked out
-    before, as an atom comes after what it is made of.
+    before, as an atom comes after what it is made of. Each is kept in `kept` by its weight, for
+    as long as the caller holds them.
     """
     values: dict[int, Polynomial] = {}
     for number, one in enumerate(atoms):
@@ -340,4 +343,5 @@ def _example_values(
             for (axis, _), argument in zip(jet.coordinates, one.members, strict=True)
         }
         values[number] = _put_atoms(found, arguments, keep=True)
+        kept.add(_weight(values[number]))
     return values

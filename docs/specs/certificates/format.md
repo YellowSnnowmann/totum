@@ -40,13 +40,21 @@ another is checked as well, and prints its terms in its own.
 
 A polynomial is a list of terms, each a fraction with powers of atoms: `[["-1/2", [[0, 2], [1, 1]]]]` is
 `-(1/2) x^2 y`. A claim is `[">", P]`, which says that P is above zero. The others are `>=`, `==`, and `!=`.
+A power is a whole number from 1 to 1,000. A number of the file is a whole number or a fraction
+written as text, `-?[0-9]+(/[0-9]+)?`; the number of a term, and of a linear program, may also be a
+JSON whole number. Nothing else is read: not `"1e3"`, `"0.5"`, nor `"1_000"`. Each part of a number
+has at most 4,300 digits. See [the sizes that a file may have](#the-sizes-that-a-file-may-have).
 
 Each checked statement with `given` claims carries a `witness`, a list of pairs
 `[atom, "fraction"]`. It gives each unknown in those claims one exact value that meets its
 declared bound and whole-number constraint. The checker evaluates the claims with rational
 arithmetic. It computes reciprocals and encloses square roots, logs, pi, sines, and cosines
 with rational bounds when needed. It accepts a comparison when it holds throughout the resulting interval.
-An equality requires a single value of zero.
+An equality requires a single value of zero. No number that it makes may have more than 131,072 bits in its top
+or its bottom, and a power is asked by its size before it is made: `x^100000000 >= 0` at x = 3 is refused at
+once, with "an exact bound would need more than 131,072 bits"
+([ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md)). So is every other check that works its
+bounds out exactly, as [the rules](rules.md) say.
 
 An event has a separate `witness` for its guard together with the motion's givens, invariants,
 and assumptions throughout the flight. An initial bound on a moving state does not constrain
@@ -57,7 +65,7 @@ Format 2 requires one polynomial `construction` record for every covered claim, 
 For `each_n`, it can also be `each` or `large`. Each operation yields a polynomial.
 `["number", "3/4"]` yields a constant and `["atom", n]` an unknown, pi, or a whole turn. `["+", i, j]`,
 `["*", i, j]`, `["neg", i]`, and `["^", i, k]` use the results of earlier operations, and
-`k` is a nonnegative whole power. `["inv", i]` asks for a nonzero rational constant;
+`k` is a whole power from 0 to 1,000. `["inv", i]` asks for a nonzero rational constant;
 `["inv", i, atom]` names one over a single unknown declared strictly above a nonnegative bound
 in a claim about numbers. The checker verifies the argument and records the bound as a premise.
 `["sqrt", i, atom]` names a root whose argument equals the result of operation `i`.
@@ -74,6 +82,37 @@ replay. It carries no operations that led to P. A rational formula with a consta
 and a symbolic denominator is still a rational formula, even if no construction was recorded.
 The last result must equal the polynomial of the named claim. The operation list describes
 arithmetic inside the file and carries no source code or fingerprint of its program.
+
+## The sizes that a file may have
+
+A file is held to caps as it is read, so that a small one cannot make the checker work long
+([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md)). Each is far above what the prover
+writes for the library, and each is refused in words of its own:
+
+| What | At most | Largest that the library and the examples write |
+| --- | --- | --- |
+| digits in each part of a number | 4,300 | 96 |
+| a power in a formula, and `k` of `["^", i, k]` | 1,000 | 80, and 9 |
+| the order of a field, which each count of a jet is within | 32 | 3 |
+| atoms in a chain, each made of the one before | 4,096 | 5 |
+| levels of lists and objects in one statement, the statement the first | 200 | 18 |
+| characters in a name: of an atom, a field, a motion that defines numbers, a theorem, a law | 1,000 | 88 |
+| rows of a Hamiltonian | 32 | 3 |
+
+A file read by `check_file` nests at most 202 levels, as a statement is the third. The number of
+variables of a `linear_program` is the width of its rows, and a `network_production` has one row of
+its program for each bound that its rule gives, which are counted before any is rebuilt.
+
+Under these caps, each statement may do 5,000,000 units of work, a unit being about 0.1 µs, and
+10,000 more for each byte of its compact JSON, with a number that names another statement counted
+as 6 bytes, and each law as much for its own bytes
+([ADR 129](../../adr/0129-bounded-work-for-every-check.md)). Each product, sum, power and pass is
+charged before it is done, with each sum of two large numbers by their size, and no formula may
+weigh more than 4,500,000 in terms and their factors while it is made, nor what a proof keeps with
+it. A statement past either is refused in words of its own, such as "the statement asks for more
+work than its size allows". No honest statement spends more than a nineteenth of what it may.
+A gzip file may unpack to at most 1,000 times its size, and 256 MiB, unless the caller gives the whole
+file a cap on its work (`most_work`), which then pays for what is read.
 
 ## The waves
 
@@ -214,8 +253,9 @@ of its claims has a value, which may take `given` and `where` for true, with the
 
 `there_is` and `refutes` statements carry a `witness` list of `[atom, value]` pairs. Each value is an exact rational
 string. The checker requires one value for every atom in the givens and claim, then evaluates the polynomials at
-those values. `there_is` requires the claim to hold; `refutes` requires it to fail. Both check the declared
-bounds and whole-number domains. A refutation names the earlier statement in `of`.
+those values, with each power, product and sum held to 131,072 bits a part, as for a witness. `there_is` requires
+the claim to hold; `refutes` requires it to fail. Both check the declared bounds and whole-number domains. A
+refutation names the earlier statement in `of`.
 
 ## Questions
 

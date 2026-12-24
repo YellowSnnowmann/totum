@@ -3,19 +3,35 @@
 `Atom` is one entry of a table of atoms: an unknown, a root, a quotient, `e` to a power, a log, an
 integral, a least of finitely many, a wave, and so on. `Jet` is a field and its derivatives. These
 are data and what can be said of them; reading them from JSON is `atom_reader`, and what they
-mean in a proof is `formulas` and `steps`.
+mean in a proof is `formulas` and `steps`. A pass over the atoms of a formula (`_atoms_in`,
+`_in_order`) is charged to the current budget before it is made, as `work._pass_work` counts it.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .core import Interval, Polynomial
+from .work import _current, _pass_work, _spend
 
 
 def _atoms_in(a: Polynomial) -> set[int]:
+    """The atoms of a formula, each once: a pass over it, spent if a budget is open."""
+    budget = _current()
+    if budget is not None:
+        budget.spend(_pass_work(a))
     return {atom for monomial in a for atom, _ in monomial}
+
+
+def _in_order(a: Polynomial) -> Iterator[int]:
+    """The atoms of a formula as it is read: term by term, and in each term as it is written. An
+    atom in two terms comes twice. The pass is charged once it is begun."""
+    _spend(_pass_work(a))
+    for monomial in a:
+        for atom, _ in monomial:
+            yield atom
 
 
 @dataclass(frozen=True)

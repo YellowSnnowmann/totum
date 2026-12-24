@@ -2,7 +2,9 @@
 
 A `lasts` with a clock shows that, while the clock is at most h, the state stays in a closed and
 bounded box where the rates have a value and change smoothly. Then the motion cannot end before
-the clock is h, and the claims that hold up to then hold at that moment too.
+the clock is h, and the claims that hold up to then hold at that moment too. Each fact that the
+proof of smoothness is looked through for, for each root and log of a rate, is charged before it
+is (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -19,6 +21,7 @@ from .rules_motion import _check_lasts
 from .statements import Statement
 from .steps import Run
 from .witnesses import _allow, _run, _shows
+from .work import _TERM, _spend
 
 _SMOOTH_HERE = ("unknown", "pi", "sin", "cos", "root", "inverse", "exp", "log")
 """The kinds of atom that a rate here may be made of. Each is smooth wherever it has a value,
@@ -169,6 +172,7 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
     for atom in sorted(found):
         if s.atoms[atom].kind in ("root", "log"):
             of = s.atoms[atom].of
+            _spend(_TERM * len(smooth.facts))
             _ask(
                 any(kind == ">" and smooth.same(shown, of) for kind, shown in smooth.facts),
                 "a root or a log in a rate is of what is above zero in the box",

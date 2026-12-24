@@ -9,17 +9,19 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from .atoms import Atom, _atoms_in
+from .atoms import _atoms_in
 from .core import _KINDS, _OPPOSITE, Claim, Json, Polynomial, _ask, _only
 from .follows import _WORKED_OUT, _ask_none_defined
 from .formulas import _reachable, _unknowns, _unknowns_and_wholes, _vanishes
 from .points import _premise_formulas
 from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial
 from .rules_motion import _check_joined
+from .shapes import Shape, _Keys
 from .statement_reader import _PARTS
 from .statements import Ending, Says, Statement
-from .steps import Key, Placed, Run, _formula_key, _lone_atom, _same_atom
+from .steps import Key, Placed, Run, _lone_atom, _same_atom
 from .witnesses import _allow, _shows
+from .work import _TERM, _spend
 
 _OTHER_WAY = {"==": "!=", "!=": "==", **_OPPOSITE}
 
@@ -115,6 +117,8 @@ class _Method:
         """
         facts = [*self.s.given, *self.keeps, *path]
         here = [*facts, *self.place]
+        # The two lists, as they are made for each place of the method.
+        _spend(_TERM + len(facts) + len(here))
         _ask(isinstance(node, dict), "a step of a method is not written as its fields")
         if "ask" in node:
             _only(node, ("ask", "value", "yes", "no"), "a question has a field that is not read")
@@ -195,9 +199,14 @@ class _Method:
         _ask(type(number) is int and 0 <= number < len(self.before), "no such statement yet")
         other = self.before[number]
         _ask(other.rule == "tells", "only a method can go on for another")
-        _ask(_moves_alike(other) == _moves_alike(s), "that method is for another motion")
-        here = [_ending_key(s.atoms, ending) for ending in s.endings]
-        there = [_ending_key(other.atoms, ending) for ending in other.endings]
+        ours, theirs = _Keys(s.atoms), _Keys(other.atoms)
+        _ask(
+            _moves_alike(other, theirs) == _moves_alike(s, ours),
+            "that method is for another motion",
+        )
+        here = [_ending_key(ours, ending) for ending in s.endings]
+        there = [_ending_key(theirs, ending) for ending in other.endings]
+        _spend(_TERM * len(here) * len(there))
         _ask(all(one in here for one in there), "that method gives an answer that is not one here")
         run = self.about(node["steps"], [*facts, *self.place])
         placed = Placed(run, other, node["into"])
@@ -221,7 +230,7 @@ class _Method:
         for atom in given | other.bounds | premised:
             value = placed.by[atom]
             _ask(
-                value is not None and _same_atom(run, other, atom, value),
+                value is not None and _same_atom(placed, atom, value),
                 "an exact number of the start stands for another one",
             )
         placed.ask_for_premises(s.everywhere)
@@ -583,33 +592,36 @@ def _is_one(rate: Polynomial) -> bool:
     return set(rate) == {()} and rate[()] == 1
 
 
-def _claim_keys(atoms: Sequence[Atom], claims: Iterable[Claim]) -> list[Key]:
-    """Claims in a form that says whether another statement has the same ones."""
-    return [(kind, _formula_key(atoms, of)) for kind, of in claims]
+def _claim_keys(keys: _Keys, claims: Iterable[Claim]) -> list[Key]:
+    """Claims in a form that says whether another statement has the same ones: each formula by
+    its key, of the atoms of `keys`."""
+    return [(kind, keys.formula(of)) for kind, of in claims]
 
 
-def _moves_alike(s: Statement) -> tuple[dict[str, Key], set[Key]]:
-    """How a motion goes and where it begins, by the names of its unknowns."""
-    rates = {s.atoms[atom].name: _formula_key(s.atoms, rate) for atom, rate in s.rates.items()}
-    return rates, set(_claim_keys(s.atoms, s.start))
+def _moves_alike(s: Statement, keys: _Keys) -> tuple[dict[str, Shape], set[Key]]:
+    """How a motion goes and where it begins, by the names of its unknowns. `keys` are those of
+    its atoms."""
+    rates = {s.atoms[atom].name: keys.formula(rate) for atom, rate in s.rates.items()}
+    return rates, set(_claim_keys(keys, s.start))
 
 
-def _ending_key(atoms: Sequence[Atom], ending: Ending) -> Key:
-    """What an ending says, and what it is called."""
+def _ending_key(keys: _Keys, ending: Ending) -> Key:
+    """What an ending says, and what it is called, of the atoms of `keys`."""
+    atoms = keys.atoms
 
     def names(found: Iterable[int]) -> Key:
         return tuple(sorted(atoms[atom].name for atom in found))
 
     def moment(part: Says) -> Key:
         """A deadline, or the first moment of something, is part of what is said."""
-        by = tuple(_formula_key(atoms, one) for one in part.by) if part.by is not None else None
-        first = tuple(_claim_keys(atoms, [part.first])) if part.first is not None else None
+        by = tuple(keys.formula(one) for one in part.by) if part.by is not None else None
+        first = tuple(_claim_keys(keys, [part.first])) if part.first is not None else None
         return by, first
 
     says = [
         (
             names(part.each),
-            *([tuple(_claim_keys(atoms, one)) for one in (part.goal, part.always)]),
+            *([tuple(_claim_keys(keys, one)) for one in (part.goal, part.always)]),
             *((moment(part),) if part.by is not None or part.first is not None else ()),
         )
         for part in ending.says

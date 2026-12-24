@@ -1,7 +1,10 @@
 """Spectral certificates: Rayleigh-Ritz energies of finite Hermitian matrices, and finite densities.
 
 `check_spectral_certificate` replays a ground energy bound or a finite density certificate
-without the producer, and checks the premises of Hohenberg-Kohn on a finite chain.
+without the producer, and checks the premises of Hohenberg-Kohn on a finite chain. A Hamiltonian
+has at most `_MOST_ROWS` rows, asked before its matrices are read (ADR 127). Each operation on two
+numbers of its determinants and polynomials is charged to the current budget before it is made
+(ADR 129), so the work, which grows as the fourth power of the rows, is bounded by the budget.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -14,8 +17,18 @@ from typing import Any
 from .core import Json, Refused, _ask
 from .rational import _determinant, _read_rational_matrix, _read_rationals, _symmetric
 from .statements import Statement
+from .work import _add_numbers, _multiply_numbers, _subtract_numbers, bounded_by_size
+
+_MOST_ROWS = 32
+"""The most rows of a Hamiltonian. The check works out a determinant for each row, of the matrix
+doubled for a complex one, so its work grows as the fourth power of the rows. The largest in the
+proofs of the library has 3 (ADR 127)."""
 
 
+_TOO_MANY_ROWS = f"a Hamiltonian has at most {_MOST_ROWS} rows"
+
+
+@bounded_by_size
 def check_spectral_certificate(data: object) -> bool:
     """Replay a Rayleigh-Ritz or finite density certificate without the producer."""
     try:
@@ -46,6 +59,7 @@ def _spectral_claim(data: object) -> list[str]:
     polynomial = _read_rationals(data["polynomial"], "characteristic polynomial")
     size = len(polynomial) - 1
     _ask(size > 0 and polynomial[0] == 1, "the polynomial is monic of positive degree")
+    _ask(size <= _MOST_ROWS, _TOO_MANY_ROWS)
     re = _read_rational_matrix(data["real"], size, "real part")
     _ask(_symmetric(re), "the real part is symmetric")
     im = data["imaginary"]
@@ -66,9 +80,15 @@ def _spectral_claim(data: object) -> list[str]:
     for point in range(len(rows)):
         value = Fraction()
         for coefficient in polynomial:
-            value = value * point + coefficient
-        shifted = [[point * (i == j) - x for j, x in enumerate(row)] for i, row in enumerate(rows)]
-        _ask(_determinant(shifted) == (value**2 if im else value), "the determinant differs")
+            value = _add_numbers(_multiply_numbers(value, point), coefficient)
+        shifted = [
+            [_subtract_numbers(point * (i == j), x) for j, x in enumerate(row)]
+            for i, row in enumerate(rows)
+        ]
+        _ask(
+            _determinant(shifted) == (_multiply_numbers(value, value) if im else value),
+            "the determinant differs",
+        )
 
     # An orthonormal eigenbasis exists by the Hermitian spectral theorem. The quotient
     # is the convex combination of its eigenvalues weighted by squared amplitudes.

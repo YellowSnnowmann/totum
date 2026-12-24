@@ -119,6 +119,12 @@ proof.
 - Exact division and powers in a program, exact quantities, and their unit conversions
   allow up to 2,000,000 bits in each part of a reduced result. See [size of exact
   results](numbers.md#size-of-exact-results).
+- The second checker allows 131,072 bits in each part of a number that it works out exactly, as at a witness, and
+  asks a power by its size before it makes it. The prover's exact quantities allow more, so it refuses first, in
+  the checker's words, a case that the checker would refuse, as `x == 3**200` given `x**1000 > 0`: see
+  [ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md). Each statement of a proof file may do 5,000,000
+  units of work, about half a second, and 10,000 more for each byte it writes: see [ADR 129](../../adr/0129-bounded-work-for-every-check.md).
+  The checker's own numbers, matrices, tubes, runs and walks are charged too, and what its runs keep counts: see [those charges](../../adr/0129-bounded-work-for-every-check.md#charges-outside-the-primitives).
 
 - `celsius(x)` makes a temperature point from a plain Celsius coordinate. Kelvin `Quantity` values are
   differences, and pH and dB readings are separate bounded log values. See [values](../values.md#numbers)
@@ -183,6 +189,7 @@ claim that it cannot show, with a case if it finds one.
   where the proof shows that each denominator, each root, and each log has a value between the ends. They give an
   inequality and no point `c`, and no strict form. A root is refused at a point where it is zero. `show` does not
   look for the formula whose rate gives a claim: you write it. See [intervals](../intervals.md).
+  A wave at an end of more than 1,000 times an angle is refused: [ADR 129](../../adr/0129-bounded-work-for-every-check.md#the-formulas).
 - [Box roots](../roots.md#use-the-root-in-a-later-theorem) require a fixed system of rational
   polynomials in one to six variables and a strict Krawczyk inclusion. Their coordinates are
   fixed in a proof. Point witnesses require rational values and cannot sample these coordinates.
@@ -472,6 +479,18 @@ every other rule.
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
   that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+
+## What a proof file may hold
+
+The second checker reads a proof file within caps, so that a small file cannot make it work long, and
+the prover refuses first what it would write past one, in the checker's words
+([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md),
+[the sizes of a file](../certificates/format.md#the-sizes-that-a-file-may-have)). A name has at most
+1,000 characters: of an unknown, a field, a whole number, a family, a motion of `follow`, a theorem
+or a law. A field has an order of at most 32. A proof is not written for a formula with a power above
+1,000 or a number with more than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for
+a Hamiltonian of more than 32 rows.
+How long a statement's words may be, and its numbers, is in [ADR 129](../../adr/0129-bounded-work-for-every-check.md#printing).
 
 ## Names in the printed words
 

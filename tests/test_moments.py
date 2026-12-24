@@ -1163,14 +1163,15 @@ def test_a_way_with_a_deadline_is_not_one_without() -> None:
     """`_ending_key` holds the deadline: a method or a side that goes by another one is matched
     by it, and one without it says less."""
     from totum.certificates.rules_methods import _ending_key
+    from totum.certificates.shapes import _Keys
     from totum.certificates.statement_reader import _read_statement
 
     data = written(LANDS)
     with_it = _read_statement(data["statements"][number_of(data, "it_lands")])
     del _part(data["statements"][number_of(data, "it_lands")])["by"]
     without = _read_statement(data["statements"][number_of(data, "it_lands")])
-    assert _ending_key(with_it.atoms, with_it.endings[0]) != _ending_key(
-        without.atoms, without.endings[0]
+    assert _ending_key(_Keys(with_it.atoms), with_it.endings[0]) != _ending_key(
+        _Keys(without.atoms), without.endings[0]
     )
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from runpy import run_path
 
 from totum import certificates
+from totum.certificates.work import recording, unbounded
 from totum.checking.checker import OLD_SUFFIX, SUFFIX, Problem, Result, run
 from totum.checking.evidence import Evidence, Sorry
 from totum.checking.library import check_once, forget
@@ -120,6 +121,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return _check(options)
 
 
+@unbounded()
 def _check(options: argparse.Namespace) -> int:
     cache = _program_cache(options)
     forget(retain_library=cache is None and not options.no_cache)
@@ -401,7 +403,8 @@ def _proved_again(book: Book, file: Path, cache_dir: Path | None = None) -> bool
         with file.open("w", encoding="utf-8") as stream:
             json.dump(book.data(), stream)
             stream.write("\n")
-    checked = certificates.check_file(file, cache_dir=cache_dir)
+    with recording() as spent:
+        checked = certificates.check_file(file, cache_dir=cache_dir)
     for problem in checked.problems:
         print(f"{file}: error: {problem}", file=sys.stderr)
     if not checked.problems:
@@ -411,6 +414,13 @@ def _proved_again(book: Book, file: Path, cache_dir: Path | None = None) -> bool
             shown += f", {len(checked.laws)} law declarations"
         replay = "cached verdict" if checked.reused else "checked again"
         print(f"{file}: ok ({shown}, {replay})")
+        if spent:
+            # What a site that checks the file with a cap on its work (`most_work`) has to allow.
+            most = max(-(-100 * one.units // one.allowance) for one in spent)
+            total = sum(one.units for one in spent)
+            print(
+                f"{file}: {total:,} units of work, and at most {most}% of a statement's allowance"
+            )
     return not checked.problems
 
 

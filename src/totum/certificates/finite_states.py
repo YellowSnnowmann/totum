@@ -3,7 +3,9 @@
 Checks `check_state_certificate` (a graph's reachable states and strongly connected components,
 walked again), `check_markov_certificate` (finite Markov equations, or a finite-state projection
 flux bound, with exact fractions), and the rule `finite_states`, a claim in one fixed graph with
-its entire state space and transitions.
+its entire state space and transitions. Each sum and product of two fractions is charged to the
+current budget before it is made (ADR 129), and the states that can reach a target are found by
+one search back from the targets, over each step of the chain once.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -12,14 +14,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from fractions import Fraction
 from graphlib import CycleError, TopologicalSorter
 
-from .core import Json, Refused, _ask
-from .intervals import _fraction
-from .rational import _read_rationals
+from .core import Json, Refused, _ask, _read_number
+from .rational import _dot, _read_rationals, _total
 from .statements import Statement
+from .work import bounded_by_size
 
 _FiniteState = tuple[bool, ...]
 
 
+@bounded_by_size
 def check_state_certificate(data: object) -> bool:
     """Check a Boolean graph's reachable states and strongly connected components."""
     try:
@@ -29,6 +32,7 @@ def check_state_certificate(data: object) -> bool:
     return True
 
 
+@bounded_by_size
 def check_markov_certificate(data: object) -> bool:
     """Check finite Markov equations or a finite-state projection flux bound exactly."""
     try:
@@ -58,7 +62,7 @@ def _check_markov_certificate(data: object) -> None:
         values = _read_rationals(raw, "transition row")
         _ask(len(values) == len(raw_rows), "the transition matrix is square")
         _ask(all(value >= 0 for value in values), "transition probabilities are nonnegative")
-        _ask(sum(values, Fraction()) == 1, "each transition row sums to one")
+        _ask(_total(values) == 1, "each transition row sums to one")
         rows.append(values)
     targets = data["targets"]
     _ask(isinstance(targets, list), "a Markov claim has a target list")
@@ -78,29 +82,17 @@ def _check_markov_certificate(data: object) -> None:
     _ask(len(values) == len(rows), "the solution has one value per state")
     if data["kind"] == "stationary":
         _ask(all(value >= 0 for value in values), "stationary probabilities are nonnegative")
-        _ask(sum(values, Fraction()) == 1, "stationary probabilities sum to one")
+        _ask(_total(values) == 1, "stationary probabilities sum to one")
         _ask(
             all(
                 values[target]
-                == sum(
-                    (values[state] * rows[state][target] for state in range(len(rows))), Fraction()
-                )
+                == _dot((values[state], rows[state][target]) for state in range(len(rows)))
                 for target in range(len(rows))
             ),
             "the distribution is unchanged by one transition",
         )
         return
-    reached = set(boundary)
-    while True:
-        grown = {
-            state
-            for state, row in enumerate(rows)
-            if state not in reached
-            and any(p > 0 and target in reached for target, p in enumerate(row))
-        }
-        if not grown:
-            break
-        reached.update(grown)
+    reached = _reaching(rows, boundary)
     if data["kind"] == "absorption":
         _ask(
             all(values[state] == 0 for state in set(range(len(rows))) - reached),
@@ -116,8 +108,7 @@ def _check_markov_certificate(data: object) -> None:
         )
         _ask(
             all(
-                values[state]
-                == sum((p * values[target] for target, p in enumerate(row)), Fraction())
+                values[state] == _dot((p, values[target]) for target, p in enumerate(row))
                 for state, row in enumerate(rows)
                 if state not in boundary
             ),
@@ -132,13 +123,35 @@ def _check_markov_certificate(data: object) -> None:
         _ask(all(values[state] == 0 for state in boundary), "target states have hitting time zero")
         _ask(
             all(
-                values[state]
-                == 1 + sum((p * values[target] for target, p in enumerate(row)), Fraction())
+                values[state] == 1 + _dot((p, values[target]) for target, p in enumerate(row))
                 for state, row in enumerate(rows)
                 if state not in boundary
             ),
             "expected hitting times satisfy the first-step equations",
         )
+
+
+def _reaching(rows: Sequence[Sequence[Fraction]], targets: Iterable[int]) -> set[int]:
+    """The states that reach a target by steps of chance above zero, the targets with them.
+
+    It is the least set that holds the targets and each state with such a step into it, which a
+    search back from the targets finds, over each step of the chain once. Growing the set by a pass
+    over every state, again and again, found the same set, with work cubic in the states: 300 in a
+    line took seconds.
+    """
+    into: list[list[int]] = [[] for _ in rows]
+    for state, row in enumerate(rows):
+        for target, p in enumerate(row):
+            if p > 0:
+                into[target].append(state)
+    reached = set(targets)
+    waiting = list(reached)
+    while waiting:
+        for state in into[waiting.pop()]:
+            if state not in reached:
+                reached.add(state)
+                waiting.append(state)
+    return reached
 
 
 def _check_finite_state_projection_certificate(data: dict[object, object]) -> None:
@@ -151,10 +164,10 @@ def _check_finite_state_projection_certificate(data: dict[object, object]) -> No
     initial = _read_rationals(data["initial"], "initial distribution")
     _ask(len(initial) == len(rates), "the initial distribution matches the retained states")
     _ask(all(value >= 0 for value in initial), "initial probabilities are nonnegative")
-    _ask(sum(initial, Fraction()) == 1, "initial probabilities sum to one")
-    duration = _fraction(data["duration"], "duration")
+    _ask(_total(initial) == 1, "initial probabilities sum to one")
+    duration = _read_number(data["duration"], "duration")
     _ask(duration >= 0, "duration is nonnegative")
-    bound = _fraction(data["bound"], "bound")
+    bound = _read_number(data["bound"], "bound")
     _ask(bound == min(Fraction(1), max(rates) * duration), "the outward flux bound is exact")
 
 

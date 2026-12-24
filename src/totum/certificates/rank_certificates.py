@@ -2,20 +2,20 @@
 
 `check_rank_certificate` checks a matrix rank from a nonzero minor and a basis of the kernel.
 `check_partial_derivative_certificate` checks a formal partial derivative of one rational
-polynomial.
+polynomial. Each operation on two numbers is charged to the current budget before it is made
+(ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from fractions import Fraction
-
-from .core import Refused, _ask
-from .intervals import _fraction
+from .core import Refused, _ask, _read_number
 from .names import _plain_name
 from .polynomials import _partial_derivative, _polynomial
-from .rational import _determinant, _read_rational_list
+from .rational import _determinant, _dot, _read_rational_list
+from .work import bounded_by_size
 
 
+@bounded_by_size
 def check_rank_certificate(data: object) -> bool:
     """Check an exact rational matrix rank from a nonzero minor and a kernel basis."""
     try:
@@ -53,7 +53,7 @@ def _check_rank_certificate(data: object) -> None:
     columns = len(raw_matrix[0])
     _ask(all(len(row) == columns for row in raw_matrix), "a rank certificate matrix is rectangular")
     matrix = [
-        [_fraction(entry, "matrix entries are exact rationals") for entry in row]
+        [_read_number(entry, "matrix entries are exact rationals") for entry in row]
         for row in raw_matrix
     ]
     rows = len(matrix)
@@ -90,8 +90,7 @@ def _check_rank_certificate(data: object) -> None:
     _ask(
         all(
             all(
-                sum((entry * value for entry, value in zip(row, vector, strict=True)), Fraction())
-                == 0
+                _dot((entry, value) for entry, value in zip(row, vector, strict=True)) == 0
                 for row in matrix
             )
             for vector in vectors
@@ -117,6 +116,7 @@ def _check_rank_certificate(data: object) -> None:
     )
 
 
+@bounded_by_size
 def check_partial_derivative_certificate(data: object) -> bool:
     """Replay an exact formal partial derivative of one rational polynomial."""
     try:

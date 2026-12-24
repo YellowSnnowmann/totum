@@ -11,7 +11,7 @@ from copy import copy
 from fractions import Fraction
 from types import FunctionType
 
-from totum.certificates.names import _plain_name
+from totum.certificates.names import _LONGEST_NAME, _TOO_LONG, _plain_name
 from totum.checking.evidence import UnknownEvidence, keep_declaration, note
 from totum.errors import ChemError
 from totum.numbers.dimensions import _unit_name
@@ -33,9 +33,14 @@ from totum.prover.motion import Shown
 
 # --- What a program uses. ---
 def _plain_name_or_refuse(name: object, advice: str) -> None:
-    """Refuse a name that is not a plain word, as the checker would, so that none is printed."""
+    """Refuse a name that is not a plain word, as the checker would, so that none is printed.
+
+    A name longer than the checker reads (ADR 127) is refused with the checker's words.
+    """
     if not isinstance(name, str) or not name.strip():
         raise ChemError(advice)
+    if len(name) > _LONGEST_NAME:
+        raise ChemError(_TOO_LONG)
     if not _plain_name(name):
         raise ChemError(
             f"{name!r} cannot name an unknown: a name is ASCII letters, digits, and _ ' ^ | #, "

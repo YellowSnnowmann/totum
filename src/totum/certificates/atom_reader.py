@@ -4,7 +4,8 @@ Each atom is read from its written form, and refused if it is not well formed: a
 between its bounds, a quotient by something that may vanish, an integral with ends that are not
 shown to be ordered, a motion whose rates do not close, and so on. Integrals of waves are checked
 for the sign of their integrand. This is where a file first meets the checker, and what it reads
-is only used after the rules have shown it.
+is only used after the rules have shown it. A look through the atoms for the waves of an integral,
+and each number of the slope of its tail, is charged before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -25,7 +26,7 @@ from .atoms import (
     _atoms_in,
 )
 from .box_roots import _check_krawczyk_certificate
-from .core import Json, Polynomial, _ask
+from .core import Json, Polynomial, _ask, _read_number
 from .formulas import _at, _change, _unknowns, _vanishes
 from .names import _plain_name
 from .polynomials import (
@@ -49,6 +50,52 @@ from .wave_integrals import (
     _vanishing_part,
     _wave_atom,
 )
+from .work import _TERM, _add_numbers, _multiply_numbers, _spend
+
+_HIGHEST_ORDER = 32
+"""The highest order of a field that a jet is of, and so of each derivative of it.
+
+The checker differentiates an example field as often as the index of each jet asks, and the order
+is a count of derivatives that its loops run through. The highest order in the proofs of the library
+and the examples is 3 (ADR 127)."""
+
+
+_TOO_HIGH_ORDER = f"a field has order at most {_HIGHEST_ORDER}"
+
+
+_DEEPEST_ATOMS = 4096
+"""The most atoms in a chain of a statement's atoms, each made of the one before.
+
+Each walk over atoms goes down such chains. The deepest chain in the proofs of the library and the
+examples has 5 atoms, and a test of the words prints sines nested 1,980 deep. Past this the atoms
+are refused as they are read, so that no walk ever meets a deeper chain (ADR 127)."""
+
+
+_ATOMS_TOO_DEEP = f"atoms nest at most {_DEEPEST_ATOMS:,} deep"
+
+
+def _parts(atom: Atom) -> set[int]:
+    """The atoms that an atom is made of, one level down: those of its formulas, of its rates and
+    ends and the atoms they are for, of its members, its parameter, the open integral that it
+    closes, and the coordinates of a jet."""
+    formulas = [atom.of, atom.value, atom.antiderivative, atom.factor, *atom.members]
+    found = {part for one in formulas for part in _atoms_in(one)}
+    for ends in (atom.rates, atom.at_from, atom.at_to):
+        found.update(ends)
+        found.update(part for one in ends.values() for part in _atoms_in(one))
+    found.update(part for part in (atom.by, atom.against) if part is not None)
+    if atom.jet is not None:
+        found.update(axis for axis, _ in atom.jet.coordinates)
+    return found
+
+
+def _depths(atoms: Sequence[Atom]) -> list[int]:
+    """How deep each atom nests: 1 for one made of no atom, and else 1 more than the deepest that
+    it is made of. Each atom is made only of earlier ones, so one pass in order finds all."""
+    found: list[int] = []
+    for atom in atoms:
+        found.append(1 + max((found[part] for part in _parts(atom)), default=0))
+    return found
 
 
 def _read_jet(data: Json, atoms: Sequence[Atom]) -> Atom:
@@ -82,6 +129,7 @@ def _read_jet(data: Json, atoms: Sequence[Atom]) -> Atom:
         "the name of a field reads as a word of a formula; rename the field",
     )
     _ask(type(order) is int and order >= 0, "a field needs a nonnegative integer order")
+    _ask(order <= _HIGHEST_ORDER, _TOO_HIGH_ORDER)
     _ask(
         all(isinstance(row, list) for row in (slots, arguments, index))
         and len(slots) == len(arguments) == len(index) > 0,
@@ -131,7 +179,12 @@ def _read_jet(data: Json, atoms: Sequence[Atom]) -> Atom:
 
 
 def _read_atoms(data: Json) -> list[Atom]:
+    """Read the atoms of a statement in order, each made only of the ones before it.
+
+    Each atom is refused if it nests deeper than `_DEEPEST_ATOMS`, as soon as it is read.
+    """
     atoms: list[Atom] = []
+    depths: list[int] = []
     names: set[str] = set()
     fields: dict[str, tuple[object, ...]] = {}
     entries: set[tuple[object, ...]] = set()
@@ -172,10 +225,14 @@ def _read_atoms(data: Json) -> list[Atom]:
                 "a range is inexact",
             )
             names.add(name)
-            interval = None if between is None else (Fraction(between[0]), Fraction(between[1]))
+            interval = (
+                None if between is None else (_read_number(between[0]), _read_number(between[1]))
+            )
             _ask(interval is None or interval[0] <= interval[1], "an unknown has an empty range")
-            lower = None if above is None else (Fraction(above), False)
-            upper = None if below is None else (Fraction(below), False)
+            least = None if above is None else _read_number(above)
+            most = None if below is None else _read_number(below)
+            lower = None if least is None else (least, False)
+            upper = None if most is None else (most, False)
             if interval is not None:
                 low, high = interval
                 lower = (low, True) if lower is None or low > lower[0] else lower
@@ -187,15 +244,7 @@ def _read_atoms(data: Json) -> list[Atom]:
                 or (lower[0] == upper[0] and lower[1] and upper[1]),
                 "an unknown has an empty range",
             )
-            atoms.append(
-                Atom(
-                    "unknown",
-                    name,
-                    above=None if above is None else Fraction(above),
-                    below=None if below is None else Fraction(below),
-                    range=interval,
-                )
-            )
+            atoms.append(Atom("unknown", name, above=least, below=most, range=interval))
         elif "jet" in one:
             atom = _read_jet(one["jet"], atoms)
             jet = atom.jet
@@ -276,6 +325,8 @@ def _read_atoms(data: Json) -> list[Atom]:
                 atoms.append(Atom(kind, of=count))
             else:
                 atoms.append(Atom(kind, of=_polynomial(of, len(atoms))))
+        depths.append(1 + max((depths[part] for part in _parts(atoms[-1])), default=0))
+        _ask(depths[-1] <= _DEEPEST_ATOMS, _ATOMS_TOO_DEEP)
     return atoms
 
 
@@ -415,7 +466,7 @@ def _tail_limit(atoms: Sequence[Atom], formula: Polynomial, by: int) -> Polynomi
                 continue
             for monomial, factor in one.of.items():
                 if monomial == ((by, 1),):
-                    slope += power * factor
+                    slope = _add_numbers(slope, _multiply_numbers(power, factor))
                 else:
                     _ask(
                         by not in _unknowns(atoms, {monomial: factor}),
@@ -848,6 +899,7 @@ def _read_abs_integral(
         first, last = int(2 * low), int(2 * high)
         _ask(first <= last, "a sign-split integral runs from the lower end to the higher one")
         _ask(last - first <= _MOST_QUARTERS, "a sign-split integral crosses too many quarter turns")
+        _spend(_TERM * len(atoms))
         waves = {
             n: a.kind for n, a in enumerate(atoms) if a.kind in ("sin", "cos") and a.of == _atom(by)
         }

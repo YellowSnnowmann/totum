@@ -196,11 +196,17 @@ plan.totum.py: not finished (1 theorems; resting 1 on sorry)
 
 `--proofs FILE` goes with [written proofs](certificates.md). It writes one file for all the programs of the
 run. Then it reads the file back and checks each proof with a checker that shares no code with what found
-them, and adds a line:
+them, and adds two lines:
 
 ```text
 proofs.json: ok (1 theorems about every case, checked again)
+proofs.json: 1,851 units of work, and at most 1% of a statement's allowance
 ```
+
+The second says how much work that check took, a unit being about 0.1 µs, and how near the statement
+that came nearest came to what it may take: 5,000,000 units and 10,000 for each byte that it writes
+([ADR 129](../adr/0129-bounded-work-for-every-check.md)). A site that checks the file with
+`most_work` below the first number refuses it.
 
 The proof reader requires format 2, which records the construction of each covered claim.
 Run `totum --proofs` on the program again to regenerate a format 1 file.

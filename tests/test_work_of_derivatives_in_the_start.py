@@ -44,7 +44,8 @@ def written(program: str) -> dict[str, Any]:
 
 
 def timed(data: dict[str, Any]) -> tuple[float, list[str]]:
-    """How much CPU time the second checker takes for a file, and what it refuses."""
+    """How long the second checker takes for a file, in CPU time, which other work on the machine
+    does not lengthen as it lengthens the time on a clock, and what it refuses."""
     began = time.process_time()
     problems = certificates.check(data).problems
     return time.process_time() - began, problems
@@ -544,6 +545,7 @@ def test_a_root_that_80_numbers_make_and_40_pairs_of_waves_share_is_read_once_in
         return _square_root(of, spend)
 
     monkeypatch.setattr(formulas, "_square_root", counted)
+    # In CPU time, which other work on the machine does not lengthen, as `timed` measures.
     began = time.process_time()
     statement = _read_statement(last(data))
     assert time.process_time() - began < 1

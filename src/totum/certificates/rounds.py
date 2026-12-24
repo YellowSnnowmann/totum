@@ -1,7 +1,9 @@
 """The rules for a motion that goes round: `handover` and `comes_back`.
 
 `handover` shows that one motion takes over from another where an event happens. `comes_back` shows
-that a motion returns to where it began, and that a claim then holds again.
+that a motion returns to where it began, and that a claim then holds again. Each claim that is
+carried from one statement into the other is charged a pass, its numbers added by `work`'s charged
+sum, and each that is compared with the facts of the first is charged too (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -16,6 +18,7 @@ from .polynomials import _add, _says
 from .statements import Statement
 from .tubes import _check_periodic_continuation, _moved
 from .words import _atoms_in_all, _clocks, _formula_in_words
+from .work import _add_numbers, _divide_numbers, _pass_work, _spend
 
 _HANDED_FIRST = ("reaches", "emerges")
 """The rules of the statement that a hand-over begins with. Its `given` and `start` are read as
@@ -32,6 +35,7 @@ def _handed_claims(
     """Claims of another statement, in the atoms of this one. Each atom is a plain unknown."""
     found: list[Claim] = []
     for kind, of in claims:
+        _spend(_pass_work(of))
         put: Polynomial = {}
         for monomial, number in of.items():
             pairs = []
@@ -50,7 +54,7 @@ def _handed_claims(
                 )
                 pairs.append((here, power))
             monomial_here = tuple(sorted(pairs))
-            put[monomial_here] = put.get(monomial_here, Fraction(0)) + number
+            put[monomial_here] = _add_numbers(put.get(monomial_here, Fraction(0)), number)
         found.append((kind, {m: n for m, n in put.items() if n}))
     return found
 
@@ -63,10 +67,12 @@ def _follows_from_one(fact: Claim, claim: Claim) -> bool:
     """
     fact_kind, rest = fact
     kind, of = claim
+    # The sort of the fact's terms: a pass for each level of it.
+    _spend(_pass_work(rest) * max(1, len(rest).bit_length()))
     leading = sorted(m for m in rest if m)
     if not leading:
         return False
-    mu = of.get(leading[0], Fraction(0)) / rest[leading[0]]
+    mu = _divide_numbers(of.get(leading[0], Fraction(0)), rest[leading[0]])
     if mu == 0:
         return False
     remainder = _add(of, rest, -mu)

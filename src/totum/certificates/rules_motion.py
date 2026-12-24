@@ -5,6 +5,11 @@ a range: that a claim lasts, that an event happens, that a value is first hit, t
 settles or repeats, that a root lies between two ends, that two motions join. The rates are
 polynomials, and every step is checked by `Run`.
 
+What a rule holds across its proofs and links (the shares of `lasts`, what `joined` follows and
+knows) is kept by its weight while the rule works, and each claim that it compares with others,
+each pass that `_carried` makes, and each number of an integral over a cycle is charged before it
+is made (ADR 129).
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -26,12 +31,27 @@ from .formulas import (
     _unknowns_and_wholes,
     _vanishes,
 )
-from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial, _put_atoms, _times
+from .polynomials import (
+    _add,
+    _ask_unknowns,
+    _atom,
+    _number,
+    _polynomial,
+    _put_atoms,
+    _times,
+    _weight,
+)
 from .rules_cases import _check_fixed
 from .statement_reader import _ASSUMED_LINK, _PARTS, _read_given_witness
 from .statements import Statement
 from .steps import Placed, Run
 from .witnesses import _allow, _check_witness, _run, _shows
+from .work import _TERM, _add_numbers, _divide_numbers, _keeping, _Kept, _pass_work, _spend
+
+
+def _claims_weight(claims: Sequence[Claim]) -> int:
+    """What a list of claims weighs, as what a rule keeps of them."""
+    return sum(_weight(of) for _, of in claims)
 
 
 def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -125,26 +145,31 @@ def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     just = [(">=", goal) for _, goal in strict]
     shown: list[Claim] = []
     shares: list[Polynomial] = []
-    for steps in proofs[len(weak) : len(lasting)]:
-        if isinstance(steps, dict):
-            claim, share = _check_in_proportion(s, steps, before, [*shown, *just, *weak], nature)
-            shares.append(share)
-        else:
+    with _keeping() as kept:
+        for steps in proofs[len(weak) : len(lasting)]:
+            if isinstance(steps, dict):
+                then = [*shown, *just, *weak]
+                claim, share = _check_in_proportion(s, steps, before, then, nature)
+                kept.add(_weight(share))
+                shares.append(share)
+            else:
+                run = _run(s, steps, before)
+                _allow(run, always_so, [*shown, *just, *weak])
+                claim = run.last()
+            # Each claim still waiting is compared with what the proof showed.
+            _spend(len(waiting) * (_TERM + len(claim[1])))
+            _ask(claim in waiting, "a proof shows something else")
+            waiting.remove(claim)
+            shown.append(claim)
+        _ask(not waiting, "each claim needs a proof")
+        _check_values(s, data, before, strict, nature)
+        for (kind, goal), steps in zip(follows, proofs[len(lasting) :], strict=True):
             run = _run(s, steps, before)
-            _allow(run, always_so, [*shown, *just, *weak])
-            claim = run.last()
-        _ask(claim in waiting, "a proof shows something else")
-        waiting.remove(claim)
-        shown.append(claim)
-    _ask(not waiting, "each claim needs a proof")
-    _check_values(s, data, before, strict, nature)
-    for (kind, goal), steps in zip(follows, proofs[len(lasting) :], strict=True):
-        run = _run(s, steps, before)
-        _allow(run, [*always_so, *lasting, *s.so_when])
-        _shows(run, kind, goal)
-    for index, event in enumerate(events):
-        _check_event(s, event, before, nature, index)
-    _check_fixed(s, *(goal for _, goal in lasting), *shares)
+            _allow(run, [*always_so, *lasting, *s.so_when])
+            _shows(run, kind, goal)
+        for index, event in enumerate(events):
+            _check_event(s, event, before, nature, index)
+        _check_fixed(s, *(goal for _, goal in lasting), *shares)
 
 
 def _claims_of(data: Json, n: int, what: str) -> list[Claim]:
@@ -467,13 +492,15 @@ def _integral_over_cycle(rate: Polynomial, cycle: int, upper: int) -> Polynomial
     Each term `a q^n rest` gives `a/(n+1) upper^(n+1) rest`. It is worked out here, from the
     rates of the motion, and not read from anything the prover wrote down.
     """
+    _spend(_pass_work(rate))
     total: Polynomial = {}
     for monomial, number in rate.items():
         powers = dict(monomial)
         power = powers.pop(cycle, 0)
         powers[upper] = powers.get(upper, 0) + power + 1
         made = tuple(sorted((atom, each) for atom, each in powers.items() if each))
-        total[made] = total.get(made, Fraction(0)) + number / (power + 1)
+        share = _divide_numbers(number, power + 1)
+        total[made] = _add_numbers(total.get(made, Fraction(0)), share)
     return {monomial: number for monomial, number in total.items() if number}
 
 
@@ -1060,16 +1087,34 @@ def _carried(s: Statement, followed: set[int]) -> bool:
     state_and_parameters = s.rates.keys() | s.fixed
     if any(not _atoms_in(s.rates[atom]) <= state_and_parameters for atom in carried):
         return False
-    more = True
-    while more:
-        more = False
-        for atom, rate in s.rates.items():
-            # Carried and fixed are unknowns, so a root or a division in the rate is not among
-            # them. An unknown that is not carried yet is not among them either: that is what
-            # keeps out its own rate, and two that lean on each other.
-            if atom not in carried and _atoms_in(rate) <= carried | s.fixed:
-                carried.add(atom)
-                more = True
+    # An unknown is carried once each atom of its rate is carried or fixed. Carried and fixed are
+    # unknowns, so a root or a division in the rate is never among them, and an unknown that is
+    # not carried yet is not either: that keeps out its own rate, and two that lean on each other.
+    # Each rate waits for what it leans on, and is carried once that is: the same set as passes
+    # over all the rates until none is added, in one pass over what leans on what.
+    waiting: dict[int, set[int]] = {}
+    leaning: dict[int, list[int]] = {}
+    ready: list[int] = []
+    for atom, rate in s.rates.items():
+        if atom in carried:
+            continue
+        left = _atoms_in(rate) - carried - s.fixed
+        _spend(_TERM * (1 + len(left)))
+        if left:
+            waiting[atom] = left
+            for one in left:
+                leaning.setdefault(one, []).append(atom)
+        else:
+            ready.append(atom)
+    while ready:
+        atom = ready.pop()
+        carried.add(atom)
+        for other in leaning.get(atom, ()):
+            _spend(_TERM)
+            left = waiting[other]
+            left.discard(atom)
+            if not left:
+                ready.append(other)
     return carried >= s.rates.keys()
 
 
@@ -1087,9 +1132,11 @@ def _common_starting_claims(s: Statement) -> list[Claim]:
         ]
         if number == 0:
             for claim in here:
+                _spend(len(common) * (_TERM + len(claim[1])))
                 if claim not in common:
                     common.append(claim)
         else:
+            _spend(sum(len(here) * (_TERM + len(of)) for _, of in common))
             common = [claim for claim in common if claim in here]
     return common
 
@@ -1195,7 +1242,17 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
 
     A link may also take a part of what a "goes" assumes of its motion for true (`_assume`), but
     only in the joined that `_check_goes` makes for one of its ways: no other has `assumed`.
+
+    What it follows of each link, and what it knows from one link to the next, is kept by its
+    weight while it works.
     """
+    with _keeping() as kept:
+        _check_links(s, data, before, kept)
+
+
+def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _Kept) -> None:
+    """The links and the proofs of a "joined" (`_check_joined`), with what it holds from one link
+    to the next kept in `kept`."""
     whole = [*s.given, *s.throughout]
     ever: list[Claim] = []
     begun: list[Claim] = list(s.start)
@@ -1220,6 +1277,7 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
     for link in data["links"]:
         if "assumed" in link:
             reached, always = _assume(s, link, at, settled, advanced)
+            kept.add(_claims_weight(always) + (_claims_weight(reached) if reached else 0))
             if reached is not None:
                 # An assumed moment comes only unless the motion ends first, and has no deadline;
                 # and the first moment of something may come before it. ADR 109 argues for links
@@ -1277,6 +1335,7 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
         following: set[int] = set()  # What this link follows as it is: see `_carried`.
         for atom in {*other.rates, *other.fixed}:
             value = placed.put(_atom(atom))
+            kept.add(_weight(value))
             followed.append(value)
             if atom in other.rates:
                 following |= {one for one in _atoms_in(value) if value == _atom(one)}
@@ -1307,6 +1366,7 @@ def _check_joined(s: Statement, data: Json, before: Sequence[Statement]) -> None
         says: dict[str, list[Claim]] = {}
         for word, claims in (("goal", other.goal), ("always", always)):
             says[word] = [(kind, _polynomial(of, len(s.atoms))) for kind, of in link[word]]
+            kept.add(_claims_weight(says[word]))
             _ask(len(says[word]) == len(claims), "it says something else")
             for (kind, here), (known, of) in zip(says[word], claims, strict=True):
                 _ask(kind == known and run.same(here, placed.put(of)), "it says something else")

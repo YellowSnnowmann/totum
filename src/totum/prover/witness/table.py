@@ -14,14 +14,29 @@ from fractions import Fraction
 from typing import Any
 
 from totum.certificates import Atom, Jet
+from totum.certificates.atom_reader import (
+    _ATOMS_TOO_DEEP,
+    _DEEPEST_ATOMS,
+    _HIGHEST_ORDER,
+    _TOO_HIGH_ORDER,
+    _depths,
+)
 from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, _atoms_in
 from totum.certificates.atoms import Follow as FollowAtom
-from totum.certificates.core import Refused
+from totum.certificates.core import _TOO_MANY_DIGITS, _WHAT_A_NUMBER_IS, Refused
+from totum.certificates.folds import _lone_atom
 from totum.certificates.follows import _key as _definition_key
 from totum.certificates.formulas import _vanishes, _window_parts
-from totum.certificates.polynomials import _add, _polynomial, _power, _times
+from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
+from totum.certificates.polynomials import (
+    _HIGHEST_POWER,
+    _TOO_HIGH_POWER,
+    _add,
+    _polynomial,
+    _power,
+    _times,
+)
 from totum.certificates.statements import Definition
-from totum.certificates.words import _lone_atom
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _Below
 from totum.prover.core.claims import Claim
@@ -68,8 +83,30 @@ def _names_in_waves(*formulas: Mapping[Any, Fraction]) -> list[_Name]:
 
 
 def _data(a: Polynomial) -> list[Any]:
-    """A polynomial as `json` can write it."""
+    """A polynomial as `json` can write it.
+
+    A power above the highest that the second checker reads, or a number with more digits, is
+    refused here with the checker's words (ADR 127), rather than written. A name's formula
+    (`let`) is held to them too, as the checker holds it (ADR 129).
+    """
+    for monomial, number in a.items():
+        if any(power > _HIGHEST_POWER for _, power in monomial):
+            raise NotWritten(_TOO_HIGH_POWER)
+        _ask_digits(number)
     return [[str(number), [list(pair) for pair in m]] for m, number in sorted(a.items())]
+
+
+def _ask_digits(number: Fraction) -> None:
+    """Refuse a number with more digits in a part than the second checker reads (ADR 127)."""
+    top, bottom = abs(number.numerator), number.denominator
+    if top >= _TOO_MANY_DIGITS or bottom >= _TOO_MANY_DIGITS:
+        raise NotWritten(_WHAT_A_NUMBER_IS)
+
+
+def _digits_of(number: Fraction) -> str:
+    """A number as the file writes it, once it is asked its digits (`_ask_digits`)."""
+    _ask_digits(number)
+    return str(number)
 
 
 def _alone(atom: int) -> Polynomial:
@@ -660,7 +697,9 @@ class _Table:
                     step = [op, child(a), child(b)]
                 case ("neg", Unknown() as a):
                     step = ["neg", child(a)]
-                case ("^", Unknown() as a, int() as power) if power >= 0:
+                case ("^", Unknown() as a, int() as power) if 0 <= power <= _HIGHEST_POWER:
+                    # A higher power is no step that the checker reads (ADR 127): the claim is
+                    # then written normalized, as for any formula with no construction.
                     step = ["^", child(a), power]
                 case ("inv", Unknown() as a) if not a.below and set(a.top) <= {()}:
                     step = ["inv", child(a)]
@@ -674,7 +713,7 @@ class _Table:
                     if atom is not None:
                         included.add(atom.number)
                     elif op == "sqrt":
-                        step.append(str(one.top.get((), Fraction(0))))
+                        step.append(_digits_of(one.top.get((), Fraction(0))))
                 case ("exp", Unknown() as a):
                     step = ["exp", child(a), _alone_in(one)]
                 case ("wave", str() as kind, Unknown() as angle, tuple() as terms, bool() as apart):
@@ -695,7 +734,7 @@ class _Table:
                 case ("det", tuple() as rows):
                     step = ["det", [entries(row) for row in rows]]
                 case None if not one.below and (not one.top or set(one.top) == {()}):
-                    step = ["number", str(one.top.get((), Fraction(0)))]
+                    step = ["number", _digits_of(one.top.get((), Fraction(0)))]
                 case None if (name := _alone_in(one)) is not None and (
                     _is_unknown(name) or name.pi_symbol or name.whole_turn
                 ):
@@ -737,7 +776,26 @@ class _Table:
         return nodes
 
     def data(self) -> list[Any]:
-        """All atoms as `json` can write them."""
+        """All atoms as `json` can write them.
+
+        What the second checker refuses as it reads atoms (ADR 127) is refused here with its
+        words, rather than written: a name of more than 1,000 characters, a field of an order
+        above 32, a bound with more digits than a number may have, and atoms that nest deeper
+        than 4,096.
+        """
+        if max(_depths(self.atoms), default=0) > _DEEPEST_ATOMS:
+            raise NotWritten(_ATOMS_TOO_DEEP)
+        for atom in self.atoms:
+            # The names that the file writes: a number that a motion defines is named by the
+            # checker from its motion's name, which `follow` holds to the same length.
+            named = atom.kind in ("unknown", "whole", "box_root", "jet")
+            if named and len(atom.name) > _LONGEST_NAME:
+                raise NotWritten(_TOO_LONG)
+            if atom.jet is not None and atom.jet.order > _HIGHEST_ORDER:
+                raise NotWritten(_TOO_HIGH_ORDER)
+            for bound in (atom.above, atom.below, *(atom.range or ())):
+                if bound is not None:
+                    _ask_digits(bound)
         found: list[Any] = []
         for atom in self.atoms:
             if atom.kind == "unknown":
