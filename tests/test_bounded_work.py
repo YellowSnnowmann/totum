@@ -616,8 +616,14 @@ else:
     most = None if sys.argv[3] == "file" else int(sys.argv[3])
     checked = certificates.check_file(sys.argv[2], most_work=most)
 took = time.process_time() - began
-peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-peak *= 1 if sys.platform == "darwin" else 1024
+# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
+# started from a large test worker would report the worker's memory. VmHWM is this process's own.
+try:
+    with open("/proc/self/status", encoding="ascii") as status:
+        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
+except OSError:
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak *= 1 if sys.platform == "darwin" else 1024
 print(json.dumps({"problems": checked.problems, "theorems": len(checked.theorems),
                   "resting": len(checked.resting), "seconds": took, "peak": peak}))
 """
