@@ -654,7 +654,7 @@ def test_the_second_checker_asks_what_a_moment_after_another_is(swing: Data) -> 
         (false, "a field of a moment is there only when it is so"),
         (null, "a field of a moment is there only when it is so"),
         (empty, "moments one after another are 1 to 16"),
-        (many, "moments one after another are 1 to 16"),
+        (many, "a statement has at most 16 moments one after another, in all its parts"),
         (unread, "a moment has a field that is not read"),
         (nothing, "a moment says what is so at it"),
     ]:
@@ -1431,7 +1431,9 @@ def test_seventeen_moments_are_refused_as_they_are_read(alone: Path, swing: Data
     one = data["statements"][number_of(data, "it_swings_back")]
     one["moments"] = [one["moments"][0]] * 17
     problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
-    assert problems == ["it_swings_back: moments one after another are 1 to 16"]
+    assert problems == [
+        "it_swings_back: a statement has at most 16 moments one after another, in all its parts"
+    ]
 
 
 def test_nothing_goes_round_on_moments_one_after_another(held: Data) -> None:
@@ -1477,3 +1479,24 @@ def test_the_page_on_joining_shows_what_the_checker_prints() -> None:
     [shown] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
     lines = said(written(program))
     assert shown.splitlines() == [*lines["it_swings_back"][-3:], *lines["it_lands"][-2:]]
+
+
+def test_a_statement_of_many_moments_is_refused_before_they_are_read(
+    alone: Path, back: Data
+) -> None:
+    """200 ways of 16 moments each, at formulas of 51 terms: they are counted as written, before
+    any is read. 2.9 MB, refused in 0.2 s and under 100 MB, past what reading the file costs."""
+    data = copy.deepcopy(back)
+    one = data["statements"][number_of(data, "it_goes_back")]
+    x, first = atom(one, "x"), len(one["atoms"])
+    one["atoms"] += [{"name": f"y{n}"} for n in range(50)]
+    one["fixed"] = sorted({*one["fixed"], *range(first, first + 50)})
+    level = [["1", [[x, 1]]], *(["1", [[first + n, 1]]] for n in range(50))]
+    goal = [[">=", [["1", [[x, 1]]], [str(k + 1), []]]] for k in range(4)]
+    moment = {"goal": goal, "first": [">=", level], "after": True}
+    part = {"each": [], "goal": [], "always": [], "moments": [moment] * 16}
+    one["ways"] += [{"name": f"it goes far {n}", "some": [], "says": [part]} for n in range(200)]
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [
+        "it_goes_back: a statement has at most 16 moments one after another, in all its parts"
+    ]
