@@ -82,8 +82,7 @@ again, as `totum` numbers them to check one theorem alone."""
 
 _TOO_MUCH = (
     f"the statement asks for more work than its size allows: {_BASE:,} and {_PER_BYTE:,} for "
-    "each byte of it; write its proof in more, smaller steps, as a square of a root as what the "
-    "root is of"
+    "each byte of it; write its proof in more, smaller steps"
 )
 
 
