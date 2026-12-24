@@ -582,9 +582,12 @@ def test_a_way_from_the_start_on_takes_nothing_from_the_moment(shown: Data) -> N
     data = copy.deepcopy(shown)
     part = statement(data)["ways"][0]["says"][0]
     part["goal"], part["always"] = [], part["goal"]
-    assert certificates.check(data).problems
+    assert why(data) == "it has to say what it waits for, and to wait for what it says"
     always = PUCK + SHOWN.replace("then", "long")
-    assert ran(always).problems
+    assert problem(always) == (
+        "for the answer 'the table is long enough': that is shown only from a later moment on, and "
+        "it has to be so from the start on"
+    )
 
 
 @pytest.mark.parametrize("moment", ["t >= k", "t >= exp(k)"])
