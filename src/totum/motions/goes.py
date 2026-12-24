@@ -16,7 +16,16 @@ from types import CodeType
 
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
-from totum.motions.joins import Assumed, _by_the_deadline, _is_polynomial, _placed, put_together
+from totum.motions.joins import (
+    Assumed,
+    _by_the_deadline,
+    _checked_chain,
+    _is_polynomial,
+    _placed,
+    _stretches,
+    put_in_turn,
+    put_together,
+)
 from totum.motions.method_proofs import (
     _ask_for_one_part_each,
     _ask_unit,
@@ -212,36 +221,55 @@ class _Ways(_Going):
 
         `start` is that of the motion: a way has no `later` (`goes` refuses it).
         """
-        placed: list[Placed | Assumed] = []
-        for one in _listed(because, "because", "theorems"):
+
+        def placing(one: object) -> Placed | Assumed:
             if isinstance(one, Says | Assumes | Ending):
-                placed.append(self._assumed(one, what))
-            elif isinstance(one, Usable | Placed):
-                placed.append(_placed(one))
-            else:
-                raise ChemError(
-                    f"{what}, `because` takes theorems by name, and parts of what is assumed, and "
-                    f"not {one!r}"
-                )
+                return self._assumed(one, what)
+            if isinstance(one, Usable | Placed):
+                return _placed(one)
+            raise ChemError(
+                f"{what}, `because` takes theorems by name, and parts of what is assumed, and "
+                f"not {one!r}"
+            )
+
+        try:
+            chain = _checked_chain(part.moments, self.changing)
+            stretches = _stretches(because, chain, "because", placing)
+        except ChemError as error:
+            raise ChemError(f"{what}: {error}") from error
+        placed = [one for stretch in stretches for one in stretch]
         _ask_no_wait_for_assumed(part, placed, what)
         for one in placed:
             if isinstance(one, Placed):
                 use_theorem(one.of.name, one.of.evidence, self.caller, assumed=False)
         with _given(facts):
             try:
-                shown, said = put_together(
-                    placed,
-                    self.changing,
-                    start,
-                    self.throughout,
-                    part.always,
-                    part.once,
-                    [],
-                    by=_by_the_deadline(part.by, self.changing),
-                    first=part.first,
-                    helps=helps,
-                    caller=self.caller,
-                )
+                if chain:
+                    shown, said = put_in_turn(
+                        stretches,
+                        self.changing,
+                        start,
+                        self.throughout,
+                        part.always,
+                        chain,
+                        [],
+                        helps=helps,
+                        caller=self.caller,
+                    )
+                else:
+                    shown, said = put_together(
+                        placed,
+                        self.changing,
+                        start,
+                        self.throughout,
+                        part.always,
+                        part.once,
+                        [],
+                        by=_by_the_deadline(part.by, self.changing),
+                        first=part.first,
+                        helps=helps,
+                        caller=self.caller,
+                    )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
         spoken = {*self.known, *part.for_each, *some, *shown.limits}

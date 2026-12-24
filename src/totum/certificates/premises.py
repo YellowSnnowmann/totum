@@ -22,7 +22,7 @@ from .polynomials import _number, _polynomial, _put_atoms, _weight
 from .statements import Premise, Statement
 from .steps import Run
 from .witnesses import _allow, _shows
-from .words import _moment_of
+from .words import _chain_of, _moment_of
 from .work import _keeping, _Kept
 
 
@@ -132,6 +132,9 @@ def _check_premises(
     # parts of an ending that say one.
     said += [*(s.by or ()), *([s.first[1]] if s.first is not None else [])]
     said += [of for one in s.endings for part in one.says for of in _moment_of(part)]
+    # And moments one after another, of a "joined" and of parts (ADR 130).
+    said += [of for one in s.endings for part in one.says for of in _chain_of(part.moments)]
+    said += _chain_of(s.moments)
     elsewhere = _reachable(atoms, *said) | s.rates.keys() | s.fixed
     elsewhere |= {
         n for one in [*s.endings, *s.assumed] for part in one.says for n in (*one.some, *part.each)

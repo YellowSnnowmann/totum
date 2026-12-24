@@ -1,0 +1,755 @@
+"""Moments one after another: the first moment after another, and later moments in turn (ADR 130).
+
+Each example is proved, and checked again by the second checker, with the words that it prints.
+Each break that the design lists is a refusal here, by the prover and by the second checker, which
+is given a file that was written and then changed.
+"""
+
+import copy
+import json
+from collections.abc import Callable
+from fractions import Fraction
+from textwrap import dedent
+from typing import Any
+
+import pytest
+from test_methods_that_follow import LATE
+
+from totum import certificates
+from totum.certificates.rules_methods import _ending_key
+from totum.certificates.rules_motion import _common_starting_claims
+from totum.certificates.shapes import _Keys
+from totum.certificates.statements import Ending, Moment, Says, Statement
+from totum.checking.checker import Result, check
+from totum.prover.witness.book import Book
+
+# The examples are proved once, in one process, for all the tests that change them.
+pytestmark = pytest.mark.xdist_group("moments_one_after_another")
+
+Data = dict[str, Any]
+
+
+def ran(program: str) -> Result:
+    return check("from totum import *\n" + dedent(program), "moments.totum.py")
+
+
+def problem(program: str) -> str:
+    result = ran(program)
+    assert result.problems, "it was accepted"
+    return result.problems[0].message
+
+
+def written(program: str) -> Data:
+    """The proofs of a program, as another program would read them from a file."""
+    result = ran(program)
+    assert result.ok, result.problems
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    found: Data = json.loads(json.dumps(book.data()))
+    return found
+
+
+def said(data: Data) -> dict[str, list[str]]:
+    """What the second checker prints for each theorem, which shows one statement."""
+    checked = certificates.check(data)
+    assert not checked.problems, checked.problems
+    return {name: lines for name, [lines] in checked.theorems}
+
+
+def number_of(data: Data, name: str) -> int:
+    """The number of the one statement that a theorem shows."""
+    [theorem] = [one for one in data["theorems"] if one["name"] == name]
+    [number] = theorem["shows"]
+    found: int = number
+    return found
+
+
+def atom(statement: Data, name: str) -> int:
+    """An atom of a statement, by the name of its unknown."""
+    [found] = [n for n, one in enumerate(statement["atoms"]) if one.get("name") == name]
+    return found
+
+
+def poly(*terms: tuple[str, list[list[int]]]) -> list[Any]:
+    """A polynomial as the file writes it: each term is a number and powers of atoms."""
+    return [[number, powers] for number, powers in terms]
+
+
+def forged(data: Data, name: str, change: Callable[[Data, Data], None]) -> str:
+    """The first problem of a copy of the file, in which the statement of a theorem was changed."""
+    data = copy.deepcopy(data)
+    change(data["statements"][number_of(data, name)], data)
+    problems = certificates.check(data).problems
+    assert problems, "it was accepted"
+    return problems[0]
+
+
+def markers(statement: Data) -> list[Data]:
+    """The markers that end the stretches of the moments of a joined."""
+    return [one for one in statement["links"] if "moment" in one]
+
+
+# A swing from the bottom: back at the bottom twice, going the other way and then the first way.
+SWING = """
+x, v, w = unknown("x"), unknown("v"), unknown("w", above=0)
+swings = [(x, v), (v, -x)]
+
+
+@theorem
+def it_keeps_its_energy():
+    return lasts(swings, always=[], never_falls=[x**2 + v**2 - w**2 >= 0, w**2 - x**2 - v**2 >= 0])
+
+
+@theorem
+def it_swings_back():
+    return joined(
+        [[it_keeps_its_energy], [], []],
+        swings,
+        once=[v + w == 0],
+        start=[x == 0, v == w],
+        first=-x >= 0,
+        after=True,
+        then=[moment(once=[v - w == 0], first=x >= 0, after=True)],
+        always=[x**2 + v**2 - w**2 == 0],
+    )
+"""
+
+# Once warm, it stays warm: x' = 1 - x from below 1/2.
+WARM = """
+x, x0 = unknown("x"), unknown("x0")
+warms = [(x, 1 - x)]
+
+
+@theorem
+def it_stays_warm():
+    return lasts(warms, always=[1 - x > 0], never_falls=[2 * x - 1 >= 0])
+
+
+@theorem
+def once_warm_it_stays_warm():
+    with given(1 - 2 * x0 > 0):
+        return joined(
+            [[], [it_stays_warm]],
+            warms,
+            once=[2 * x - 1 == 0],
+            start=[x == x0],
+            first=2 * x - 1 >= 0,
+            always=[4 * x - 1 > 0],
+        )
+"""
+
+# A ball thrown up from the floor lands as fast as it left.
+FLOOR = """
+y, v, u = unknown("y"), unknown("v"), unknown("u", above=0)
+falls = [(y, v), (v, -1)]
+
+
+@theorem
+def it_keeps_its_energy():
+    return lasts(falls, always=[], never_falls=[v**2 + 2 * y - u**2 >= 0, u**2 - v**2 - 2 * y >= 0])
+
+
+@theorem
+def it_lands_as_fast_as_it_left():
+    return joined(
+        [it_keeps_its_energy],
+        falls,
+        once=[v + u == 0],
+        start=[y == 0, v == u],
+        first=-y >= 0,
+        after=True,
+    )
+"""
+
+# The one link holds up to the first moment: it takes for true at every moment only x <= 0.
+HELD = """
+x, t = unknown("x"), unknown("t")
+rates = [(x, 1), (t, 1)]
+
+
+@theorem
+def it_is_not_above_zero():
+    return lasts(rates, always=[], never_falls=[t >= 0], throughout=[x <= 0], so=[x <= 0])
+
+
+@theorem
+def it_does_not_fall():
+    return lasts(rates, always=[], never_falls=[x >= 0])
+
+
+@theorem
+def it_comes_to_zero_and_stays_up():
+    return joined(
+        [[it_is_not_above_zero], [it_does_not_fall]],
+        rates,
+        once=[x == 0, t >= 0],
+        start=[x == -1, t == 0],
+        first=x >= 0,
+        always=[x >= 0],
+    )
+
+
+@theorem
+def it_does_not_fall_from_the_start():
+    return joined([it_does_not_fall], rates, always=[x >= 0], start=[x == 0])
+"""
+
+# A moment that a link waits for, and then the first moment of something from it.
+CLOCK = """
+x, t = unknown("x"), unknown("t")
+rates = [(x, 1), (t, 1)]
+
+
+@theorem
+def they_keep_apart():
+    return lasts(rates, always=[], never_falls=[x - t + 2 >= 0, t - x - 2 >= 0])
+
+
+@theorem
+def it_rings():
+    return hits(t - 1, rates, rising_by=1)
+
+
+@theorem
+def it_is_late():
+    return lasts(rates, always=[], never_falls=[t - 2 >= 0])
+
+
+@theorem
+def it_rings_then_comes_to_zero():
+    return joined(
+        [[they_keep_apart, it_rings], [], [it_is_late]],
+        rates,
+        once=[t - 1 == 0],
+        start=[x == -2, t == 0],
+        then=[moment(once=[x == 0, t - 2 == 0], first=x >= 0)],
+        always=[t - 2 >= 0],
+    )
+"""
+
+# The swing as a way of `goes`, and as an answer of a method that is stated.
+BACK = (
+    SWING
+    + """
+back = ending(
+    "it swings back",
+    says(
+        once=[v + w == 0],
+        first=-x >= 0,
+        after=True,
+        then=[moment(once=[v - w == 0], first=x >= 0, after=True)],
+        always=[x**2 + v**2 - w**2 == 0],
+    ),
+)
+
+
+@theorem
+def it_goes_back():
+    return goes(swings, [x == 0, v == w], [back], by=answers(back, [[it_keeps_its_energy], [], []]))
+
+
+@theorem
+def a_method_to_find():
+    with stated("a method that tells it"):
+        return tells(swings, [x == 0, v == w], [back])
+"""
+)
+
+SWING_LINES = [
+    "if there is a first moment after the start at which -x >= 0, then at it: v + w == 0",
+    "then, if there is a first moment after that one at which x >= 0, then at it: v - w == 0",
+]
+
+
+@pytest.fixture(scope="module")
+def swing() -> Data:
+    return written(SWING)
+
+
+@pytest.fixture(scope="module")
+def warm() -> Data:
+    return written(WARM)
+
+
+@pytest.fixture(scope="module")
+def held() -> Data:
+    return written(HELD)
+
+
+@pytest.fixture(scope="module")
+def clock() -> Data:
+    return written(CLOCK)
+
+
+@pytest.fixture(scope="module")
+def back() -> Data:
+    return written(BACK)
+
+
+# --- What is shown, and its words. ---
+
+
+def test_a_swing_is_back_at_the_bottom_twice(swing: Data) -> None:
+    """Each moment is the first after the one before: the start is on the level of both."""
+    assert said(swing)["it_swings_back"] == [
+        "x changes at the rate v",
+        "v changes at the rate -x",
+        "w never changes",
+        "given: w > 0",
+        "at first: x == 0 and v - w == 0",
+        *(f"so, {line}" if n == 0 else line for n, line in enumerate(SWING_LINES)),
+        "so, from that moment on: x**2 + v**2 - w**2 == 0",
+    ]
+
+
+def test_once_warm_it_stays_warm(warm: Data) -> None:
+    """`always` after a first moment is so from it on, shown by a link that begins there."""
+    assert said(warm)["once_warm_it_stays_warm"][-2:] == [
+        "so, if at some moment, at the start or later, 2 * x - 1 >= 0, then at the first such "
+        "moment: 2 * x - 1 == 0",
+        "so, from that moment on: 4 * x - 1 > 0",
+    ]
+
+
+def test_a_ball_thrown_up_from_the_floor_lands_as_fast_as_it_left() -> None:
+    """At the start it is on the floor: the landing is the first moment after it, at which -y has
+    come up to 0 from below, so its change -v is not below zero there."""
+    assert said(written(FLOOR))["it_lands_as_fast_as_it_left"][-1] == (
+        "so, if there is a first moment after the start at which -y >= 0, then at it: v + u == 0"
+    )
+    [_, landing] = ran(FLOOR).theorems
+    assert landing.evidence.assumed[-1] == "the motion goes on until: '- y >= 0'"
+
+
+def test_what_holds_up_to_a_first_moment_is_so_at_it(held: Data) -> None:
+    assert said(held)["it_comes_to_zero_and_stays_up"][-2:] == [
+        "so, if at some moment, at the start or later, x >= 0, then at the first such moment: "
+        "x == 0 and t >= 0",
+        "so, from that moment on: x >= 0",
+    ]
+
+
+def test_a_moment_that_a_link_waits_for_and_then_a_first_moment(clock: Data) -> None:
+    assert said(clock)["it_rings_then_comes_to_zero"][-3:] == [
+        "so, at the start or later, unless the motion ends first: t - 1 == 0",
+        "then, if at some moment, at that one or later, x >= 0, then at the first such moment: "
+        "x == 0 and t - 2 == 0",
+        "so, from that moment on: t - 2 >= 0",
+    ]
+
+
+def test_a_way_and_an_answer_say_moments_one_after_another(back: Data) -> None:
+    checked = certificates.check(back)
+    assert not checked.problems, checked.problems
+    shown = {name: lines for name, [lines] in checked.theorems}
+    resting = {name: lines for name, [lines], _ in checked.resting}
+    end = [*SWING_LINES, "from that moment on: x**2 + v**2 - w**2 == 0"]
+    assert shown["it_goes_back"][-4:] == [
+        "the way 'it swings back' says that all of this is so",
+        *end,
+    ]
+    assert resting["a_method_to_find"][-4:] == [
+        "the answer 'it swings back' says that all of this is so",
+        *end,
+    ]
+
+
+def test_a_later_line_is_said_for_the_same_numbers() -> None:
+    program = """
+    x, N = unknown("x"), unknown("N")
+    climbs = ending(
+        "it climbs",
+        says(
+            once=[x - N == 0],
+            first=x - N >= 0,
+            then=[moment(once=[x - N - 1 == 0], first=x - N - 1 >= 0)],
+            for_each=[N],
+        ),
+    )
+
+    @theorem
+    def it_climbs():
+        with stated("it gets past each number, one after another"):
+            return goes([(x, 1)], [x == 0], [climbs])
+    """
+    checked = certificates.check(written(program))
+    assert not checked.problems, checked.problems
+    [(_, [lines], _)] = checked.resting
+    assert lines[-2:] == [
+        "for each number N, if at some moment, at the start or later, x - N >= 0, then at the "
+        "first such moment: x - N == 0",
+        "then, for that N, if at some moment, at that one or later, x - N - 1 >= 0, then at the "
+        "first such moment: x - N - 1 == 0",
+    ]
+
+
+# --- The prover asks what each is. ---
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("first=-x >= 0, after=True", ""),
+        ("after=True", "`after` is for the first moment of something: say `first` too"),
+        (
+            "first=-x == 0, after=True",
+            "the first moment after another at which '- x == 0' may come from above zero as well "
+            "as from below, so say it with >=, as in first=x >= 0",
+        ),
+        ("first=-x >= 0, after=1", "`after` is True or False, and not 1"),
+    ],
+)
+def test_the_prover_asks_what_a_first_moment_after_another_is(change: str, message: str) -> None:
+    program = SWING.replace("first=-x >= 0,\n        after=True", change)
+    if not message:
+        assert ran(program).ok
+    else:
+        assert problem(program) == message
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("moment(once=[], first=x >= 0, after=True)", "say what is so at the moment, as in"),
+        ("x >= 0", "`then` takes later moments, each made with `moment`"),
+        ("moment(once=[v - w == 0], by=(x, 1), first=x >= 0)", "say `by` or `first`, and not both"),
+    ],
+)
+def test_the_prover_asks_what_a_later_moment_is(change: str, message: str) -> None:
+    program = SWING.replace("moment(once=[v - w == 0], first=x >= 0, after=True)", change)
+    assert problem(program).startswith(message)
+
+
+def test_the_prover_asks_for_one_list_of_theorems_for_each_stretch() -> None:
+    program = SWING.replace("[[it_keeps_its_energy], [], []]", "[it_keeps_its_energy]")
+    assert problem(program) == (
+        "with moments one after another, `theorems` holds 3 lists of theorems: one up to each "
+        "moment, and one for what is so from the last one on, as in [[a], [b], []]"
+    )
+
+
+def test_what_holds_from_the_last_moment_on_is_shown_from_links_that_begin_there() -> None:
+    """In WARM, the link that keeps it warm is moved before the moment: it begins at the start,
+    where x may be below 1/2, so its start cannot be shown."""
+    program = WARM.replace("[[], [it_stays_warm]]", "[[it_stays_warm], []]")
+    assert "theorem 'it_stays_warm' does not fit here: cannot show '- 1 + 2 x >= 0'" in problem(
+        program
+    )
+
+
+def test_the_prover_refuses_a_link_that_waits_up_to_a_first_moment() -> None:
+    program = CLOCK.replace("once=[t - 1 == 0],", "once=[t - 1 == 0], first=t - 1 >= 0,")
+    assert problem(program).endswith(
+        "theorem 'it_rings' waits for a later moment, and with `first` none may: the first moment "
+        "is the first from the start of this motion"
+    )
+
+
+def test_the_prover_refuses_a_moment_that_no_theorem_waits_for() -> None:
+    program = CLOCK.replace("[[they_keep_apart, it_rings], [], [it_is_late]]", "[[], [], []]")
+    assert problem(program) == (
+        "moment 1 is by a deadline, or not the first of something, so a theorem of its stretch "
+        "waits for it"
+    )
+
+
+def test_the_prover_refuses_a_theorem_that_waits_after_the_last_moment() -> None:
+    program = CLOCK.replace("[it_is_late]]", "[it_is_late, it_rings]]")
+    assert problem(program) == (
+        "theorem 'it_rings' waits for a later moment, and after the last moment none may: what "
+        "follows is so from that moment on"
+    )
+
+
+def test_nothing_builds_on_moments_one_after_another() -> None:
+    program = HELD.replace(
+        "[it_does_not_fall], rates, always", "[it_comes_to_zero_and_stays_up], rates, always"
+    )
+    assert problem(program).endswith(
+        "theorem 'it_comes_to_zero_and_stays_up' says moments one after another, and nothing "
+        "builds on that: a later one may not come"
+    )
+
+
+def test_an_answer_from_later_says_no_first_moment_after_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """From the method's moment, the first moment after it may not be the first after the start.
+    The file is the one that the prover wrote before it asked this."""
+    program = (
+        LATE.replace("ENDING", "says(once=[x - 2 >= 0], first=-x * w >= 0, after=True)")
+        .replace("WHEN", "")
+        .replace("SO_FAR", "")
+    )
+    assert problem(program).startswith(
+        "for the answer 'it is late', an answer from later says no first moment of something"
+    )
+    from totum.motions import method_proofs
+
+    monkeypatch.setattr(method_proofs, "_ask_from_later", lambda *_: None)
+    result = ran(program)
+    monkeypatch.undo()
+    assert result.ok, result.problems
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    problems = certificates.check(json.loads(json.dumps(book.data()))).problems
+    assert problems == ["it: an answer from later says no first moment of something, so far"]
+
+
+# --- The second checker asks the same of a file that was changed. ---
+
+
+def test_the_second_checker_asks_what_a_moment_after_another_is(swing: Data) -> None:
+    def no_first(one: Data, _: Data) -> None:
+        del one["moments"][1]["first"]
+
+    def equal(one: Data, _: Data) -> None:
+        one["moments"][0]["first"][0] = "=="
+
+    def false(one: Data, _: Data) -> None:
+        one["moments"][1]["after"] = False
+
+    def null(one: Data, _: Data) -> None:
+        one["moments"][1]["by"] = None
+
+    def empty(one: Data, _: Data) -> None:
+        one["moments"] = []
+
+    def many(one: Data, _: Data) -> None:
+        one["moments"] = one["moments"] * 9
+
+    def unread(one: Data, _: Data) -> None:
+        one["moments"][0]["each"] = []
+
+    def nothing(one: Data, _: Data) -> None:
+        one["moments"][0]["goal"] = []
+
+    for change, message in [
+        (no_first, "`after` is for the first moment of something"),
+        (
+            equal,
+            "the first moment after another is of a claim with >=: from above zero, one with == "
+            "may first come from either side",
+        ),
+        (false, "a field of a moment is there only when it is so"),
+        (null, "a field of a moment is there only when it is so"),
+        (empty, "moments one after another are 1 to 16"),
+        (many, "moments one after another are 1 to 16"),
+        (unread, "a moment has a field that is not read"),
+        (nothing, "a moment says what is so at it"),
+    ]:
+        assert forged(swing, "it_swings_back", change) == f"it_swings_back: {message}"
+
+
+def test_the_second_checker_writes_each_statement_one_way(warm: Data) -> None:
+    """One first moment with nothing after it is what `first` says: it is written so."""
+
+    def alone(one: Data, _: Data) -> None:
+        one["always"], one["proofs"] = [], []
+        one["links"] = [link for link in one["links"] if "moment" in link]
+
+    assert forged(warm, "once_warm_it_stays_warm", alone) == (
+        "once_warm_it_stays_warm: one moment of these kinds is written with `goal`, and `by` or "
+        "`first`, and not as moments"
+    )
+
+    def beside(one: Data, _: Data) -> None:
+        one["first"] = one["moments"][0]["first"]
+
+    assert forged(warm, "once_warm_it_stays_warm", beside) == (
+        "once_warm_it_stays_warm: with moments one after another, what is so at each is in its "
+        "moment"
+    )
+
+
+def test_the_second_checker_asks_for_the_sign_from_no_link_of_the_stretch(held: Data) -> None:
+    """The link that holds up to the moment says -x >= 0. The sign may not take it."""
+
+    def from_the_link(one: Data, _: Data) -> None:
+        markers(one)[0]["sign"] = [["given", ">=", poly(("-1", [[atom(one, "x"), 1]])), False]]
+
+    assert forged(held, "it_comes_to_zero_and_stays_up", from_the_link) == (
+        "it_comes_to_zero_and_stays_up: a proof assumes what it may not"
+    )
+
+
+def test_the_second_checker_takes_nothing_of_the_start_at_a_first_moment(held: Data) -> None:
+    """t == 0 at the start; at the moment t is 1. A claim there may not take the start."""
+
+    def at_the_start(one: Data, _: Data) -> None:
+        t = atom(one, "t")
+        one["moments"][0]["goal"][1] = ["==", poly(("1", [[t, 1]]))]
+        markers(one)[0]["goal"][1] = [["given", "==", poly(("1", [[t, 1]])), True]]
+
+    assert forged(held, "it_comes_to_zero_and_stays_up", at_the_start) == (
+        "it_comes_to_zero_and_stays_up: a proof assumes what it may not"
+    )
+
+
+def test_the_second_checker_takes_no_change_at_a_moment_without_after(warm: Data) -> None:
+    """Without `after` the moment may be the start, and what came before it is not known."""
+
+    def changing(one: Data, _: Data) -> None:
+        x = atom(one, "x")
+        markers(one)[0]["goal"][0].append(["given", ">=", poly(("2", []), ("-2", [[x, 1]])), True])
+
+    assert forged(warm, "once_warm_it_stays_warm", changing) == (
+        "once_warm_it_stays_warm: a proof assumes what it may not"
+    )
+
+
+def test_the_second_checker_takes_nothing_that_holds_up_to_a_moment_after_it(held: Data) -> None:
+    """x <= 0 holds up to the moment, and not after it, as x' = 1. Neither `always` nor a link
+    that begins at the moment may take it."""
+    claim = ["given", ">=", None, False]
+
+    def always(one: Data, _: Data) -> None:
+        less = poly(("-1", [[atom(one, "x"), 1]]))
+        one["always"] = [[">=", less]]
+        one["proofs"] = [[[*claim[:2], less, False]]]
+
+    def in_a_link(one: Data, _: Data) -> None:
+        less = poly(("-1", [[atom(one, "x"), 1]]))
+        [after] = [link for link in one["links"][2:] if "moment" not in link]
+        after["fits"].append([*claim[:2], less, False])
+
+    for change in (always, in_a_link):
+        assert forged(held, "it_comes_to_zero_and_stays_up", change) == (
+            "it_comes_to_zero_and_stays_up: a proof assumes what it may not"
+        )
+
+
+def test_the_second_checker_asks_that_a_held_link_takes_only_that_for_true(held: Data) -> None:
+    def other(one: Data, _: Data) -> None:
+        one["moments"][0]["first"][1] = poly(("1", [[atom(one, "x"), 1]]), ("1", []))
+
+    assert forged(held, "it_comes_to_zero_and_stays_up", other) == (
+        "it_comes_to_zero_and_stays_up: a link that holds up to the first moment takes for true at "
+        "every moment only that the formula is not above zero"
+    )
+
+
+def test_the_second_checker_refuses_a_link_that_waits_up_to_a_first_moment(clock: Data) -> None:
+    def first(one: Data, _: Data) -> None:
+        t = atom(one, "t")
+        one["moments"][0]["first"] = [">=", poly(("1", [[t, 1]]), ("-1", []))]
+
+    assert forged(clock, "it_rings_then_comes_to_zero", first) == (
+        "it_rings_then_comes_to_zero: with `first`, no link waits: the moment is the first one"
+    )
+
+
+def test_the_second_checker_asks_for_a_link_that_waits_for_each_later_moment(clock: Data) -> None:
+    def none_waits(one: Data, _: Data) -> None:
+        del one["links"][1]
+
+    def waits_after(one: Data, _: Data) -> None:
+        one["links"].append(copy.deepcopy(one["links"][1]))
+
+    assert forged(clock, "it_rings_then_comes_to_zero", none_waits) == (
+        "it_rings_then_comes_to_zero: a moment that is not the first of something is one that a "
+        "link waits for"
+    )
+    assert forged(clock, "it_rings_then_comes_to_zero", waits_after) == (
+        "it_rings_then_comes_to_zero: after the last moment, no link waits: what follows is so "
+        "from that moment on"
+    )
+
+
+def test_the_second_checker_asks_for_each_marker_once_in_order(clock: Data) -> None:
+    def swapped(one: Data, _: Data) -> None:
+        first, second = (n for n, link in enumerate(one["links"]) if "moment" in link)
+        one["links"][first]["moment"], one["links"][second]["moment"] = 1, 0
+
+    def missing(one: Data, _: Data) -> None:
+        last = next(n for n, link in enumerate(one["links"]) if link.get("moment") == 1)
+        one["links"], one["always"], one["proofs"] = one["links"][:last], [], []
+
+    def twice(one: Data, _: Data) -> None:
+        one["links"].append(copy.deepcopy(markers(one)[1]))
+
+    def unread(one: Data, _: Data) -> None:
+        markers(one)[0]["sign"] = []
+
+    for change, message in [
+        (swapped, "each moment is marked once, in order"),
+        (missing, "each moment is marked once, in order"),
+        (twice, "each moment is marked once, in order"),
+        (unread, "a moment has a proof that is not read"),
+    ]:
+        assert forged(clock, "it_rings_then_comes_to_zero", change) == (
+            f"it_rings_then_comes_to_zero: {message}"
+        )
+
+
+def test_the_second_checker_builds_on_no_moments_one_after_another(held: Data) -> None:
+    def elsewhere(one: Data, data: Data) -> None:
+        one["links"][0]["statement"] = number_of(data, "it_comes_to_zero_and_stays_up")
+
+    assert forged(held, "it_does_not_fall_from_the_start", elsewhere) == (
+        "it_does_not_fall_from_the_start: nothing builds on moments one after another: a later "
+        "one may not come"
+    )
+
+
+def test_the_second_checker_counts_the_moments_of_all_parts(back: Data) -> None:
+    def ways(one: Data, _: Data) -> None:
+        [way] = one["ways"]
+        for n in range(8):
+            more = copy.deepcopy(way)
+            more["name"] = f"it swings back {n}"
+            one["ways"].append(more)
+
+    assert forged(back, "it_goes_back", ways) == (
+        "it_goes_back: a statement has at most 16 moments one after another, in all its parts"
+    )
+
+
+def test_the_second_checker_reads_moments_of_an_ending_as_written(back: Data) -> None:
+    def beside(one: Data, _: Data) -> None:
+        [way] = one["ways"]
+        [part] = way["says"]
+        part["goal"] = part["moments"][0]["goal"]
+
+    def assumed(one: Data, _: Data) -> None:
+        [way] = one["ways"]
+        one["assuming"] = [{"some": [], "says": copy.deepcopy(way["says"])}]
+
+    assert forged(back, "it_goes_back", beside) == (
+        "it_goes_back: with moments one after another, what is so at each is in its moment"
+    )
+    assert forged(back, "it_goes_back", assumed) == (
+        "it_goes_back: an assumption has no moments one after another, so far"
+    )
+
+
+def test_a_method_shares_nothing_from_the_start_that_is_so_after_its_moments() -> None:
+    """`always` of a part with moments is so from the last of them on: a link that builds on a
+    method takes only what every ending says from the start on."""
+    claim: certificates.Claim = (">=", {((0, 2),): Fraction(1)})
+    level: certificates.Claim = (">=", {((0, 1),): Fraction(1)})
+    later = Says(set(), [], [claim], moments=[Moment([claim], level)])
+    plain = Says(set(), [], [claim])
+    atoms = [certificates.Atom("unknown", "x")]
+    for part, shared in ((later, []), (plain, [claim])):
+        endings = [Ending("e", set(), [part])]
+        method = Statement("tells", atoms, [], [], [], [], [], {}, {0}, endings=endings)
+        assert _common_starting_claims(method) == shared
+
+
+def test_a_key_holds_every_field_of_each_moment(back: Data) -> None:
+    """Two parts have one key only if each moment of them is the same: `after` too."""
+    statement = certificates.statement_reader._read_statement(
+        back["statements"][number_of(back, "it_goes_back")]
+    )
+    keys = _Keys(statement.atoms)
+    [way] = statement.endings
+    [part] = way.says
+    other = copy.deepcopy(part)
+    other.moments[1].after = False
+    keyed = [_ending_key(keys, Ending(way.name, way.some, [one])) for one in (part, other)]
+    assert keyed[0] != keyed[1]
+    says = keyed[0][2]
+    assert isinstance(says, tuple) and isinstance(says[0], tuple)
+    tags = [entry[0] for entry in says[0] if isinstance(entry, tuple)]
+    assert tags == ["each", "goal", "always", "moment", "sure"]

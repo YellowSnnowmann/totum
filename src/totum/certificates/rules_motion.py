@@ -31,6 +31,7 @@ from .formulas import (
     _unknowns_and_wholes,
     _vanishes,
 )
+from .moments import _Chain
 from .polynomials import (
     _add,
     _ask_unknowns,
@@ -1120,7 +1121,8 @@ def _common_starting_claims(s: Statement) -> list[Claim]:
         here = [
             (kind, of)
             for part in ending.says
-            if not part.goal
+            # With moments, `always` is so from the last of them on, and not from the start.
+            if not part.goal and not part.moments
             for kind, of in part.always
             if _unknowns(s.atoms, of) <= names
         ]
@@ -1259,6 +1261,10 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
     _ask(s.by is None or s.first is None, "a moment is by a deadline, or the first of something")
     tick = _ask_by_a_deadline(s) if s.by is not None else None
     cut = _ask_the_first(s) if s.first is not None else None
+    # Moments one after another: each stretch has the clock or the formula of its own moment.
+    chain = _Chain(s) if s.moments else None
+    if chain is not None:
+        tick, cut = chain.tick(), chain.cut()
 
     def at(steps: Json, moment: bool) -> Run:
         run = _run(s, steps, before)
@@ -1269,6 +1275,12 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
         return run
 
     for link in data["links"]:
+        if chain is not None and isinstance(link, dict) and "moment" in link:
+            # The end of a stretch: its moment is reached, as at a link that waits.
+            now = chain.marked(link, before, at, ever, now, kept)
+            begun, advanced = [], True
+            tick, cut = chain.tick(), chain.cut()
+            continue
         if "assumed" in link:
             reached, always = _assume(s, link, at, settled, advanced)
             kept.add(_claims_weight(always) + (_claims_weight(reached) if reached else 0))
@@ -1279,6 +1291,10 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
                 _ask(
                     cut is None and tick is None,
                     "with `by` or `first`, no link waits for what is assumed, so far",
+                )
+                _ask(
+                    chain is None,
+                    "with moments one after another, no link waits for what is assumed, so far",
                 )
                 begun, now = [], reached
                 waits = advanced = True
@@ -1297,6 +1313,10 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
         _ask(
             other.first is None, "nothing builds on the first moment of something: it may not come"
         )
+        _ask(
+            not other.moments,
+            "nothing builds on moments one after another: a later one may not come",
+        )
         run = at(link["fits"], False)
         placed = Placed(run, other, link["into"])
         # What is put in is what the link means: the rates, claims and premises there are all put
@@ -1305,8 +1325,11 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
         placed.ask_for_premises(s.everywhere)
         moves = other.rule == "encloses" or (bool(other.goal) and not other.at_once)
         _ask(cut is None or not moves, "with `first`, no link waits: the moment is the first one")
+        if chain is not None:
+            chain.link(moves)
         if tick is not None and moves:
-            _ask_its_deadline(s, link, other, placed, before, tick)
+            due = chain.deadline() if chain is not None else None
+            _ask_its_deadline(s, link, other, placed, before, tick, due)
         else:
             _ask("deadline" not in link, "a link has a field that is not read")
         held = link.get("first", False)
@@ -1389,8 +1412,16 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
             # The motion gets to the moment that this waits for only if it gets to each of them,
             # and if each unknown here goes on as long: each link has to show that by itself.
             sure = sure and other.sure and _carried(s, following)
+        if held and chain is not None:
+            # It is so up to the first moment and at it, and of no later one: no link reads it.
+            # What it says at its own start, at the moment reached, is not kept.
+            chain.held += says["always"]
+            continue
         now += says["goal"]
         ever += says["always"]
+    if chain is not None:
+        chain.ended(data, at, followed)
+        return
     # If it does not say so, `always` would be read as true from the first moment on.
     _ask([*settled] == [*s.limits], "nothing shows that there is such a limit")
     later = bool(s.goal) and not s.at_once
@@ -1466,6 +1497,7 @@ def _ask_its_deadline(
     placed: Placed,
     before: Sequence[Statement],
     tick: int,
+    due_here: Polynomial | None = None,
 ) -> None:
     """A link that waits, in a "joined" with `by`, does so by a deadline that is not after it.
 
@@ -1474,8 +1506,13 @@ def _ask_its_deadline(
     clock. Its deadline is made of what does not move here, and the proof `deadline` shows from
     what is given alone that it is not after the deadline here. A happening, a reach, an
     enclosure, and what settles have no deadline, so they are refused.
+
+    `due_here` is the deadline of the moment of a chain that the link waits for, if it is one
+    (ADR 130); else it is that of `by`.
     """
-    assert s.by is not None
+    assert s.by is not None or due_here is not None
+    deadline_here = s.by[1] if due_here is None and s.by is not None else due_here
+    assert deadline_here is not None
     _ask(
         other.by is not None,
         "with `by`, a link that waits is a first hit with a clock and a deadline, or a join with "
@@ -1489,7 +1526,7 @@ def _ask_its_deadline(
     _ask("deadline" in link, "a link that waits by a deadline shows that it is not too late")
     run = _run(s, link["deadline"], before)
     _allow(run, s.given)
-    _shows(run, ">=", _add(s.by[1], due, -1))
+    _shows(run, ">=", _add(deadline_here, due, -1))
 
 
 def _ask_the_first(s: Statement) -> Polynomial:

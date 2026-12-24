@@ -18,6 +18,23 @@ from .core import Claim, Polynomial, _ask
 
 
 @dataclass
+class Moment:
+    """One of the moments of a chain, each from the one before it (ADR 130). See `Says.moments`.
+
+    With `first`, `g >= 0` or `g == 0`, it is the first moment, at the one before or later, at
+    which that is so, if there is one; with `after`, the first after the one before, and not at it.
+    With `by`, the clock and the deadline, it comes by then if the motion is still going on at it,
+    and the last claim of `goal` is that the clock is not past it. With neither, it is the moment
+    that a link waits for, at the one before or later. All of `goal` is so at it.
+    """
+
+    goal: list[Claim]
+    first: Claim | None = None
+    after: bool = False
+    by: tuple[Polynomial, Polynomial] | None = None
+
+
+@dataclass
 class Says:
     """One thing that an ending says of the motion from its start on. See `Ending`."""
 
@@ -34,6 +51,10 @@ class Says:
     first: Claim | None = None
     """With `first`, `g >= 0` or `g == 0`: `goal` is so at the first moment at which it is, if
     there is one, as for a "joined" with `first`. There is no `always`."""
+    moments: list[Moment] = field(default_factory=list)
+    """Moments one after another, the first from the start, each later one from the one before
+    (ADR 130). Then `goal` is empty, there is no `by` or `first`, and `always` is true from the
+    last moment on, as for a "joined" with `moments`."""
 
 
 @dataclass(frozen=True)
@@ -364,6 +385,11 @@ class Statement:
     first: Claim | None = None
     """For "joined" with `first`: `g >= 0` or `g == 0`. `goal` is about the first moment at which
     it is true, if there is one. Nothing builds on that, as the moment may never come."""
+    moments: list[Moment] = field(default_factory=list)
+    """For "joined": moments one after another, the first from the start, each later one from the
+    one before, each with what is so at it (ADR 130). It then has no `goal`, `by`, `first` or
+    `at_once` of its own, and `always` is true from the last moment on. Nothing builds on it, as
+    a moment of it may never come. See `_check_chain`."""
     in_start: InStart | None = None
     """For "joined", "tells" and "goes": derivatives of any order in the start. At each moment each
     unknown of a block is a derivative at h = 0 of its tracked unknown at the same time after a

@@ -167,10 +167,62 @@ time, so it is refused, and so is `by` with no theorem that waits.
 `lasts`, or a `joined` that waits for nothing, whose `throughout` is exactly `g <= 0` holds up to the first moment
 and at it, so that is not shown: `x >= 0` above, as `g` is `-x`. The claims of `once` are shown from what is true at
 every moment and from `g == 0`, and not from `start`, as the moment may be a later one. `>` is refused, as the
-moments at which `g > 0` may have no first one, and so is `always`. The words say "if", as nothing shows that the
-moment comes, and nothing builds on such a theorem. A theorem about numbers is used at every moment or at the
+moments at which `g > 0` may have no first one. What is so from that moment on is said with [moments one after
+another](#moments-one-after-another). The words say "if", as nothing shows that the moment comes, and nothing builds
+on such a theorem. A theorem about numbers is used at every moment or at the
 start, and not at the first moment: claims in `using` help there. [ADR 109](../../adr/0109-moments-by-a-deadline-and-the-first-one.md)
 says why each check is needed.
+
+## Moments one after another
+
+`after=True`, with `first`, says the first moment *after* the start at which `g >= 0`, and not at it: for a start on
+the level, the next time the motion comes to it. `then=[moment(...), ...]` says later moments, each from the one
+before, and `always` is so from the last one on, as it is also after one first moment. With `then`, `theorems` holds
+one list for each stretch: the theorems up to the first moment, up to each later one, and those that begin at the
+last one, for `always`. A swing from the bottom is back at the bottom twice:
+
+```python totum
+x, v, w = unknown("x"), unknown("v"), unknown("w", above=0)
+swings = [(x, v), (v, -x)]
+
+
+@theorem
+def it_keeps_its_energy():
+    return lasts(swings, always=[], never_falls=[x**2 + v**2 - w**2 >= 0, w**2 - x**2 - v**2 >= 0])
+
+
+@theorem
+def it_swings_back():
+    return joined(
+        [[it_keeps_its_energy], [], []],
+        swings,
+        once=[v + w == 0],
+        start=[x == 0, v == w],
+        first=-x >= 0,
+        after=True,
+        then=[moment(once=[v - w == 0], first=x >= 0, after=True)],
+        always=[x**2 + v**2 - w**2 == 0],
+    )
+```
+
+The second checker prints, last:
+
+```text
+so, if there is a first moment after the start at which -x >= 0, then at it: v + w == 0
+then, if there is a first moment after that one at which x >= 0, then at it: v - w == 0
+so, from that moment on: x**2 + v**2 - w**2 == 0
+```
+
+The lines are one claim, read in order: a later line speaks of a moment that is there only where the one before has
+its own. With `after`, no sign is shown: if `g > 0` at the moment before, there is no first moment after it, and the
+line says "if". The claims at the moment may take for true that the change of `g` is not below zero there, as `g` came
+up to 0 from below: so `v + w == 0` follows from the energy and `-v >= 0`. Its formula has `>=`, and no field. A
+theorem that holds up to a first moment says what is so up to it and at it, and of no later moment: no theorem of a
+later stretch builds on it, and neither does `always`. A moment with `by`, or with neither `by` nor `first`, is one that
+a theorem of its stretch waits for, as for `by` and a goal. No theorem waits after the last moment. A statement holds
+at most 16 moments. `says` takes `after` and `then` too, for an ending of `tells` or a way of `goes`, whose joined
+gives one list of theorems for each stretch; an answer from `later` takes no first moment. Nothing builds on such a
+theorem. [ADR 130](../../adr/0130-moments-one-after-another.md) says why each check is needed.
 
 ## Formulas for unknowns
 

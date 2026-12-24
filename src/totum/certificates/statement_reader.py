@@ -61,7 +61,7 @@ from .polynomials import (
     _weight,
 )
 from .premises import _read_examples, _read_premises
-from .statements import Emergence, Ending, Says, Statement
+from .statements import Emergence, Ending, Moment, Says, Statement
 from .tangents import _check_in_start, _read_in_start, _read_tangent
 from .words import _said
 from .work import _divide_numbers, _Kept, _multiply_numbers
@@ -164,6 +164,7 @@ _FIELDS = {
         "proofs",
         "by",
         "first",
+        "moments",
         "tangent",
         "in_start",
         "follows",
@@ -270,6 +271,20 @@ _PARTS = {
 """For a rule whose statement has a list of parts, the fields that it reads of each."""
 
 
+_MARKER = frozenset(("moment", "sign", "value", "goal"))
+"""The fields of the marker that ends the stretch of a moment, among the links of a "joined" with
+moments (ADR 130): the number of the moment, and the proofs of what is so at it."""
+
+
+_MOMENT = frozenset(("goal", "first", "after", "by"))
+"""The fields of one moment of a chain (ADR 130). Each is there only when it says something."""
+
+
+_MOST_MOMENTS = 16
+"""The most moments that a statement holds in all its parts, so that what a chain is checked
+for stays a fixed number of proofs for each moment (ADR 130). No text needs more than five."""
+
+
 def _read_fields(data: Json) -> None:
     """Refuse each field of a statement, and of its parts, that its rule does not read."""
     _ask(isinstance(data, dict), "a statement is not written as its fields")
@@ -297,6 +312,10 @@ def _read_fields(data: Json) -> None:
         word, fields = _PARTS[rule]
         what = {"links": "a link", "events": "an event"}.get(word, "a step")
         for part in data.get(word, []) if isinstance(data.get(word), list) else []:
+            # A marker that ends the stretch of a moment, among links, has fields of its own.
+            if word == "links" and rule == "joined" and isinstance(part, dict) and "moment" in part:
+                _only(part, _MARKER, "a moment has a proof that is not read")
+                continue
             _only(part, fields, f"{what} has a field that is not read")
     if rule == "lasts" and isinstance(data.get("proofs"), list):
         for proof in data["proofs"]:
@@ -880,6 +899,8 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         _ask_unknowns(atoms, {*varies, grows})
         _ask(grows in varies, "the number that grows changes with n")
     by, first = _read_moment(data, n) if data["rule"] == "joined" else (None, None)
+    joined = data["rule"] == "joined"
+    moments = _read_moments(data["moments"], n) if joined and "moments" in data else []
     exact = data.get("exact", False)
     _ask(type(exact) is bool, "it is not said whether the fixed numbers are fractions")
     goes = data["rule"] == "goes"
@@ -919,6 +940,7 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         refuted=data.get("of") if data["rule"] == "refutes" else None,
         by=by,
         first=first,
+        moments=moments,
     )
     if follows:
         statement.follows = follows
@@ -958,6 +980,14 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         _ask_what_it_tells(statement)
     if goes:
         _ask_how_it_goes(statement)
+    if statement.moments:
+        _ask_the_chain(statement)
+    chained = [*statement.moments]
+    chained += [one for ending in statement.endings for part in ending.says for one in part.moments]
+    _ask(
+        len(chained) <= _MOST_MOMENTS,
+        f"a statement has at most {_MOST_MOMENTS} moments one after another, in all its parts",
+    )
     if statement.rule == "emerges":
         statement.emergence = _read_emergence(data, atoms)
     if statement.rule == "there_is_by":
@@ -1010,6 +1040,31 @@ def _read_moment(data: Json, n: int) -> tuple[tuple[Polynomial, Polynomial] | No
     return by, first
 
 
+def _read_moments(found: Json, n: int) -> list[Moment]:
+    """The moments of a chain, in order (ADR 130). What each has to be is asked once the
+    statement is read (`_ask_its_moments`). A field is there only when it says something: one
+    that is false or empty is refused, so that a statement has one way to be written."""
+    _ask(
+        isinstance(found, list) and 1 <= len(found) <= _MOST_MOMENTS,
+        f"moments one after another are 1 to {_MOST_MOMENTS}",
+    )
+    moments = []
+    for one in found:
+        _ask(isinstance(one, dict), "a moment is written as its fields")
+        _only(one, _MOMENT, "a moment has a field that is not read")
+        _ask(isinstance(one.get("goal"), list), "a moment says what is so at it in `goal`")
+        goal = [(kind, _polynomial(of, n)) for kind, of in one["goal"]]
+        _ask(all(kind in _KINDS for kind, _ in goal), "a claim is of no known kind")
+        _ask(one.get("after", True) is True, "a field of a moment is there only when it is so")
+        _ask(
+            all(one.get(word, True) is not None for word in ("by", "first")),
+            "a field of a moment is there only when it is so",
+        )
+        by, first = _read_moment(one, n)
+        moments.append(Moment(goal, first, "after" in one, by))
+    return moments
+
+
 def _read_witness_terms(data: Json, atoms: Sequence[Atom]) -> dict[int, Polynomial]:
     _ask(isinstance(data, list) and bool(data), "a witness binds at least one unknown")
     terms: dict[int, Polynomial] = {}
@@ -1057,13 +1112,15 @@ def _read_says(data: Json, atoms: Sequence[Atom]) -> tuple[set[int], list[Says]]
     for part in data["says"]:
         _only(
             part,
-            ("each", "goal", "always", "by", "first"),
+            ("each", "goal", "always", "by", "first", "moments"),
             "an ending has a field that is not read",
         )
         by, first = _read_moment(part, len(atoms))
         says.append(
             Says(names(part["each"]), claims(part["goal"]), claims(part["always"]), by, first)
         )
+        if "moments" in part:
+            says[-1].moments = _read_moments(part["moments"], len(atoms))
     return names(data["some"]), says
 
 
@@ -1095,6 +1152,10 @@ def _read_assumed(data: Json, atoms: Sequence[Atom]) -> list[Ending]:
         _ask(
             all(part.by is None and part.first is None for part in says),
             "an assumption has no deadline and no first moment, so far",
+        )
+        _ask(
+            all(not part.moments for part in says),
+            "an assumption has no moments one after another, so far",
         )
         assumed.append(Ending("", some, says))
     return assumed
@@ -1140,9 +1201,11 @@ def _ask_what_it_tells(s: Statement) -> None:
         _ask(bool(ending.says), "an ending says nothing")
         spoken: set[int] = set()
         for part in ending.says:
-            _ask(bool(part.goal or part.always), "an ending says nothing")
+            _ask(bool(part.goal or part.always or part.moments), "an ending says nothing")
             _ask_its_moment(s, part, ending.some | part.each)
+            _ask_its_chain(s, part, ending.some | part.each)
             inside = _unknowns(s.atoms, *(of for _, of in [*part.goal, *part.always]))
+            inside |= _unknowns(s.atoms, *(of for one in part.moments for _, of in one.goal))
             _ask(inside <= exact | moving | ending.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
@@ -1197,9 +1260,13 @@ def _ask_how_it_goes(s: Statement) -> None:
         _ask(bool(one.says), "an ending says nothing")
         spoken: set[int] = set()
         for part in one.says:
-            _ask(bool(part.goal or part.always), "an ending says nothing")
+            _ask(bool(part.goal or part.always or part.moments), "an ending says nothing")
             _ask_its_moment(s, part, one.some | part.each)
+            _ask_its_chain(s, part, one.some | part.each)
             inside = _unknowns_and_wholes(s.atoms, *(of for _, of in [*part.goal, *part.always]))
+            inside |= _unknowns_and_wholes(
+                s.atoms, *(of for moment in part.moments for _, of in moment.goal)
+            )
             _ask(inside <= fixed | moving | one.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
@@ -1247,6 +1314,103 @@ def _ask_its_moment(s: Statement, part: Says, own: set[int]) -> None:
             "an ending has a free unknown",
         )
         _ask_held_still(s.atoms, s.rates, g)
+
+
+def _ask_its_chain(s: Statement, part: Says, own: set[int]) -> None:
+    """What the moments of one thing that an ending says have to be, whatever its proof is (ADR
+    130): with them, `goal`, `by` and `first` are empty, as each moment says what is so at it;
+    and each moment is as `_ask_its_moments` asks, with the ending's own numbers (`own`)."""
+    if not part.moments:
+        return
+    _ask(
+        not part.goal and part.by is None and part.first is None,
+        "with moments one after another, what is so at each is in its moment",
+    )
+    _ask_its_moments(s, part.moments, part.always, own)
+
+
+def _ask_the_chain(s: Statement) -> None:
+    """What a "joined" with moments has to be, whatever its proof is (ADR 130): no `goal`, `by`,
+    `first`, `at_once` or limit of its own, as its moments say when, and each moment as
+    `_ask_its_moments` asks. `_check_chain` asks this again of the "joined" that shows a part of
+    an ending, which `_say` makes and no reader reads."""
+    _ask(
+        not s.goal and s.by is None and s.first is None and not s.at_once,
+        "with moments one after another, what is so at each is in its moment",
+    )
+    _ask(not s.limits, "with moments one after another, nothing settles, so far")
+    _ask_its_moments(s, s.moments, s.always, set())
+
+
+def _ask_its_moments(
+    s: Statement, moments: Sequence[Moment], always: Sequence[Claim], own: set[int]
+) -> None:
+    """What each moment of a chain has to be, whatever its proof is (ADR 130).
+
+    - Each says something at it, and is by a deadline, the first of something, or a moment that
+      a link waits for. `after` is only for the first of something.
+    - By a deadline, as for a part (`_ask_its_moment`): the clock is one unknown with the rate 1,
+      the deadline is made of what never changes and of the ending's own numbers (`own`), and the
+      last claim of `goal` is that the clock is not past it.
+    - The first of something: `g >= 0` or `g == 0`, made of what moves, what is fixed and `own`,
+      and with no integral that may jump in it (`_ask_held_still`). With `after`, `>=` only: from
+      above zero, `g == 0` may first come from either side. And no field is in it, as in the level
+      of an event (ADR 117): its change would need an argument of its own that it has no jump.
+    - One way to write each statement: a single moment that says what `goal`, `by` and `first`
+      say is written with them. That is one moment without `after`, and with no `always` after
+      it if it is the first of something.
+    """
+    _ask(
+        1 <= len(moments) <= _MOST_MOMENTS,
+        f"moments one after another are 1 to {_MOST_MOMENTS}",
+    )
+    for one in moments:
+        _ask(
+            one.by is None or one.first is None,
+            "a moment is by a deadline, or the first of something",
+        )
+        _ask(bool(one.goal), "a moment says what is so at it")
+        _ask(not one.after or one.first is not None, "`after` is for the first moment of something")
+        if one.by is not None:
+            clock, deadline = one.by
+            ticks = _atoms_in(clock)
+            _ask(len(ticks) == 1 and clock == _atom(next(iter(ticks))), "a clock is one unknown")
+            (tick,) = ticks
+            _ask(s.rates.get(tick) == _number(1), "a clock has the rate 1")
+            _ask(
+                _unknowns_and_wholes(s.atoms, deadline) <= s.fixed | own,
+                "the deadline has to be fixed",
+            )
+            last = one.goal[-1]
+            _ask(
+                last[0] == ">="
+                and _vanishes(s.atoms, _add(last[1], _add(deadline, clock, -1), -1)),
+                "the last claim of a moment by a deadline is that the clock is not past it",
+            )
+        if one.first is not None:
+            kind, g = one.first
+            _ask(kind in (">=", "=="), "the first moment is of a claim with >= or ==")
+            _ask(
+                kind == ">=" or not one.after,
+                "the first moment after another is of a claim with >=: from above zero, one with "
+                "== may first come from either side",
+            )
+            _ask(
+                _unknowns_and_wholes(s.atoms, g) <= s.fixed | s.rates.keys() | own,
+                "the first moment of something is of what moves, what is fixed, and the numbers "
+                "of its ending",
+            )
+            _ask_held_still(s.atoms, s.rates, g)
+            _ask(
+                not one.after or all(s.atoms[atom].jet is None for atom in _reachable(s.atoms, g)),
+                "a field is not in the formula of the first moment after another, as in the level "
+                "of an event: its change would need its own argument that it has no jump",
+            )
+    alone = len(moments) == 1 and not moments[0].after
+    _ask(
+        not alone or (moments[0].first is not None and bool(always)),
+        "one moment of these kinds is written with `goal`, and `by` or `first`, and not as moments",
+    )
 
 
 def _read_emergence(data: Json, atoms: Sequence[Atom]) -> Emergence:

@@ -213,6 +213,8 @@ def _check_comes_back(s: Statement, data: Json, before: Sequence[Statement]) -> 
     if other.rule == "periodic_orbit":
         _check_periodic_continuation(s, other)
         return
+    # A later one of moments one after another may never come, as the first of something may not.
+    _ask(not other.moments, "nothing builds on moments one after another: a later one may not come")
     waits = other.rule in _MOTIONS and bool(other.goal) and not other.at_once
     _ask(waits, "it builds on nothing that is so at a later moment")
     # The first moment of something may never come, and these words say that it comes, or ends.

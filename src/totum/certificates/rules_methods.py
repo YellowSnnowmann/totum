@@ -17,8 +17,8 @@ from .points import _premise_formulas
 from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial
 from .rules_motion import _check_joined
 from .shapes import Shape, _Keys
-from .statement_reader import _PARTS
-from .statements import Ending, Says, Statement
+from .statement_reader import _MARKER, _PARTS
+from .statements import Ending, Moment, Says, Statement
 from .steps import Key, Placed, Run, _lone_atom, _same_atom
 from .witnesses import _allow, _shows
 from .work import _TERM, _spend
@@ -270,6 +270,10 @@ class _Method:
             not later or all(part.first is None for part in ending.says),
             "an answer from later says no first moment of something, so far",
         )
+        _ask(
+            not later or all(one.first is None for part in ending.says for one in part.moments),
+            "an answer from later says no first moment of something, so far",
+        )
         chosen = {atom: _polynomial(of, len(s.atoms)) for atom, of, _ in node["some"]}
         _ask(len(chosen) == len(node["some"]), "a number of an ending is chosen twice")
         _ask_none_defined(
@@ -299,7 +303,9 @@ class _Method:
         for part, proof in zip(ending.says, node["says"], strict=True):
             read = ("at_once", "limits", "links", "proofs", *(["before"] * later))
             _only(proof, read, "a proof has a field that is not read")
-            if later and not part.goal:
+            # With moments, `always` is so from the last of them on, which comes after the
+            # method's moment, and needs no proof for before then.
+            if later and not part.goal and not part.moments:
                 before = proof["before"]
                 _ask(len(before) == len(part.always), "each claim needs a proof for before then")
                 for (kind, of), steps in zip(part.always, before, strict=True):
@@ -307,6 +313,9 @@ class _Method:
             else:
                 _ask("before" not in proof, "a proof is about nothing")
             for link in proof["links"]:
+                if isinstance(link, dict) and "moment" in link and part.moments:
+                    _only(link, _MARKER, "a moment has a proof that is not read")
+                    continue
                 _only(link, _PARTS["joined"][1], "a link has a field that is not read")
             _ask(type(proof["at_once"]) is bool, "a moment is neither the first nor a later one")
             fixed = self.known | ending.some | part.each
@@ -336,6 +345,7 @@ class _Method:
                 assumed=list(assumed),
                 by=part.by,
                 first=part.first,
+                moments=part.moments,
                 everywhere=s.everywhere,
                 examples=s.examples,
                 # Its proofs may give the numbers that a motion defines a value by `ends`, at a
@@ -606,23 +616,55 @@ def _moves_alike(s: Statement, keys: _Keys) -> tuple[dict[str, Shape], set[Key]]
 
 
 def _ending_key(keys: _Keys, ending: Ending) -> Key:
-    """What an ending says, and what it is called, of the atoms of `keys`."""
+    """What an ending says, and what it is called, of the atoms of `keys`.
+
+    Each part has one key of five entries, each tagged, in this order whatever the part holds:
+    the numbers it is said for each of, `goal`, `always`, its moment, and whether that moment is
+    sure to come, which no part of an ending or a way is. The moment is None, a deadline, the first
+    moment of something, or moments one after another (ADR 130), each moment with each of its
+    fields in a place of its own, keyed by its value. So no key of one form is the key of another,
+    and two parts have one key only if each moment of them is the same.
+    """
     atoms = keys.atoms
 
     def names(found: Iterable[int]) -> Key:
         return tuple(sorted(atoms[atom].name for atom in found))
 
-    def moment(part: Says) -> Key:
-        """A deadline, or the first moment of something, is part of what is said."""
-        by = tuple(keys.formula(one) for one in part.by) if part.by is not None else None
-        first = tuple(_claim_keys(keys, [part.first])) if part.first is not None else None
-        return by, first
+    def claims(found: Iterable[Claim]) -> Key:
+        return tuple(_claim_keys(keys, found))
+
+    def deadline(by: tuple[Polynomial, Polynomial] | None) -> Key | None:
+        return None if by is None else tuple(keys.formula(one) for one in by)
+
+    def first(claim: Claim | None) -> Key | None:
+        return None if claim is None else claims([claim])
+
+    def one(at: Moment) -> Key:
+        """One moment of a chain, each field in its place."""
+        return (
+            ("by", deadline(at.by)),
+            ("first", first(at.first)),
+            ("after", at.after),
+            ("goal", claims(at.goal)),
+        )
+
+    def moment(part: Says) -> Key | None:
+        """A deadline, the first moment of something, or moments one after another."""
+        if part.moments:
+            return "moments", tuple(one(at) for at in part.moments)
+        if part.by is not None:
+            return "by", deadline(part.by)
+        if part.first is not None:
+            return "first", first(part.first)
+        return None
 
     says = [
         (
-            names(part.each),
-            *([tuple(_claim_keys(keys, one)) for one in (part.goal, part.always)]),
-            *((moment(part),) if part.by is not None or part.first is not None else ()),
+            ("each", names(part.each)),
+            ("goal", claims(part.goal)),
+            ("always", claims(part.always)),
+            ("moment", moment(part)),
+            ("sure", False),
         )
         for part in ending.says
     ]

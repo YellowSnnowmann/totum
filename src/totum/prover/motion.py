@@ -132,8 +132,12 @@ class Shown:
     the proofs of `goal` take for true. `goal` is about the first moment at which the comparison
     is true, if there is one. Its last two proofs are that `-g >= 0` at the start, and that `g`
     has a value at every moment."""
+    moments: tuple[Moment, ...] = ()
+    """For "joined": moments one after another, each from the one before, with what is so at
+    each (ADR 130). It has no `goal`, `by` or `first` then, and `always` is so from the last one
+    on. Its links hold a `Reached` at the end of the stretch of each moment."""
     steps: Steps | None = None
-    links: tuple[Link | Assumption, ...] = ()
+    links: tuple[Link | Assumption | Reached, ...] = ()
     initial: tuple[Claim, ...] = ()
     """For "repeats": the claims proved at step zero, with the initial formulas substituted."""
     path: object = None
@@ -239,6 +243,7 @@ class Shown:
         self._ask_defined_numbers()
         if self.rule not in FIELDS_IN_MOTION and (self.rates is not None or self.rule == "repeats"):
             said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal]
+            said += [claim for at in self.moments for claim in at.claims()]
             # The ways of `goes`, and what it assumes, are what it says too.
             said += [
                 claim
@@ -287,7 +292,18 @@ class Shown:
                 for one in (*(part.by or ()), *([part.first] if part.first is not None else []))
             ),
         ]
+        # And the deadline and the first moment of each of moments one after another (ADR 130).
+        chains = [
+            *self.moments,
+            *(one for ending in self.endings for part in ending.parts for one in part.moments),
+        ]
+        moments += [
+            one
+            for at in chains
+            for one in (*(at.by or ()), *([at.first] if at.first is not None else []))
+        ]
         said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
+        said += [claim for at in self.moments for claim in at.goal()]
         rates = list((self.rates or {}).values())
         names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
@@ -572,6 +588,56 @@ class Link:
 
 
 @dataclass(frozen=True, eq=False)
+class Moment:
+    """One of moments one after another, each from the one before (ADR 130). `moment` makes it.
+
+    With `first`, the first moment at which that comparison is so, at the one before or later, or
+    after it with `after`, if there is one. With `by`, the clock and the deadline, the moment comes
+    by then, if the motion is still going on then. With neither, it is the moment that a theorem
+    waits for. All of `once` is so at it.
+    """
+
+    once: tuple[Claim, ...]
+    first: Claim | None = None
+    after: bool = False
+    by: tuple[Unknown, Unknown] | None = None
+
+    def goal(self) -> tuple[Claim, ...]:
+        """What is so at it, as written: with `by`, also that the clock is not past the
+        deadline."""
+        from totum.prover.core.claims import Claim
+
+        if self.by is None:
+            return self.once
+        clock, late = self.by
+        return (*self.once, Claim(late - clock, ">="))
+
+    def claims(self) -> tuple[Claim, ...]:
+        """All that it says: what is so at it, its deadline, and what it is the first moment of."""
+        return (*self.goal(), *([self.first] if self.first is not None else []))
+
+
+@dataclass(frozen=True, eq=False)
+class Reached:
+    """In a join of moments one after another: the end of the stretch of one, and its proofs.
+
+    `goal` shows what is so at the moment. For the first moment of something, `sign` shows that
+    `-g >= 0` at the moment before (not with `after`), and `value` that `g` has a value at every
+    moment; `then` is what is taken for true at the moment, `g == 0` and, with `after`, that its
+    change is not below zero.
+    """
+
+    number: int
+    moment: Moment
+    goal: tuple[Proof, ...]
+    sign: Proof | None = None
+    value: Proof | None = None
+    then: tuple[Claim, ...] = ()
+    start: bool = False
+    """Whether it is the first moment, whose sign may take the start for true."""
+
+
+@dataclass(frozen=True, eq=False)
 class Assumption:
     """A link of the `joined` that shows a part of a way of `goes`: one part of an assumption.
 
@@ -596,7 +662,7 @@ def _about_motion(
     goal: Iterable[Claim] = (),
     proofs: Iterable[Proof | InProportion] = (),
     counts: tuple[Unknown, Unknown] | None = None,
-    links: Iterable[Link | Assumption] = (),
+    links: Iterable[Link | Assumption | Reached] = (),
     at_once: bool = False,
     events: Iterable[Jump] = (),
     limits: Mapping[int, Unknown] | None = None,
@@ -608,6 +674,7 @@ def _about_motion(
     by: tuple[Unknown, Unknown] | None = None,
     first: tuple[Claim, Claim] | None = None,
     so_when: Iterable[Claim] = (),
+    moments: Iterable[Moment] = (),
 ) -> Shown:
     """Build the common record for a theorem about a motion."""
     return Shown(
@@ -632,4 +699,5 @@ def _about_motion(
         first=first,
         convergence=convergence,
         so_when=tuple(so_when),
+        moments=tuple(moments),
     )

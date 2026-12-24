@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from totum.errors import ChemError
 from totum.prover import (
     Claim,
+    Moment,
     Placed,
     Proof,
     Shown,
@@ -49,12 +50,16 @@ class Says:
     shows it adds that, as last of its goal, and so does what is written."""
     first: Claim | None = None
     """With `first`: `once` is so at the first moment at which this is, if there is one."""
+    moments: tuple[Moment, ...] = ()
+    """Moments one after another, each from the one before (ADR 130). Then `once`, `by` and
+    `first` are empty, and `always` is so from the last moment on."""
 
     def claims(self) -> tuple[Claim, ...]:
         """All that it says, also of its moment: its deadline, or what it is the first moment of."""
         moment = [Claim(self.by[1] - self.by[0], ">=")] if self.by is not None else []
         moment += [self.first] if self.first is not None else []
-        return (*self.once, *self.always, *moment)
+        chain = [claim for one in self.moments for claim in one.claims()]
+        return (*self.once, *self.always, *moment, *chain)
 
     def where(self, pairs: Sequence[object]) -> Assumes:
         """This, as an assumption of `goes`, with a formula put in for each number of `for_each`.
@@ -117,6 +122,8 @@ def says(
     for_each: Sequence[object] = (),
     by: object = None,
     first: object = None,
+    after: bool = False,
+    then: Sequence[object] = (),
 ) -> Says:
     """One thing that an ending says of the motion from its start on.
 
@@ -134,6 +141,12 @@ def says(
     moment at which `g >= 0`, if there is one, as `joined` with `first` does. Each needs `once`, and
     `first` takes no `always`. The answer or the way is shown by a `joined` with the same `by` or
     `first`.
+
+    **Moments one after another** (ADR 130). `after=True`, with `first`, says the first moment
+    after the start at which `g >= 0`, and not at it. `then=[moment(...), ...]` says later moments,
+    each from the one before, and `always` is then so from the last one on, as it is also after a
+    first moment alone. The joined that shows such a part takes one list of theorems for each
+    stretch, as `joined` with `then` does.
     """
     soon, later = _as_claims(once, "once"), _as_claims(always, "always")
     if not soon and not later:
@@ -145,17 +158,80 @@ def says(
         raise ChemError("say `by` or `first`, and not both")
     if (deadline is not None or moment is not None) and not soon:
         raise ChemError("with `by` or `first`, say in `once` what is so at that moment")
-    if moment is not None and later:
-        raise ChemError(
-            "with `first`, say in `once` what is so at that moment, and nothing in `always`"
-        )
-    made = Says(tuple(soon), tuple(later), numbers, deadline, moment)
+    chain = _chain_of(soon, moment, after, deadline, then, bool(later))
+    if chain:
+        made = Says((), tuple(later), numbers, moments=chain)
+    else:
+        made = Says(tuple(soon), tuple(later), numbers, deadline, moment)
     for number in numbers:
         if not any(_mentions(claim.of, {number}) for claim in made.claims()):
             raise ChemError(
                 f"{_names[number].text} is in `for_each`, and nothing that is said is about it"
             )
     return made
+
+
+def moment(
+    once: Sequence[object] = (),
+    first: object = None,
+    after: bool = False,
+    by: object = None,
+) -> Moment:
+    """One later moment, for `then` of `says` or of `joined` (ADR 130): from the moment before.
+
+    `first=g >= 0` says the first moment, at the one before or later, at which `g >= 0`, if there
+    is one, and with `after=True` the first after it, and not at it. `by=(t, T)` says that the
+    moment comes by the time T on the clock t, if the motion is still going on then. With neither,
+    it is the moment that a theorem of its stretch waits for. `once` is what is so at it:
+
+        says(first=-x >= 0, after=True, once=[v + w == 0],
+             then=[moment(first=x >= 0, after=True, once=[v - w == 0])])
+    """
+    soon = _as_claims(once, "once")
+    if not soon:
+        raise ChemError("say what is so at the moment, as in moment(once=[x == 0], first=x >= 0)")
+    deadline = _a_deadline(by)
+    level = _a_first_moment(first)
+    if deadline is not None and level is not None:
+        raise ChemError("say `by` or `first`, and not both")
+    _ask_after(level, after)
+    return Moment(tuple(soon), level, after, deadline)
+
+
+def _ask_after(level: Claim | None, after: object) -> None:
+    """`after` is a truth value, for the first moment of something with >=."""
+    if not isinstance(after, bool):
+        raise ChemError(f"`after` is True or False, and not {after!r}")
+    if after and level is None:
+        raise ChemError("`after` is for the first moment of something: say `first` too")
+    if after and level is not None and level.kind != ">=":
+        raise ChemError(
+            f"the first moment after another at which '{level}' may come from above zero as well "
+            "as from below, so say it with >=, as in first=x >= 0"
+        )
+
+
+def _chain_of(
+    once: Sequence[Claim],
+    level: Claim | None,
+    after: object,
+    deadline: tuple[Unknown, Unknown] | None,
+    then: Sequence[object],
+    always: bool,
+) -> tuple[Moment, ...]:
+    """The moments one after another that a part or a join says, or none if it says what one of
+    today's moments says: the first from what it says of its own moment, then those of `then`.
+    `always` after a first moment is so from it on, which a moment of today does not say."""
+    _ask_after(level, after)
+    later = [one for one in _listed(then, "then", "moments")]
+    chained = [one for one in later if isinstance(one, Moment)]
+    if len(chained) != len(later):
+        raise ChemError("`then` takes later moments, each made with `moment`")
+    if not (after or chained or (level is not None and always)):
+        return ()
+    if not once:
+        raise ChemError("say in `once` what is so at the first moment, as in once=[x == 0]")
+    return (Moment(tuple(once), level, bool(after), deadline), *chained)
 
 
 def _a_deadline(by: object) -> tuple[Unknown, Unknown] | None:
@@ -211,7 +287,9 @@ def ending(name: object, *parts: object, some: Sequence[object] = ()) -> Ending:
         text = _names[number].text
         if any(number in one.for_each for one in found):
             raise ChemError(f"{text} cannot be both some number and any number")
-        if not any(_mentions(c.of, {number}) for one in found for c in (*one.once, *one.always)):
+        said = [c for one in found for c in (*one.once, *one.always)]
+        said += [c for one in found for moment in one.moments for c in moment.goal()]
+        if not any(_mentions(c.of, {number}) for c in said):
             raise ChemError(f"{text} is in `some`, and nothing that is said is about it")
     return Ending(name, found, numbers)
 

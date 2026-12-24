@@ -17,7 +17,7 @@ takes about 0.02 ns, a five-thousandth of a unit, and its steps by the budget.
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Container, Generator, Iterable, Sequence
+from collections.abc import Callable, Container, Generator, Iterable, Sequence
 from contextvars import ContextVar
 from dataclasses import replace
 from fractions import Fraction
@@ -42,7 +42,7 @@ from .lets import (
     _bound_name,
 )
 from .polynomials import _add, _atom, _number, _says
-from .statements import Ending, Let, Premise, Says, Statement
+from .statements import Ending, Let, Moment, Premise, Says, Statement
 from .work import (
     _TERM,
     _current,
@@ -808,6 +808,9 @@ def _said(s: Statement) -> list[Polynomial]:
     said += [of for one in s.assumed for part in one.says for _, of in [*part.goal, *part.always]]
     # The words of a part with a deadline, or with a first moment, name these.
     said += [of for one in s.endings for part in one.says for of in _moment_of(part)]
+    # And those of moments one after another, of a part and of a "joined" (ADR 130).
+    said += [of for one in s.endings for part in one.says for of in _chain_of(part.moments)]
+    said += _chain_of(s.moments)
     said += [_atom(atom) for atom in s.bounds]
     said += [of for premise in s.everywhere for _, of in (*premise.where, *premise.claims)]
     if s.rule == "joined":
@@ -830,6 +833,62 @@ def _said(s: Statement) -> list[Polynomial]:
 def _moment_of(part: Says) -> list[Polynomial]:
     """The clock and the deadline of a part with `by`, or the formula of its `first`."""
     return [*(part.by or ()), *([part.first[1]] if part.first is not None else [])]
+
+
+def _chain_of(moments: Sequence[Moment]) -> list[Polynomial]:
+    """Every formula that the words of moments one after another name: of what is so at each,
+    and of its deadline or the formula of its first moment."""
+    said: list[Polynomial] = []
+    for one in moments:
+        said += [of for _, of in one.goal]
+        said += [*(one.by or ()), *([one.first[1]] if one.first is not None else [])]
+    return said
+
+
+def _chain_in_words(
+    atoms: Sequence[Atom],
+    moments: Sequence[Moment],
+    claims: Callable[[Sequence[Claim]], str],
+    naming: _Names | None,
+    heads: tuple[str, str],
+    then: str,
+) -> list[str]:
+    """The lines of moments one after another, one for each moment (ADR 130).
+
+    The first is from the start, and begins with the first of `heads` for a moment that a link
+    waits for, else the second; each later one is from the moment before, "that one", and begins
+    with `then`. A later line speaks of a moment that is there only where the one before is: the
+    lines are one claim, read in order. A first moment of today's kind, by a deadline or one that
+    a link waits for, prints as a part of that kind does.
+    """
+    lines = []
+    for number, one in enumerate(moments):
+        at = "that one" if number else "the start"
+        so = claims(one.goal)
+        if one.by is not None:
+            clock, deadline = (_formula_in_words(atoms, of, naming) for of in one.by)
+            line = (
+                f"if the motion is still going on at the moment {clock} is {deadline}, then at a "
+                f"moment, at {at} or later: {so}"
+            )
+        elif one.first is not None:
+            kind, of = one.first
+            level = f"{_formula_in_words(atoms, of, naming)} {kind} 0"
+            if one.after:
+                line = f"if there is a first moment after {at} at which {level}, then at it: {so}"
+            else:
+                line = (
+                    f"if at some moment, at {at} or later, {level}, then at the first such "
+                    f"moment: {so}"
+                )
+        elif number:
+            line = f"at a moment, at that one or later, unless the motion ends first: {so}"
+        else:
+            line = f"at the start or later, unless the motion ends first: {so}"
+        waits = one.by is None and one.first is None
+        head = then if number else heads[0] if waits else heads[1]
+        lines.append(f"{head}{line}")
+    return lines
 
 
 def _numbers_givens(
@@ -1367,7 +1426,7 @@ def _words(
         "settles": "so, from that moment on",
         "settles_at": "so, from that moment on",
         "eventually": "so, from that moment on",
-        "joined": "so, from that moment on" if waits else "so, from then on",
+        "joined": "so, from that moment on" if waits or s.moments else "so, from then on",
         "whether": "the question, whether in every case",
     }
     encloses = s.rule == "encloses"
@@ -1452,6 +1511,8 @@ def _words(
     ):
         if word == goal and s.rule == "settles_at":
             lines.append("the unique forward solution from each such start continues for all time")
+        if word == goal and s.moments:
+            lines += _chain_in_words(s.atoms, s.moments, claims, naming, ("so, ", "so, "), "then, ")
         if found:
             text = (
                 " and ".join(s.partial_words)
@@ -1483,6 +1544,16 @@ def _words(
             each = " and ".join(sorted(s.atoms[n].name for n in part.each))
             several = len(part.each) > 1
             every = f"for all numbers {each}" if several else f"for each number {each}"
+            if part.moments:
+                # Each later line is of the moment of the line before, for the same numbers.
+                those = f", for {'those' if several else 'that'} {each}" if part.each else ""
+                heads = (f"{every} there is a moment, ", f"{every}, ") if part.each else ("", "")
+                lines.extend(
+                    _chain_in_words(s.atoms, part.moments, claims, naming, heads, f"then{those}, ")
+                )
+                if part.always:
+                    lines.append(f"from that moment on{those}: {claims(part.always)}")
+                continue
             if part.goal and part.by is not None:
                 # As for a "joined" with `by`: the moment may be the one at the deadline.
                 clock, deadline = (_formula_in_words(s.atoms, one, naming) for one in part.by)

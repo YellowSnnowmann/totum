@@ -614,6 +614,9 @@ def _say(table: _Table, shown: Shown) -> None:
         table.formula(formula)
     if shown.first is not None:
         table.formula(shown.first[0].of)
+    for moment in shown.moments:
+        for formula in moment.by or ():
+            table.formula(formula)
     if shown.root is not None:
         table.name(_names[_runner_number(shown.root.runner)])
         table.name(_names[_runner_number(shown.root.at)])
@@ -633,6 +636,7 @@ def _say(table: _Table, shown: Shown) -> None:
             table.name(point)
     said = [*shown.given, *shown.each, *shown.large, *(one for j in shown.events for one in j.when)]
     said += [*shown.throughout, *shown.start, *shown.goal, *shown.always, *shown.so_when]
+    said += [claim for moment in shown.moments for claim in moment.claims()]
     for one in (*shown.endings, *shown.assuming):
         said += [claim for part in one.parts for claim in part.claims()]
     said += [claim for premise in shown.everywhere for claim in (*premise.where, *premise.claims)]

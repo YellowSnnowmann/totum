@@ -39,7 +39,7 @@ from .formulas import (
 )
 from .polynomials import _add, _atom, _by_power, _number, _polynomial, _power, _times, _weight
 from .shapes import Shape, _AsWritten, _Step, _waited
-from .statements import Definition, Ending, Statement
+from .statements import Definition, Ending, Moment, Statement
 from .words import _said
 from .work import _TERM, _keeping, _spend
 
@@ -246,11 +246,12 @@ def _without_held(s: Statement) -> Statement:
     - "happens", "hits", "eventually": what holds at every moment. What counts down, the goal of
       "eventually", the level and rise of "hits" (its start and goal), and the goal of "happens"
       are read beside the rates, or have no argument yet.
-    - "joined": its start, what holds at every moment, and what it shows (`always`, `once`); not
-      the moment of `by` or `first`, nor a limit.
+    - "joined": its start, what holds at every moment, and what it shows (`always`, `once`, and
+      what is so at each of its moments); not the moment of `by` or `first`, nor the deadline or
+      the formula of the first moment of each of its moments, nor a limit.
     - "goes": its start, what holds at every moment, and what its ways and what it assumes say;
-      not the moment of a way's `by` or `first`.
-    - "tells": what its endings say, but for the moment of `by` or `first`.
+      not the moment of a way's `by` or `first`, nor that of a moment of a way.
+    - "tells": what its endings say, but for the moment of `by` or `first`, or of a moment.
 
     Everything else that the words name holds none. Nothing given ever does. The parts are left
     out by their fields, and not by which formulas they are, so a formula that two parts share
@@ -258,11 +259,22 @@ def _without_held(s: Statement) -> Statement:
     """
 
     def said_less(endings: Sequence[Ending]) -> list[Ending]:
-        """Each ending, with what it says left out, but the moment of its `by` or `first`."""
+        """Each ending, with what it says left out, but the moment of its `by` or `first`, and
+        the deadline or the first moment of each of its moments one after another (ADR 130)."""
         return [
-            replace(one, says=[replace(part, goal=[], always=[]) for part in one.says])
+            replace(
+                one,
+                says=[
+                    replace(part, goal=[], always=[], moments=chain_less(part.moments))
+                    for part in one.says
+                ],
+            )
             for one in endings
         ]
+
+    def chain_less(moments: Sequence[Moment]) -> list[Moment]:
+        """Each moment, with what is so at it left out."""
+        return [replace(one, goal=[]) for one in moments]
 
     if s.rule == "numbers":
         return replace(s, always=[], goal=[])
@@ -271,7 +283,9 @@ def _without_held(s: Statement) -> Statement:
     if s.rule in ("happens", "hits", "eventually"):
         return replace(s, throughout=[])
     if s.rule == "joined":
-        return replace(s, start=[], throughout=[], always=[], goal=[])
+        return replace(
+            s, start=[], throughout=[], always=[], goal=[], moments=chain_less(s.moments)
+        )
     if s.rule == "goes":
         return replace(
             s, start=[], throughout=[], endings=said_less(s.endings), assumed=said_less(s.assumed)

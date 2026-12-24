@@ -12,7 +12,7 @@ each kind of theorem means.
 """
 
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
@@ -21,8 +21,10 @@ from types import CodeType
 from totum.certificates import check
 from totum.certificates.core import _MOTIONS
 from totum.certificates.rounds import _HANDED_FIRST, _HANDED_SECOND, _follows_from_one
+from totum.certificates.statement_reader import _MOST_MOMENTS
 from totum.checking.evidence import assume, keep_shown, settle, use_theorem
 from totum.errors import ChemError
+from totum.motions.methods import _chain_of
 from totum.prover import (
     _PLAIN,
     NUMBER_PREMISES,
@@ -30,8 +32,10 @@ from totum.prover import (
     Assumption,
     Claim,
     Link,
+    Moment,
     Placed,
     Proof,
+    Reached,
     Shown,
     Tangent,
     Unknown,
@@ -115,7 +119,7 @@ class _Told:
         finally:
             _now.given[:] = before
 
-    links: list[Link | Assumption] = field(default_factory=list)
+    links: list[Link | Assumption | Reached] = field(default_factory=list)
     later: bool = False
     """Whether the moment that we have come to is a later one than the first."""
     by: tuple[Unknown, Unknown] | None = None
@@ -124,6 +128,10 @@ class _Told:
     """With `first`: the comparison whose first moment the goal is about."""
     given: list[Claim] = field(default_factory=list)
     """What is given, about what does not move: a deadline is shown from that alone."""
+    held: list[Claim] | None = None
+    """In a join of moments one after another (ADR 130): what the theorems that hold up to a
+    first moment say, which is so up to it and at it, and of no later moment. No theorem is
+    placed with it."""
 
     helps: Sequence[Help] = ()
     """Steps such as `ends` (ADR 126), which give facts at the state at a moment."""
@@ -168,6 +176,8 @@ def joined(
     by: object = None,
     first: object = None,
     meets: Sequence[object] = (),
+    after: bool = False,
+    then: Sequence[object] = (),
 ) -> bool:
     """Put theorems together to one about a motion, and check that each builds on those before it.
 
@@ -239,6 +249,16 @@ def joined(
     which give each claim's proof what they say at that moment. No case can work such a number
     out, so `example` names the start and `meets` the theorems that show its claims there, as for
     `lasts`.
+
+    **Moments one after another** (ADR 130). `after=True`, with `first`, says the first moment
+    after the start at which `g >= 0`, and not at it: the "if" holds no sign at the start, and the
+    claims of `once` may take for true that the change of `g` is not below zero there.
+    `then=[moment(...), ...]` says later moments, each from the one before, and `always` is so
+    from the last one on, as it is also after a first moment alone. With `then`, `theorems` is one
+    list for each stretch: those up to the first moment, those up to each later one, and those for
+    `always`, which begin at the last moment. In a stretch up to a first moment no theorem waits,
+    and one that takes for true at every moment only that `g` is not above zero holds up to it.
+    A moment that is by a deadline, or neither, is one that a theorem of its stretch waits for.
     """
     return _joined(
         sys._getframe(1).f_code,
@@ -253,6 +273,8 @@ def joined(
         by=by,
         first=first,
         meets=meets,
+        after=after,
+        then=then,
     )
 
 
@@ -270,6 +292,8 @@ def _joined(
     by: object = None,
     first: object = None,
     meets: Sequence[object] = (),
+    after: object = False,
+    then: Sequence[object] = (),
 ) -> bool:
     """Join a chain for the caller of either public proof word."""
     changing = _rates(rates)
@@ -278,11 +302,15 @@ def _joined(
     deadline, moment = _by_the_deadline(by, changing), _the_first(first)
     if deadline is not None and moment is not None:
         raise ChemError("say `by` or `first`, and not both")
-    placed = [_placed(one) for one in _listed(theorems, "theorems", "theorems")]
     wanted, at_last = _as_claims(always, "always"), _as_claims(once, "once")
     if not wanted and not at_last:
         raise ChemError("say what follows from all of it, as in always=[x > 0]")
-    if moment is not None and (wanted or not at_last):
+    chain = _checked_chain(
+        _chain_of(at_last, moment, after, deadline, then, bool(wanted)), changing
+    )
+    stretches = _stretches(theorems, chain, "theorems", _placed)
+    placed = [one for stretch in stretches for one in stretch]
+    if moment is not None and not chain and (wanted or not at_last):
         raise ChemError(
             "with `first`, say in `once` what is so at that moment, and nothing in `always`"
         )
@@ -307,21 +335,37 @@ def _joined(
     helps = [one for one in listed if isinstance(one, Help)]
     with meeting(meets, caller):
         _ask_for_a_start([*begun, *nature], _as_claims(example, "example"), changing, what)
-        shown, said = put_together(
-            placed,
-            changing,
-            begun,
-            nature,
-            wanted,
-            at_last,
-            _as_claims([one for one in listed if not isinstance(one, Help)], "using"),
-            _as_claims(example, "example"),
-            by=deadline,
-            first=moment,
-            held=turned.held(begun) if turned is not None else (),
-            helps=helps,
-            caller=caller,
-        )
+        helpers = _as_claims([one for one in listed if not isinstance(one, Help)], "using")
+        if chain:
+            shown, said = put_in_turn(
+                stretches,
+                changing,
+                begun,
+                nature,
+                wanted,
+                chain,
+                helpers,
+                _as_claims(example, "example"),
+                held=turned.held(begun) if turned is not None else (),
+                helps=helps,
+                caller=caller,
+            )
+        else:
+            shown, said = put_together(
+                placed,
+                changing,
+                begun,
+                nature,
+                wanted,
+                at_last,
+                helpers,
+                _as_claims(example, "example"),
+                by=deadline,
+                first=moment,
+                held=turned.held(begun) if turned is not None else (),
+                helps=helps,
+                caller=caller,
+            )
     if turned is not None:
         shown = _as_checked(replace(shown, in_start=turned.record()))
     assume(said, caller)
@@ -517,6 +561,212 @@ def put_together(
         first=None if first is None or zero is None else (first, zero),
     )
     return shown, [*_said_of_fixed(unnamed), *goes_on, *_said_of_limits(told.limits)]
+
+
+def _checked_chain(chain: Sequence[Moment], changing: Mapping[int, Unknown]) -> tuple[Moment, ...]:
+    """Moments one after another, each deadline asked as that of `by` is: a clock whose rate is
+    1, and what does not change."""
+    if len(chain) > _MOST_MOMENTS:
+        raise ChemError(f"say at most {_MOST_MOMENTS} moments one after another")
+    return tuple(
+        replace(one, by=_by_the_deadline(one.by, changing)) if one.by is not None else one
+        for one in chain
+    )
+
+
+def _stretches[T](
+    theorems: object, chain: Sequence[Moment], word: str, make: Callable[[object], T]
+) -> list[list[T]]:
+    """The theorems of each stretch of moments one after another, the last for `always`: with
+    `then`, one list for each; with one moment, or none, one list, all before it."""
+    found = _listed(theorems, word, "theorems")
+    lists = [one for one in found if isinstance(one, list)]
+    if len(chain) > 1 or (chain and found and len(lists) == len(found)):
+        if len(lists) != len(found) or len(found) != len(chain) + 1:
+            raise ChemError(
+                f"with moments one after another, `{word}` holds {len(chain) + 1} lists of "
+                "theorems: one up to each moment, and one for what is so from the last one on, "
+                "as in [[a], [b], []]"
+            )
+        return [[make(one) for one in stretch] for stretch in lists]
+    return [[make(one) for one in found], *([[]] if chain else [])]
+
+
+def _waits(shown: Shown) -> bool:
+    """Whether a theorem waits for a later moment."""
+    return shown.rule == "encloses" or (bool(shown.goal) and not shown.at_once)
+
+
+def _waits_in(links: Sequence[Link | Assumption | Reached]) -> bool:
+    """Whether a theorem among these links waits for a later moment."""
+    return any(isinstance(one, Link) and _waits(one.shown) for one in links)
+
+
+def put_in_turn(
+    stretches: Sequence[Sequence[Placed | Assumed]],
+    changing: dict[int, Unknown],
+    begun: Sequence[Claim],
+    nature: Sequence[Claim],
+    wanted: Sequence[Claim],
+    moments: Sequence[Moment],
+    helpers: list[Claim],
+    example: list[Claim] | None = None,
+    *,
+    held: Sequence[Unknown] = (),
+    helps: Sequence[Help] = (),
+    caller: CodeType | None = None,
+) -> tuple[Shown, list[str]]:
+    """What `joined` does with moments one after another: what is shown, and what it assumes.
+
+    The theorems of each stretch begin at the moment reached, as the second checker goes through
+    them (`_Chain` in `certificates/moments.py`). What each first moment is of has a value at every
+    moment, from what is given and what is so at every moment alone, and so has its change with
+    `after`. Without `after`, it is not above zero at the moment reached, from what was known then
+    and from no theorem of its stretch. What is so at it is shown from what is so at every moment
+    and from then on, what the theorems that hold up to it say, and `g == 0` (with `after`, also
+    that its change is not below zero); not from what was so at the moment reached alone. A moment
+    by a deadline, or neither, is one that a theorem of its stretch waits for, as for `by` or a
+    goal. `always` is shown from what is so from the last moment on.
+    """
+    before, was_moving, was_held = _now.given[:], _now.moving, _now.held[:]
+    fixed = [claim for claim in before if not _mentions(claim.of, changing)]
+    _now.moving = was_moving | changing.keys()
+    goes_on: list[str] = []
+    try:
+        _now.given[:] = fixed
+        _take(nature, "throughout")
+        ever = _now.given[:]
+        # Both are shown before any theorem is used, so that none of what they say is taken.
+        values = [
+            None if one.first is None else _valued(one.first, changing, helpers) for one in moments
+        ]
+        rates = [_its_change(one, changing) for one in moments]
+        _take(begun, "start")
+        if example is not None and not _has_a_case(example):
+            raise ChemError(
+                "no state was found that meets all claims of `start` and `throughout`. If there is "
+                "one, name it with example=[x == 2, ...]"
+            )
+        told = _Told(changing, ever, _now.given[len(ever) :], helpers, given=fixed)
+        told.helps, told.caller, told.held = helps, caller, []
+        for number, (one, stretch) in enumerate(zip(moments, stretches, strict=False)):
+            told.first, told.by = one.first, one.by
+            known = told.known(True)
+            count = len(told.links)
+            waited = []
+            for link in stretch:
+                waited += _assume(told, link) if isinstance(link, Assumed) else _follow(told, link)
+            if one.first is None and not _waits_in(told.links[count:]):
+                raise ChemError(
+                    f"moment {number + 1} is by a deadline, or not the first of something, so a "
+                    "theorem of its stretch waits for it"
+                )
+            goes_on += _going_on(one, waited)
+            told.links.append(_reached(told, number, one, known, values[number], rates[number]))
+        told.first = told.by = None
+        for link in stretches[-1]:
+            if isinstance(link, Assumed):
+                _assume(told, link)
+                continue
+            if any(isinstance(one, Shown) and _waits(one) for one in link.of.shown):
+                raise ChemError(
+                    f"theorem '{link.of.name}' waits for a later moment, and after the last moment "
+                    "none may: what follows is so from that moment on"
+                )
+            _follow(told, link)
+        if told.limits or told.waiting:
+            raise ChemError("with moments one after another, nothing settles, so far")
+        why = "it is what is to be shown"
+        proofs = [told.need(claim, Placed(Usable()), why, False) for claim in wanted]
+    finally:
+        # What was taken as so here is so of this motion alone (`_take`).
+        _now.given[:], _now.moving, _now.held[:] = before, was_moving, was_held
+    said = [claim for one in moments for claim in one.claims()]
+    seen = [claim.of for claim in (*begun, *nature, *wanted, *said, *fixed)]
+    still = _taken_as_fixed(changing, [*told.followed, *held], seen)
+    shown = _about_motion(
+        "joined",
+        changing,
+        still,
+        fixed,
+        start=begun,
+        throughout=nature,
+        always=wanted,
+        proofs=proofs,
+        links=told.links,
+        moments=moments,
+    )
+    return shown, [*_said_of_fixed(still), *goes_on]
+
+
+def _its_change(one: Moment, changing: Mapping[int, Unknown]) -> Unknown | None:
+    """With `after`: how the formula of the first moment changes, worked out where what is given
+    of what is fixed and at every moment is so, as a root in it may need them. It has to have a
+    value at every moment, as the moment is one at which it is not below zero."""
+    if one.first is None or not one.after:
+        return None
+    rate = one.first.of.change(changing)
+    if not _is_defined(rate):
+        raise ChemError(
+            f"'{rate}', how '{one.first.of}' changes, may have no value at a moment, so say in "
+            "`throughout` why it has: the first moment after another is one at which it is not "
+            "below zero"
+        )
+    return rate
+
+
+def _going_on(one: Moment, waited: Sequence[Claim]) -> list[str]:
+    """What the words of a moment rest on: that the motion gets to it."""
+    if one.by is not None:
+        clock, late = one.by
+        return [f"the motion goes on until: '{Claim(clock - late, '==')}'"]
+    if one.first is not None:
+        return [f"the motion goes on until: '{one.first}'"]
+    return [f"the motion goes on until: '{claim}'" for claim in waited]
+
+
+def _reached(
+    told: _Told,
+    number: int,
+    one: Moment,
+    known: Sequence[Claim],
+    value: Proof | None,
+    rate: Unknown | None,
+) -> Reached:
+    """The end of the stretch of one moment: what is so at it, shown. `known` is what was known
+    at the moment reached, before any theorem of the stretch."""
+    assert told.held is not None
+    why = "it is what is to be shown at that moment"
+    told.later = True
+    if one.first is None:
+        goal = one.goal()
+        proofs = tuple(told.need(claim, Placed(Usable()), why, True) for claim in goal)
+        told.now += goal
+        if one.by is not None:
+            told.followed.append(one.by[1])
+        return Reached(number, one, proofs)
+    level = one.first
+    sign = None
+    if not one.after:
+        before = _now.given[:]
+        _now.given[:] = known
+        try:
+            reason = (
+                f"the first moment at which '{level}' is true has to be one at which "
+                f"'{level.of}' comes to zero, so it is not above zero at the moment before"
+            )
+            sign = _need(Claim(-level.of, ">="), reason, told.helpers)
+        finally:
+            _now.given[:] = before
+    then = (Claim(level.of, "=="), *([Claim(rate, ">=")] if rate is not None else []))
+    with told.at(False):
+        _now.given.extend([*told.held, *then])
+        told._helped()
+        proofs = tuple(_need(claim, why, told.helpers) for claim in one.once)
+    told.now[:] = [*one.once, *told.held, *then]
+    told.held.clear()
+    told.followed += [level.of, *([rate] if rate is not None else [])]
+    return Reached(number, one, proofs, sign, value, then, number == 0)
 
 
 def _valued(first: Claim, changing: Mapping[int, Unknown], helpers: Sequence[Claim]) -> Proof:
@@ -823,6 +1073,11 @@ def _follow(told: _Told, placed: Placed) -> list[Claim]:
                 f"theorem '{placed.of.name}' is about the first moment at which "
                 f"'{shown.first[0]}', if there is one, and nothing builds on that: it may not come"
             )
+        if shown.moments:
+            raise ChemError(
+                f"theorem '{placed.of.name}' says moments one after another, and nothing builds "
+                "on that: a later one may not come"
+            )
         moves = shown.rule == "encloses" or (bool(shown.goal) and not shown.at_once)
         if moves and told.first is not None:
             raise ChemError(
@@ -839,6 +1094,12 @@ def _follow(told: _Told, placed: Placed) -> list[Claim]:
             goal, always = _about_this_motion(told, placed, shown, deadline)
         except ChemError as error:
             raise ChemError(f"{error}{_why_so_early(told, placed, shown)}") from error
+        last = told.links[-1]
+        if told.held is not None and isinstance(last, Link) and last.first:
+            # It is so up to the first moment and at it, and of no later one. What it says at its
+            # own start, the moment reached, is not kept.
+            told.held += always
+            return [*goal, *always]
         if shown.rule == "encloses":
             told.now.clear()
             told.later = True
@@ -891,6 +1152,12 @@ def _assume(told: _Told, one: Assumed) -> list[Claim]:
         always = [Claim(_replaced(claim.of, one.each), claim.kind) for claim in one.always]
     told.links.append(Assumption(one.which, dict(one.each), known))
     waited: list[Claim] = []
+    if goal and told.held is not None:
+        raise ChemError(
+            "with moments one after another, no theorem waits for what is assumed, so far: an "
+            "assumed moment comes only unless the motion ends first, and a moment of the chain "
+            "may come before it"
+        )
     if goal:
         told.now.clear()
         if not told.later:
@@ -937,7 +1204,8 @@ def _method_initial_claims(shown: Shown) -> list[Claim]:
     for ending in shown.endings:
         claims: dict[object, Claim] = {}
         for part in ending.parts:
-            if part.once:
+            # With moments, `always` is so from the last of them on, and not from the start.
+            if part.once or part.moments:
                 continue
             for claim in part.always:
                 if all(name.number in allowed for name in _unknowns_in([claim.of])):

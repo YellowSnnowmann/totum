@@ -332,6 +332,7 @@ from totum import medium as medium
 from totum import methane as methane
 from totum import methanol as methanol
 from totum import molecule as molecule
+from totum import moment as moment
 from totum import motion as motion
 from totum import moves_on as moves_on
 from totum import network as network

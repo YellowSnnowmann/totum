@@ -75,7 +75,7 @@ These names are available to every program:
 
 `law`, `least`, `let`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
 
-`measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `partial`, `phase`, `pulled_back`.
+`measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `moment`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `partial`, `phase`, `pulled_back`.
 
 `pi`, `pi_angle`, `power_series_tail`.
 

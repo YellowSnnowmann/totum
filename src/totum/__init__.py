@@ -129,7 +129,16 @@ from totum.motions.linear_motions import (
     linear_motion,
 )
 from totum.motions.method_proofs import tells
-from totum.motions.methods import answers, asks, ending, goes_by, goes_on, moves_on, says
+from totum.motions.methods import (
+    answers,
+    asks,
+    ending,
+    goes_by,
+    goes_on,
+    moment,
+    moves_on,
+    says,
+)
 from totum.motions.orbits import arrival, reaches
 from totum.motions.periodic import periodic_orbit
 from totum.motions.stability import (
@@ -411,6 +420,7 @@ __all__ = [
     "mechanism",
     "medium",
     "molecule",
+    "moment",
     "motion",
     "moves_on",
     "network",

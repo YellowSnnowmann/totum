@@ -31,7 +31,7 @@ from totum.prover.core.substitution import _replaced
 from totum.prover.core.unknowns import Unknown, _all_names_in, _forgotten, _is_unknown, _unknowns_in
 from totum.prover.motion import Shown
 from totum.prover.proofs import Proof
-from totum.prover.witness.motions import _motion, _rate_of, _write_joined
+from totum.prover.witness.motions import _moment_data, _motion, _rate_of, _write_joined
 from totum.prover.witness.table import NotWritten, Polynomial, Step, _alone, _data, _Table
 from totum.prover.witness.writer import _one_of, _Writer
 
@@ -532,6 +532,9 @@ def _part_of(table: _Table, part: Any) -> dict[str, Any]:
         moment["by"] = [_data(table.formula(clock)), _data(table.formula(late))]
     if part.first is not None:
         moment["first"] = [part.first.kind, _data(table.formula(part.first.of))]
+    if part.moments:
+        # Moments one after another (ADR 130): what is so at each is in its moment.
+        moment["moments"] = [_moment_data(table, one) for one in part.moments]
     return {
         "each": [table.name(_names[n]) for n in part.for_each],
         "goal": goal,

@@ -174,6 +174,12 @@ def _ask_numbers(s: Statement) -> None:
         _ask_moves(s, of)
     firsts = [inner.first] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.says if part.first is not None]
+    # So is the first moment of each moment of a chain (ADR 130).
+    chains = [
+        *inner.moments,
+        *(at for one in inner.endings for part in one.says for at in part.moments),
+    ]
+    firsts += [at.first for at in chains if at.first is not None]
     for first in firsts:
         # The moment is taken to be one at which it is so. Of the numbers alone it is either so
         # at the start or never, and a bad choice of number would make the moment never come.
@@ -493,7 +499,7 @@ def _check_same_for_all(
             witnessed=s.fields_chosen.keys(),
         )
     rules[inner.rule](inner, data["inner"], before)
-    _ask(bool(inner.always or inner.goal or inner.endings), "it says nothing")
+    _ask(bool(inner.always or inner.goal or inner.endings or inner.moments), "it says nothing")
     # What `lasts` takes for true at events, at the moments of `so`, and in each flight before an
     # event that has to happen, is read by its rule, and so it is asked here, after it.
     for _, when in inner.events:

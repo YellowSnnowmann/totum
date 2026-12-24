@@ -124,7 +124,7 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
     # a rule that writes its own words, those words. Numbers the same for all say what the
     # statement inside them says, which `_check_same_for_all` asks.
     _ask(
-        bool(statement.always or statement.goal or statement.endings)
+        bool(statement.always or statement.goal or statement.endings or statement.moments)
         or statement.rule == "encloses"
         or bool(statement.explicit_words)
         or statement.section is not None
