@@ -131,4 +131,6 @@ copies of the first proof, 28 KB, runs to the cap on the terms of a formula, in 
 - An event in `goes`, which would tie the occurrences of one motion together: the time since the last of them, or
   a count of them. A claim about one occurrence at a time is a `goes` from a state at which it begins, with a clock
   from 0, cut where it ends by `throughout`.
-- A question (`whether`) about a part with `so` and `when`.
+- A question (`whether`) about a part with `so` and `when` after a moment of `once`. From the start on, it fails at
+  a moment at which `when` holds and a claim of `so` does not, and E of a question may say `so` and `when` itself
+  ([ADR 132](0132-questions-about-how-a-motion-goes.md)).

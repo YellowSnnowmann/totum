@@ -240,8 +240,10 @@ No proof that the prover writes changes. The proof files of the 58 examples and 
 
 ## For questions about motions
 
-A question about a motion will be answered "no" by a motion F that goes for ever, or until a horizon, with a way E
-that is the other side. What the forms here say of such a motion:
+A question about a motion is answered "no" by a motion F that goes for ever, or until a horizon, with a way E that is
+the other side ([ADR 132](0132-questions-about-how-a-motion-goes.md)). A way with moments one after another has no
+other side there yet, and is refused; the rows below are what it would take. What the forms here say of such a
+motion:
 
 1. A first moment with "if" says nothing if the motion ends before it, or never meets it; if it comes, `once` holds
    at it and `up_to` up to it. With `comes`, a motion that ends before the moment meets the part; one that goes on for

@@ -158,6 +158,46 @@ the two forms "there is R with P(R) at every moment, or for each R not at some m
 on P(N), or there is N with P(N) failing again and again". Each motion is on a side, and there what the side says is
 true of it. [ADR 111](../adr/0111-what-a-motion-does-for-the-rest-of-its-life.md) has the argument.
 
+## Questions about how a motion goes
+
+`whether` asks how each motion from a set of starts goes, in words that are the same whichever side is shown, so a
+question can be posed before anyone knows the answer ([ADR 132](../adr/0132-questions-about-how-a-motion-goes.md)). It
+takes a function of `by` that says one `goes`; `by=None` states it, and `yes=answers(...)` shows it. A side no names a
+point, the theorem that shows how the motion from it goes, and one that shows how long it goes on.
+[`tests/test_questions_about_motions.py`](../../tests/test_questions_about_motions.py) has the whole program:
+
+```python
+behind = ending("it stays behind the mark", says(always=[1 - x >= 0]))
+failing = [fails("moment", claim=0, deadline=2)]
+crossed = other_side([behind], failing, clock=c)  # the way that `it_crosses` shows, from the point
+
+
+@theorem
+def a_puck_crosses_the_mark():
+    with given(1 - a >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == a], [behind], by=by),
+            no=fails_at([(w, 1), (a, 0), (x, 0)], clock=c, fails=failing,
+                        shown_by=it_crosses, lasting=it_goes_on_until_two),
+        )
+```
+
+It prints "the question, whether all that follows, up to the answer, is so", the words of the `goes`, and last
+"answer: no, as the motion from the point w = 1, a = 0, x = 0 meets all that is given and assumed, and goes none of
+these ways". A side yes prints "answer: yes, all of it is so".
+
+- **Yes** is a `goes` that says all that is asked: the same rates, start, `given`, `throughout`, ways in order,
+  assumptions, `exact`, and bounds that the question prints.
+- **No** is an exact point that meets what is given, each bound and the start; a `goes` from it, given the pin of each
+  fixed unknown, with a fresh clock c of rate 1, that goes the one way `other_side(...)`; and a `lasts_for` with the
+  same rates and clock, from starts that hold the point, that keeps each claim of `throughout`.
+- `fails` says how each way fails: `"moment"` (by a `deadline` or not) for what is so from the start on; `"never"`,
+  `"never_when"` (at the moments of the rest of `once`), `"again"` (for each fresh T `after`), and `"then_never"` for
+  a way with `once`; `"first"` for one with `first`. `each` gives a formula for each number of `for_each`.
+- A deadline D is at least 0 at the point, and at most how long the motion goes on. Every other form needs a motion
+  that goes on for ever: a `lasts_for` whose time is a fresh unknown h, given only `h > 0`, and in no rate and no claim
+  of its start.
+
 ## Limits
 
 - Nothing builds on a `goes` but another `goes`: no `joined`, `comes_back`, or `goes_by` takes it, as its ways are true
@@ -170,3 +210,6 @@ true of it. [ADR 111](../adr/0111-what-a-motion-does-for-the-rest-of-its-life.md
 - No exact example checks a `goes`, as none follows a motion through time: a stated one stays a listed gap.
 - A field in the rates of a `tangent` is refused, as the tangent needs smooth rates. An assumption that names a field
   and nothing that moves may leave no field, and then the claim says nothing, which is true.
+- A question about a motion takes no way with a deadline, with moments one after another, or with `so` after a moment;
+  no `throughout` with `==` or `!=`; no premise, field or derivative in the start; and no number that a motion defines
+  in `given`, `start` or `throughout`, so far.

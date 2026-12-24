@@ -66,3 +66,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 130](0130-moments-one-after-another.md) says moments one after another in `joined` and in the parts of endings and ways: the first moment after the start (`after`), later moments (`then`), that one comes (`comes`), what is so up to it (`up_to`), and what is so from the last one on, each stretch checked in turn.
 
 [ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md) lets a part of an ending or a way say what is so at the moments at which something is, with `so` and `when` as `lasts` has them, shown from `when` and from what holds from the moment reached on, and refused in an answer from later.
+
+[ADR 132](0132-questions-about-how-a-motion-goes.md) lets `whether` ask how each motion from a set of starts goes, in words that are the same whichever side is shown: yes by a `goes` that says all that is asked, and no by an exact point, a `goes` from it whose way the checker forms as the other side, and a `lasts_for` that says how long the motion goes on, or for ever.

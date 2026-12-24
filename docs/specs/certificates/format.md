@@ -257,6 +257,14 @@ is an earlier statement that shows the side. That statement's atoms begin with a
 question (`stated`) has `open` and no `answer`. A question has no `rates`, `fixed`, `start`, `throughout`, or `goal`,
 and no atom with a bound below or a range.
 
+A question about a motion ([ADR 132](../../adr/0132-questions-about-how-a-motion-goes.md)) has no claims of its own and
+`asked`: a `goes` in the question's atoms, without `atoms`, `let`, `open` or `by`. Its `answer` is `{"side": "yes",
+"statement": n}`, a `goes` that says all that is asked, or `{"side": "no", "point": [[atom, value], ...], "clock": c,
+"fails": [...], "statement": f, "lasting": h}`: the value of each fixed and moving unknown; the clock, an atom of the
+`goes` f from the point; for each way in order `{"part", "form", "claim"}`, with `then`, `each` (`[[atom,
+polynomial], ...]`), `deadline` (a polynomial) or `after` (an atom of f) where its form takes them; and h, a
+`lasts_for` with f's rates and clock.
+
 ## Witness terms
 
 A `there_is_by` statement carries `terms`, a nonempty list of `[atom, polynomial]` pairs. Targets are distinct

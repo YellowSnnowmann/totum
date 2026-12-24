@@ -1,0 +1,181 @@
+# 132. Questions about how a motion goes
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+
+## Context
+
+`whether` poses a question about numbers in words that are the same whichever side is shown, so that a site can pin it
+before anyone knows the answer ([ADR 118](0118-either-side-of-a-question.md)). A question about a motion could be posed
+only as one of its sides: a stated `goes` ([ADR 111](0111-what-a-motion-does-for-the-rest-of-its-life.md)) says
+"yes", and if the truth is "no", nothing could answer it. Its side no is a start from which a motion exists that meets
+all that is assumed and goes none of the ways. A motion that ends, or one that is cut short, meets every way that only
+waits ("unless the motion ends first"), so the side no has to say that the motion goes on long enough.
+
+## Decision
+
+**`whether` takes a function of `by` that says one `goes`.** It states what is asked with `by=None`, and shows it with
+`by=yes`, in the same words:
+
+```python
+x, w, a, c = unknown("x"), unknown("w"), unknown("a"), unknown("c")
+behind = ending("it stays behind the mark", says(always=[1 - x >= 0]))
+failing = [fails("moment", claim=0, deadline=2)]
+crossed = other_side([behind], failing, clock=c)
+
+
+@theorem
+def a_puck_crosses_the_mark():
+    with given(1 - a >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == a], [behind], by=by),
+            no=fails_at([(w, 1), (a, 0), (x, 0)], clock=c, fails=failing,
+                        shown_by=it_crosses, lasting=it_goes_on_until_two),
+        )
+```
+
+`yes` takes how it goes, as `answers(...)`, or an earlier theorem that shows the same `goes`. Inside `stated`, the
+question is posed and answered by neither. The second checker prints, from a real run of
+`tests/test_questions_about_motions.py`:
+
+```text
+the question, whether all that follows, up to the answer, is so
+x changes at the rate w
+w, a never change
+given: -a + 1 >= 0
+at first: x - a == 0
+for each motion from such a start, it goes one of these ways, which is then true of it:
+the way 'it stays behind the mark' says that all of this is so
+from the start on: -x + 1 >= 0
+answer: no, as the motion from the point w = 1, a = 0, x = 0 meets all that is given and assumed, and goes none of these ways
+```
+
+The first line says where what is asked ends, as the answer follows it too; no other statement prints it. The lines
+between are the words of what is asked, unchanged, and the open question prints all but the last. A side yes prints
+`answer: yes, all of it is so`. A site pins the lines up to `answer:` and reads the side from its prefix, as in ADR 118.
+
+**The file.** The question has an `asked` field: an open `goes` in the question's own atoms, with no proof, not open
+itself, with no names of its own (the question holds them), and read by the rule `goes`, never by the question's: so
+no floor, least or field of a claim about numbers comes in with it. The question's own claims are empty. A file
+without `asked` reads and prints as before.
+
+**A side yes** is an earlier `goes` that says all that is asked. One predicate, `_says_what_is_asked`, compares every
+field that the words of a `goes` read, by the keys of its formulas, as a side of a split is compared: what is given,
+the start, what holds at every moment, the rates, what is fixed, the ways in order, the assumptions, `exact`, the motions
+that define numbers, and that it takes no premise and no derivative in the start. Each bound that its proofs took is a
+bound of what is asked, of an unknown that is the same there, bound and all. A test holds the two lists of
+`motion_questions.py`, of fields compared and fields that the words do not read, to every field of a statement, and
+another holds every field of a part and of an ending to `_ending_key`, so a field added later is placed.
+
+**A side no** has three parts. `point` gives an exact value to each fixed unknown, and to each moving one at the start,
+and to nothing else: within its declared bound, whole where it is whole, and meeting what is given and the start,
+worked out exactly. `statement` names F, an earlier `goes` about the one motion from the point: its rates are those
+asked and a fresh clock c with the rate 1; it is given the pin `w - 1 == 0` of each fixed unknown, and starts at the
+pin of each moving one and `c == 0`; what holds at every moment, what is fixed and the motions that define numbers are
+those asked; it assumes nothing and is not `exact`; and its one way is E, which the checker forms, compared by its key
+less the name. `lasting` names H, an earlier `lasts_for` with F's rates and clock, by the names of the unknowns: each
+claim of its start and of what it is given holds at the point, and what it keeps holds each claim of what holds at
+every moment asked, the same claim or one with `>` for one with `>=`. Each bound that F or H took is one that the
+point meets. F and H are read as premises, so the question rests on what they rest on.
+
+**E, the other side.** It is what is assumed, as written, with the numbers that the assumptions say there are as its
+own; then, for each way, the parts that `fails` makes false of it. For c the clock, `not q` the other side of a claim,
+D a deadline made of what is fixed, and T a fresh unknown:
+
+| part of the way | form | parts of E | needs the motion to go on |
+| --- | --- | --- | --- |
+| from the start on: A, and S at the moments of W | `moment` | `once [not a]`, or `once [W, not s]`, by D or not | until D, or for ever |
+| once O, then always A | `never` | `always [not o]` | for ever |
+| once O of two claims or more | `never_when` | `so [not o]` at the moments of the rest of O | for ever |
+| once O, then always A | `again` | for each T: `once [c - T > 0, not a]` | for ever |
+| once O, then always A | `then_never` | `once [not a]`, then `always [not o]` | for ever |
+| at the first moment g >= 0 (or == 0): O | `first` | `once [g >= 0]`, by D or not; first g: `once [not o]` | until D, or for ever |
+
+For each number that the failing part is said for each of, `each` gives a formula of what is fixed and of the numbers
+that the way and what is assumed say there are, put in where it is a plain factor. The way's own numbers become numbers
+that E's parts are said for each of, so the part fails for every value of them, and such a part needs the motion to go
+on for ever, as its moment may be later for each value. `never_when` uses `so` and `when`
+([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)), and takes no number that a motion defines in the
+rest of O, as `when` takes none.
+
+**How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
+goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
+have and not the clock, in exactly one claim of what it is given, `h > 0` as written, and in no rate and no claim of
+its start. Then H holds at the point for every h > 0, so the motion goes on for ever.
+
+**Refused, so far.** A way with a deadline, or with moments one after another
+([ADR 130](0130-moments-one-after-another.md)), or with `so` after a moment of `once`, has no other side yet. What
+holds at every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first or
+at every moment, which the point and H work out. No premise at every point, no derivative in the start, nothing that
+moves with a bound of its own, and the atoms that ADR 118 refuses: a root of a box, an unknown named pi, a bound below,
+a range. Claims at the point are polynomials in what the point gives.
+
+**The prover.** `fails(form, part=, claim=, then=, each=, deadline=, after=)` says how one way fails, `fails_at(point,
+clock=, fails=, shown_by=, lasting=)` is the side no, and `other_side(ways, fails, clock=, assuming=)` forms E for the
+theorem that shows F. Before it answers, `whether` writes the question with its sides as the file will have them, and
+checks it with the checker's own session (`Book`): what the checker refuses, the prover refuses, in its words.
+
+## Why it cannot let a false claim be checked
+
+Let G be what is asked: for every value K of the fixed numbers that meets what is given and the printed bounds, every
+state s that meets the start, and every motion M from s, cut where a claim of what holds at every moment first fails,
+if M meets each assumption then some way is true of M.
+
+**Yes.** The side is a `goes` checked by its own rule, which says G of the same rates, start, cut, assumptions and
+ways, under bounds that the question prints. So G is true.
+
+**No.** The point (K0, s0) meets what is given, the bounds and the start. By H, a motion M0 from s0 exists, as H's box
+keeps the rates smooth there, and goes on at least until its clock is h0, or for ever, keeping each claim of what holds
+at every moment, so it is not cut before. F speaks of every motion from s0 with K = K0, and the same cut; its clock is
+fresh, starts at 0, has the rate 1 and is in no other rate, so F speaks of M0, and M0 goes the way E. So M0 meets each
+assumption, and for each way the parts of E that make it false: a moment by D comes, as M0 goes on past D; one with no
+deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at
+each moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
+`then_never` makes a fail at t*, and o fail from t* on; `first` makes the first moment of g come, as g has no jump, and
+o fail there. So G is false at K0, s0 and M0, and both sides cannot be shown.
+
+| attack | what stops it |
+| --- | --- |
+| a side yes cut shorter by `throughout`, which says less | every field that the words read is compared |
+| a side yes with a bound that the question does not print | each bound it took is one of what is asked |
+| a motion that ends or is cut, for a way that only waits | such forms need H for ever; H keeps what holds at every moment |
+| a deadline that does not come | 0 <= D <= h0 at the point |
+| a point from which no motion begins | H's box puts it where the rates are smooth |
+| F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
+| H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
+| a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
+| a failing part chosen for each value of the way's numbers | one part for every value; formulas made of what is fixed, never of what moves |
+
+The tests in `tests/test_questions_about_motions.py` hold each of these, of files that the prover wrote and that were
+then changed, and each refusal of the prover.
+
+## Bounded work
+
+The point, H's start and given, and each deadline are worked out exactly with the primitives that spend from the
+statement's budget ([ADR 129](0129-bounded-work-for-every-check.md)): a power is asked by its size before it is made,
+and each product and sum after. Each atom, claim and part that is compared or formed is charged too. A point that makes
+w^1000 at w = 3^200, in a file of 10 KB, is refused for the size of its number in 0.01 s and 35 MB; sixty powers near
+w^1000 at w = 2^120, in 13 KB, are refused for work in 0.01 s and 28 MB, each checked alone in a process. The question
+of the puck, with its sides, costs 36,386 units of work, under 1% of a statement's allowance. F and H are checked by
+their own rules, as any statement.
+
+## Decided against
+
+- **The question's own claims holding what is asked.** Read under the rule `whether`, they would let in floors and
+  least atoms, and every reader of a question about numbers would have to tell the two apart.
+- **E written by the prover.** The checker would then trust that it is the other side. It forms E from what is asked
+  and the forms alone, and only compares F's way with it.
+- **H inside F.** `lasts_for` is checked as it is, and a time of its own is the one way to say "for ever".
+- **Comparing the atoms of F and H by their places.** They are separate statements, written by separate theorems; they
+  are compared by the keys of their formulas, as a side of a split is.
+
+## What is not done
+
+- A way with a deadline, moments one after another, or `so` after a moment of `once`.
+- What holds at every moment with `==` or `!=`; premises, fields and derivatives in the start; a number that a motion
+  defines in what is given, at first or at every moment.
+- Numbers the same for all around what is asked: a point would give the lists alone, with formulas for the rest.
+- A failing part that depends on the value of the way's numbers, or a pattern of failure outside the table.
+- A horizon from anything but `lasts_for`, and for ever for a motion that grows faster than every power, whose box has
+  no faces that are polynomials in h.
+- A question as a fact that another proof may use.
