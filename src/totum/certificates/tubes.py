@@ -101,35 +101,46 @@ class Tube:
         A product is the one operation of tubes whose numbers grow with each use, as a power is a
         product of products. So each of its whole numbers is asked against `_MOST_BITS`.
 
-        Each pair of terms that it multiplies is charged before it is, and the terms that it makes
-        are asked against what the statement may make, as they are made.
+        Each pair of terms that it multiplies is charged before it is made: its powers, and the
+        words of its two numbers, which are no more than those of the sizes of their groups. The
+        terms that it makes are asked against what the statement may make as they are made.
         """
         exact: dict[tuple[int, ...], int] = {}
         sizes = (self.size(), other.size())
         _spend(3 * _number_work(max(self.off, other.off, 1), max(*sizes, 1)))
         off = self.off * sizes[1] + other.off * sizes[0] + self.off * other.off
         ours, theirs = self._sorted(most), other._sorted(most)
-        words = {key: sum(_words(n) for _, n in group) for key, (group, _) in theirs.items()}
         width = 1 + len(_any(self))
-        budget = _current()
+        groups = [
+            (later, more, len(others), _words(wide))
+            for (later, more), (others, wide) in theirs.items()
+        ]
+        work = 0
         for (time, degree), (some, large) in ours.items():
-            ours_words = sum(_words(n) for _, n in some)
+            count, words = len(some), _words(large)
+            for later, more, size, wide_words in groups:
+                if time + later > most[0] or degree + more > most[1]:
+                    work += _TERM + words * wide_words
+                else:
+                    work += count * size * (_TERM + width + words * wide_words)
+        _spend(work)
+        budget = _current()
+        room = None if budget is None else budget.making()
+        for (time, degree), (some, large) in ours.items():
             for (later, more), (others, wide) in theirs.items():
                 if time + later > most[0] or degree + more > most[1]:
-                    _spend(_number_work(large, wide))
                     off += large * wide  # All of these products are left out.
                     continue
-                # Each pair: its powers added, and its numbers multiplied and added in.
-                pairs = len(some) * len(others)
-                _spend(pairs * (_TERM + width) + ours_words * words[later, more])
                 for one, p in some:
                     for two, q in others:
                         powers = tuple(map(int.__add__, one, two, strict=True))
                         exact[powers] = exact.get(powers, 0) + p * q
-                    if budget is not None and len(exact) * width > budget.making():
+                    if room is not None and len(exact) * width > room:
+                        assert budget is not None
                         budget.too_large(len(exact) * width)
-        # Each is rounded down, which leaves out less than 1.
-        _spend(sum(_number_work(number, self.one) for number in exact.values()))
+        # Each is rounded down, which leaves out less than 1. No number is larger than the product
+        # of the two sizes.
+        _spend(len(exact) * (_TERM + (_words(sizes[0]) + _words(sizes[1])) * _words(self.one)))
         terms = {powers: number // self.one for powers, number in exact.items()}
         off = -(-off // self.one) + len(exact)
         if off.bit_length() > _MOST_BITS or any(
@@ -230,10 +241,9 @@ def _value(
             part = made[atoms[: n + 1]]
         # Times p / q: each term is rounded down, and so is off by less than 1.
         p, q = number.numerator, number.denominator
-        _spend(
-            _TERM * len(part.terms)
-            + _words(number) * (sum(map(_words, part.terms.values())) + _words(part.off))
-        )
+        # Each number of the tube, no larger than its size, times p and over q.
+        scale = _words(number)
+        _spend(len(part.terms) * (_TERM + _words(part.size()) * scale) + _words(part.off) * scale)
         terms = {powers: n * p // q for powers, n in part.terms.items()}
         total = total.plus(Tube(terms, -(-part.off * abs(p) // q) + len(terms), one))
     return total

@@ -23,7 +23,6 @@ from .work import (
     _add_numbers,
     _multiply_numbers,
     _number_work,
-    _one_term_power_work,
     _pass_work,
     _spend,
     _TooMuchWork,
@@ -63,13 +62,17 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
     cap, but by less than twice.
     """
     times = abs(power)
+    least = 0
     for part in (number.numerator, number.denominator):
         bits = part.bit_length()
         if bits > 1 and times * (bits - 1) + 1 > _MOST_BITS:
             raise _TooMuchWork(_TOO_MANY_BITS)
-    # Repeated squaring: the last square is of half the words, so the square of them all bounds it.
-    _spend(_one_term_power_work(number, 0, times))
-    return _exact(number**power)
+        least += times * (bits - 1) + 1 if bits else 1
+    # Repeated squaring: the last square is of half the words that the power will have at least,
+    # so the square of them all bounds its work (`work._one_term_power_work`).
+    words = 1 + least // 64
+    _spend(2 * _TERM + words * words)
+    return _exact(number if power == 1 else number**power)
 
 
 def _interval_sum(a: Interval, b: Interval) -> Interval:
