@@ -1752,6 +1752,29 @@ def test_meets_names_the_theorem_that_says_a_claim_at_the_example() -> None:
     assert "from_here_it_stays_below_h" in [one.name for one in result.theorems]
 
 
+@pytest.mark.parametrize(
+    "meets",
+    ["[a_free_ball_from_here_goes_that_high]", "iter([a_free_ball_from_here_goes_that_high])"],
+    ids=["a list", "what gives them once"],
+)
+def test_meets_holds_for_each_statement_that_a_theorem_shows(meets: str) -> None:
+    """`meets` may give its theorems one at a time: they are listed once, and the second statement
+    gets them after the first was checked at the example."""
+    program = (
+        TOP
+        + f"""
+
+@theorem(example=[p == 0, w == 1, H == 1], meets={meets})
+def two_shown():
+    with stated("H squared is not below zero"):
+        first = show(H**2 >= 0)
+    with stated("a free ball from (p, w) gets no higher than H"):
+        return first and show(H - top.end(y)(p, w) >= 0)
+"""
+    )
+    assert ran(program).problems == []
+
+
 def test_the_prover_takes_no_gamma_in_a_definition() -> None:
     """Gamma has poles, and the second checker takes it in no definition: nor does the prover."""
     program = TIMED.replace("[(x, 1), (s, 1)]", "[(x, gamma(1 + x**2)), (s, 1)]").replace(
