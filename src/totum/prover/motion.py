@@ -172,7 +172,7 @@ class Shown:
     """For "comes_back": what says that the motion is where it began, at a later moment."""
     parts: tuple[Shown, ...] = ()
     """For "handover": the motion that is followed first, and the one that goes on from its goal.
-    For "whether": the statement that shows the side of the question."""
+    For "whether": the statement that shows the side of the question, or the two of `asked`."""
     endings: tuple[Any, ...] = ()
     """For "tells": the answers that the method may give, each an `Ending` of `methods.py`. For
     "goes": the ways that the motion may go."""
@@ -224,6 +224,12 @@ class Shown:
     side: str = ""
     """For "whether": "yes" or "no", the side of the question that the one statement in `parts`
     shows. Empty for a question that is stated and open."""
+    asked: Shown | None = None
+    """For "whether" about a motion: the `goes` that it asks, stated (ADR 132). `parts` is the side
+    yes then, or, for no, the `goes` from the point and the `lasts_for` that says how long."""
+    failing: object = None
+    """For "whether" about a motion answered no: the `FailsAt` of `motions/questions.py`, with the
+    point, the clock and how each way fails."""
     lets: tuple[Unknown, ...] = field(default_factory=_lets_now, compare=False, kw_only=True)
     """The formulas that `let` named in the code of the claim that made this, before it was made
     (ADR 124). Its words may print those names, beside the names of what it says. No proof reads

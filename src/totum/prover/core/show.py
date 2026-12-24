@@ -333,8 +333,8 @@ def refutes(theorem: Usable, *, witness: Sequence[object] | None = None) -> bool
 def whether(
     claim: object,
     *,
-    yes: bool = False,
-    no: Sequence[object] | bool | None = None,
+    yes: object = False,
+    no: object = None,
     using: Sequence[object] = (),
 ) -> bool:
     """Ask whether a claim holds in every case that meets what is given, and answer it.
@@ -353,12 +353,27 @@ def whether(
     point that meets what is given and every declared bound, and at which the claim fails;
     `no=True` searches for one. Inside `stated`, `whether(claim)` poses the question and answers
     nothing. The second checker forms the other side of the claim itself.
+
+    A question about a motion takes a function of `by` that says one `goes` (ADR 132):
+
+        with given(1 - a >= 0):
+            return whether(lambda by: goes([(x, w)], [x == a], [behind], by=by),
+                           no=fails_at([(w, 1), (a, 0), (x, 0)], clock=c, fails=[...],
+                                       shown_by=it_crosses, lasting=it_goes_on))
+
+    It states what is asked with `by=None`. `yes` is how it goes, as in `yes=answers(...)`, or an
+    earlier theorem that shows it; `no` is what `fails_at` makes (`totum.motions.questions`).
     """
+    if callable(claim) and not isinstance(claim, Claim):
+        # Imported here: the words of motions import this module.
+        from totum.motions.questions import whether_it_goes
+
+        return whether_it_goes(claim, yes, no, using, sys._getframe(1).f_code)
     if not isinstance(claim, Claim):
         raise ChemError(f"whether takes a comparison of unknowns, such as x > 0, not {claim!r}")
     if type(yes) is not bool:
         raise ChemError("`yes` takes True, to show the claim")
-    if no is False:
+    if no is False or not (no is None or no is True or isinstance(no, Sequence)):
         raise ChemError("`no` takes an exact point, as in no=[(x, 1)], or True to search for one")
     given = tuple(_now.given)
     names = [
@@ -421,7 +436,8 @@ def whether(
             )
         other = claim.opposite()
         # `no` is True here, to search, or the point: `no=False` was refused above.
-        case = _point_witness((*given, other), None if isinstance(no, bool) else no)
+        point_given = no if isinstance(no, Sequence) and not isinstance(no, str) else None
+        case = _point_witness((*given, other), point_given)
         side = Shown("there_is", given, (other,), witness_case=case)
         point = ", ".join(f"{_names[n].text} = {value}" for n, value in case.items())
         said = f"no, '{claim}' fails at {point}"

@@ -1190,10 +1190,11 @@ def theorem(
                 if (
                     isinstance(statement, Shown)
                     and statement.rule == "whether"
-                    and statement.side != "yes"
+                    and (statement.side != "yes" or statement.asked is not None)
                 ):
                     # A question answered no, or still open, says nothing of each case: only that
                     # one case fails, or nothing yet. So an example has no goal to check there.
+                    # Nor has a question about a motion, which no exact instance follows in time.
                     continue
                 givens = getattr(statement, "given", ())
                 goals = (*getattr(statement, "always", ()), *getattr(statement, "goal", ()))
@@ -1252,7 +1253,8 @@ def theorem(
         only_methods = bool(shown) and all(
             isinstance(one, Shown)
             and (
-                (one.inner or one).rule in ("tells", "goes") or (one.rule == "whether" and one.open)
+                (one.inner or one).rule in ("tells", "goes")
+                or (one.rule == "whether" and (one.open or one.asked is not None))
             )
             for one in shown
         )

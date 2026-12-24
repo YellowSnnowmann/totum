@@ -74,6 +74,7 @@ from totum.prover.witness.paths import (
     _write_tells,
 )
 from totum.prover.witness.statements import (
+    _asked,
     _write_cases,
     _write_each_n,
     _write_finite_spectrum,
@@ -447,6 +448,9 @@ class Book:
             statement |= _write_same_for_all(self, table, shown)
         elif shown.open:
             statement = {"rule": shown.rule, "open": shown.open, **_stated(table, shown)}
+            if shown.asked is not None:
+                # A question about a motion that is stated still says what it asks (ADR 132).
+                statement["asked"] = _asked(self, table, shown.asked)
         else:
             statement = {
                 "rule": shown.rule,
@@ -590,6 +594,10 @@ def _say(table: _Table, shown: Shown) -> None:
     Numbers the same for all say what the statement inside says, without the formulas, so that
     two formulas do not number the atoms in two ways.
     """
+    if shown.asked is not None:
+        # A question about a motion says what it asks, and nothing itself (ADR 132).
+        _say(table, shown.asked)
+        return
     if shown.inner is not None:
         witnessed = {id(claim) for _, claim in shown.choice}
         given = tuple(claim for claim in shown.inner.given if id(claim) not in witnessed)
