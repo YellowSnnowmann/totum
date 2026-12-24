@@ -522,9 +522,17 @@ def _find_main(tree: ast.Module) -> tuple[ast.FunctionDef | None, list[Problem]]
 
 
 def _problem(error: Exception, filename: str) -> Problem:
-    """Describe an error that stopped a program."""
-    text = str(error) if isinstance(error, ChemError) else f"{type(error).__name__}: {error}"
+    """Describe an error that stopped a program, named by the first public class that it is a kind
+    of, as a reader can look that one up: a refusal of the second checker for work or size, of the
+    private class `_TooMuchWork`, reads as the `Refused` that it is (ADR 129)."""
+    text = str(error) if isinstance(error, ChemError) else f"{_public_name(error)}: {error}"
     return Problem(_line_of(error, filename), text)
+
+
+def _public_name(error: BaseException) -> str:
+    """The name of the first class of an error, its own or one that it derives from, that is not
+    private. A private class is a kind of that one, and only that one is documented."""
+    return next(kind.__name__ for kind in type(error).__mro__ if not kind.__name__.startswith("_"))
 
 
 def _check_assertion(

@@ -1077,6 +1077,28 @@ def test_what_each_statement_spends_is_reported_with_what_it_was_allowed(tmp_pat
         assert spent == found
 
 
+def test_a_refusal_for_size_that_stops_a_program_reads_as_the_refusal_that_it_is() -> None:
+    """A program that asks the checker's tubes for a number past the cap on exact numbers is stopped
+    by a `_TooMuchWork`, which its problem names by the public class that it is a kind of, as it
+    read before the refusal had a type of its own: `Refused`."""
+    source = dedent(
+        """
+        from totum import *
+        from totum.certificates import Tube
+
+
+        @main
+        def grow():
+            big = Tube({(0,): 2**70_000}, 0, 1)
+            print(big.times(big, (2, 4, 0)))
+        """
+    )
+    result = check_program(source, "grow.totum.py")
+    assert not result.problems
+    [problem] = run(result)
+    assert problem.message == f"Refused: {TOO_MANY_BITS}"
+
+
 # --- The prover refuses first, in the checker's words. --------------------------------------
 
 
