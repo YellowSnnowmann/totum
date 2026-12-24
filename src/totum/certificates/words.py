@@ -583,7 +583,11 @@ def _words(
             f"a nonconstant motion from {s.atoms[axis].name} = {level} and "
             f"{low} < {s.atoms[along].name} < {high} {result}",
         ]
-    said = _said(s)
+    # The level of an event that has to happen is named in the words below, so what it names counts
+    # here too: a fixed number only in the level was left out of "never changes", and a bound only in
+    # the level out of the bounds said at the end. `_said` itself is left alone, because it is what
+    # `_ask_wholes_fixed` and the checks of `follows` refuse by, and widening those is another change.
+    said = [*_said(s), *([s.must] if s.must is not None else [])]
     # What never changes is said only of a name that stands for one number in what is printed.
     still = (s.fixed - s.limits.keys() - leave) & _free(s.atoms, *said)
     if still and (s.rule == "tells" or s.exact):
