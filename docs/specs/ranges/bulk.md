@@ -35,7 +35,8 @@ These laws cover matter in bulk. The [range catalog](../ranges.md) describes how
 | `fields_stay_outside` | `superconductivity` | The depth is above zero. |
 | `line_nodes_deepen_the_field_in_step_with_the_temperature` | `superconductivity` | The gap and T_c are above zero, and the temperature is above zero and at most T_c / 4. |
 | `a_full_gap_hides_the_change_in_depth` | `superconductivity` | The gap and T_c are above zero, and the temperature is above zero and at most T_c / 4. |
-| `shapiro_steps` | `superconductivity` | Microwaves drive the junction: the frequency is above zero. Without them there are no steps, only the current that flows at no voltage. |
+| `shapiro_steps` | `superconductivity` | Microwaves drive the junction: the frequency is above zero. Without them there are no microwave-induced steps; the junction can still carry current at finite voltage. |
+| `clogston_chandrasekhar_limit` | `superconductivity` | Spin-singlet pairs in a field that acts only on spin, at zero temperature: the gap is above zero. |
 | `spontaneous` | `thermodynamics` | The temperature is above zero. |
 | `carnot_limit` | `thermodynamics` | The cold side is above 0 K and colder than the hot side, and the heat in is not below zero. |
 | `nothing_piles_up` | `viscous_flow` | The flow is one that `Flow` made, with its slopes at a place and a time. |

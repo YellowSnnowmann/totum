@@ -181,3 +181,17 @@ def test_a_driven_junction_steps_by_whole_flux_quanta_times_the_frequency() -> N
     assert not law.applies(first, 1, quantity("0 Hz"))
     with pytest.raises(ChemError, match="step is a whole number"):
         metals.shapiro_step(exact("3/2"), drive)
+
+
+@pytest.mark.library_program("bulk/superconductivity")
+def test_the_pauli_field_breaks_the_pairs_only_when_there_is_a_gap() -> None:
+    """A gap of one meV breaks its pairs near 12 T; twice that field breaks them too, and a
+    metal with no gap has no pairs to break."""
+    metals = use("superconductivity")
+    law, gap = metals.clogston_chandrasekhar_limit, quantity("1 meV")
+    field = metals.pauli_field(gap)
+    assert quantity("12 T") < field < quantity("12.5 T")
+    assert law.applies(field, gap)
+    assert law(field, gap)
+    assert not law(2 * field, gap)
+    assert not law.applies(field, quantity("0 J"))
