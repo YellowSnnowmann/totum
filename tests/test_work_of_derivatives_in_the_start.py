@@ -542,9 +542,10 @@ def test_a_root_that_80_numbers_make_and_40_pairs_of_waves_share_is_read_once_in
         return _square_root(of, spend)
 
     monkeypatch.setattr(formulas, "_square_root", counted)
-    began = time.perf_counter()
+    # In CPU time, which other work on the machine does not lengthen, as `timed` measures.
+    began = time.process_time()
     statement = _read_statement(last(data))
-    assert time.perf_counter() - began < 1
+    assert time.process_time() - began < 1
     assert statement.in_start is not None and len(asked) == 1
     asked.clear()
     took, problems = timed(data)
