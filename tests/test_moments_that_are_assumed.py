@@ -3,12 +3,13 @@
 import copy
 import json
 import re
-import time
+import shutil
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
 import pytest
+from test_bounded_work import checked_alone
 
 from totum import certificates
 from totum.certificates.atoms import Atom
@@ -501,14 +502,57 @@ def test_what_an_ending_says_has_a_key_of_its_own() -> None:
         assert [entry[0] for entry in part] == ["each", "goal", "always", "moment", "sure", "so"]
 
 
+# --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
 @pytest.mark.parametrize("many", [1, 3000])
-def test_a_file_with_many_moments_is_read_in_a_short_time(shown: Data, many: int) -> None:
+def test_a_file_with_many_moments_is_read_in_a_short_time(
+    alone: Path, shown: Data, many: int
+) -> None:
+    """Each copy of the assumption is read and printed in its turn. Measured with 3,000 copies, in
+    300 KB: 0.07 s and 39 MB."""
     data = copy.deepcopy(shown)
     told = statement(data)
     told["assuming"] = [copy.deepcopy(told["assuming"][0]) for _ in range(many)]
-    began = time.process_time()
-    assert certificates.check(data).problems == []
-    assert time.process_time() - began < 2
+    problems, taken, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert (problems, taken) == ([], 2)
+
+
+def test_many_moments_at_a_deep_chain_of_a_chosen_number_are_refused_in_a_short_time(
+    alone: Path,
+) -> None:
+    """A hundred parts assumed to come, each at the top of a chain of 4,000 atoms, exp(...exp(C)),
+    of the chosen number C, in 117 KB. What is so at them is walked once for all the parts when the
+    moment is asked, and it is refused before any words are printed. Measured: 0.48 s and 36 MB.
+    The claims of each part are read on their own, as in any `goes`, so the time grows with the
+    parts times the depth: 1,000 such parts take 4.2 s, nearly all of it in reading them, which
+    the flag does not change."""
+    data = written(SAME.replace("MOMENT", "t >= exp(k)"))
+    put_the_chosen_number(data)
+    told = statement(data)
+    atoms = told["atoms"]
+    top = bottom = next(n for n, one in enumerate(atoms) if "exp" in one)
+    for _ in range(4000):
+        atoms.append({"exp": [["1", [[top, 1]]]]})
+        top = len(atoms) - 1
+    assuming = told["inner"]["assuming"][0]
+    [part] = assuming["says"]
+    part["goal"] = json.loads(json.dumps(part["goal"]).replace(f"[{bottom}, 1]", f"[{top}, 1]"))
+    assuming["says"] = [copy.deepcopy(part) for _ in range(100)]
+    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    assert problems == [f"it: {CHOSEN}"]
 
 
 def test_a_part_with_two_faults_is_refused_for_its_numbers_first(shown: Data) -> None:
