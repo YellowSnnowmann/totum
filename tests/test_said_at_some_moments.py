@@ -318,8 +318,8 @@ def test_a_claim_of_so_is_not_shown_from_what_is_so_at_the_moment_reached(slidin
         ),
         (
             "says(once=[x >= 1], first=x - 1 >= 0, so=[x >= 0], when=[x >= 1])",
-            "with `first`, say in `once` what is so at that moment, and nothing in `so`: the "
-            "first moment of something says nothing of the moments after it",
+            "with `first`, nothing is said in `so`, as the first moment of something says what "
+            "is so then: say in `once` what is so at that moment",
         ),
     ],
 )
@@ -449,7 +449,7 @@ def inner_part(data: Data) -> Data:
 def test_a_when_of_numbers_the_same_for_all_alone_is_refused() -> None:
     """With a bad choice of c, `c >= 1` would be so at no moment, and the way would say nothing."""
     assert problem(SAME.replace("WHEN", "c >= 1")) == (
-        "'- 1 + c >= 0' is taken for true at every moment, at first, or at an event, and names a "
+        "'- 1 + c >= 0' is a `when`, which is taken for true at its own moments, and names a "
         "number and nothing that moves: say it in a `given` around `same_for_all`, where it is "
         "claimed and shown"
     )
@@ -459,8 +459,8 @@ def test_a_when_of_numbers_the_same_for_all_alone_is_refused() -> None:
     inner_part(data)["when"][1] = [">=", [["1", [[c, 1]]], ["-1", []]]]
     problems = certificates.check(data).problems
     assert problems == [
-        "it: what is taken for true at every moment, at first, or at an event names a number and "
-        "nothing that moves: say it in `given`, where it is claimed and shown"
+        "it: a `when`, which is taken for true at its own moments, names a number and nothing "
+        "that moves: say it in `given`, where it is claimed and shown"
     ]
 
 

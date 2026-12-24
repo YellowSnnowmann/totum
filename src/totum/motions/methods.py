@@ -179,8 +179,8 @@ def says(
         )
     if moment is not None and then:
         raise ChemError(
-            "with `first`, say in `once` what is so at that moment, and nothing in `so`: the "
-            "first moment of something says nothing of the moments after it"
+            "with `first`, nothing is said in `so`, as the first moment of something says what is "
+            "so then: say in `once` what is so at that moment"
         )
     made = Says(tuple(soon), tuple(later), numbers, deadline, moment, tuple(then), tuple(moments))
     for number in numbers:

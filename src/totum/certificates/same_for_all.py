@@ -176,7 +176,7 @@ def _ask_numbers(s: Statement) -> None:
     # So is the `when` of a part, which says at which moments its `so` is: of the numbers alone it
     # is so at every moment or at none, and a bad choice of number would make it so at none.
     for _, of in _whens(inner):
-        _ask_moves(s, of)
+        _ask_moves(s, of, _AT_ITS_MOMENTS)
     firsts = [inner.first] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.says if part.first is not None]
     for first in firsts:
@@ -298,20 +298,28 @@ def _moves(s: Statement, of: Polynomial) -> bool:
     return not chosen or bool(names & inner.rates.keys())
 
 
-def _ask_moves(s: Statement, of: Polynomial) -> None:
+_AT_ANY = "what is taken for true at every moment, at first, or at an event"
+"""What the refusals of `_ask_moves` begin with, of a claim that is taken for true of a motion."""
+
+
+_AT_ITS_MOMENTS = "a `when`, which is taken for true at its own moments,"
+"""What they begin with instead, of a claim of the `when` of a part."""
+
+
+def _ask_moves(s: Statement, of: Polynomial, what: str = _AT_ANY) -> None:
     """A claim that is taken for true of a motion, and names a number or a chosen field, names
-    what moves too."""
+    what moves too. `what` says what the claim is, in the words of the refusal."""
     inner = s.inner
     assert inner is not None
     _ask(
         _moves(s, of) or not _free(inner.atoms, of) & s.chosen.keys(),
-        "what is taken for true at every moment, at first, or at an event names a number and "
-        "nothing that moves: say it in `given`, where it is claimed and shown",
+        f"{what} names a number and nothing that moves: say it in `given`, where it is claimed "
+        "and shown",
     )
     _ask(
         _moves(s, of),
-        "what is taken for true at every moment, at first, or at an event names a field that is "
-        "chosen and nothing that moves: say it at every point, where it is claimed and shown",
+        f"{what} names a field that is chosen and nothing that moves: say it at every point, "
+        "where it is claimed and shown",
     )
 
 
