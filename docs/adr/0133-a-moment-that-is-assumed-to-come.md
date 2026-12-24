@@ -39,9 +39,16 @@ ends first, so it meets the assumption, and L - 5 w = -4.
 - **No chosen number or field is in the `once` of such a part**, at any depth, inside `same_for_all`. With
   `once=[t >= C]`, a C past the end of every motion would leave none to speak of, and "there is C with which this is
   so" would be true and say nothing. The prover asks the checker's own function (`_choosing_a_moment`) of its table.
-- **What an ending says is compared by five tagged entries**: for each number, goal, always, moment, sure. Every part
-  has all five in this order, whatever it says. The moment is none, or today's deadline or first moment under a tag of
-  its own. So no part of one form is taken for one of another, and a form added later has a tag of its own.
+- **What an ending says is compared by six tagged entries**: for each number, goal, always, moment, sure, and last
+  `so` with `when` ([ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md)). Every part has all six in this
+  order, whatever it says. The moment is none; today's deadline or first moment, under a tag of its own; or moments one
+  after another ([ADR 130](0130-moments-one-after-another.md)), under another. So no part of one form is taken for one
+  of another, and a form added later has a tag of its own.
+- **A question about motions** ([ADR 132](0132-questions-about-how-a-motion-goes.md)), whose answer "no" is one motion
+  that meets the assumptions and goes none of the ways, shows that each assumed moment comes: by a deadline D in its
+  answer, made of fixed numbers, with 0 < D at the point and D not past the time to which the motion is shown to go
+  on, or, with none, by a motion that goes on for ever. A deadline for a part without `sure`, or with `for_each`, or
+  two for one part, is refused.
 
 **The word.** `sure` is the checker's own name for "the moment comes". `comes` is left for the weaker thing that a way
 could say of a later moment, "it comes, unless the motion ends first". An assumption takes `sure` and a way does not.
@@ -101,12 +108,10 @@ Such a claim is no easier to show than before, as its proof is that of G0.
 
 ## For later
 
-- **A question about motions** ([ADR 132](0132-questions-about-how-a-motion-goes.md)), whose answer "no" is one motion
-  that meets the assumptions and goes none of the ways, now shows that each assumed moment comes: by a deadline D in
-  its answer, made of fixed numbers, with 0 < D at the point and D not past the time to which the motion is shown to
-  go on, or, with none, by a motion that goes on for ever. A deadline for a part without `sure`, or with `for_each`,
-  or two for one part, is refused. If assumptions ever take moments one after another, a `sure` part after one needs
-  a motion that goes on for ever, as every moment that must come with no deadline does.
+- If assumptions ever take moments one after another, a `sure` part after one needs, in the answer no of a question, a
+  motion that goes on for ever, as every moment that must come with no deadline does.
+- A deadline for a `sure` part with `for_each`, one D for every value. It would be sound; so far such a part needs, in
+  the answer no of a question, a motion that goes on for ever.
 - A rule that uses the assumed moment, and a way that says that a moment comes.
 
 ## Tests
@@ -115,3 +120,8 @@ Such a claim is no easier to show than before, as its proof is that of G0.
 same proof with the flag and without it, the flag in a way, in an ending, beside no `once`, beside `by` and `first`,
 written false or as any value but true, missing on a side or here, on what `either` makes, a moment waited for after
 another one, and a chosen number in the moment.
+
+[`tests/test_questions_about_moments.py`](../../tests/test_questions_about_moments.py): the side no of a question that
+assumes a moment comes, with a deadline, with none and so for ever, with a deadline past the horizon, a true question
+whose answer no is refused for that, forged entries, the forms that say nothing, two entries in either order, and a
+part with `for_each`.

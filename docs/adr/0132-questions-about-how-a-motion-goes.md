@@ -140,10 +140,11 @@ with none needs a motion that goes on for ever. A deadline is for a part with `s
 number, one for each part, and the field is there only when it holds one: empty or null, it is refused. Its entries may
 come in any order, as the pairs of the point may: each is keyed by its assumption and part.
 
-**How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
-goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
-have and not the clock, in exactly one claim of what it is given, `h > 0` as written, and in no rate and no claim of
-its start. Then H holds at the point for every h > 0, so the motion goes on for ever.
+**How long.** H's time at the point is h0, made of what is fixed. Each deadline D of a failing part is 0 or more, and
+of a copy of a moment that is assumed to come above 0, and each is at most h0. H goes on for ever if its time is one
+unknown h, plain, not whole, with no bound, of a name that the question does not have and not the clock, in exactly
+one claim of what it is given, `h > 0` as written, and in no rate and no claim of its start. Then H holds at the point
+for every h > 0, so the motion goes on for ever.
 
 **Refused, so far.** A way with a deadline, or with `so` after a moment of `once`, has no other side yet; nor has a
 part whose first moment is by a deadline, or says what is so up to it, a failing place after a moment that is not a
@@ -186,7 +187,7 @@ that the failing place fails. So G is false at K0, s0 and M0, and both sides can
 | a side yes cut shorter by `throughout`, which says less | every field that the words read is compared |
 | a side yes with a bound that the question does not print | each bound it took is one of what is asked |
 | a motion that ends or is cut, for a way that only waits | such forms need H for ever; H keeps what holds at every moment |
-| a deadline that does not come | 0 <= D <= h0 at the point |
+| a deadline that does not come | 0 <= D <= h0 at the point, and 0 < D for a copy of a moment that is assumed to come |
 | a point from which no motion begins | H's box puts it where the rates are smooth |
 | a chain failed at the moment that F's link chose, after some moment | each moment before the failing place is a first moment |
 | a first moment after the start that the motion never has | g leaves the level at the point, or F says that it comes |
