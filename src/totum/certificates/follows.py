@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
 from .core import Json, Polynomial, _ask, _only
 from .formulas import (
+    _MOST_TIMES,
     _change,
     _exact_angle_wave,
     _exact_square_root,
@@ -724,7 +725,9 @@ def _again(here: Sequence[Atom], kind: str, of: Polynomial) -> Polynomial:
                 same = n
                 break
     if same is None and kind in ("sin", "cos"):
-        return _settle_waves(here, _wave_by_laws(here, kind, of))
+        # A wave of many times an angle is as many uses of the addition law: as at an end, it is
+        # refused past `formulas._MOST_TIMES`.
+        return _settle_waves(here, _wave_by_laws(here, kind, of, most=_MOST_TIMES))
     _ask(same is not None, "an atom at the end is not in the list of atoms")
     assert same is not None
     return _atom(same)

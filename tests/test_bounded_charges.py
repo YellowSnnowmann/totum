@@ -45,6 +45,7 @@ from totum.certificates.atoms import Atom, _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.finite_states import _reaching
 from totum.certificates.follows import _again, _carried
+from totum.certificates.formulas import _TOO_MANY_TIMES
 from totum.certificates.intervals import (
     _MOST_BITS,
     _TOO_MANY_BITS,
@@ -1049,3 +1050,21 @@ def test_the_prover_refuses_first_a_proof_that_keeps_more_than_a_statement_may(
     monkeypatch.setattr(work, "_MOST_HELD", 40)
     assert not certificates.check(data).problems
     Book().add(result.theorems[0])
+
+
+def test_a_wave_that_a_definition_makes_of_more_than_1000_times_an_angle_is_refused_at_once() -> (
+    None
+):
+    """sin(n a), with sin(a) and cos(a) in the list and no atom of its own, is made by the addition
+    law n - 1 times, each larger: at 10^9 times it would never end. As at an end of a motion, it is
+    refused past 1,000 times, in words that say what to write instead, and made at 50 times."""
+    a: Polynomial = {((0, 1),): Fraction(1)}
+    here = [Atom("unknown", "a"), Atom("sin", of=a), Atom("cos", of=a)]
+    began = time.process_time()
+    for times in (1001, 2000, 10**9):
+        with pytest.raises(Refused) as refused:
+            _again(here, "sin", {((0, 1),): Fraction(times)})
+        assert str(refused.value) == _TOO_MANY_TIMES
+    assert time.process_time() - began < 0.5
+    fifty = _again(here, "sin", {((0, 1),): Fraction(50)})
+    assert fifty and all(atom in (1, 2) for monomial in fifty for atom, _ in monomial)
