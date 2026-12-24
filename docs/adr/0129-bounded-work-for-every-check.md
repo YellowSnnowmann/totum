@@ -202,14 +202,14 @@ functions are still listed there, of `formulas`, `lets` and `words`, for the par
 process, alternating which went first, on a machine at a load of about 25. With these charges too, no statement of
 them spends more than a seventeenth of its allowance: the nearest, gravity's energy kept along a central pull in
 `motion`, spends 14.4 million of 251 million, 3.4 million of them in passes over the atoms of the formulas that
-`_vanishes` asks about. The checker took 22.3 s of CPU, and 28.2 s with the charges of the primitives alone: `cells`
-takes a third less, as its sums of products pass over their zeros, `bulk` an eighth less and the example
+`_vanishes` asks about. The checker took 17.4 s of CPU, and 22.5 s with the charges of the primitives alone:
+`cells` takes a third less, as its sums of products pass over their zeros, `bulk` a seventh less and the example
 `mutual_limitation_bounds_two_populations` two fifths less, as what would make nothing new is not made. Reckoning
-the charges costs 3% on `motion`, 5% on `follow_an_orbit`, 6% on `particles` and `a_spring_goes_round`, 7% on
-`do_they_part`, 10% on `quantum` and 12% on `chemistry`, and 8% on the 68 files that take under half a second each;
-on `fields`, of 113 laws, 31%, or 30 ms, most of it for a budget of each law.
+the charges costs 1% on `a_spring_goes_round`, 3% on `motion`, 5% on `quantum`, 7% on `chemistry`, 8% on
+`follow_an_orbit` and 13% on `particles`, and 4% on the 68 files that take under half a second each; on `fields`, of
+113 laws, 19%, or 20 ms, most of it for a budget of each law.
 
-**Files written by hand.** Measured as above, each alone in a process, with the checker of 4466df45, before these
+**Files written by hand.** Measured as above, each alone in a process, with the checker of 7665f2e0, before these
 charges, and with them:
 
 | File, written by hand | Size | Before | Now |
