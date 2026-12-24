@@ -30,7 +30,7 @@ from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power, _inte
 from totum.certificates.lyapunov import _characteristic_coefficients, _hopf_lyapunov_sign_value
 from totum.certificates.statements import Emergence
 from totum.certificates.tubes import _elementary_tube
-from totum.certificates.witnesses import _check_witness
+from totum.certificates.witnesses import _check_witness, _witness_pi
 from totum.errors import ChemError
 from totum.motions.hopf import hopf_at
 
@@ -215,6 +215,12 @@ def test_atoms_that_double_their_digits_at_a_witness_are_refused_at_once(
 
 def test_a_short_chain_of_one_over_is_worked_out_exactly(alone: Path) -> None:
     assert checked_alone(alone, chain(10)) == ([], 1)
+
+
+def test_pi_is_worked_out_once() -> None:
+    low, high = _witness_pi()
+    assert _witness_pi() is _witness_pi()
+    assert Fraction(333, 106) < low < high < Fraction(355, 113)
 
 
 def test_a_point_witness_of_a_power_too_large_is_refused() -> None:

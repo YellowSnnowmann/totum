@@ -10,6 +10,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections.abc import Container, Iterable, Sequence
 from fractions import Fraction
+from functools import cache
 from math import factorial, isqrt
 
 from .atoms import Atom, _atoms_in
@@ -124,8 +125,13 @@ def _check_witness(
         _ask(holds[kind], "the witness does not meet every given")
 
 
+@cache
 def _witness_pi() -> Interval:
-    """Enclose pi via Machin's identity and alternating arctangent tails."""
+    """Enclose pi via Machin's identity and alternating arctangent tails.
+
+    It is the same interval each time, so it is worked out once: it takes about 0.2 ms, which a
+    witness with many angles once paid for each pi and each wave about a large angle.
+    """
 
     def inverse_atan(n: int) -> Fraction:
         return sum(
