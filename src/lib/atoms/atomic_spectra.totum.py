@@ -295,3 +295,182 @@ def a_line_with_no_decay_is_refused():
     return not law.applies(
         0, quantity("1 cm^-3"), quantity("0 s^-1"), rate, 4, 2, _carbon_gap, temperature
     ) and law.applies(0, quantity("0 cm^-3"), _carbon_decay, rate, 4, 2, _carbon_gap, temperature)
+
+
+_SEATON = (
+    "Seaton, Rep. Prog. Phys. 46, 167 (1983); Bai et al., Phys. Rev. A 108, 022804 (2023),"
+    " arXiv:2304.07974, eqs. 2 and 3"
+)
+
+
+def rydberg_level(limit, rydberg, n, defect):
+    """Level n of a series with quantum defect delta, at limit - R / (n - delta)^2."""
+    return limit - rydberg / (n - defect) ** 2
+
+
+def defect_of(wavenumber, limit, rydberg, n):
+    """The quantum defect that puts level n at this wavenumber: n - sqrt(R / (limit - level))."""
+    return n - sqrt(rydberg / (limit - wavenumber))
+
+
+def ritz_defect(n, constant, slope):
+    """The Rydberg-Ritz defect delta0 + delta2 / (n - delta0)^2, which changes slowly with n."""
+    return constant + slope / (n - constant) ** 2
+
+
+def _a_level_above_the_core(wavenumber, limit, rydberg, n, defect):
+    """The Rydberg energy is above zero and n is above the defect, so the level is bound outside
+    the core."""
+    return rydberg > 0 * rydberg and n - defect > 0
+
+
+@law(when=_a_level_above_the_core, source=_SEATON)
+def rydberg_series(wavenumber, limit, rydberg, n, defect):
+    """The levels of one series of a one-electron atom lie at limit - R / (n - delta)^2.
+
+    The outer electron sees a bare charge of one far from the core, and the core only shifts the
+    phase of its wave, by pi delta. So the defect delta of a series is nearly the same for every n,
+    and one measured level gives the whole series; it changes slowly, as in the Ritz form. With
+    no defect the series is hydrogen's. A level with n at or below the defect would lie inside the
+    core: sodium has no 1s level for its outer electron, as the inner shells fill it, and it is
+    refused.
+    """
+    return agrees(wavenumber, rydberg_level(limit, rydberg, n, defect))
+
+
+@theorem
+def one_defect_gives_a_whole_series():
+    """With no defect the series is hydrogen's levels. Sodium's s series is the general series with
+    its defect, about 1.349 from 8s. The defect of the caesium nF5/2 levels changes by 1.9 10^-5
+    from n = 45 to 50, under a thousandth of itself."""
+    hydrogen = _isotopes.isotope(H, 1)
+    rydberg = -_hydrogen.energy(1, hydrogen) / (_constants.planck * _constants.speed_of_light)
+    level_3 = rydberg_level(0 * rydberg, rydberg, 3, 0)
+    hydrogen_3 = _hydrogen.energy(3, hydrogen) / (_constants.planck * _constants.speed_of_light)
+    sodium_9 = sodium_s_wavenumber(9)
+    constant = measured("0.03341537(70)", "bai-2023")
+    slope = measured("-0.2014(16)", "bai-2023")
+    change = ritz_defect(50, constant, slope) - ritz_defect(45, constant, slope)
+    return (
+        agrees(level_3, hydrogen_3)
+        and agrees(defect_of(_sodium_8s, _sodium_limit, _sodium_rydberg, 8), sodium_s_defect)
+        and exact("1.349") < sodium_s_defect < exact("1.350")
+        and rydberg_series(sodium_9, _sodium_limit, _sodium_rydberg, 9, sodium_s_defect)
+        and not rydberg_series(_sodium_limit, _sodium_limit, _sodium_rydberg, 9, sodium_s_defect)
+        and rydberg_series.applies(sodium_9, _sodium_limit, _sodium_rydberg, 9, sodium_s_defect)
+        # Sodium's 1s would be inside its core: n = 1 is below the defect.
+        and not rydberg_series.applies(sodium_9, _sodium_limit, _sodium_rydberg, 1, sodium_s_defect)
+        and exact("1.8e-5") < change < exact("2e-5")
+        and change < constant / 1000
+    )
+
+
+_KING = (
+    "King, J. Opt. Soc. Am. 53, 638 (1963); Flambaum, Geddes and Viatkina, Phys. Rev. A 97,"
+    " 032510 (2018), arXiv:1709.00600, eqs. 19-23; Solaro et al., Phys. Rev. Lett. 125, 123003"
+    " (2020), arXiv:2005.00529, eqs. 1 and 4"
+)
+
+
+def mass_factor(heavy, light):
+    """mu = 1 / m_light - 1 / m_heavy, the difference of the inverse nuclear masses of two
+    isotopes, which the mass shift is proportional to."""
+    return 1 / light - 1 / heavy
+
+
+def isotope_shift(mass_term, field_term, factor, radius_change):
+    """delta nu = K mu + F delta<r^2>: the recoil of the nucleus and the size of its charge."""
+    return mass_term * factor + field_term * radius_change
+
+
+def _two_isotopes_and_a_line_that_feels_the_nucleus(
+    second, first, factor, first_mass, second_mass, first_field, second_field
+):
+    """The two isotopes differ, so mu is not zero, and the first line feels the size of the
+    nucleus, so its field factor is not zero."""
+    return factor != 0 * factor and first_field != 0 * first_field
+
+
+@law(when=_two_isotopes_and_a_line_that_feels_the_nucleus, source=_KING)
+def king_relation(second, first, factor, first_mass, second_mass, first_field, second_field):
+    """The isotope shifts of two lines, over mu, lie on a straight line (King):
+    delta nu_2 / mu = (F_2 / F_1) delta nu_1 / mu + K_2 - F_2 K_1 / F_1.
+
+    Each shift is K mu + F delta<r^2>, and delta<r^2>, which is poorly known, drops out between
+    the two lines. It holds to the leading order of the shift: a field shift that does not go as
+    delta<r^2> alone, the polarizability of the nucleus, or a new force between electrons and
+    neutrons bends the line. For one isotope against itself there is no shift, and for a line
+    that does not feel the nucleus there is no delta<r^2> to remove; both are refused.
+    """
+    slope = second_field / first_field
+    return agrees(second / factor, slope * first / factor + second_mass - slope * first_mass)
+
+
+def king_nonlinearity(points):
+    """How far the third point of a King plot is off the line through the first two, as a
+    frequency (Flambaum, Geddes and Viatkina, eq. 23). Each point is (nu_1 / mu, nu_2 / mu, mu)."""
+    (one_a, two_a, _), (one_b, two_b, _), (one_c, two_c, factor) = points
+    slope = (two_b - two_a) / (one_b - one_a)
+    return (two_c - (two_b + slope * (one_c - one_b))) * factor
+
+
+_particles = use("particles")
+_electron_daltons = _particles.electron.mass / _constants.dalton
+# The 729 nm shifts are Knollmann's, from Table I of Solaro et al.; the fine structure
+# splitting shifts are Solaro's.
+_CALCIUM_SHIFTS = {
+    42: ("2771.8724676(76) MHz", "-3.519896(24) MHz"),
+    44: ("5340.8873946(78) MHz", "-6.792470(22) MHz"),
+    48: ("9990.3818700(63) MHz", "-12.746610(27) MHz"),
+}
+
+
+def _calcium_nucleus(mass_number):
+    """The mass of a calcium nucleus in daltons: the atom less its twenty electrons. Their binding,
+    some 10^-6 of a dalton, is left out."""
+    return _isotopes.isotope(Ca, mass_number).daltons - 20 * _electron_daltons
+
+
+# A made-up pair of lines, K = (1, 2) and F = (3, 4), for mu = 1/100 and delta<r^2> = 5.
+_KING_EXAMPLE = (
+    isotope_shift(exact(2), exact(4), exact("1/100"), exact(5)),
+    isotope_shift(exact(1), exact(3), exact("1/100"), exact(5)),
+    exact("1/100"),
+    exact(1),
+    exact(2),
+    exact(3),
+    exact(4),
+)
+
+
+@theorem
+def the_king_plot_of_calcium_ions_is_straight():
+    """For every mass and field factor of two lines and every change of radius, the shifts obey
+    King's relation. The 729 nm line and the fine structure splitting of Ca+, for the isotopes 42,
+    44 and 48 against 40, lie on one line within their errors, a few hundred Hz; Solaro et al.
+    found it straight to 1.3 standard errors. Unless the shifts are divided by mu, the third point
+    is 31 kHz off the line."""
+    k1, k2, f1, f2 = (unknown(name) for name in ("K1", "K2", "F1", "F2"))
+    factor, radius = unknown("mu"), unknown("dr2")
+    with given(f1 > 0, factor > 0):
+        first, second = isotope_shift(k1, f1, factor, radius), isotope_shift(k2, f2, factor, radius)
+        line = show(second / factor == f2 / f1 * first / factor + k2 - f2 / f1 * k1)
+    light = _calcium_nucleus(40)
+    points, raw = [], []
+    for mass_number, (line_729, splitting) in _CALCIUM_SHIFTS.items():
+        mu = mass_factor(_calcium_nucleus(mass_number), light)
+        first = measured(line_729, "solaro-2020")
+        second = measured(splitting, "solaro-2020")
+        points.append((first / mu, second / mu, mu))
+        raw.append((first, second, exact(1)))
+    zero = quantity("0 MHz")
+    return (
+        line
+        and agrees(king_nonlinearity(points), zero)
+        and not agrees(king_nonlinearity(raw), zero)
+        and king_relation(*_KING_EXAMPLE)
+        and not king_relation(2 * _KING_EXAMPLE[0], *_KING_EXAMPLE[1:])
+        and king_relation.applies(*_KING_EXAMPLE)
+        # One isotope against itself has no shift to plot.
+        and not king_relation.applies(exact(0), exact(0), exact(0), *_KING_EXAMPLE[3:])
+    )

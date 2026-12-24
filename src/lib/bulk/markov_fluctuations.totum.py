@@ -16,9 +16,15 @@ continuous time, run in its steady state, and a current that counts jumps. Its r
 after a time t, epsilon^2, times the entropy it produces in that time, in units of k_B, is at least
 2 (`thermodynamic_uncertainty_relation`). `biased_walk_uncertainty` and `biased_walk_production`
 give both for the simplest such process, a walk that steps forwards and backwards at fixed rates.
+
+A chain run in its steady state makes entropy more often than it destroys it, by exactly e^a for
+an entropy a, in runs of any length, once the entropy counts the stationary distribution at the
+ends (`steady_paths_make_entropy_more_often_than_they_destroy_it`, Lebowitz and Spohn 1999).
 """
 
 from fractions import Fraction as _Fraction
+from itertools import pairwise as _pairwise
+from itertools import product as _product
 
 _weight_i, _weight_j, _forward, _reverse = (
     unknown(name) for name in ("weight_i", "weight_j", "forward", "reverse")
@@ -349,4 +355,139 @@ def a_walk_at_rest_has_no_cost_and_no_bound():
         thermodynamic_uncertainty_relation.applies(exact("3/2"), exact("3/2"))
         and not thermodynamic_uncertainty_relation.applies(0, exact("3/2"))
         and not thermodynamic_uncertainty_relation.applies(exact("3/2"), 0)
+    )
+
+
+# A Markov chain run in its steady state: `steps[i][j]` is the chance of a step from i to j, and
+# `stationary` the distribution the chain keeps. The entropy a path produces, in units of k_B, is
+# the log of its probability over that of the same path run backwards (Lebowitz and Spohn 1999,
+# eq. 2.20). Its odds, the exponential of that entropy, are exact fractions here.
+def _steps_are_undoable(steps, stationary, length):
+    """Every row of `steps` is a distribution, `stationary` is positive and kept by the steps, the
+    paths have a whole positive number of steps, and a step that can happen can also be undone."""
+    size = len(steps)
+    return (
+        isinstance(length, int)
+        and length > 0
+        and len(stationary) == size
+        and all(len(row) == size and sum(row) == 1 and min(row) >= 0 for row in steps)
+        and sum(stationary) == 1
+        and min(stationary) > 0
+        and all(
+            sum(stationary[i] * steps[i][j] for i in range(size)) == stationary[j]
+            for j in range(size)
+        )
+        and all((steps[i][j] > 0) == (steps[j][i] > 0) for i in range(size) for j in range(size))
+    )
+
+
+def _probability(steps, start, path):
+    """The chance of a path whose first state is drawn from `start`."""
+    chance = start[path[0]]
+    for i, j in _pairwise(path):
+        chance *= steps[i][j]
+    return chance
+
+
+def entropy_odds(steps, stationary, path, *, boundary=True):
+    """exp(entropy produced along `path`): its steady-state probability over its reverse's.
+
+    With `boundary=False` this is only the flow of entropy to the surroundings, the product of
+    p(i, j) / p(j, i) over the steps (Lebowitz and Spohn's W, eq. 2.19). The two differ by
+    stationary(last) / stationary(first).
+    """
+    forward = _probability(steps, stationary, path)
+    backward = _probability(steps, stationary, path[::-1])
+    if not boundary:
+        return forward / backward * stationary[path[-1]] / stationary[path[0]]
+    return forward / backward
+
+
+def _odds_tally(steps, stationary, length, boundary):
+    """The total chance of the paths of `length` steps, gathered by their odds."""
+    tally = {}
+    for path in _product(range(len(steps)), repeat=length + 1):
+        chance = _probability(steps, stationary, path)
+        if chance:
+            odds = entropy_odds(steps, stationary, path, boundary=boundary)
+            tally[odds] = tally.get(odds, 0) + chance
+    return tally
+
+
+def _symmetric(tally):
+    """Each odds r carries r times the chance of the odds 1/r."""
+    return all(tally.get(1 / odds, 0) * odds == chance for odds, chance in tally.items())
+
+
+@law(
+    when=_steps_are_undoable,
+    source=(
+        "Lebowitz and Spohn, J. Stat. Phys. 95, 333 (1999), eqs. 2.18-2.20, arXiv:cond-mat/9811220"
+    ),
+)
+def steady_paths_make_entropy_more_often_than_they_destroy_it(steps, stationary, length):
+    """In a steady state, producing an entropy a (in units of k_B) over a run of `length` steps is
+    e^a times as likely as destroying it: P(+a) = e^a P(-a), for every length, not only long ones.
+
+    This is the Gallavotti-Cohen symmetry in the form Lebowitz and Spohn give it for a Markov
+    chain. It needs every step that can happen to be undoable (their assumption): a step that can
+    never go back would make an infinite entropy, and the law says nothing there.
+    """
+    return _symmetric(_odds_tally(steps, stationary, length, True))
+
+
+# A three-state chain that circles one way more than the other; it keeps 3/10, 3/10 and 2/5.
+_circling = [
+    [exact(0), exact("2/3"), exact("1/3")],
+    [exact("1/3"), exact(0), exact("2/3")],
+    [exact("1/2"), exact("1/4"), exact("1/4")],
+]
+_circling_keeps = [exact("3/10"), exact("3/10"), exact("2/5")]
+
+
+@theorem
+def a_circling_chain_obeys_the_symmetry_at_every_length_checked():
+    """Runs of 1, 2, 3 and 4 steps all satisfy P(+a) = e^a P(-a)."""
+    law = steady_paths_make_entropy_more_often_than_they_destroy_it
+    return all(law(_circling, _circling_keeps, length) for length in (1, 2, 3, 4))
+
+
+@theorem
+def the_entropy_given_to_the_surroundings_alone_breaks_the_symmetry_in_a_short_run():
+    """Leave out the stationary boundary term and short runs break the symmetry: the flow to the
+    surroundings matches the produced entropy only as the run grows long (Lebowitz and Spohn,
+    "up to boundary terms")."""
+    return not any(
+        _symmetric(_odds_tally(_circling, _circling_keeps, length, False)) for length in (1, 2, 3)
+    )
+
+
+@theorem
+def a_step_that_cannot_be_undone_is_outside_the_symmetry():
+    """The circling chain is inside; a chain that steps 0 -> 1 -> 2 -> 0 and never back is not."""
+    one_way = [
+        [exact(0), exact(1), exact(0)],
+        [exact(0), exact(0), exact(1)],
+        [exact(1), exact(0), exact(0)],
+    ]
+    third = exact("1/3")
+    law = steady_paths_make_entropy_more_often_than_they_destroy_it
+    return law.applies(_circling, _circling_keeps, 2) and not law.applies(
+        one_way, [third, third, third], 2
+    )
+
+
+@theorem
+def a_ring_walked_forwards_two_times_in_three_doubles_the_odds_each_step():
+    """Three states in a ring, a step forwards with chance 2/3 and back with 1/3, kept evenly.
+    A step forwards produces log 2 and has odds 2; one step back has odds 1/2; and the chance of
+    the first, 2/3, is twice the chance of the second, 1/3."""
+    third, two_thirds = exact("1/3"), exact("2/3")
+    ring = [[0, two_thirds, third], [third, 0, two_thirds], [two_thirds, third, 0]]
+    even = [third, third, third]
+    return (
+        entropy_odds(ring, even, (0, 1)) == 2
+        and entropy_odds(ring, even, (1, 0)) == exact("1/2")
+        and _odds_tally(ring, even, 1, True) == {2: two_thirds, exact("1/2"): third}
+        and steady_paths_make_entropy_more_often_than_they_destroy_it(ring, even, 5)
     )

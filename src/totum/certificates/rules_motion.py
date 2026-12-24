@@ -167,8 +167,8 @@ def _check_lasts(s: Statement, data: Json, before: Sequence[Statement]) -> None:
             run = _run(s, steps, before)
             _allow(run, [*always_so, *lasting, *s.so_when])
             _shows(run, kind, goal)
-        for event in events:
-            _check_event(s, event, before, nature)
+        for index, event in enumerate(events):
+            _check_event(s, event, before, nature, index)
         _check_fixed(s, *(goal for _, goal in lasting), *shares)
 
 
@@ -262,7 +262,11 @@ def _check_in_proportion(
 
 
 def _check_event(
-    s: Statement, data: Json, before: Sequence[Statement], nature: Sequence[Claim]
+    s: Statement,
+    data: Json,
+    before: Sequence[Statement],
+    nature: Sequence[Claim],
+    index: int,
 ) -> None:
     """At the last moment of a flight, all that holds at each moment holds, and the event's `when`.
 
@@ -308,7 +312,9 @@ def _check_event(
         _read_given_witness(data.get("witness", [])),
         s.rates,
     )
-    s.events.append((steps, when))
+    # The statement was read with its events (`_read_events`), so what was checked here takes the
+    # place of what was read: an event with `first` is held to a `when` that the checker makes.
+    s.events[index] = (steps, when)
     proofs = data["proofs"]
     _ask(len(proofs) == len(s.start), "each claim needs a proof that the event keeps it")
     for (kind, goal), proof in zip(s.start, proofs, strict=True):

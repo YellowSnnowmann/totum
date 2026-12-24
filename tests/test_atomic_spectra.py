@@ -34,3 +34,18 @@ def test_sodium_quantum_defect_is_empirical_and_bounded_to_the_s_series() -> Non
     assert not spectra.sodium_quantum_defect.applies(7, quantity("0 cm^-1"))
     with pytest.raises(ChemError, match="integer n from 8 to 12"):
         spectra.sodium_s_wavenumber(13)
+
+
+def test_the_other_lyman_alpha_line_keeps_its_strength_and_glass_is_refused() -> None:
+    """NIST 5.12 gives 1s - 2p (1/2), 2 and 2 states, A = 6.2648e8 per second and f = 0.13880 at
+    121.5673644608 nm. Both are printed to 5 digits: half a last digit of f is 5e-6, and half a
+    last digit of A moves the computed f by 1.1e-6."""
+    lasers = use("lasers")
+    rate, wavelength = quantity("6.2648e8 s^-1"), quantity("121.5673644608 nm")
+    found = lasers.line_strength(rate, wavelength, 2, 2)
+    assert abs(found - exact("0.13880")) < exact("0.0000061")
+    law = lasers.a_line_absorbs_as_strongly_as_it_glows
+    assert law.applies(found, rate, wavelength, 2, 2, 1)
+    assert not law.applies(found, rate, wavelength, 2, 2, exact("3/2"))
+    with pytest.raises(ChemError, match="whole and positive"):
+        lasers.line_strength(rate, wavelength, 2, 0)

@@ -5,7 +5,7 @@ Nuclei: which kinds exist, what binds them, and how they decay, split, and fuse,
 | Program | What it claims |
 | --- | --- |
 | [`alpha_tunnelling`](alpha_tunnelling.totum.py) | Alpha decay as tunnelling through a wall of charge (Gamow): the Geiger-Nuttall rule for half-lives. |
-| [`beta_spectrum`](beta_spectrum.totum.py) | How beta decay shares its energy and how fast it goes (Fermi's rule). |
+| [`beta_spectrum`](beta_spectrum.totum.py) | How beta decay shares its energy and how fast it goes (Fermi's rule), and the Ikeda sum rule for Gamow-Teller strength, held to zirconium-90. |
 | [`binding`](binding.totum.py) | Binding energy: the liquid-drop mass formula, the pairing gap and odd-even staggering, and the energy released by fission and fusion. |
 | [`decay`](decay.totum.py) | The exact survival curve halves after one half-life and obeys its rate equation. Numerical models also cover decay chains and the energy released. |
 | [`fission`](fission.totum.py) | A heavy nucleus catches a neutron and splits: the products, the energy, neutron counts, chain reactions, liquid-drop fissility, and the inverse-speed absorption law. |

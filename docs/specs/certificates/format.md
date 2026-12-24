@@ -162,6 +162,13 @@ cannot hold two claims that seem to contradict each other because they are about
   NCBI tables, with its start codons. It prints each coding sequence and each protein in full, the organism,
   the reaction, and each citation.
 
+A motion's own premises are read with its statement for the same reason. The `events` of `lasts` are read
+when the statement is, and not only by the rule that replays their proofs, so the words of a statement read
+from a file still say that the motion jumps: `at each event, if ... just before it: C becomes C + step`.
+Read without them, those words would say that what lasts does so through a motion with no jump in it, which
+is another claim and a weaker one to assume. The rule puts what it checked in the place of what was read,
+because an event with `first` is held to a `when` that the checker makes itself.
+
 Free text, such as a gene name, an organism, a citation, a species, or a medium, is printed in quotes as Python
 writes a string. Text with a line break, a control character, or a mark that is not seen, such as one that turns
 text right to left, is refused. So a gene named `a) or (b` prints as `('a) or (b')`, and cannot pass for a

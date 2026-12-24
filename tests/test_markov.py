@@ -10,6 +10,7 @@ from totum import (
     ChemError,
     check_markov_certificate,
     continuous_markov_chain,
+    exact,
     expectation,
     finite_state_projection_bound,
     finite_state_projection_certificate,
@@ -19,6 +20,7 @@ from totum import (
     quantity,
     two_state_relaxation,
     unknown,
+    use,
 )
 from totum.checking.evidence import gather
 from totum.prover import nothing_given
@@ -165,3 +167,20 @@ def test_two_state_relaxation_preserves_rate_units() -> None:
         two_state_relaxation(quantity("2 m"), quantity("3 m"))
     with pytest.raises(ChemError, match="exact numbers"):
         two_state_relaxation(True, 3)
+
+
+def test_a_driven_ring_keeps_the_fluctuation_symmetry_and_a_trap_is_refused() -> None:
+    """Three states in a ring: forwards 1/2, backwards 1/4, stay 1/4, kept evenly. A step forwards
+    has odds (1/3 * 1/2) / (1/3 * 1/4) = 2, and every run length satisfies P(+a) = e^a P(-a). A
+    state that is never left, or a distribution the steps do not keep, is outside the law."""
+    fluctuation = use("markov_fluctuations")
+    law = fluctuation.steady_paths_make_entropy_more_often_than_they_destroy_it
+    half, quarter, third = exact("1/2"), exact("1/4"), exact("1/3")
+    ring = [[quarter, half, quarter], [quarter, quarter, half], [half, quarter, quarter]]
+    even = [third, third, third]
+    assert fluctuation.entropy_odds(ring, even, (0, 1)) == 2
+    assert fluctuation.entropy_odds(ring, even, (0, 1, 2, 0)) == 8
+    assert all(law(ring, even, length) for length in range(1, 5))
+    trap = [[half, half], [exact(0), exact(1)]]
+    assert not law.applies(trap, [exact(0), exact(1)], 2)
+    assert not law.applies(ring, [half, quarter, quarter], 2)

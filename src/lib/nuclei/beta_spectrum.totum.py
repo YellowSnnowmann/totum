@@ -5,6 +5,9 @@ a limit. The invisible rest goes to the neutrino, which is how Pauli guessed tha
 
 Energies and momenta here are in units of the electron: `total` is its energy with its mass,
 divided by m c^2, and `momentum` is p / (m c).
+
+The Gamow-Teller strength that flips a nucleon's spin as it turns over obeys the Ikeda sum
+rule: beta minus less beta plus is three times the neutron excess.
 """
 
 # Other programs of the library that this one builds on.
@@ -222,3 +225,83 @@ def a_heavy_nucleus_is_not_covered():
     So the rule makes no claim.
     """
     return not fermi_rule.applies(quantity("1 s"), exact(2), 55, exact(1))
+
+
+# Gamow-Teller strength flips a nucleon's spin as it turns a neutron into a proton (beta minus)
+# or back (beta plus). Its two totals differ by 3 (N - Z) whatever the forces between nucleons:
+# the Ikeda sum rule. Configuration mixing pushes part of the strength from the giant resonance,
+# below about 16 MeV of excitation, up into the continuum at 20 to 50 MeV, so a total must be
+# counted at least that high (Yako et al. 2005).
+_SUMMED_HIGH_ENOUGH = quantity("50 MeV")
+
+
+def ikeda_sum(neutrons, protons):
+    """3 (N - Z), what the beta-minus Gamow-Teller strength exceeds the beta-plus by."""
+    for name, count in (("neutrons", neutrons), ("protons", protons)):
+        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+            raise ChemError(f"the number of {name} must be a whole number from 0 up: {count!r}")
+    return 3 * (neutrons - protons)
+
+
+def _counted_through_the_continuum(beta_minus, beta_plus, neutrons, protons, summed_to):
+    """The strengths are counted up to at least 50 MeV of excitation, past the 20 to 50 MeV
+    where configuration mixing moves strength out of the giant resonance."""
+    return summed_to >= _SUMMED_HIGH_ENOUGH
+
+
+@law(
+    when=_counted_through_the_continuum,
+    source=(
+        "Ikeda, Fujii and Fujita, Phys. Lett. 3, 271 (1963); measured on 90Zr by Yako et al., "
+        "Phys. Lett. B 615, 193 (2005), arXiv:nucl-ex/0411011"
+    ),
+)
+def ikeda_sum_rule(beta_minus, beta_plus, neutrons, protons, summed_to):
+    """The beta-minus Gamow-Teller strength of a nucleus less its beta-plus strength is
+    3 (N - Z), `ikeda_sum`, in units in which a free neutron's decay has 3.
+
+    The rule is exact for the whole strength; what is measured is the strength up to
+    `summed_to`. Counted only through the giant resonance, below about 16 MeV, the strength
+    looked about half of the rule across the periodic table in the 1980s, 61% for zirconium-90:
+    the "quenching" of Gamow-Teller strength. That count is outside the range. The measurement
+    errors may add up to a fifth of the rule; zirconium-90's, at three standard errors, come to
+    17% of it, before the 16% of the unit cross section that scales every strength alike.
+    """
+    rule = ikeda_sum(neutrons, protons)
+    if rule == 0:
+        return agrees(beta_minus - beta_plus, rule)
+    return agrees(beta_minus - beta_plus, rule, within=abs(exact(rule)) / 5)
+
+
+# Zirconium-90, 50 neutrons and 40 protons, counted to 50 MeV with (p,n) and (n,p) at 300 MeV
+# and the spin-monopole strength taken off (Yako et al. 2005). Each error adds the statistical,
+# the decomposition and the spin-monopole errors in quadrature; the 16% unit cross section,
+# common to both and left out of the paper's quenching factor too, is left out.
+_zirconium_beta_minus = measured("29.3(11)", "yako-2005")
+_zirconium_beta_plus = measured("2.9(6)", "yako-2005")
+
+# The 1980s count of the beta-minus strength through the giant resonance only, below 16 MeV,
+# which fixes the unit cross section (Yako et al. 2005, quoting Gaarde 1981).
+_zirconium_resonance_only = measured("18.3(30)", "yako-2005")
+
+
+@theorem
+def zirconium_90_holds_its_sum_rule_once_the_continuum_is_counted():
+    """29.3 less 2.9 is 26.4, 0.88 of the rule's 30 and within three standard errors of all of
+    it. Yako et al. ascribe the tenth or so still missing to the Delta resonance, far above.
+
+    The 18.3 of the resonance alone would not agree if it were all there is.
+    """
+    counted = (_zirconium_beta_minus, _zirconium_beta_plus, 50, 40, quantity("50 MeV"))
+    resonance = (_zirconium_resonance_only, exact(0), 50, 40, quantity("50 MeV"))
+    return ikeda_sum_rule(*counted) and not ikeda_sum_rule(*resonance)
+
+
+@theorem
+def a_count_that_stops_at_the_giant_resonance_is_outside_the_rule():
+    """Counted to 50 MeV the rule applies; counted to 16 MeV, the top of the giant resonance,
+    it does not."""
+    strengths = (_zirconium_resonance_only, exact(0), 50, 40)
+    return ikeda_sum_rule.applies(*strengths, quantity("50 MeV")) and not ikeda_sum_rule.applies(
+        *strengths, quantity("16 MeV")
+    )

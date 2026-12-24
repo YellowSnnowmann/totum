@@ -12,6 +12,8 @@ These laws cover central-field levels, angular momentum coupling, and atomic spe
 | `linear_stark_relation` | `fine_structure` | The principal quantum number is two in the degenerate Coulomb model. |
 | `moseley_k_alpha` | `atomic_spectra` | The atomic number is at least two and the Rydberg energy is positive. |
 | `sodium_quantum_defect` | `atomic_spectra` | Neutral sodium ns₁/₂ levels with integer n from 8 to 12 inclusive. |
+| `rydberg_series` | `atomic_spectra` | The Rydberg energy is above zero and n is above the defect, so the level is bound outside the core. |
+| `king_relation` | `atomic_spectra` | The two isotopes differ, so mu is not zero, and the first line feels the size of the nucleus, so its field factor is not zero. |
 | `two_levels_balance` | `atomic_spectra` | The ratio and the density are not below zero, and the decay, the collision rate, the weights, the gap, and the temperature are above zero. |
 | `wigner_eckart` | `angular_momentum` | Both states and the tensor component have allowed angular projections. |
 | `fine_structure_rule` | `fine_structure` | The nucleus has at most 10 protons. |

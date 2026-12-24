@@ -35,6 +35,8 @@ These laws cover matter in bulk. The [range catalog](../ranges.md) describes how
 | `fields_stay_outside` | `superconductivity` | The depth is above zero. |
 | `line_nodes_deepen_the_field_in_step_with_the_temperature` | `superconductivity` | The gap and T_c are above zero, and the temperature is above zero and at most T_c / 4. |
 | `a_full_gap_hides_the_change_in_depth` | `superconductivity` | The gap and T_c are above zero, and the temperature is above zero and at most T_c / 4. |
+| `shapiro_steps` | `superconductivity` | Microwaves drive the junction: the frequency is above zero. Without them there are no microwave-induced steps; the junction can still carry current at finite voltage. |
+| `clogston_chandrasekhar_limit` | `superconductivity` | Spin-singlet pairs in a field that acts only on spin, at zero temperature: the gap is above zero. |
 | `spontaneous` | `thermodynamics` | The temperature is above zero. |
 | `carnot_limit` | `thermodynamics` | The cold side is above 0 K and colder than the hot side, and the heat in is not below zero. |
 | `nothing_piles_up` | `viscous_flow` | The flow is one that `Flow` made, with its slopes at a place and a time. |
@@ -58,3 +60,6 @@ These laws cover matter in bulk. The [range catalog](../ranges.md) describes how
 | `a_tall_barrier_lets_a_dirac_electron_straight_through` | `crystal_bands` | The approach is from the front, within a quarter turn of straight on, and the barrier is far taller than the electron's energy, which is what this form of the transmission assumes. |
 | `bistable_front` | `reaction_diffusion` | The threshold a is between zero and one, and the diffusivity and the rate are above zero. |
 | `eckhaus_growth` | `reaction_diffusion` | The squared wavenumber of the stripe is below one, in units where the band of growing wavenumbers ends at one. |
+| `a_drops_edge_pulls_its_angle_round` | `surfaces` | The tension and the contact radius are above zero, both angles are no more than half a turn, and the edge leaves a cosine that an angle can still have. |
+| `a_free_surface_cells_up_above_eighty` | `surfaces` | The fall in tension with heat, the depth, the drop across the layer, the viscosity and the spread of heat are all above zero, so the layer is heated from below, where the surface pulls the warm liquid aside and more warm liquid follows. Heated from above it is refused: the drop then runs the other way and the surface damps the flow instead of driving it. |
+| `young` | `surfaces` | All three energies are above zero, the angle is no more than half a turn, and the liquid covers only part of the solid, so neither dry nor wetted solid beats the other by more than the liquid's own tension. |

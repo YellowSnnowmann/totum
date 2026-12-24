@@ -3,6 +3,9 @@
 Nobody can touch a star. All that arrives is light, and three things can be read from it: how much
 there is, how much of it is blue, and which colours are missing. Dark lines are light that atoms
 took on the way out. Which lines show says more about heat than about what the star is made of.
+
+The disc of a star is not evenly bright either, and the light that leaves it does not stop at the
+star: it eats a round hole in whatever gas surrounds it. Both are here.
 """
 
 from totum.numbers.units import middle
@@ -16,6 +19,7 @@ _electron = use("particles").electron
 _orbits = use("orbits")
 _stars = use("stars")
 _statistical = use("statistical_mechanics")
+use("sources")
 
 # Hydrogen-1, whose levels give the lines of hydrogen.
 _proton = _isotopes.isotope(H, 1)
@@ -213,6 +217,110 @@ def hydrogen_ready_for_lines(temperature, electron_pressure):
     return lifted / all_
 
 
+_LIMB_DARKENING = (
+    "Mandel and Agol, Analytic Light Curves for Planetary Transit Searches, Astrophys. J. 580, "
+    "L171 (2002), doi:10.1086/345520, section 4, with the normalising flux of its section 3"
+)
+_STROMGREN = (
+    "Iliev and others, Cosmological radiative transfer codes comparison project - I, Mon. Not. R. "
+    "Astron. Soc. 371, 1057 (2006), doi:10.1111/j.1365-2966.2006.10775.x, equations (7) and (8): "
+    "the balance of Stromgren (1939), as Osterbrock and Ferland set it out in their section 2.2"
+)
+
+
+def limb_brightness(cosine, first, second):
+    """How bright the disc of a star is at this angle, against its centre.
+
+    `cosine` is the cosine of the angle between the line of sight and the normal to the surface:
+    1 at the middle of the disc and 0 at its edge. `first` and `second` are the two coefficients
+    of the quadratic law, 1 - u1 (1 - mu) - u2 (1 - mu)^2. Light from the edge leaves at a slant
+    and so comes from higher, cooler gas, which is why the edge is darker. The quadratic shape
+    itself is a fitting form, not a result of following light through an atmosphere.
+    """
+    return 1 - first * (1 - cosine) - second * (1 - cosine) ** 2
+
+
+def disc_brightness(first, second):
+    """The mean brightness of the whole disc, against the middle of it: 1 - u1/3 - u2/6.
+
+    A planet hides the brightness under itself, and the transit is measured against this mean, so
+    one crossing the middle of the disc dims the star by more than the square of the size ratio
+    and one near the edge by less.
+    """
+    return 1 - first / 3 - second / 6
+
+
+def _coefficients_that_leave_the_edge_shining(first, second):
+    """A pair of coefficients summing to less than one, so the very edge of the star still shines.
+
+    The source states that condition with the law. A pair summing to one or more leaves the edge
+    of the disc dark or shining with negative light, which is no atmosphere at all, so the fit is
+    refused there.
+    """
+    return first + second < 1
+
+
+@law(when=_coefficients_that_leave_the_edge_shining, source=_LIMB_DARKENING)
+def a_darkened_disc_averages_a_third_and_a_sixth(first, second):
+    """Averaged over its face, the quadratic law gives 1 - u1/3 - u2/6 of the middle brightness.
+
+    The ring at mu covers 2 mu of the disc for each step in mu, so the mean is the integral of
+    2 mu I(mu) from the edge to the middle. This says nothing about stars that the fitting form
+    does not already say. The integrand is a cubic in mu, and the three-point rule of Simpson
+    integrates a cubic exactly, so the check below does not run the formula backwards.
+    """
+
+    def ring(cosine):
+        """What the ring at this cosine adds to the mean: 2 mu I(mu)."""
+        return 2 * cosine * limb_brightness(cosine, first, second)
+
+    rule = (ring(0) + 4 * ring(exact("1/2")) + ring(1)) / 6
+    return agrees(disc_brightness(first, second), rule)
+
+
+def recombination_time(density, coefficient):
+    """How long a freed electron goes before a proton catches it again: 1 / (alpha_B n_H).
+
+    `coefficient` is the case B rate, which leaves out captures straight to the lowest level: the
+    photon one of those gives off frees another atom at once, so it never leaves the cloud.
+    """
+    if not (density > 0 * density and coefficient > 0 * coefficient):
+        raise ChemError("this needs a density and a recombination coefficient above zero")
+    return 1 / (coefficient * density)
+
+
+def _a_settled_round_cloud_of_hydrogen(radius, photon_rate, density, coefficient, settled):
+    """A round cloud of hydrogen of one density around one source, with its edge no longer moving.
+
+    Use a radius, a photon rate, a density and a recombination coefficient above zero. Every
+    ionising photon is taken to be spent on hydrogen, with as many free electrons as protons. A
+    cloud whose edge is still running outwards has not reached this size yet, so being settled has
+    to be attested rather than assumed. Dust, which takes a good share of the photons in a real
+    nebula, and clumps, which hurry recombination along, are left out.
+    """
+    return (
+        settled is True
+        and radius > 0 * radius
+        and photon_rate > 0 * photon_rate
+        and density > 0 * density
+        and coefficient > 0 * coefficient
+    )
+
+
+@law(when=_a_settled_round_cloud_of_hydrogen, source=_STROMGREN)
+def recombinations_spend_the_ionising_photons(
+    radius, photon_rate, density, coefficient, settled: bool
+):
+    """The cloud stops growing where the recombinations inside it come to the star's photon rate.
+
+    That is 4 pi R^3 n_H^2 alpha_B / 3 = Q_H, which fixes the radius of the hole the star eats in
+    the gas. Every photon freeing an electron is matched by an electron found again, so the
+    radius falls as the two-thirds power of the density: gas a thousand times thicker is lit to a
+    hundredth of the distance.
+    """
+    return agrees(4 * pi * radius**3 * density**2 * coefficient / 3, photon_rate)
+
+
 @theorem
 def a_hundred_times_the_light_is_five_magnitudes():
     """That is what a magnitude means. This only checks that the formulas here say so."""
@@ -329,3 +437,60 @@ def inside_a_star_the_formula_does_not_hold():
 
     # At a billion kelvin electrons near light speed, and `places` is refused.
     return crowded and not places.applies(quantity("1e9 K"))
+
+
+@theorem
+def the_edge_of_hd_209458_shines_a_third_as_bright_as_its_middle():
+    """Its transit gives u1 = 0.296(25) and u2 = 0.34(4), so 1 - u1 - u2 comes to about 0.36.
+
+    Those are the coefficients the source fits to the Hubble light curve of the transit, and the
+    edge of the disc is darker than its average, which is darker than its middle. The law itself is
+    an exact identity, so it is checked on the pair that models of this star's atmosphere give in
+    the I band, 0.292 and 0.35: those average to 0.84433 of the middle brightness, so a planet
+    crossing the middle of this star dims it by a fifth more than its share of the area. Measured
+    coefficients carry an error ball, which the identity has nothing to say about. A pair summing
+    above one is refused.
+    """
+    first = measured("0.296(25)", "mandel-agol-2002-transits")
+    second = measured("0.34(4)", "mandel-agol-2002-transits")
+    modelled = (exact("0.292"), exact("0.35"))
+    edge, mean = limb_brightness(0, first, second), disc_brightness(first, second)
+    return (
+        a_darkened_disc_averages_a_third_and_a_sixth.applies(*modelled)
+        and a_darkened_disc_averages_a_third_and_a_sixth(*modelled)
+        and edge < mean < limb_brightness(1, first, second)
+        and abs(disc_brightness(*modelled) - exact("0.84433")) < exact("1e-5")
+        and not a_darkened_disc_averages_a_third_and_a_sixth.applies(exact("1.2"), exact(0))
+    )
+
+
+@theorem
+def eight_times_the_gas_leaves_a_quarter_of_the_cloud():
+    """5e48 photons a second in gas of 1e-3 per cm^3 reach out to the 5.4 kpc the source gives.
+
+    Test 1 of the comparison in the source, at 10,000 K, where case B recombination runs at
+    2.59e-13 cm^3/s, taken here as uncertain in its last figure, which is all the source gives of
+    it; it falls as the three-quarter power of the temperature, so it belongs to those 10,000 K and
+    to nothing else. The gas waits 3.86e15 s between captures, which that
+    last figure pins down to about 1.5%. The radius is bracketed rather
+    than solved: 5.35 kpc leaves photons over and 5.45 kpc runs short, so it rounds to the 5.4 kpc
+    published. Eight times the density leaves exactly a quarter of the radius, the two-thirds
+    power. A cloud still growing is refused.
+    """
+    rate, density = quantity("5e48 s^-1"), quantity("1e-3 cm^-3")
+    coefficient = measured("2.59(1)e-13 cm^3/s", "iliev-2006-codes-comparison")
+    spent = recombinations_spend_the_ionising_photons
+
+    def balance(across):
+        """Recombinations inside a cloud this many kiloparsecs across, over the photons made."""
+        radius = exact(across) * 1000 * _parsec
+        return 4 * pi * radius**3 * density**2 * coefficient / (3 * rate)
+
+    return (
+        spent(exact("5.4") * 1000 * _parsec, rate, density, coefficient, True)
+        and spent(exact("1.35") * 1000 * _parsec, rate, 8 * density, coefficient, True)
+        and balance("5.35") < 1 < balance("5.45")
+        and abs(recombination_time(density, coefficient) - quantity("3.86e15 s"))
+        < quantity("6e13 s")
+        and not spent.applies(exact("5.4") * 1000 * _parsec, rate, density, coefficient, False)
+    )

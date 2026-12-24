@@ -2463,3 +2463,24 @@ def test_the_lasting_strain_doubles_only_when_the_time_left_falls_sixteenfold() 
     assert not law(offset, 2 * offset, left, left / 8, True)
     with pytest.raises(ChemError, match="less time left"):
         law(offset, 2 * offset, left / 16, left, True)
+
+
+def test_the_sunyaev_zeldovich_dip_needs_electrons_the_series_can_follow() -> None:
+    """Gas at 5 keV with an optical depth of 1/100 has a y near 1e-4; its dip is a little less
+    than -2y, and the series is refused for 20 keV gas or for no gas at all."""
+    o = use("oldest_light")
+    law = o.hot_gas_dims_the_low_frequencies
+    warm = quantity("5 keV")
+    y = o.compton_y(warm, exact("1/100"))
+    assert exact("9e-5") < y < exact("1e-4")
+    shift = o.rayleigh_jeans_shift(y, warm)
+    assert law.applies(shift, y, warm)
+    assert law(shift, y, warm)
+    assert not law(-2 * y, y, warm)
+    assert -2 * y < shift < 0
+    assert not law.applies(shift, y, quantity("20 keV"))
+    assert not law.applies(shift, exact(0), warm)
+    with pytest.raises(ChemError, match="optical depth must be above zero"):
+        o.compton_y(warm, exact(0))
+    with pytest.raises(ChemError, match="must be above zero"):
+        o.sz_shape(exact(0))

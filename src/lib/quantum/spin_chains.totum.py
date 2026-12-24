@@ -602,3 +602,72 @@ def six_vertex_transfer_matrices_with_one_delta_commute():
         and _multiply(one, other) != _multiply(other, one)
         and not transfer_matrices_commute.applies(yang_one, half_one, 4)
     )
+
+
+# The Kitaev honeycomb: spins one half on a honeycomb, each bond of one of three kinds, x, y and z,
+# coupling only that part of the two spins.
+
+_HONEYCOMB = (
+    "Kitaev, Anyons in an exactly solved model and beyond, Ann. Phys. 321, 2 (2006),"
+    " arXiv:cond-mat/0506438, section 4, eqs. 32 and 33"
+)
+
+
+def honeycomb_band_square(first, second, couplings):
+    """|f(q)|^2, the square of the energy of the free Majorana fermions of the honeycomb with no
+    vortex, f(q) = 2 (J_x e^(i q.n1) + J_y e^(i q.n2) + J_z). q.n1 and q.n2 are given as shares of
+    a whole turn, so the energy is exact."""
+    jx, jy, jz = couplings
+    for number in couplings:
+        _must_be_plain(number)
+    f = 2 * (jx * turn(first) + jy * turn(second) + jz * _one)
+    return (f * f.conjugate).re
+
+
+def _three_bonds(gapless: bool, jx, jy, jz):
+    """The couplings are plain numbers and not all of them are zero."""
+    for number in (jx, jy, jz):
+        _must_be_plain(number)
+    return not (jx == 0 and jy == 0 and jz == 0)
+
+
+@law(when=_three_bonds, source=_HONEYCOMB)
+def honeycomb_phase(gapless: bool, jx, jy, jz):
+    """Kitaev's honeycomb has no gap exactly where |J_x|, |J_y| and |J_z| make a triangle: none of
+    them is more than the other two together.
+
+    The spins split into Majorana fermions that hop in a field that does not move. Its lowest
+    energy has no vortex (Lieb), and there the fermions have the energy |f(q)|, which is zero for
+    some q exactly when the three couplings, as lengths, can close a triangle. Outside it one
+    coupling wins, and the phase is gapped: a toric code. With no coupling at all there is no
+    model to speak of, and it is refused.
+    """
+    a, b, c = abs(jx), abs(jy), abs(jz)
+    return gapless == (a <= b + c and b <= a + c and c <= a + b)
+
+
+_HONEYCOMB_GRID = [exact(k) / 6 for k in range(6)]
+
+
+@theorem
+def kitaev_s_honeycomb_closes_its_gap_inside_the_triangle():
+    """With J_x = J_y = J_z the energy is zero at q.n1 = 1/3 and q.n2 = 2/3 of a turn, as Kitaev
+    found. At J_z = J_x + J_y, the edge of the triangle, it is zero where both phases are half a
+    turn. At J_z = 3 with J_x = J_y = 1 it is nowhere below 2 (J_z - J_x - J_y) on a grid of
+    sixths of a turn, and it is 2 at that same place: a gap."""
+    equal, edge, apart = (exact(1), exact(1), exact(1)), (1, 1, 2), (1, 1, 3)
+    half = exact("1/2")
+    gapped = [honeycomb_band_square(a, b, apart) for a in _HONEYCOMB_GRID for b in _HONEYCOMB_GRID]
+    return (
+        honeycomb_band_square(exact("1/3"), exact("2/3"), equal) == 0
+        and honeycomb_band_square(half, half, edge) == 0
+        and all(value >= 4 for value in gapped)
+        and honeycomb_band_square(half, half, apart) == 4
+        and honeycomb_phase(True, *equal)
+        and honeycomb_phase(True, *edge)
+        and honeycomb_phase(False, *apart)
+        and not honeycomb_phase(True, *apart)
+        and honeycomb_phase.applies(True, *equal)
+        # With no bonds there is no model.
+        and not honeycomb_phase.applies(True, 0, 0, 0)
+    )
