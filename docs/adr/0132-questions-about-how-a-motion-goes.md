@@ -122,7 +122,9 @@ exactly. Otherwise g could come back to zero at moments that close in on the sta
 g after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. With `==`,
 and no `after`, g <= 0 at the point, worked out exactly: from a start above the level, g may never come back to it, E's
 first part holds at the start and its second says nothing. That is what F says, and not only what a proof of it asks,
-as F may be stated. A moment that comes is one that F says comes, which says that it is there.
+as F may be stated. For the same reason g is a polynomial of unknowns alone, which has a value at every moment: of
+one that may have none, as 1 / (x - 1), g >= 0 may hold from a moment on but not at it, and there is no first such
+moment. A moment that comes is one that F says comes, which says that it is there.
 
 **How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
 goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
@@ -159,7 +161,8 @@ assumption, and for each way the parts of E that make it false: a moment by D co
 deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at
 each moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
 `then_never` makes a fail at t*, and o fail from t* on; `first` makes g >= 0 come, and g has no jump and is not above
-zero at the start (for `==`, as the point shows), so g comes to its level, at a first moment, and o fails there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
+zero at the start (for `==`, as the point shows), and is a polynomial, so g comes to its level, at a first moment,
+and o fails there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
 the same in what is asked and in E: E says that each comes, as M0 goes on for ever, with what is so at it as asked,
 and then that the failing place fails. So G is false at K0, s0 and M0, and both sides cannot be shown.
 
@@ -173,6 +176,7 @@ and then that the failing place fails. So G is false at K0, s0 and M0, and both 
 | a chain failed at the moment that F's link chose, after some moment | each moment before the failing place is a first moment |
 | a first moment after the start that the motion never has | g leaves the level at the point, or F says that it comes |
 | a first moment of g == 0 that a stated F says nothing of, from a start above the level | g <= 0 at the point |
+| a first moment of a g that has no value at its level, so that there is none | g is a polynomial of unknowns |
 | F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
 | H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |
