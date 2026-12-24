@@ -23,8 +23,9 @@ from .intervals import (
     _times_interval,
     _witness_pi,
 )
+from .placed import _total_integral
 from .statements import Statement
-from .steps import Run, _total_integral
+from .steps import Run
 from .work import _TERM, _current, _number_work, _one_term_power_work, _spend
 
 

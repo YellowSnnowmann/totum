@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
 from totum.certificates.formulas import _change, _reachable, _window_parts
+from totum.certificates.placed import _total_integral
 from totum.certificates.polynomials import _made_of, _power, _times
-from totum.certificates.steps import _total_integral
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
 from totum.prover.core.placement import _itself, _number_conclusions, _number_premises

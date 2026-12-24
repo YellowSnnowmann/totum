@@ -61,6 +61,7 @@ from totum.certificates.intervals import (
     _times_interval,
 )
 from totum.certificates.lets import _NUMBER_TOO_LARGE
+from totum.certificates.placed import Placed
 from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _dot, _multiply_rational_matrices
 from totum.certificates.rules_motion import _carried as _carried_by_links
@@ -68,7 +69,7 @@ from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
-from totum.certificates.steps import _STEP, Placed, Run
+from totum.certificates.steps import _STEP, Run
 from totum.certificates.tubes import _product_work
 from totum.certificates.work import (
     _CALL_TOO_MUCH,

@@ -33,6 +33,7 @@ from .formulas import (
     _vanishes,
 )
 from .moments import _Chain
+from .placed import Placed
 from .polynomials import (
     _add,
     _ask_unknowns,
@@ -46,7 +47,7 @@ from .polynomials import (
 from .rules_cases import _check_fixed
 from .statement_reader import _ASSUMED_LINK, _PARTS, _read_given_witness
 from .statements import Statement
-from .steps import Placed, Run
+from .steps import Run
 from .witnesses import _allow, _check_witness, _run, _shows
 from .work import _TERM, _add_numbers, _divide_numbers, _keeping, _Kept, _pass_work, _spend
 

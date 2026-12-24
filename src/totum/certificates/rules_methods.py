@@ -13,13 +13,14 @@ from .atoms import _atoms_in
 from .core import _KINDS, _OPPOSITE, Claim, Json, Polynomial, _ask, _only
 from .follows import _WORKED_OUT, _ask_none_defined
 from .formulas import _reachable, _unknowns, _unknowns_and_wholes, _vanishes
+from .placed import Placed, _lone_atom, _same_atom
 from .points import _premise_formulas
 from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial
 from .rules_motion import _check_joined
 from .shapes import Shape, _Keys
 from .statement_reader import _MARKER, _PARTS
 from .statements import Ending, Moment, Says, Statement
-from .steps import Key, Placed, Run, _lone_atom, _same_atom
+from .steps import Key, Run
 from .witnesses import _allow, _shows
 from .work import _TERM, _spend
 

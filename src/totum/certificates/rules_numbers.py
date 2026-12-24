@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, Refused, _ask, _only
 from .formulas import _SMOOTH, _change, _has_derivative_jet, _reachable, _wave_by_laws
+from .placed import _lone_atom
 from .polynomials import (
     _add,
     _ask_unknowns,
@@ -26,7 +27,7 @@ from .polynomials import (
 )
 from .printing import _formula_in_words
 from .statements import Statement
-from .steps import Run, _lone_atom
+from .steps import Run
 from .witnesses import _allow, _run, _shows
 from .work import _keeping, _Kept
 
