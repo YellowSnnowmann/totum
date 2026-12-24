@@ -259,6 +259,7 @@ _PARTS = {
             "always",
             "first",
             "deadline",
+            "comes",
             *_ASSUMED_LINK,
         },
     ),
@@ -271,12 +272,12 @@ _PARTS = {
 """For a rule whose statement has a list of parts, the fields that it reads of each."""
 
 
-_MARKER = frozenset(("moment", "sign", "value", "goal"))
+_MARKER = frozenset(("moment", "sign", "value", "leaves", "comes", "goal"))
 """The fields of the marker that ends the stretch of a moment, among the links of a "joined" with
 moments (ADR 130): the number of the moment, and the proofs of what is so at it."""
 
 
-_MOMENT = frozenset(("goal", "first", "after", "by"))
+_MOMENT = frozenset(("goal", "first", "after", "comes", "by"))
 """The fields of one moment of a chain (ADR 130). Each is there only when it says something."""
 
 
@@ -1055,13 +1056,16 @@ def _read_moments(found: Json, n: int) -> list[Moment]:
         _ask(isinstance(one.get("goal"), list), "a moment says what is so at it in `goal`")
         goal = [(kind, _polynomial(of, n)) for kind, of in one["goal"]]
         _ask(all(kind in _KINDS for kind, _ in goal), "a claim is of no known kind")
-        _ask(one.get("after", True) is True, "a field of a moment is there only when it is so")
+        _ask(
+            all(one.get(word, True) is True for word in ("after", "comes")),
+            "a field of a moment is there only when it is so",
+        )
         _ask(
             all(one.get(word, True) is not None for word in ("by", "first")),
             "a field of a moment is there only when it is so",
         )
         by, first = _read_moment(one, n)
-        moments.append(Moment(goal, first, "after" in one, by))
+        moments.append(Moment(goal, first, "after" in one, by, "comes" in one))
     return moments
 
 
@@ -1348,17 +1352,18 @@ def _ask_its_moments(
     """What each moment of a chain has to be, whatever its proof is (ADR 130).
 
     - Each says something at it, and is by a deadline, the first of something, or a moment that
-      a link waits for. `after` is only for the first of something.
+      a link waits for. `after` and `comes` are only for the first of something.
     - By a deadline, as for a part (`_ask_its_moment`): the clock is one unknown with the rate 1,
       the deadline is made of what never changes and of the ending's own numbers (`own`), and the
       last claim of `goal` is that the clock is not past it.
     - The first of something: `g >= 0` or `g == 0`, made of what moves, what is fixed and `own`,
-      and with no integral that may jump in it (`_ask_held_still`). With `after`, `>=` only: from
-      above zero, `g == 0` may first come from either side. And no field is in it, as in the level
-      of an event (ADR 117): its change would need an argument of its own that it has no jump.
+      and with no integral that may jump in it (`_ask_held_still`). With `after` or `comes`, `>=`
+      only: from above zero, `g == 0` may first come from either side. With `after`, no field is in
+      it, as in the level of an event (ADR 117): its change would need an argument of its own that
+      it has no jump.
     - One way to write each statement: a single moment that says what `goal`, `by` and `first`
-      say is written with them. That is one moment without `after`, and with no `always` after
-      it if it is the first of something.
+      say is written with them. That is one moment without `after` and `comes`, and with no
+      `always` after it if it is the first of something.
     """
     _ask(
         1 <= len(moments) <= _MOST_MOMENTS,
@@ -1371,6 +1376,7 @@ def _ask_its_moments(
         )
         _ask(bool(one.goal), "a moment says what is so at it")
         _ask(not one.after or one.first is not None, "`after` is for the first moment of something")
+        _ask(not one.comes or one.first is not None, "`comes` is for the first moment of something")
         if one.by is not None:
             clock, deadline = one.by
             ticks = _atoms_in(clock)
@@ -1391,9 +1397,9 @@ def _ask_its_moments(
             kind, g = one.first
             _ask(kind in (">=", "=="), "the first moment is of a claim with >= or ==")
             _ask(
-                kind == ">=" or not one.after,
-                "the first moment after another is of a claim with >=: from above zero, one with "
-                "== may first come from either side",
+                kind == ">=" or not (one.after or one.comes),
+                "the first moment after another, or one that comes, is of a claim with >=: from "
+                "above zero, one with == may first come from either side",
             )
             _ask(
                 _unknowns_and_wholes(s.atoms, g) <= s.fixed | s.rates.keys() | own,
@@ -1406,7 +1412,7 @@ def _ask_its_moments(
                 "a field is not in the formula of the first moment after another, as in the level "
                 "of an event: its change would need its own argument that it has no jump",
             )
-    alone = len(moments) == 1 and not moments[0].after
+    alone = len(moments) == 1 and not (moments[0].after or moments[0].comes)
     _ask(
         not alone or (moments[0].first is not None and bool(always)),
         "one moment of these kinds is written with `goal`, and `by` or `first`, and not as moments",

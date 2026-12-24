@@ -73,6 +73,7 @@ from totum.prover import (
     _use_if_defined,
     _written_out,
 )
+from totum.prover.core.given import _proof_with
 from totum.prover.core.placement import Help, _builds_on_none
 from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _all_names_in, _parts_of
@@ -132,6 +133,12 @@ class _Told:
     """In a join of moments one after another (ADR 130): what the theorems that hold up to a
     first moment say, which is so up to it and at it, and of no later moment. No theorem is
     placed with it."""
+    coming: bool = False
+    """In the stretch of a first moment that comes: one theorem of it may wait, for a moment at
+    which the formula is not below zero."""
+    came: list[Claim] | None = None
+    """The goal of that theorem, once it is followed. It is used for nothing but to show that the
+    moment comes."""
 
     helps: Sequence[Help] = ()
     """Steps such as `ends` (ADR 126), which give facts at the state at a moment."""
@@ -178,6 +185,7 @@ def joined(
     meets: Sequence[object] = (),
     after: bool = False,
     then: Sequence[object] = (),
+    comes: object = None,
 ) -> bool:
     """Put theorems together to one about a motion, and check that each builds on those before it.
 
@@ -259,6 +267,11 @@ def joined(
     `always`, which begin at the last moment. In a stretch up to a first moment no theorem waits,
     and one that takes for true at every moment only that `g` is not above zero holds up to it.
     A moment that is by a deadline, or neither, is one that a theorem of its stretch waits for.
+    `comes=theorem`, with `first`, says that the moment comes, unless the motion ends first: the
+    theorem waits, from the moment before, for a moment at which `g` is not below zero (above
+    it, with `after`), and is put last in the stretch of the moment. Nothing else of what it says
+    is used. With `after`, `g` is shown to leave the level first: below zero at the moment before,
+    or not above zero and falling.
     """
     return _joined(
         sys._getframe(1).f_code,
@@ -275,6 +288,7 @@ def joined(
         meets=meets,
         after=after,
         then=then,
+        comes=comes,
     )
 
 
@@ -294,6 +308,7 @@ def _joined(
     meets: Sequence[object] = (),
     after: object = False,
     then: Sequence[object] = (),
+    comes: object = None,
 ) -> bool:
     """Join a chain for the caller of either public proof word."""
     changing = _rates(rates)
@@ -305,10 +320,16 @@ def _joined(
     wanted, at_last = _as_claims(always, "always"), _as_claims(once, "once")
     if not wanted and not at_last:
         raise ChemError("say what follows from all of it, as in always=[x > 0]")
-    chain = _checked_chain(
-        _chain_of(at_last, moment, after, deadline, then, bool(wanted)), changing
-    )
+    told_chain = _chain_of(at_last, moment, after, deadline, then, bool(wanted), comes or False)
+    chain = _checked_chain(told_chain, changing)
+    if comes is True or any(at.comes and at.theorem is None for at in chain):
+        raise ChemError(_COMES_IN_JOINED)
     stretches = _stretches(theorems, chain, "theorems", _placed)
+    # The theorem that shows that a moment comes is the last of its stretch.
+    for stretch, at in zip(stretches, chain, strict=False):
+        if at.theorem is not None:
+            stretch.append(_placed(at.theorem))
+    chain = tuple(replace(at, theorem=None) for at in chain)
     placed = [one for stretch in stretches for one in stretch]
     if moment is not None and not chain and (wanted or not at_last):
         raise ChemError(
@@ -563,6 +584,12 @@ def put_together(
     return shown, [*_said_of_fixed(unnamed), *goes_on, *_said_of_limits(told.limits)]
 
 
+_COMES_IN_JOINED = (
+    "in `joined`, `comes` takes the theorem that waits for a moment at which the formula is not "
+    "below zero, as in comes=it_lands"
+)
+
+
 def _checked_chain(chain: Sequence[Moment], changing: Mapping[int, Unknown]) -> tuple[Moment, ...]:
     """Moments one after another, each deadline asked as that of `by` is: a clock whose rate is
     1, and what does not change."""
@@ -651,6 +678,7 @@ def put_in_turn(
         told.helps, told.caller, told.held = helps, caller, []
         for number, (one, stretch) in enumerate(zip(moments, stretches, strict=False)):
             told.first, told.by = one.first, one.by
+            told.coming, told.came = one.comes, None
             known = told.known(True)
             count = len(told.links)
             waited = []
@@ -664,6 +692,7 @@ def put_in_turn(
             goes_on += _going_on(one, waited)
             told.links.append(_reached(told, number, one, known, values[number], rates[number]))
         told.first = told.by = None
+        told.coming = False
         for link in stretches[-1]:
             if isinstance(link, Assumed):
                 _assume(told, link)
@@ -758,6 +787,7 @@ def _reached(
             sign = _need(Claim(-level.of, ">="), reason, told.helpers)
         finally:
             _now.given[:] = before
+    comes, leaves = _it_comes(told, number, one, known, rate) if one.comes else (None, ())
     then = (Claim(level.of, "=="), *([Claim(rate, ">=")] if rate is not None else []))
     with told.at(False):
         _now.given.extend([*told.held, *then])
@@ -766,7 +796,47 @@ def _reached(
     told.now[:] = [*one.once, *told.held, *then]
     told.held.clear()
     told.followed += [level.of, *([rate] if rate is not None else [])]
-    return Reached(number, one, proofs, sign, value, then, number == 0)
+    return Reached(number, one, proofs, sign, value, comes, leaves, then, number == 0)
+
+
+def _it_comes(
+    told: _Told, number: int, one: Moment, known: Sequence[Claim], rate: Unknown | None
+) -> tuple[Proof, tuple[Proof, ...]]:
+    """That a first moment comes: the theorem of its stretch that waits shows `g` above zero (with
+    `after`) or not below it, at a moment at the one reached or later, from its goal, what is so at
+    every moment and what is so from the moment reached on. With `after`, that `g` leaves the level
+    first, from what was known at the moment reached: it is below zero, or not above zero and
+    falling."""
+    assert one.first is not None
+    level = one.first.of
+    if told.came is None:
+        raise ChemError(
+            f"moment {number + 1} comes, so one theorem of its stretch waits for a moment at which "
+            f"'{one.first}' is so"
+        )
+    above = Claim(level, ">" if one.after else ">=")
+    before = _now.given[:]
+    try:
+        _now.given[:] = [*told.ever, *told.came]
+        why = f"it is what the theorem that waits for moment {number + 1} has to show"
+        comes = _need(above, why, told.helpers)
+        if rate is None:
+            return comes, ()
+        _now.given[:] = known
+        below = Claim(-level, ">")
+        proof = _proof_with(below, told.helpers)
+        if proof:
+            return comes, (proof,)
+        why = (
+            f"'{level}' has to leave zero first, after the moment before: be below it, or at most "
+            "zero and falling"
+        )
+        return comes, (
+            _need(Claim(-level, ">="), why, told.helpers),
+            _need(Claim(-rate, ">"), why, told.helpers),
+        )
+    finally:
+        _now.given[:] = before
 
 
 def _valued(first: Claim, changing: Mapping[int, Unknown], helpers: Sequence[Claim]) -> Proof:
@@ -1079,7 +1149,9 @@ def _follow(told: _Told, placed: Placed) -> list[Claim]:
                 "on that: a later one may not come"
             )
         moves = shown.rule == "encloses" or (bool(shown.goal) and not shown.at_once)
-        if moves and told.first is not None:
+        # In the stretch of a first moment that comes, one theorem waits, and shows that it comes.
+        coming = moves and told.coming and told.came is None
+        if moves and told.first is not None and not coming:
             raise ChemError(
                 f"theorem '{placed.of.name}' waits for a later moment, and with `first` none may: "
                 "the first moment is the first from the start of this motion"
@@ -1095,6 +1167,12 @@ def _follow(told: _Told, placed: Placed) -> list[Claim]:
         except ChemError as error:
             raise ChemError(f"{error}{_why_so_early(told, placed, shown)}") from error
         last = told.links[-1]
+        if coming and isinstance(last, Link):
+            # What it says is of a moment that may be later than the first one: only its goal is
+            # used, to show that the first one comes. The theorems after it begin where it began.
+            told.came = goal
+            told.links[-1] = replace(last, comes=True)
+            return [*goal, *always]
         if told.held is not None and isinstance(last, Link) and last.first:
             # It is so up to the first moment and at it, and of no later one. What it says at its
             # own start, the moment reached, is not kept.

@@ -570,6 +570,8 @@ def _moment_data(table: _Table, one: Moment) -> dict[str, Any]:
         data["first"] = [one.first.kind, _data(table.formula(one.first.of))]
     if one.after:
         data["after"] = True
+    if one.comes:
+        data["comes"] = True
     if one.by is not None:
         data["by"] = [_data(table.formula(formula)) for formula in one.by]
     return data
@@ -598,6 +600,10 @@ def _marker(
         valued |= _atoms_in(change) | needed
     assert link.value is not None
     written["value"] = writer(False).end(link.value, valued)
+    if link.comes is not None:
+        written["comes"] = writer(False).end(link.comes)
+    if link.leaves:
+        written["leaves"] = [writer(link.start).end(proof) for proof in link.leaves]
     written["goal"] = [writer(False, *link.then).end(proof) for proof in link.goal]
     return written
 
@@ -679,6 +685,8 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
         }
         if link.first:
             written["first"] = True
+        if link.comes:
+            written["comes"] = True
         if link.deadline is not None:
             alone = _Writer(book, table, _one_of(shown.given), moving, moves)
             written["deadline"] = alone.end(link.deadline)

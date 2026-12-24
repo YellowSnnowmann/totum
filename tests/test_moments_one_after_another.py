@@ -255,6 +255,58 @@ def a_method_to_find():
 """
 )
 
+# A ball thrown up from h > 0: it gets to the top, and then it lands, and each moment comes. A hit
+# that waits for each shows that it comes: the top, and a speed past that of the landing.
+TOP = """
+y, v = unknown("y"), unknown("v")
+u, h, s = unknown("u", above=0), unknown("h", above=0), unknown("s", above=0)
+falls = [(y, v), (v, -1)]
+
+
+@theorem
+def it_keeps_its_energy():
+    return lasts(
+        falls,
+        always=[],
+        never_falls=[u**2 + 2 * h - v**2 - 2 * y >= 0, v**2 + 2 * y - u**2 - 2 * h >= 0],
+    )
+
+
+@theorem
+def it_gets_to_the_top():
+    return hits(-v, falls, rising_by=1)
+
+
+@theorem
+def it_gets_below_the_floor():
+    return hits(-v - s - 1, falls, rising_by=1)
+
+
+@theorem
+def it_falls_on():
+    return lasts(falls, always=[], never_falls=[-v - s >= 0])
+
+
+@theorem
+def it_lands():
+    with given(s**2 == u**2 + 2 * h):
+        return joined(
+            [[it_keeps_its_energy], [], [it_falls_on]],
+            falls,
+            once=[v == 0],
+            start=[y == h, v == u],
+            first=-v >= 0,
+            comes=it_gets_to_the_top,
+            then=[
+                moment(
+                    once=[v + s == 0], first=-y >= 0, after=True, comes=it_gets_below_the_floor
+                )
+            ],
+            always=[v + s <= 0],
+            example=[y == 4, v == 1, u == 1, h == 4, s == 3],
+        )
+"""
+
 SWING_LINES = [
     "if there is a first moment after the start at which -x >= 0, then at it: v + w == 0",
     "then, if there is a first moment after that one at which x >= 0, then at it: v - w == 0",
@@ -284,6 +336,11 @@ def clock() -> Data:
 @pytest.fixture(scope="module")
 def back() -> Data:
     return written(BACK)
+
+
+@pytest.fixture(scope="module")
+def top() -> Data:
+    return written(TOP)
 
 
 # --- What is shown, and its words. ---
@@ -528,8 +585,8 @@ def test_the_second_checker_asks_what_a_moment_after_another_is(swing: Data) -> 
         (no_first, "`after` is for the first moment of something"),
         (
             equal,
-            "the first moment after another is of a claim with >=: from above zero, one with == "
-            "may first come from either side",
+            "the first moment after another, or one that comes, is of a claim with >=: from above "
+            "zero, one with == may first come from either side",
         ),
         (false, "a field of a moment is there only when it is so"),
         (null, "a field of a moment is there only when it is so"),
@@ -753,3 +810,229 @@ def test_a_key_holds_every_field_of_each_moment(back: Data) -> None:
     assert isinstance(says, tuple) and isinstance(says[0], tuple)
     tags = [entry[0] for entry in says[0] if isinstance(entry, tuple)]
     assert tags == ["each", "goal", "always", "moment", "sure"]
+
+
+# --- That a moment comes. ---
+
+
+def comes_links(statement: Data) -> list[Data]:
+    """The links marked `comes`, in order."""
+    return [one for one in statement["links"] if one.get("comes") is True]
+
+
+def test_a_ball_thrown_up_gets_to_the_top_and_lands(top: Data) -> None:
+    """Each moment comes, unless the motion ends first: a hit that waits shows it."""
+    assert said(top)["it_lands"][-3:] == [
+        "so, the first moment, at the start or later, at which -v >= 0 comes, unless the motion "
+        "ends first, and at it: v == 0",
+        "then, the first moment after that one at which -y >= 0 comes, unless the motion ends "
+        "first, and at it: v + s == 0",
+        "so, from that moment on: -v - s >= 0",
+    ]
+    [*_, landing] = ran(TOP).theorems
+    assert landing.evidence.assumed[-2:] == [
+        "the motion goes on until: '- v >= 0'",
+        "the motion goes on until: '- y >= 0'",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("comes=True,", _COMES := "in `joined`, `comes` takes the theorem that waits for a moment"),
+        ("comes=3,", "`comes` takes a theorem by name, without calling it, and not 3"),
+        ("comes=it_gets_to_the_top, after=False,", ""),
+    ],
+)
+def test_the_prover_asks_what_shows_that_a_moment_comes(change: str, message: str) -> None:
+    program = TOP.replace("comes=it_gets_to_the_top,", change)
+    if not message:
+        assert ran(program).ok
+    else:
+        assert problem(program).startswith(message)
+
+
+def test_the_prover_asks_for_a_theorem_that_waits_for_a_moment_that_comes() -> None:
+    program = TOP.replace("comes=it_gets_below_the_floor", "comes=it_keeps_its_energy")
+    assert problem(program) == (
+        "moment 2 comes, so one theorem of its stretch waits for a moment at which '- y >= 0' is so"
+    )
+    program = TOP.replace(
+        "[[it_keeps_its_energy]", "[[it_keeps_its_energy, it_gets_below_the_floor]"
+    )
+    assert "waits for a later moment, and with `first` none may" in problem(program)
+
+
+@pytest.mark.parametrize(
+    ("part", "message"),
+    [
+        ("first=-v >= 0, comes=it_gets_to_the_top", "in `says`, `comes` is True or False"),
+        ("first=-v >= 0, comes=1", "in `says`, `comes` is True or False, and not 1"),
+        ("first=-v == 0, comes=True", "the first moment at which '- v == 0' that comes"),
+        ("comes=True", "`comes` is for the first moment of something"),
+    ],
+)
+def test_the_prover_asks_what_a_part_that_comes_is(part: str, message: str) -> None:
+    assert problem(TOP + f"\nsays(once=[v == 0], {part})\n").startswith(message)
+
+
+def test_a_way_comes_by_the_theorem_of_its_stretch_that_waits() -> None:
+    program = (
+        TOP
+        + """
+lands = ending(
+    "it lands",
+    says(
+        once=[v == 0],
+        first=-v >= 0,
+        comes=True,
+        then=[moment(once=[v + s == 0], first=-y >= 0, after=True, comes=True)],
+    ),
+)
+
+
+@theorem
+def it_goes_and_lands():
+    with given(s**2 == u**2 + 2 * h):
+        return goes(
+            falls,
+            [y == h, v == u],
+            [lands],
+            by=answers(
+                lands,
+                [[it_keeps_its_energy, it_gets_to_the_top], [it_gets_below_the_floor], []],
+            ),
+            example=[y == 4, v == 1, u == 1, h == 4, s == 3],
+        )
+"""
+    )
+    assert said(written(program))["it_goes_and_lands"][-3:] == [
+        "the way 'it lands' says that all of this is so",
+        "the first moment, at the start or later, at which -v >= 0 comes, unless the motion ends "
+        "first, and at it: v == 0",
+        "then, the first moment after that one at which -y >= 0 comes, unless the motion ends "
+        "first, and at it: v + s == 0",
+    ]
+
+
+def test_the_second_checker_asks_what_shows_that_a_moment_comes(top: Data) -> None:
+    def twice(one: Data, _: Data) -> None:
+        first = one["links"].index(comes_links(one)[0])
+        one["links"].insert(first, copy.deepcopy(one["links"][first]))
+
+    def where_it_does_not(one: Data, _: Data) -> None:
+        del one["moments"][0]["comes"]
+
+    def that_does_not_wait(one: Data, _: Data) -> None:
+        one["links"][0]["comes"] = True
+
+    def also_held(one: Data, _: Data) -> None:
+        comes_links(one)[0]["first"] = True
+
+    def false(one: Data, _: Data) -> None:
+        comes_links(one)[0]["comes"] = False
+
+    def none(one: Data, _: Data) -> None:
+        del comes_links(one)[0]["comes"]
+
+    for change, message in [
+        (twice, "one link shows that the moment comes"),
+        (
+            where_it_does_not,
+            "a link shows that a moment comes only in the stretch of a moment that comes",
+        ),
+        (that_does_not_wait, "the link that shows that the moment comes waits for a later moment"),
+        (
+            also_held,
+            "the link that shows that the moment comes waits for it, and holds up to nothing",
+        ),
+        (false, "a field of a link is there only when it is so"),
+        (none, "with `first`, no link waits: the moment is the first one"),
+    ]:
+        assert forged(top, "it_lands", change) == f"it_lands: {message}"
+
+
+def test_the_second_checker_uses_the_goal_of_the_link_that_comes_for_that_alone(
+    top: Data,
+) -> None:
+    """The second hit's goal is -v - s - 1 == 0, at a moment later than the landing, where
+    v + s == 0. It may be taken by the proof that the landing comes, and by nothing else: not at
+    the landing, not by the start of a link that begins there, not by `always`."""
+    statement = top["statements"][number_of(top, "it_lands")]
+    v, s = atom(statement, "v"), atom(statement, "s")
+    came = ["given", "==", poly(("-1", [[v, 1]]), ("-1", [[s, 1]]), ("-1", [])), False]
+
+    def at_the_moment(one: Data, _: Data) -> None:
+        markers(one)[1]["goal"][0].append(came)
+
+    def in_a_later_start(one: Data, _: Data) -> None:
+        last = max(n for n, link in enumerate(one["links"]) if "moment" in link)
+        one["links"][last + 1]["begins"].append(came)
+
+    def in_always(one: Data, _: Data) -> None:
+        one["proofs"][0].append(came)
+
+    for change in (at_the_moment, in_a_later_start, in_always):
+        assert forged(top, "it_lands", change) == "it_lands: a proof assumes what it may not"
+
+
+def test_the_second_checker_asks_that_a_moment_after_another_comes_after_it(top: Data) -> None:
+    """With `after`, a proof of -y >= 0 alone at the moment waited for would let it be the moment
+    before; and the formula has to leave zero first, from what was known then."""
+
+    def weaker(one: Data, _: Data) -> None:
+        proof = markers(one)[1]["comes"]
+        proof[-1][1] = ">="
+
+    def no_leaves(one: Data, _: Data) -> None:
+        del markers(one)[1]["leaves"]
+
+    def three(one: Data, _: Data) -> None:
+        markers(one)[1]["leaves"] *= 3
+
+    def from_the_stretch(one: Data, _: Data) -> None:
+        y = atom(one, "y")
+        markers(one)[1]["leaves"][0].append(["given", ">=", poly(("1", [[y, 1]])), False])
+
+    for change, message in [
+        (weaker, "a proof shows something else"),
+        (no_leaves, "a first moment shows that it is one"),
+        (three, "a first moment after another that comes leaves the formula below zero first"),
+        (from_the_stretch, "a proof assumes what it may not"),
+    ]:
+        assert forged(top, "it_lands", change) == f"it_lands: {message}"
+
+
+def test_the_second_checker_asks_what_a_moment_that_comes_is(top: Data) -> None:
+    def equal(one: Data, _: Data) -> None:
+        one["moments"][0]["first"][0] = "=="
+
+    def false(one: Data, _: Data) -> None:
+        one["moments"][0]["comes"] = False
+
+    def alone(one: Data, _: Data) -> None:
+        del one["moments"][0]["first"]
+
+    for change, message in [
+        (
+            equal,
+            "the first moment after another, or one that comes, is of a claim with >=: from above "
+            "zero, one with == may first come from either side",
+        ),
+        (false, "a field of a moment is there only when it is so"),
+        (alone, "`comes` is for the first moment of something"),
+    ]:
+        assert forged(top, "it_lands", change) == f"it_lands: {message}"
+
+
+def test_a_key_tells_a_moment_that_comes_from_one_that_may_not(back: Data) -> None:
+    statement = certificates.statement_reader._read_statement(
+        back["statements"][number_of(back, "it_goes_back")]
+    )
+    keys = _Keys(statement.atoms)
+    [way] = statement.endings
+    [part] = way.says
+    other = copy.deepcopy(part)
+    other.moments[0].comes = True
+    keyed = [_ending_key(keys, Ending(way.name, way.some, [one])) for one in (part, other)]
+    assert keyed[0] != keyed[1]

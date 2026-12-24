@@ -87,6 +87,8 @@ class _Chain:
         in them has to be fixed."""
         self.known: tuple[list[Claim], list[Claim], list[Claim]] = (list(s.start), [], [])
         """What was known at the moment that this stretch begins at: `begun`, `ever` and `now`."""
+        self.came: list[Claim] | None = None
+        """The goal of the link of this stretch that is marked `comes`, once it is gone through."""
 
     @property
     def moment(self) -> Moment | None:
@@ -111,6 +113,33 @@ class _Chain:
         """With a moment by a deadline, the deadline."""
         moment = self.moment
         return None if moment is None or moment.by is None else moment.by[1]
+
+    def comes(self, link: Json, moves: bool, other: Statement, advanced: bool) -> bool:
+        """Whether a link is the one that shows that the first moment of this stretch comes.
+
+        Only a moment with `comes` has it, and one only. It waits for its goal: it has one and is
+        not `at_once`, and an enclosure begins only at the start. It does not also hold up to the
+        moment, as what it says is of a moment that may be later than the first one.
+        """
+        if "comes" not in link:
+            return False
+        moment = self.moment
+        _ask(link["comes"] is True, "a field of a link is there only when it is so")
+        _ask(
+            moment is not None and moment.comes,
+            "a link shows that a moment comes only in the stretch of a moment that comes",
+        )
+        _ask(self.came is None, "one link shows that the moment comes")
+        _ask(
+            link.get("first", False) is False,
+            "the link that shows that the moment comes waits for it, and holds up to nothing",
+        )
+        _ask(moves, "the link that shows that the moment comes waits for a later moment")
+        _ask(
+            other.rule != "encloses" or not advanced,
+            "an enclosure has to start at the exact start of the joined motion",
+        )
+        return True
 
     def link(self, moves: bool) -> None:
         """A link of this stretch that does or does not wait. After the last moment none waits,
@@ -145,6 +174,7 @@ class _Chain:
             reached = self._first(link, moment, before, ever)
         self.reached += 1
         self.waited = False
+        self.came = None
         self.known = ([], list(ever), list(reached))
         kept.add(sum(_weight(of) for _, of in reached))
         return reached
@@ -173,12 +203,14 @@ class _Chain:
         self, link: Json, moment: Moment, before: Sequence[Statement], ever: list[Claim]
     ) -> list[Claim]:
         """The first moment of something: its sign at the moment reached (without `after`), that
-        its formula has a value at every moment, and what is so at it."""
+        its formula has a value at every moment, that it comes (with `comes`), and what is so at
+        it."""
         s = self.s
         assert moment.first is not None
         _, g = moment.first
         whole = [*s.given, *s.throughout]
         fields = ("moment", "value", "goal", *(() if moment.after else ("sign",)))
+        fields += ("comes", *(("leaves",) if moment.after else ())) if moment.comes else ()
         _only(link, fields, "a moment has a proof that is not read")
         _ask(all(word in link for word in fields), "a first moment shows that it is one")
         _ask(not self.waited, "with `first`, no link waits: the moment is the first one")
@@ -196,6 +228,8 @@ class _Chain:
         _allow(run, whole)
         _shows(run, ">=", _times(g, g), valued)
         self.followed += [g, *([change] if change is not None else [])]
+        if moment.comes:
+            self._comes(link, moment, before, ever, change)
         # At the moment, g == 0; with `after` it came up to 0 from below, so its change is not
         # below zero. What is so at every moment up to it is so there; what was so at the moment
         # reached alone is not.
@@ -212,6 +246,46 @@ class _Chain:
         reached = [*moment.goal, *self.held, *then]
         self.held = []
         return reached
+
+    def _comes(
+        self,
+        link: Json,
+        moment: Moment,
+        before: Sequence[Statement],
+        ever: list[Claim],
+        change: Polynomial | None,
+    ) -> None:
+        """That the first moment comes: from the goal of the link marked `comes`, what is so at
+        every moment and `ever`, the formula is above zero (with `after`) or not below it at a
+        moment at the one reached or later. With `after`, `leaves` shows that it is below zero for
+        a while after the moment reached: it is, or it is not above zero and falls, from what was
+        known there and from no link of the stretch."""
+        s = self.s
+        assert moment.first is not None
+        _, g = moment.first
+        whole = [*s.given, *s.throughout]
+        _ask(
+            self.came is not None,
+            "a moment that comes is shown to come by the one link of its stretch marked `comes`",
+        )
+        assert self.came is not None
+        run = _run(s, link["comes"], before)
+        _allow(run, whole, [*ever, *self.came])
+        _shows(run, ">" if moment.after else ">=", g)
+        if change is None:
+            return
+        leaves = link["leaves"]
+        below, falls = _add({}, g, -1), _add({}, change, -1)
+        goals: dict[int, list[Claim]] = {1: [(">", below)], 2: [(">=", below), (">", falls)]}
+        _ask(
+            type(leaves) is list and len(leaves) in goals,
+            "a first moment after another that comes leaves the formula below zero first",
+        )
+        begun, known, at_it = self.known
+        for steps, (kind, of) in zip(leaves, goals[len(leaves)], strict=True):
+            run = _run(s, steps, before)
+            _allow(run, [*whole, *begun], [*known, *at_it])
+            _shows(run, kind, of)
 
     def ended(
         self,

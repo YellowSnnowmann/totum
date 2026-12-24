@@ -1324,9 +1324,15 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
         # the motion here, and has to be one of its premises.
         placed.ask_for_premises(s.everywhere)
         moves = other.rule == "encloses" or (bool(other.goal) and not other.at_once)
-        _ask(cut is None or not moves, "with `first`, no link waits: the moment is the first one")
+        # In a chain, the one link marked `comes` shows that a first moment comes, as it waits.
+        comes = chain is not None and chain.comes(link, moves, other, advanced)
+        _ask(chain is not None or "comes" not in link, "a link has a field that is not read")
+        _ask(
+            cut is None or not moves or comes,
+            "with `first`, no link waits: the moment is the first one",
+        )
         if chain is not None:
-            chain.link(moves)
+            chain.link(moves and not comes)
         if tick is not None and moves:
             due = chain.deadline() if chain is not None else None
             _ask_its_deadline(s, link, other, placed, before, tick, due)
@@ -1397,6 +1403,11 @@ def _check_links(s: Statement, data: Json, before: Sequence[Statement], kept: _K
             _ask(_atoms_in(known) <= run.exist, "what settles may have no value")
             _ask(run.same(here, known), "a limit is where something else settles")
             settled[limit] = known
+        if comes and chain is not None:
+            # What it says is of a moment that may be later than the first: only its goal is used,
+            # to show that the moment comes. Later links still begin at the moment reached.
+            chain.came = says["goal"]
+            continue
         if other.rule == "encloses":
             _ask(not advanced, "an enclosure has to start at the exact start of the joined motion")
             # `always` is proved on the closed time interval, so it holds at the endpoint. It

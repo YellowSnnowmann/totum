@@ -645,6 +645,7 @@ def _ending_key(keys: _Keys, ending: Ending) -> Key:
             ("by", deadline(at.by)),
             ("first", first(at.first)),
             ("after", at.after),
+            ("comes", at.comes),
             ("goal", claims(at.goal)),
         )
 

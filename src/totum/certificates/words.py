@@ -874,7 +874,12 @@ def _chain_in_words(
         elif one.first is not None:
             kind, of = one.first
             level = f"{_formula_in_words(atoms, of, naming)} {kind} 0"
-            if one.after:
+            comes = "comes, unless the motion ends first, and at it"
+            if one.comes and one.after:
+                line = f"the first moment after {at} at which {level} {comes}: {so}"
+            elif one.comes:
+                line = f"the first moment, at {at} or later, at which {level} {comes}: {so}"
+            elif one.after:
                 line = f"if there is a first moment after {at} at which {level}, then at it: {so}"
             else:
                 line = (

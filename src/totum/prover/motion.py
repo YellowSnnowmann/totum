@@ -585,6 +585,9 @@ class Link:
     not above zero, which is so up to the first moment. So that is not shown."""
     deadline: Proof | None = None
     """In a join with `by`, for a theorem that waits: that its deadline is not after that one."""
+    comes: bool = False
+    """In a join of moments one after another: that it is the theorem that waits for a moment at
+    which the first moment of its stretch has come, and shows that it comes."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -601,6 +604,12 @@ class Moment:
     first: Claim | None = None
     after: bool = False
     by: tuple[Unknown, Unknown] | None = None
+    comes: bool = False
+    """With `first`: the moment comes, unless the motion ends first. The one theorem of its
+    stretch that waits shows it."""
+    theorem: object = None
+    """In `joined`, as it is written: the theorem of `comes`, which `joined` puts last in the
+    stretch of the moment, and takes out of what is kept."""
 
     def goal(self) -> tuple[Claim, ...]:
         """What is so at it, as written: with `by`, also that the clock is not past the
@@ -632,6 +641,12 @@ class Reached:
     goal: tuple[Proof, ...]
     sign: Proof | None = None
     value: Proof | None = None
+    comes: Proof | None = None
+    """With `comes`: that the formula is above zero (with `after`), or not below it, at the
+    moment that the theorem marked `comes` waits for."""
+    leaves: tuple[Proof, ...] = ()
+    """With `after` and `comes`: that `-g > 0`, or `-g >= 0` and minus its change `> 0`, at the
+    moment before."""
     then: tuple[Claim, ...] = ()
     start: bool = False
     """Whether it is the first moment, whose sign may take the start for true."""
