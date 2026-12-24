@@ -58,9 +58,9 @@ those of its compact JSON in UTF-8, worked out without writing it, with each num
 bytes, so that numbering the statements of a file again, as `totum` does to check one theorem alone, changes no
 allowance. The steps of a motion that `check_file` spools to disk count as the list that they stand for, so the
 two readers give one size. The `import` step names a fact of the proof around it, not a statement, and counts as
-written. No honest statement spends more than a nineteenth of its allowance: the nearest, a `partials` of the
-curvature of a ripple in `cosmos`, spends 21.2 million of 412.8 million, and the most of `motion`, gravity's energy
-kept along a central pull, 10.8 million of 251 million.
+written. With the charges of the primitives alone, no honest statement spends more than a nineteenth of its
+allowance: the nearest, a `partials` of the curvature of a ripple in `cosmos`, spends 21.2 million of 412.8 million,
+and the most of `motion`, gravity's energy kept along a central pull, 10.8 million of 251 million.
 
 **Laws are bounded one at a time, as statements are.** Each law gets its own budget of the same size, for its
 check, its proofs and the prints of the theorems it uses. This replaces "one of their own (A + k·b of the laws
@@ -144,6 +144,93 @@ The charges cost the checker, in CPU time, the best of three runs, about 1% on t
 `bulk`, 4 to 6% on `chemistry` and `quantum`, and a quarter on files of many small sums, `particles` and the example
 `do_they_part`: about 2 µs for each small product or sum, for reckoning its charge.
 
+## Charges outside the primitives
+
+The primitives charge what they make of formulas. The rest of the checker charges its own work in the same unit,
+before it does it, so that no rule is bounded only by the formulas that it happens to make:
+
+- **Exact numbers.** Each operation on two numbers of an interval, a witness, a premise's point, a matrix or a
+  certificate goes through `work`'s add, subtract, multiply and divide, or is charged as they are: 10, and the words of
+  one times those of the other. A product of two intervals costs four products of their largest ends, and 10 for each
+  of the six comparisons that find its ends, which cost less than the products at every size measured. A power costs
+  the square of the words that its top will have and the square of those of its bottom, by ADR 98's estimate, once
+  ADR 128 has asked its bits: `Fraction` raises the two apart. Each term of the series of `exp` and `log` costs its
+  operations on numbers of its grid.
+- **What would make nothing new is not made.** An exact point, as at a witness, is one number twice: its power, its
+  products, its scale and its sum with another point are made and charged once, and so is each atom of a witness at a
+  point. A formula over a box does not multiply its first factor by 1, scale a term by 1, or add its first term to 0.
+  A sum of products (`rational._dot`) passes over a pair with a zero in it, and a determinant over a row with a zero
+  below its pivot and over each entry under a zero of the pivot's row. The numbers are those that were made before.
+- **Matrices and certificates.** Each product of matrices, row reduction and sum is charged by its operations
+  (`rational._total` adds in the order that `sum` did), and each row of a determinant once, before it is worked out,
+  by the words of its scale and of each entry that changes. The 14 public checks of certificates take an allowance
+  sized by their data when no budget is open (`work.bounded_by_size`).
+- **Tubes.** Each operation costs 10 for each term that it goes through. A product is charged before it is made, by
+  the groups of terms of each power of time and degree: for each pair of terms that it multiplies, 10, the powers of a
+  term, and the words of the sizes of their two groups, which bound those of their numbers; for each pair of groups
+  that it leaves out, the product of their sizes. With more pairs of groups than powers of time and degree, this is
+  summed over the powers, not pair by pair. A product may make no more than a statement may hold, as a formula may not.
+- **Runs and walks.** A run's pass over the atoms of its statement, the waves that follow as atoms get a value, each
+  atom that a walk visits (keys and shapes, `_carried`, the angles of waves), and each look through the atoms for one
+  that is there (`_again`, `_number_at`, `_jets`, `points._instance`) cost 10 an atom. A walk of shapes charges each
+  atom that it works out, whatever its table already holds, so that what a statement spends depends on it alone. The
+  public methods of `Run`, `Placed` and `Tube` are bounded (`work.bounded`).
+- **What is kept.** The facts of a run count by their weight toward what a statement may hold for as long as the run
+  lasts, however they are set: the facts of every live run count together, also those of the run around the proof of
+  an increase or an integral, and a run that is done keeps nothing. So do what a `Placed` puts in for each atom, what
+  `_carried` makes again, and what a rule holds across its proofs or links: the shares of `lasts`, what `joined`
+  follows and knows, the goals of a matrix rank, what a construction makes for one claim, the values of the example
+  and witness fields, and the products of tubes that one step of `reaches` makes.
+- **Laws.** `laws._check_law` checks one law. It may nest no deeper than a statement, also through `check`, and it
+  spends from a budget of its own, sized by its bytes, as a part of the current one; what it spent is recorded.
+- **The numbers of a `sum` step** are read by the reader of every number of the file (`core._read_number`).
+
+Three checks do less work for the same answer. The states of a Markov chain that reach a target are found by one
+search back from the targets, the same set as passing over every state until none is added: 300 states in a line
+took 7.8 s, and take 0.4 s. What a `joined` carries is found in one pass over what leans on what, the same least set
+as passing over every rate until none is added, which was cubic in the rates. The value of a number of
+`same_for_all` at its witness works out each atom once, with a list of its own and no call in a call, in the order of
+the calls that it replaces, so that its value and its first refusal are the same.
+
+Two tests read the source: each `except` of the checker is one of a known few, which refuse or raise again, and no
+module but `polynomials` and `work` adds the numbers of a formula into its terms, or sums them from zero, itself. Four
+functions are still listed there, of `formulas`, `lets` and `words`, for the parts that charge them.
+
+**What the charges cost.** Measured over the 58 examples and the 17 layers but `cosmos`, each file alone in a
+process, alternating which went first, on a machine at a load of about 25. With these charges too, no statement of
+them spends more than a seventeenth of its allowance: the nearest, gravity's energy kept along a central pull in
+`motion`, spends 14.4 million of 251 million, 3.4 million of them in passes over the atoms of the formulas that
+`_vanishes` asks about. The checker took 22.3 s of CPU, and 28.2 s with the charges of the primitives alone: `cells`
+takes a third less, as its sums of products pass over their zeros, `bulk` an eighth less and the example
+`mutual_limitation_bounds_two_populations` two fifths less, as what would make nothing new is not made. Reckoning
+the charges costs 3% on `motion`, 5% on `follow_an_orbit`, 6% on `particles` and `a_spring_goes_round`, 7% on
+`do_they_part`, 10% on `quantum` and 12% on `chemistry`, and 8% on the 68 files that take under half a second each;
+on `fields`, of 113 laws, 31%, or 30 ms, most of it for a budget of each law.
+
+**Files written by hand.** Measured as above, each alone in a process, with the checker of 4466df45, before these
+charges, and with them:
+
+| File, written by hand | Size | Before | Now |
+| --- | --- | --- | --- |
+| three squares of a sum of 301 terms of 51 factors each, kept as facts | 635 KB | 5.3 s, 560 MB | refused, 2.5 s, 366 MB |
+| a square kept in a proof, in the proof of an increase inside it, and inside that | 519 KB | 3.1 s, 380 MB | refused, 2.4 s, 354 MB |
+| four squares of the square of 1 + x_1 + ... + x_50, with 30 unknowns of 1,000 characters | 34 KB | 25 s, 532 MB | refused, 18 s, 414 MB |
+| a Markov chain of 300 states in a line | 362 KB | taken, 7.8 s | taken, 0.4 s |
+| a dense Hamiltonian of 24 rows, with `most_work` 5,000,000 | 11 KB | taken, 3.2 s | refused, 0.6 s |
+
+The first three were refused before only once they were made, for another reason. A chain of 26 squarings in a
+construction, which took 78 s on 4b658945, is refused at once by the charge of a product of polynomials; a test holds
+it, and the files above.
+
+**Dense files under the caps.** A statement may spend about a millisecond of CPython for each byte that it writes,
+and some files are dense. A Hamiltonian of complex rows costs a determinant of twice its rows at each of many points,
+which grows as the fourth power of its rows, at about 0.1 µs a unit from 8 to 32 rows: of 16 random rows, it is taken
+in 1.1 s (10.4 million units of 31.7 million), of 20 in 3.1 s (28.9 of 46.2 million), and of 24 and of 32 rows it is
+refused at its allowance, of 64 and 109 million units, after about 6 and 9 s. A file that keeps more than a statement
+may hold is refused only once it has made about 4.5 million terms and factors, 22 million units at least: 2 to 18 s
+and 350 to 540 MB for the files above and the product of 13 atoms, of 22 to 635 KB, on a machine at a load of 22 to
+28. A site that needs a tighter bound sets `most_work`, which refuses each of them when it is reached.
+
 ## Decided against
 
 - **A fixed cap for each statement.** Honest statements take from microseconds to 7 s, so a cap ten times above
@@ -157,9 +244,9 @@ The charges cost the checker, in CPU time, the best of three runs, about 1% on t
 
 ## What is not done
 
-- **The charges of other modules.** This change charges the arithmetic of polynomials and reading. The passes and
-  visits of `formulas`, the exact numbers of `intervals`, `witnesses` and `tubes`, the runs and walks of `steps`,
-  `follows` and `atoms`, keys, and printing come in parts of their own; until then their work is bounded by the
-  caps of ADR 127 and ADR 128 and by the polynomials they make.
-- **A law's budget, and the prover's check of a law as it is written**, which need the check of one law alone.
+- **The charges of `formulas`, `lets` and printing.** The passes and visits of `formulas`, and the numbers of `lets`
+  and of printing, come in parts of their own; until then their work is bounded by the caps of ADR 127 and ADR 128
+  and by the polynomials they make. Those of the other modules are in
+  [Charges outside the primitives](#charges-outside-the-primitives).
+- **The prover's check of a law as it is written**, with the check of one law alone (`laws._check_law`).
 - **Pyodide** was not measured: none is installed here.

@@ -124,6 +124,7 @@ proof.
   the checker's words, a case that the checker would refuse, as `x == 3**200` given `x**1000 > 0`: see
   [ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md). Each statement of a proof file may do 5,000,000
   units of work, about half a second, and 10,000 more for each byte it writes: see [ADR 129](../../adr/0129-bounded-work-for-every-check.md).
+  The checker's own numbers, matrices, tubes, runs and walks are charged too, and what its runs keep counts: see [those charges](../../adr/0129-bounded-work-for-every-check.md#charges-outside-the-primitives).
 
 - `celsius(x)` makes a temperature point from a plain Celsius coordinate. Kelvin `Quantity` values are
   differences, and pH and dB readings are separate bounded log values. See [values](../values.md#numbers)
