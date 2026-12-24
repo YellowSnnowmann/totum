@@ -7,7 +7,7 @@ not here, but how deep it nests: the stream reads a level by a call, so it reads
 than a statement may nest (ADR 127). A statement that nests deeper is read past, and kept as
 `_TooDeep`, which the driver refuses in the words that `check` refuses it with.
 
-What a gzip file unpacks to is held to 1,000 times its size and 1 GiB (`_unpacking`), unless the
+What a gzip file unpacks to is held to 1,000 times its size and 256 MiB (`_unpacking`), unless the
 check has a budget for the whole file (`most_work`), which each character read is spent from.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
@@ -46,9 +46,10 @@ _UNPACKED_TIMES = 1_000
 """How many times its own size a gzip file may unpack to, when no budget bounds what is read."""
 
 
-_MOST_UNPACKED = 2**30
-"""The most bytes that a gzip file may unpack to, when no budget bounds what is read: the largest
-honest proof file, of a layer of the library, has 67 MB."""
+_MOST_UNPACKED = 2**28
+"""The most bytes that a gzip file may unpack to, when no budget bounds what is read, 256 MiB: the
+largest honest proof file, of a layer of the library, has 67 MB, and `json.load` holds about 24
+bytes for each byte that it reads, so `read` holds no more than about 6 GB."""
 
 
 def _too_unpacked(most: int) -> str:
@@ -348,7 +349,7 @@ def read(path: str | Path) -> Json:
 
     Gzip keeps the proof's JSON representation unchanged. The magic bytes distinguish it from
     plain JSON proof files. The decoded JSON is loaded in memory in both cases, and so a gzip file
-    may unpack to at most 1,000 times its size and 1 GiB (`_unpacking`).
+    may unpack to at most 1,000 times its size and 256 MiB (`_unpacking`).
     """
     with Path(path).open("rb") as source:
         compressed = source.read(2) == b"\x1f\x8b"

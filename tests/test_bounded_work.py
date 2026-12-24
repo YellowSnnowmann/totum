@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 
 from totum import certificates
-from totum.certificates import Tube, driver, read, report, work
+from totum.certificates import Tube, driver, read, report, stream, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.formulas import _CLEARING_A_ROOT
@@ -581,7 +581,7 @@ def _chain(levels: int) -> Any:
 
 
 def test_a_statement_over_the_cap_on_exact_numbers_leaves_the_others_checked_as_before() -> None:
-    """The words and the outcome of each statement are those of a2d22974, before the cap was a
+    """The words and the outcome of each statement are those of the checker before the cap was a
     refusal for size: two over the cap, one that uses one of them, and two that are taken."""
     power = [["1", [[0, 1000]]]]
     statements = [
@@ -1381,3 +1381,21 @@ def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_no
     assert shown[0] is shown[1] is shown[2] and len(shown[0]) == 201
     with pytest.raises(TypeError):
         shown[0].append("another line")
+
+
+def test_a_compressed_file_unpacks_to_at_most_256_mib_however_small_it_is(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Past 1,000 times its size, what a gzip file unpacks to is held to 256 MiB, four times the
+    largest honest proof file. Here the cap is made 1,000,000 bytes, below 1,000 times the size of
+    5 MB of blanks in gzip, and the file is refused there, in its words."""
+    assert stream._MOST_UNPACKED == 256 * 2**20
+    assert "at most 268,435,456 bytes" in _too_unpacked(10)
+    monkeypatch.setattr(stream, "_MOST_UNPACKED", 1_000_000)
+    blanks = gzip.compress(b"{" + b" " * 5_000_000 + b"}", mtime=0)
+    assert 1000 * len(blanks) > 1_000_000
+    path = tmp_path / "blanks.json.gz"
+    path.write_bytes(blanks)
+    assert certificates.check_file(path).problems == [
+        f"cannot read proof file: {_too_unpacked(1_000_000)}"
+    ]

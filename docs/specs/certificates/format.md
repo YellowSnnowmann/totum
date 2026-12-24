@@ -111,7 +111,7 @@ charged before it is done, with each sum of two large numbers by their size, and
 weigh more than 4,500,000 in terms and their factors while it is made, nor what a proof keeps with
 it. A statement past either is refused in words of its own, such as "the statement asks for more
 work than its size allows". No honest statement spends more than a nineteenth of what it may.
-A gzip file may unpack to at most 1,000 times its size, and 1 GiB, unless the caller gives the whole
+A gzip file may unpack to at most 1,000 times its size, and 256 MiB, unless the caller gives the whole
 file a cap on its work (`most_work`), which then pays for what is read.
 
 ## The waves

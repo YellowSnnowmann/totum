@@ -3,7 +3,7 @@
 The cache keys on every input to replay: the exact bytes, the format, the source of every module
 of the checker, the Python implementation and version, and the most work allowed for the whole
 file, if any. Only a successful replay is stored. What a gzip file unpacks to is held to 1,000
-times its size and 1 GiB, unless the whole file has a budget (`most_work`, ADR 129), which then
+times its size and 256 MiB, unless the whole file has a budget (`most_work`, ADR 129), which then
 pays for each character read.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
@@ -32,7 +32,7 @@ def _check_stream(raw: Any, most_work: int | None = None) -> Checked:
 
     With `most_work`, reading it and checking it spend from one budget of that many units for the
     whole file, and the check stops at the first statement that is refused; without it, what a gzip
-    file unpacks to is held to 1,000 times its size and 1 GiB.
+    file unpacks to is held to 1,000 times its size and 256 MiB.
     """
     try:
         with ExitStack() as stack:
