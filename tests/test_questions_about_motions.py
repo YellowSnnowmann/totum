@@ -728,3 +728,99 @@ def test_many_large_powers_at_a_point_are_refused_within_the_allowance(
         "a_puck_crosses_the_mark: the statement asks for more work than its size allows: "
         "5,000,000 and 10,000 for each byte of it; write its proof in more, smaller steps"
     ]
+
+
+# --- More forms, and what has no other side yet. ---
+
+THEN_NEVER = (
+    STILL
+    + """
+stays_past = ending("it gets past one and stays", says(once=[x > 1], always=[x > 1]))
+then_never = [fails("then_never", claim=0, then=0)]
+short = other_side([stays_past], then_never, clock=c)
+
+
+@theorem
+def it_is_short_from_the_start():
+    with given(w == 0, a == 0):
+        return goes(moving, [x == 0, c == 0], [short], by=answers(short, [it_stays_put]))
+
+
+@theorem
+def not_every_puck_stays_past():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == a], [stays_past], by=by),
+            no=fails_at(
+                [(w, 0), (a, 0), (x, 0)], clock=c, fails=then_never,
+                shown_by=it_is_short_from_the_start, lasting=it_goes_on_for_ever,
+            ),
+        )
+"""
+)
+
+
+def test_then_never_is_shown_from_the_start_on() -> None:
+    lines = said(written(THEN_NEVER))["not_every_puck_stays_past"]
+    assert lines[-1].startswith("answer: no, as the motion from the point w = 0, a = 0, x = 0 ")
+
+
+@pytest.mark.parametrize(
+    ("way", "message"),
+    [
+        (
+            "says(first=x - 1 >= 0, after=True, once=[x >= 1])",
+            "a part of a way with moments one after another has no other side yet",
+        ),
+        (
+            "says(once=[x >= 1], so=[x >= 1], when=[x >= 2])",
+            "a part of a way that says what is so at the moments of `when` after a moment has no "
+            "other side yet",
+        ),
+    ],
+)
+def test_a_way_that_has_no_other_side_yet_is_refused(way: str, message: str) -> None:
+    program = f"""
+x, w = unknown("x"), unknown("w")
+
+
+@theorem
+def it():
+    with stated("asked"):
+        return whether(lambda by: goes([(x, w)], [x == 0], [ending("it", {way})], by=by))
+"""
+    assert problem(program) == message
+
+
+NAMED = """
+x, w, a, N = unknown("x"), unknown("w"), unknown("a"), unknown("N")
+
+
+@theorem
+def named():
+    room = let(NAME, FORMULA)
+    with stated("asked"):
+        with given(1 - a >= 0):
+            return whether(lambda by: goes([(x, w)], [x == a], [WAY], by=by))
+"""
+
+
+def test_a_name_in_a_question_stands_for_its_formula_at_each_moment() -> None:
+    program = NAMED.replace("NAME", '"room"').replace("FORMULA", "1 - x")
+    program = program.replace("WAY", 'ending("it stays behind", says(always=[room >= 0]))')
+    lines = said(written(program))["named"]
+    assert lines[:3] == [
+        "each name stands for its formula at each moment",
+        "room stands for -x + 1",
+        "the question, whether all that follows, up to the answer, is so",
+    ]
+    assert "from the start on: room >= 0" in lines
+
+
+def test_a_name_over_a_number_of_a_way_is_refused() -> None:
+    program = NAMED.replace("NAME", '"far"').replace("FORMULA", "x - N")
+    way = 'ending("it gets far", says(once=[room > 0], always=[room > 0], for_each=[N]))'
+    assert problem(program.replace("WAY", way)) == (
+        "the name 'far' stands for a formula of N, which the words bind after its line; write it "
+        "out where it is bound"
+    )
