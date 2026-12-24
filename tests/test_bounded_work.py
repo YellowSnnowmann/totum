@@ -1029,9 +1029,11 @@ def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
         assert checked.theorems == [] and checked.resting == [] and checked.rests == []
 
 
-def test_each_statement_is_printed_once_and_each_theorem_gets_its_own_lines(
+def test_each_statement_is_printed_once_and_each_theorem_gets_the_same_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The lines are shared, and may not be changed, so that a statement shown often is not
+    copied for each entry of `shows`."""
     calls: list[object] = []
     original = in_words
 
@@ -1046,7 +1048,9 @@ def test_each_statement_is_printed_once_and_each_theorem_gets_its_own_lines(
     assert len(calls) == 1
     lines = [shown for _, shown in checked.theorems]
     assert all(one == lines[0] for one in lines)
-    assert len({id(one) for theorem in lines for one in theorem}) == 6
+    assert len({id(one) for theorem in lines for one in theorem}) == 1
+    with pytest.raises(TypeError):
+        lines[0][0].append("another line")
 
 
 def test_what_each_statement_spends_is_reported_with_what_it_was_allowed(tmp_path: Path) -> None:
