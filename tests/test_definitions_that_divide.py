@@ -81,30 +81,35 @@ def defined(rate: str, until: str = "x - 9", where: str = "", name: str = "m") -
 
 
 REFUSED = [
-    ("sqrt(1 + x**2)", "x - 9", "", NO_DERIVATIVE),
-    ("abs(x)", "x - 9", "", NO_DERIVATIVE),
-    ("abs(x)", "x - 9", "x > 0", NO_DERIVATIVE),
-    ("sqrt(x)", "x - 9", "x > 0", NO_DERIVATIVE),
-    ("atan(x)", "x - 9", "", NO_DERIVATIVE),
-    ("log(1 + x**2)", "x - 9", "", NO_DERIVATIVE),
-    ("sin(1 / x)", "x - 9", "x > 0", NO_DERIVATIVE),
-    ("sin(1 / x) + 1 / x", "x - 9", "x > 0", NO_DERIVATIVE),
-    ("x", "sqrt(1 + x**2) - 2", "", NO_DERIVATIVE),
-    ("x", "atan(x) - 1", "", NO_DERIVATIVE),
-    ("x", "1 / x - 2", "x > 0", NO_DERIVATIVE),
+    ("sqrt(1 + x**2)", "x - 9", "", True),
+    ("abs(x)", "x - 9", "", True),
+    ("abs(x)", "x - 9", "x > 0", True),
+    ("sqrt(x)", "x - 9", "x > 0", True),
+    ("exp(sqrt(x))", "x - 9", "x > 0", True),
+    ("atan(x)", "x - 9", "", False),
+    ("log(1 + x**2)", "x - 9", "", False),
+    ("sin(1 / x)", "x - 9", "x > 0", False),
+    ("sin(1 / x) + 1 / x", "x - 9", "x > 0", False),
+    ("x / sqrt(x) + atan(x)", "x - 9", "x > 0", False),
+    ("x", "sqrt(1 + x**2) - 2", "", False),
+    ("x", "atan(x) - 1", "", False),
+    ("x", "1 / x - 2", "x > 0", False),
 ]
+"""Rates that both refuse, and whether the prover says to write one over a root into them: only
+where a root in the rates lacks one over it there. `abs(x)` is the root of x^2, and x**2 / abs(x),
+under `where=[x != 0]`, is taken."""
 
 
-@pytest.mark.parametrize(("rate", "until", "where", "words"), REFUSED)
+@pytest.mark.parametrize(("rate", "until", "where", "hinted"), REFUSED)
 def test_a_rate_that_may_have_no_derivative_is_refused_by_both_in_the_same_words(
-    rate: str, until: str, where: str, words: str, monkeypatch: pytest.MonkeyPatch
+    rate: str, until: str, where: str, hinted: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     program = dedent(defined(rate, until, where))
     [problem] = said(program)
-    assert problem == words + WRITE_IT_IN
+    assert problem == NO_DERIVATIVE + (WRITE_IT_IN if hinted else "")
     # The file that the prover would have written, checked by the second checker alone.
     monkeypatch.setattr(definitions, "_ask_definition", lambda made: None)
-    assert refused_definition(program) == words
+    assert refused_definition(program) == NO_DERIVATIVE
 
 
 def refused_definition(program: str) -> str:
