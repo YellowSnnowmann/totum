@@ -263,7 +263,7 @@ another, and is refused. What the forms here say of such a motion:
 
 | Asked part | E |
 | --- | --- |
-| the first moment of a part, `once` O | as a part of its own from the start, a moment `once [g >= 0]` (`[g > 0]` with `after`) by the horizon or for ever; and, as a part of its own from the start, the "if" moment with `once [not o]`; with `after`, the claim that it leaves the level at the point |
+| the first moment of a part, `once` O | as a part of its own from the start, a moment `once [g >= 0]` (`[g > 0]` with `after`) by the horizon or for ever; and, as a part of its own from the start, the "if" moment with `once [not o]`; with `after`, the claim that it leaves the level at the point; with `==`, that g is not above zero at the point |
 | a later first moment, all before it first moments | the moments before it, each with `comes`, then this one with `comes` and `once [not o]`; for ever |
 | `always` A after first moments | the moments with `comes`, then a moment that a link waits for, with `once [not a]`; for ever |
 | `comes`, `once` O | as the rows above: `comes` is written only for a later moment, for ever; the part's first moment is the first row |

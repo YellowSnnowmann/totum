@@ -94,7 +94,7 @@ D a deadline made of what is fixed, and T a fresh unknown:
 | once O of two claims or more | `never_when` | `so [not o]` at the moments of the rest of O | for ever |
 | once O, then always A | `again` | for each T: `once [c - T > 0, not a]` | for ever |
 | once O, then always A | `then_never` | `once [not a]`, then `always [not o]` | for ever |
-| at the first moment g >= 0 (or == 0): O | `first` | `once [g >= 0]`, by D or not; first g: `once [not o]` | until D, or for ever |
+| at the first moment g >= 0 (or == 0): O | `first` | `once [g >= 0]`, by D or not; first g: `once [not o]`; with `==`, g <= 0 at the point | until D, or for ever |
 
 For each number that the failing part is said for each of, `each` gives a formula of what is fixed and of the numbers
 that the way and what is assumed say there are, put in where it is a plain factor. The way's own numbers become numbers
@@ -110,7 +110,7 @@ that a link waits for, is some moment, and E would fail only the one that F's li
 
 | failing place | form | parts of E | needs the motion to go on |
 | --- | --- | --- | --- |
-| the first moment, first g (`after` or not), at it O | `first` | from the start, `once [g >= 0]` (`[g > 0]` with `after`), by D or not; and from the start, the first moment of g with `once [not o]` | until D, or for ever |
+| the first moment, first g (`after` or not), at it O | `first` | from the start, `once [g >= 0]` (`[g > 0]` with `after`), by D or not; and from the start, the first moment of g with `once [not o]`; with `==`, g <= 0 at the point | until D, or for ever |
 | a later first moment, at it O | `first` | the moments before it, each as it is and with `comes`; then this one, with `comes` and `once [not o]` | for ever |
 | what is so from the last moment on, A | `moment` | the moments, each with `comes`; then a moment that a link waits for, with `once [not a]` | for ever |
 | a moment that comes, not one after another | `never` | the moments before it, with `comes`; then `always [-g > 0]` | for ever |
@@ -119,8 +119,10 @@ that a link waits for, is some moment, and E would fail only the one that F's li
 
 With `after` on the first moment, g leaves the level at the point: `-g > 0`, or `-g >= 0` and `-g' > 0`, worked out
 exactly. Otherwise g could come back to zero at moments that close in on the start, there would be no first moment of
-g after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. A moment
-that comes has its `comes` link in F, which with `after` shows that g leaves the level, as for any `joined`.
+g after the start, the part of E that speaks of it would say nothing, and the way would say nothing either. With `==`,
+and no `after`, g <= 0 at the point, worked out exactly: from a start above the level, g may never come back to it, E's
+first part holds at the start and its second says nothing. That is what F says, and not only what a proof of it asks,
+as F may be stated. A moment that comes is one that F says comes, which says that it is there.
 
 **How long.** H's time at the point is h0, made of what is fixed, and each deadline D is 0 or more and at most h0. H
 goes on for ever if its time is one unknown h, plain, not whole, with no bound, of a name that the question does not
@@ -129,9 +131,8 @@ its start. Then H holds at the point for every h > 0, so the motion goes on for 
 
 **Refused, so far.** A way with a deadline, or with `so` after a moment of `once`, has no other side yet; nor has a
 part whose first moment is by a deadline, or says what is so up to it, a failing place after a moment that is not a
-first moment, a first moment with `==` that would have to come, or `never` of a moment that comes one after another.
-What
-holds at every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first or
+first moment, a first moment with `==` that would have to come, or `never` of a moment that comes one after another. What holds at
+every moment is of `>` and `>=` alone, and no number that a motion defines is in what is given, at first or
 at every moment, which the point and H work out. No premise at every point, no derivative in the start, nothing that
 moves with a bound of its own, and the atoms that ADR 118 refuses: a root of a box, an unknown named pi, a bound below,
 a range. Claims at the point are polynomials in what the point gives.
@@ -157,8 +158,8 @@ fresh, starts at 0, has the rate 1 and is in no other rate, so F speaks of M0, a
 assumption, and for each way the parts of E that make it false: a moment by D comes, as M0 goes on past D; one with no
 deadline comes, as M0 goes on for ever; `never` makes O's moment never come; `never_when` makes O never hold, as at
 each moment at which the rest holds, o fails; `again` makes a fail after any moment, so A holds from no moment on;
-`then_never` makes a fail at t*, and o fail from t* on; `first` makes the first moment of g come, as g has no jump, and
-o fail there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
+`then_never` makes a fail at t*, and o fail from t* on; `first` makes g >= 0 come, and g has no jump and is not above
+zero at the start (for `==`, as the point shows), so g comes to its level, at a first moment, and o fails there. In a chain, each moment before the failing place is a first moment, so it is one moment of the motion,
 the same in what is asked and in E: E says that each comes, as M0 goes on for ever, with what is so at it as asked,
 and then that the failing place fails. So G is false at K0, s0 and M0, and both sides cannot be shown.
 
@@ -170,7 +171,8 @@ and then that the failing place fails. So G is false at K0, s0 and M0, and both 
 | a deadline that does not come | 0 <= D <= h0 at the point |
 | a point from which no motion begins | H's box puts it where the rates are smooth |
 | a chain failed at the moment that F's link chose, after some moment | each moment before the failing place is a first moment |
-| a first moment after the start that the motion never has | g leaves the level at the point, or F's `comes` link shows it |
+| a first moment after the start that the motion never has | g leaves the level at the point, or F says that it comes |
+| a first moment of g == 0 that a stated F says nothing of, from a start above the level | g <= 0 at the point |
 | F about other numbers, another cut, or another way | F's given, start, rates, cut and way are formed and compared |
 | H about another motion, other states, or other numbers | H's rates and clock are F's; its start and given hold at the point; what it fixes is fixed in what is asked |
 | a time that is not for ever: bounded by a hidden claim | `_for_ever`'s exact conditions |

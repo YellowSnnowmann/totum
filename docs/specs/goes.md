@@ -198,7 +198,8 @@ these ways". A side yes prints "answer: yes, all of it is so".
   same rates and clock, from starts that hold the point, that keeps each claim of `throughout`.
 - `fails` says how each way fails: `"moment"` (by a `deadline` or not) for what is so from the start on; `"never"`,
   `"never_when"` (at the moments of the rest of `once`), `"again"` (for each fresh T `after`), and `"then_never"` for
-  a way with `once`; `"first"` for one with `first`. `each` gives a formula for each number of `for_each`.
+  a way with `once`; `"first"` for one with `first`, whose formula, with `==`, is not above zero at the point. `each`
+  gives a formula for each number of `for_each`.
 - A way with moments one after another fails at the moment that `moment=k` names, or at what is so from the last on
   without it, where each moment before is a first moment: as `"first"`, a later one after the moments before, each
   with `comes`; as `"never"`, a moment that comes, or one that a theorem waits for. With `after` on the first moment,
