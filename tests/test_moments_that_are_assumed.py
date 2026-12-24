@@ -551,6 +551,24 @@ def test_the_checker_asks_that_no_choice_moves_the_moment(moment: str) -> None:
     assert why(data) == CHOSEN
 
 
+def test_with_two_faults_both_name_the_moment_first() -> None:
+    """A first moment of the chosen number alone, and a moment assumed to come at it. Each is
+    refused alone; with both, the prover and the checker give the words of the moment first."""
+    first = SAME.replace("says(always=[x <= C])", "says(once=[x <= C], first=FIRST)")
+    lone = first.replace("FIRST", "C - 1 >= 0").replace("MOMENT", "t >= k")
+    assert "says which moment is the first" in problem(lone)
+    assert problem(first.replace("FIRST", "C - 1 >= 0").replace("MOMENT", "t >= C")) == CHOSEN
+    data = written(first.replace("FIRST", "x - 1 >= 0").replace("MOMENT", "t >= k"))
+    told = statement(data)
+    names = [one.get("name") for one in told["atoms"]]
+    x, c = names.index("x"), names.index("C")
+    way = told["inner"]["ways"][0]["says"][0]
+    way["first"] = json.loads(json.dumps(way["first"]).replace(f"[{x}, 1]", f"[{c}, 1]"))
+    assert why(data).startswith("the first moment of something that names a number")
+    put_the_chosen_number(data)
+    assert why(data) == CHOSEN
+
+
 def test_the_line_on_the_page_is_what_the_checker_prints() -> None:
     page = (Path(__file__).parents[1] / "docs/specs/goes.md").read_text(encoding="utf-8")
     [line] = re.findall(r"^the motion gets to a moment, .*$", page, re.M)

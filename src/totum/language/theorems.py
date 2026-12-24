@@ -269,7 +269,6 @@ def same_for_all(
     )
     _ask_no_defined_numbers(inner, numbered, listed, fields)
     _ask_said(inner, {one.number for one in order}, listed, choice, fields, field_choice)
-    _ask_no_chosen_moment(inner, numbered, fields)
     # A block opened inside `show` is in what it says too, and was not asked above.
     witnessed_premises = [premise for _, premise in field_choice]
     taken = [
@@ -593,7 +592,7 @@ def _ask_no_chosen_moment(inner: Shown, numbered: set[int], fields: Sequence[Fie
     """What is so at a moment that "goes" assumes to come is made of nothing chosen (ADR 133).
 
     It is asked as `_ask_no_defined_numbers` asks, of a table and with the checker's own function,
-    and after what `_ask_said` asks, as the checker does.
+    by `_ask_said` after what is taken for true and before what `first` says, as the checker does.
     """
     from totum.prover.witness.table import _Table
 
@@ -635,8 +634,9 @@ def _ask_said(
     """What `show` said speaks of the numbers as `certificates/` asks. Each is one number for all
     of it: none moves or is where something settles, and in a motion each is fixed. Each number is
     named by more than its formula, and each field by more than its witness. And what is taken for
-    true of the motion and names a number or a chosen field names what moves too, and so does
-    what `first` says the moment is of."""
+    true of the motion and names a number or a chosen field names what moves too; a moment that
+    `goes` assumes to come names neither; and what `first` says the moment is of names what moves,
+    in the checker's order."""
     if fields:
         _ask_fields_said(inner, fields, field_choice)
     moving = set(inner.rates or ())
@@ -710,6 +710,7 @@ def _ask_said(
                 f"'{claim}' {how}, and names a number and nothing that moves: say it in a `given` "
                 "around `same_for_all`, where it is claimed and shown"
             )
+    _ask_no_chosen_moment(inner, numbered, fields)
     firsts = [inner.first[0]] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.parts if part.first is not None]
     # And the first moment of each of moments one after another (ADR 130).
