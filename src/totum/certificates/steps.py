@@ -19,6 +19,7 @@ or `Placed` called with no budget open takes an allowance of its own (`work.boun
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+import inspect
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
 
@@ -219,6 +220,9 @@ class Run:
         it is looked up and asked of, and adds a fact. So no step is free: `pi_positive` and
         `gamma_positive` make nothing that a primitive charges, and a million of them took 4.5 s
         of CPU and spent nothing (ADR 129).
+
+        A step with more or fewer parts than its kind takes is refused in words (`_PARTS`), and not
+        with what Python says of the call.
         """
         for step in steps:
             _spend(_STEP)
@@ -230,6 +234,9 @@ class Run:
             act = getattr(self, f"_{word}", None)
             _ask(isinstance(word, str) and word in _STEPS and act is not None, f"unknown: {word!r}")
             assert act is not None
+            least, most = _PARTS[word]
+            if len(rest) < least or (most is not None and len(rest) > most):
+                raise Refused(_wrong_parts(word, len(rest)))
             act(*rest)
         return self
 
@@ -1272,6 +1279,31 @@ _STEPS |= {
     "complex_gamma_value",
     "complex_gamma_equation",
 }
+
+
+def _parts_taken(word: str) -> tuple[int, int | None]:
+    """The least and the most parts that a step of this kind has after its word, as its method
+    takes them. A method that takes any number more has no most."""
+    taken = list(inspect.signature(getattr(Run, f"_{word}")).parameters.values())[1:]
+    places = [one for one in taken if one.kind is not inspect.Parameter.VAR_POSITIONAL]
+    least = len([one for one in places if one.default is inspect.Parameter.empty])
+    return least, None if len(places) < len(taken) else len(places)
+
+
+_PARTS = {word: _parts_taken(word) for word in _STEPS}
+"""How many parts each kind of step takes after its word, the least and the most (`Run.go`)."""
+
+
+def _wrong_parts(word: str, given: int) -> str:
+    """Why a step with this many parts after its word is refused."""
+    least, most = _PARTS[word]
+    if most is None:
+        taken = f"{least} parts or more"
+    elif least < most:
+        taken = f"from {least} to {most} parts"
+    else:
+        taken = {0: "no parts", 1: "1 part"}.get(most, f"{most} parts")
+    return f"a step {word} takes {taken} after its word, not {given}"
 
 
 _FIXED_ATOMS = frozenset(("pi", "whole", "whole_turn", "sin", "cos", "box_root"))

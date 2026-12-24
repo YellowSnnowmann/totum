@@ -179,6 +179,8 @@ and fails if the checker accepts the change with the same words. The decision is
 ## Steps
 
 A proof is a list of steps. Each adds one fact, apart from `moving`, and can use the facts before it by number.
+A step with more or fewer parts after its word than its kind takes is refused, in words such as "a step pi_between
+takes 2 parts after its word, not 3".
 Motion statements keep the same JSON shape: their `steps` are still a list. When the file checker reads one, it
 spools those step objects as it parses the file, then checks them in order, so the full path need not stay in memory.
 The Python `read()` function and `check(data)` still return and check ordinary in-memory JSON values.

@@ -411,11 +411,15 @@ def test_the_step_is_refused_with_a_side_that_is_neither(side: Any) -> None:
     assert turned(change) == ["it: a bound on pi is lower or upper"]
 
 
-def test_the_step_takes_no_number() -> None:
-    def change(statement: Data) -> None:
-        steps_of(statement)[0].append("3")
+@pytest.mark.parametrize("parts", [3, 1, 0])
+def test_the_step_takes_an_atom_and_a_side_and_no_number(parts: int) -> None:
+    """A number after the side, or a step with no side, is refused in the checker's words."""
 
-    assert turned(change)
+    def change(statement: Data) -> None:
+        step = steps_of(statement)[0]
+        step[1:] = [*step[1:], "3"][:parts]
+
+    assert turned(change) == [f"it: a step pi_between takes 2 parts after its word, not {parts}"]
 
 
 def test_a_second_angle_is_refused() -> None:
