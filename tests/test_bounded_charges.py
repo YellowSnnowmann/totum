@@ -7,21 +7,28 @@ what it stands for, ask that a budget below it refuses before the work is done, 
 calls with no budget open do what they did before.
 """
 
+import json
 import random
+import shutil
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
+from test_bounded_work import checked_alone
 
 from totum import certificates
 from totum.certificates import (
     Tube,
     box_roots,
     check_markov_certificate,
+    check_spectral_certificate,
     crystallographic,
     exponentials,
     finite_states,
@@ -70,6 +77,7 @@ from totum.certificates.work import (
     _Budget,
     _bytes,
     _current,
+    _file_too_much,
     _number_work,
     _opened,
     _pass_work,
@@ -738,3 +746,219 @@ def test_a_sum_of_products_passes_over_zeros_and_is_the_same_sum() -> None:
                 charged += _number_work(x, y) + _number_work(total, x * y)
                 total += x * y
         assert units == charged
+
+
+# --- Files that ask too much, each checked by the checker's folder alone, in a process of its own.
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
+_CERTIFICATE = """
+import json, resource, sys, time
+sys.path.insert(0, sys.argv[1])
+import certificates
+with open(sys.argv[2], encoding="utf-8") as source:
+    data = json.load(source)
+began = time.process_time()
+taken = getattr(certificates, sys.argv[3])(data)
+took = time.process_time() - began
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+peak *= 1 if sys.platform == "darwin" else 1024
+print(json.dumps({"taken": taken, "seconds": took, "peak": peak}))
+"""
+"""Check one certificate with a public check of the checker's folder alone, with no budget open:
+say whether it took it, its CPU time, and the most memory that the process held."""
+
+
+def certificate_alone(
+    alone: Path, check: str, data: Any, *, seconds: float = 2, megabytes: int = 100
+) -> bool:
+    """Whether the public check `check` of the checker alone takes a certificate, in a process of
+    its own, which must do it within `seconds` of CPU and `megabytes`."""
+    path = alone / "certificate.json"
+    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    run = [sys.executable, "-I", "-c", _CERTIFICATE, str(alone), str(path), check]
+    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=300)
+    found = json.loads(done.stdout)
+    assert found["seconds"] < seconds, found
+    assert found["peak"] < megabytes * 2**20, found
+    taken: bool = found["taken"]
+    return taken
+
+
+def _shown(statement: Any) -> Any:
+    """A file of one statement, which a theorem `t` shows, with its literal construction."""
+    data = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0]}]}
+    return add_normalized_construction({**data, "statements": [statement]})
+
+
+def _given(atoms: list[Any], given: list[Any], proof: list[Any], witness: list[Any]) -> Any:
+    """Given `given` > 0, that it is > 0 always, by `proof`, at `witness`."""
+    return {
+        "rule": "numbers",
+        "proofs": [proof],
+        "given": [[">", given]],
+        "always": [[">", given]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": witness,
+        "atoms": atoms,
+    }
+
+
+def _fat(first: int, terms: int, factors: int) -> list[Any]:
+    """y_1 z_1 ... z_k + ... + y_m z_1 ... z_k, of `terms` terms of `factors` + 1 factors each, in
+    atoms numbered from `first`: its square has about half the square of its terms, each with
+    twice its factors, so it is much to keep for few products."""
+    zs = [[first + terms + j, 1] for j in range(factors)]
+    return [["1", [[first + i, 1], *zs]] for i in range(terms)]
+
+
+def _ones(first: int, count: int) -> list[Any]:
+    return [[n, "1"] for n in range(first, first + count)]
+
+
+def test_squares_kept_in_one_proof_are_refused_once_they_keep_too_much(alone: Path) -> None:
+    """Three squares of a sum of 301 terms of 51 factors each, all kept as facts: each square
+    weighs 2.3 million, which a statement may make, and what the proof keeps passes 4,500,000
+    (ADR 129). Measured: 2.0 to 2.6 s and 360 MB, on a machine at a load of 28."""
+    atoms = [{"name": f"y{i}"} for i in range(301)] + [{"name": f"z{j}"} for j in range(50)]
+    fat = _fat(0, 301, 50)
+    proof = [["given", ">", fat, True], ["square", 0], ["square", 0], ["square", 0]]
+    statement = _given(atoms, fat, proof, _ones(0, 351))
+    problems, _, _ = checked_alone(alone, _shown(statement), seconds=10, megabytes=600)
+    assert problems == [f"t: {_KEPT_TOO_LARGE}"]
+
+
+def test_squares_kept_in_proofs_inside_proofs_count_together(alone: Path) -> None:
+    """A square kept in a proof, one in the proof of an increase inside it, and one in the proof
+    of an increase inside that: three runs alive at once, none of which keeps too much alone.
+    Measured: 2.3 to 2.5 s and 360 MB."""
+    atoms = [{"name": "x"}, {"name": "w"}]
+    atoms += [{"name": f"y{i}"} for i in range(246)] + [{"name": f"z{j}"} for j in range(50)]
+    fat = _fat(2, 246, 50)
+    one = [["1", []]]
+    above = ["sum", ">", one, [["1", [], []]]]
+    innermost = [["import", 2], ["square", 2]]
+    inner = [
+        ["import", 0],
+        ["square", 2],
+        above,
+        ["increases", 1, [], one, [["1", [[1, 1]]]], 4, innermost],
+    ]
+    proof = [
+        ["given", ">", fat, True],
+        ["square", 0],
+        above,
+        ["increases", 0, [], one, [["1", [[0, 1]]]], 2, inner],
+    ]
+    statement = _given(atoms, fat, proof, _ones(2, 296))
+    problems, _, _ = checked_alone(alone, _shown(statement), seconds=10, megabytes=600)
+    assert problems == [f"t: {_KEPT_TOO_LARGE}"]
+
+
+def test_a_square_of_the_square_of_a_long_sum_is_refused_before_it_is_made(alone: Path) -> None:
+    """Given 1 + x_1 + ... + x_50 > 0, that 1 >= 0, by the square of its square: 1,326 terms
+    times themselves, which a file of 4.5 KB may not spend."""
+    atoms = [{"name": f"x{i}"} for i in range(50)]
+    total = [["1", []], *(["1", [[i, 1]]] for i in range(50))]
+    proof = [["given", ">", total, True], ["square", 0], ["square", 1]]
+    statement = _given(atoms, total, proof, _ones(0, 50))
+    statement["always"] = [[">=", [["1", []]]]]
+    problems, _, _ = checked_alone(alone, _shown(statement), megabytes=100)
+    assert problems == [f"t: {_TOO_MUCH}"]
+
+
+@pytest.mark.parametrize("squarings", [24, 26])
+def test_a_chain_of_squarings_in_a_construction_is_refused_before_its_numbers_grow(
+    alone: Path, squarings: int
+) -> None:
+    """3 squared again and again in the construction of a claim 1 >= 0: 3^(2^k) has 1.58 2^k
+    bits. Before each product was charged, 24 squarings in a file of 654 bytes took 7 to 11 s, and
+    26 took 78 s and 144 MB, before the construction was found not to match."""
+    one = [["1", []]]
+    operations = [["number", "3"], *(["*", n, n] for n in range(squarings))]
+    statement = {
+        "rule": "numbers",
+        "proofs": [[["sum", ">=", one, [["1", [], []]]]]],
+        "given": [[">=", one]],
+        "always": [[">=", one]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["given", 0, operations], ["always", 0, [["normalized", one]]]],
+        "witness": [],
+        "atoms": [{"name": "x"}],
+    }
+    data = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0]}]}
+    problems, _, _ = checked_alone(alone, {**data, "statements": [statement]}, megabytes=100)
+    assert problems == [f"t: {_TOO_MUCH}"]
+
+
+def _hamiltonian(rows: int) -> Any:
+    """The certificate of the ground energy of a Hamiltonian of `rows` complex rows, 1, 2, ... on
+    its diagonal: the least root of the product of x - 1, x - 2, .... Its check works out a
+    determinant of twice its rows at each of many points, whatever its entries are."""
+    coefficients = [1]
+    for root in range(1, rows + 1):
+        pairs = zip([*coefficients, 0], [0, *coefficients], strict=True)
+        coefficients = [a - root * b for a, b in pairs]
+    real = [["0"] * rows for _ in range(rows)]
+    for n in range(rows):
+        real[n][n] = str(n + 1)
+    return {
+        "kind": "rayleigh_ritz",
+        "real": real,
+        "imaginary": [["0"] * rows for _ in range(rows)],
+        "polynomial": [str(c) for c in coefficients],
+    }
+
+
+def test_a_hamiltonian_of_many_rows_is_refused_at_the_work_that_a_site_allows(alone: Path) -> None:
+    """The work of a Hamiltonian grows as the fourth power of its rows. One of 24 rows spends 31
+    to 67 million units and 5 to 9 s, in its allowance or past it; a site that needs less sets
+    `most_work` (ADR 129), and the file stops at it."""
+    assert check_spectral_certificate(_hamiltonian(3))
+    statement = {
+        "rule": "finite_spectrum",
+        "finite_spectrum": _hamiltonian(24),
+        "given": [],
+        "always": [],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [],
+        "atoms": [],
+        "construction": [],
+    }
+    data = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0]}]}
+    problems, _, _ = checked_alone(
+        alone, {**data, "statements": [statement]}, megabytes=100, how="5000000"
+    )
+    assert problems == [f"t: {_file_too_much(5_000_000)}"]
+
+
+def test_a_markov_chain_of_300_states_in_a_line_is_checked_at_once(alone: Path) -> None:
+    """Which states reach a target is one search back from the targets: a pass over every state
+    again and again took 6.4 s for these 300."""
+    line = 300
+    data = {
+        "kind": "absorption",
+        "transition": [
+            ["1" if j == min(i + 1, line - 1) else "0" for j in range(line)] for i in range(line)
+        ],
+        "targets": [line - 1],
+        "values": ["1"] * line,
+    }
+    assert certificate_alone(alone, "check_markov_certificate", data)
