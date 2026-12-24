@@ -6,6 +6,11 @@ No float appears. Every bound is outward: what it says holds for every number in
 Each sum, product and power that it makes is asked to have at most `_MOST_BITS` bits in its top
 and its bottom (ADR 128); the series of `exp` and `log` round each term to their grid instead.
 
+Each operation is charged to the current budget before it is made (ADR 129): `_TERM` and the words
+of one number times those of the other, as `Fraction`'s gcd makes a sum as much work as a product;
+a power by the square of the words that it will have, by ADR 98's estimate; and each term of a
+series by the numbers of its grid. So a check is bounded in its exact numbers as in its formulas.
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -13,7 +18,17 @@ from fractions import Fraction
 from math import ceil, floor
 
 from .core import _MOST_POWER, Interval, Json, Polynomial, _ask, _read_number
-from .work import _TooMuchWork
+from .work import (
+    _TERM,
+    _add_numbers,
+    _multiply_numbers,
+    _number_work,
+    _one_term_power_work,
+    _pass_work,
+    _spend,
+    _TooMuchWork,
+    _words,
+)
 
 _MOST_BITS = 131_072
 """The most bits in the top or the bottom of a number that exact arithmetic of a check makes and
@@ -52,15 +67,32 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
         bits = part.bit_length()
         if bits > 1 and times * (bits - 1) + 1 > _MOST_BITS:
             raise _TooMuchWork(_TOO_MANY_BITS)
+    # Repeated squaring: the last square is of half the words, so the square of them all bounds it.
+    _spend(_one_term_power_work(number, 0, times))
     return _exact(number**power)
 
 
 def _interval_sum(a: Interval, b: Interval) -> Interval:
+    _spend(_number_work(a[0], b[0]) + _number_work(a[1], b[1]))
     return _exact(a[0] + b[0]), _exact(a[1] + b[1])
 
 
 def _dyadic_interval(low: Fraction, high: Fraction, one: int) -> Interval:
+    # A product with the grid and a whole part of it, for each end.
+    _spend(2 * (_number_work(low, one) + _number_work(high, one)))
     return Fraction(floor(low * one), one), Fraction(ceil(high * one), one)
+
+
+def _grid_words(one: int) -> int:
+    """The words of a number on the grid of `one` that is below 2: its top and its bottom."""
+    return 1 + (2 * one.bit_length() + 1) // 64
+
+
+def _steps_work(operations: int, one: int) -> int:
+    """The work of some operations on two numbers on the grid of `one`, before they are rounded
+    to it again, and so of twice its words."""
+    words = _grid_words(one)
+    return operations * (_TERM + 4 * words * words)
 
 
 def _exp_point(x: Fraction, one: int) -> Interval:
@@ -71,32 +103,42 @@ def _exp_point(x: Fraction, one: int) -> Interval:
         return Fraction(0), Fraction(1, one)
     y = abs(x)
     shifts = max(0, y.numerator.bit_length() - y.denominator.bit_length() + 2)
+    _spend(_number_work(y, 1 << shifts))
     y /= 1 << shifts
     fine = one << (shifts + 8)
     a, b = _dyadic_interval(y, y, fine)
     low = high = term_low = term_high = Fraction(1)
     n = 0
+    # Each term: two products, two quotients, two sums, and the test of the next.
+    term = _steps_work(7, fine)
     while term_high > Fraction(1, fine):
         n += 1
+        _spend(term)
         term_low, term_high = _dyadic_interval(term_low * a / n, term_high * b / n, fine)
         low, high = low + term_low, high + term_high
     # The next term and the rest sum to at most the last term: b <= 1/2.
     high += term_high
     for _ in range(shifts):
+        _spend(_steps_work(2, fine))
         low, high = _dyadic_interval(low * low, high * high, fine)
     if x < 0:
+        _spend(_number_work(1, high) + _number_work(1, low))
         low, high = 1 / high, 1 / low
     return _dyadic_interval(low, high, one)
 
 
 def _log_unit(x: Fraction, one: int) -> Interval:
     """Enclose log(x) for 1 <= x <= 2 by the odd series in (x - 1)/(x + 1)."""
+    _spend(3 * _number_work(x, x))
     z = (x - 1) / (x + 1)
     a, b = _dyadic_interval(z, z, one)
     low = high = Fraction(0)
     power_low, power_high = a, b
     n = 1
+    # Each term: two quotients, two sums, four products, and the test of the next.
+    term = _steps_work(9, one)
     while power_high > Fraction(1, one):
+        _spend(term)
         low, high = low + 2 * power_low / n, high + 2 * power_high / n
         power_low, power_high = _dyadic_interval(power_low * a * a, power_high * b * b, one)
         n += 2
@@ -108,6 +150,7 @@ def _log_point(x: Fraction, one: int) -> Interval:
     """Enclose log(x) by scaling to [1, 2] and bounding log(2) by the same series."""
     _ask(x > 0, "a log argument may be zero or negative")
     shift = x.numerator.bit_length() - x.denominator.bit_length()
+    _spend(_number_work(x, 1 << abs(shift)) + 2 * _number_work(x, 2))
     y = x / (1 << shift) if shift >= 0 else x * (1 << -shift)
     if y < 1:
         shift, y = shift - 1, 2 * y
@@ -115,6 +158,7 @@ def _log_point(x: Fraction, one: int) -> Interval:
     low, high = _log_unit(y, fine)
     if shift:
         a, b = _scaled(_log_unit(Fraction(2), fine), Fraction(shift))
+        _spend(_steps_work(2, fine))
         low, high = low + a, high + b
     return _dyadic_interval(low, high, one)
 
@@ -135,6 +179,8 @@ def _rational_log_bounds(x: Fraction) -> Interval:
     if x == 1:
         return Fraction(0), Fraction(0)
     k = x.numerator.bit_length() - x.denominator.bit_length()
+    # The power of 2, the product, the test and the double; and the four ends after.
+    _spend(3 * _number_work(x, 1 << abs(k)) + 4 * _number_work(k, 1 << 160))
     reduced = x * Fraction(2) ** -k
     if reduced < 1:
         reduced *= 2
@@ -150,6 +196,9 @@ def _rational_log_bounds(x: Fraction) -> Interval:
 def _log_series_bounds(argument: Fraction) -> Interval:
     """Enclose log of a rational from 1 to 2, via the series for twice atanh(z)."""
     scale = 2**160
+    # The quotient, its square, the two products with the scale and their whole parts, and then
+    # 48 terms of three operations each on numbers of 160 bits.
+    _spend(8 * _number_work(argument, argument) + 48 * 3 * _number_work(scale, scale))
     z = (argument - 1) / (argument + 1)
     power = int(z * scale)
     square = int(z**2 * scale)
@@ -165,11 +214,21 @@ def _log_series_bounds(argument: Fraction) -> Interval:
 
 
 def _scaled(a: Interval, number: Fraction) -> Interval:
+    # Two products, and the two comparisons, which cost less than they do.
+    _spend(4 * _TERM + 2 * max(_words(a[0]), _words(a[1])) * _words(number))
     one, two = _exact(a[0] * number), _exact(a[1] * number)
     return (min(one, two), max(one, two))
 
 
 def _times_interval(a: Interval, b: Interval) -> Interval:
+    """The product of two intervals: the least and the most of the products of their ends.
+
+    Its work is that of the four products, of the largest ends of each, and `_TERM` for each of
+    the six comparisons that find the least and the most: measured, these cost less than the
+    products do at every size (ADR 129), so their words are in the products' charge.
+    """
+    first, second = max(_words(a[0]), _words(a[1])), max(_words(b[0]), _words(b[1]))
+    _spend(10 * _TERM + 4 * first * second)
     products = [_exact(x * y) for x in a for y in b]
     return (min(products), max(products))
 
@@ -181,6 +240,7 @@ def _power_interval(a: Interval, power: int) -> Interval:
     """
     low, high = _exact_power(a[0], power), _exact_power(a[1], power)
     if power % 2 == 0 and a[0] < 0 < a[1]:
+        _spend(_number_work(low, high))
         return (Fraction(0), max(low, high))
     if power % 2 == 0 and a[1] <= 0:
         return (high, low)
@@ -203,11 +263,14 @@ def _interval_of(
             _ask(most_power is None or power <= most_power, "a power is too high to be followed")
             part = _times_interval(part, _power_interval(box[atom], power))
         part = _scaled(part, number)
-        low, high = _exact(low + part[0]), _exact(high + part[1])
+        low, high = _interval_sum((low, high), part)
     return (low, high)
 
 
 def _derivative(a: Polynomial, atom: int) -> Polynomial:
+    """The derivative of a polynomial by one of its atoms: a pass over it, and each number of it
+    times its power, added to the number of the term that it makes."""
+    _spend(_pass_work(a))
     found: Polynomial = {}
     for monomial, number in a.items():
         powers = dict(monomial)
@@ -215,5 +278,7 @@ def _derivative(a: Polynomial, atom: int) -> Polynomial:
         if power:
             powers[atom] = power - 1
             rest = tuple(sorted((n, p) for n, p in powers.items() if p))
-            found[rest] = found.get(rest, Fraction(0)) + number * power
+            found[rest] = _add_numbers(
+                found.get(rest, Fraction(0)), _multiply_numbers(number, power)
+            )
     return {monomial: number for monomial, number in found.items() if number}
