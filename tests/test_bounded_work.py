@@ -299,6 +299,18 @@ def test_what_is_spent_is_recorded_only_while_it_is_recorded() -> None:
     assert found == [Spent("statement", 3, 30, 100), Spent("law", 0, 0, 5)]
 
 
+def test_a_recording_inside_another_leaves_the_other_every_row_in_its_place() -> None:
+    """As a test records what `totum --proofs` spent, and the command records its own check."""
+    budget = _Budget(100, _TOO_MUCH)
+    with recording() as outer:
+        _record("statement", 0, budget)
+        with recording() as inner:
+            _record("statement", 1, budget)
+        _record("statement", 2, budget)
+    assert [one.number for one in inner] == [1]
+    assert [one.number for one in outer] == [0, 1, 2]
+
+
 # --- The units of the primitives. -------------------------------------------------------------
 
 

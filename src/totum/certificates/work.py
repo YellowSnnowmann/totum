@@ -379,13 +379,18 @@ _RECORDED: ContextVar[list[Spent] | None] = ContextVar("_RECORDED", default=None
 @contextmanager
 def recording() -> Iterator[list[Spent]]:
     """The list of what each statement and law that is checked while this lasts spent, in the order
-    in which each was done with. Nothing is checked again for it."""
+    in which each was done with. Nothing is checked again for it. A recording inside another, as
+    `totum --proofs` opens one for its check, gives the other its rows too, in their place, when it
+    ends."""
     found: list[Spent] = []
+    outer = _RECORDED.get()
     token = _RECORDED.set(found)
     try:
         yield found
     finally:
         _RECORDED.reset(token)
+        if outer is not None:
+            outer.extend(found)
 
 
 def _record(kind: str, number: int, budget: _Budget) -> None:
