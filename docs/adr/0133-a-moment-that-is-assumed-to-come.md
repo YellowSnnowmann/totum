@@ -100,12 +100,12 @@ Such a claim is no easier to show than before, as its proof is that of G0.
 
 ## For later
 
-- **A question about motions**, whose answer "no" is one motion that meets the assumptions and goes none of the ways.
-  `whether` asks only about numbers today. Such an answer would have to show that the moment comes: by a deadline D on
-  the clock, made of fixed numbers, with 0 < D at the point and D not past the time to which the motion is shown to
-  go on. A way shown with `by=(t, D)` then makes the assumption true of that motion. An assumption with no deadline,
-  as each one with `for_each`, would need a motion that goes on for ever. A deadline for a part without `sure`, or
-  with `for_each`, or two for one part, would be refused.
+- **A question about motions** ([ADR 132](0132-questions-about-how-a-motion-goes.md)), whose answer "no" is one motion
+  that meets the assumptions and goes none of the ways, now shows that each assumed moment comes: by a deadline D in
+  its answer, made of fixed numbers, with 0 < D at the point and D not past the time to which the motion is shown to
+  go on, or, with none, by a motion that goes on for ever. A deadline for a part without `sure`, or with `for_each`,
+  or two for one part, is refused. If assumptions ever take moments one after another, a `sure` part after one needs
+  a motion that goes on for ever, as every moment that must come with no deadline does.
 - A rule that uses the assumed moment, and a way that says that a moment comes.
 
 ## Tests
