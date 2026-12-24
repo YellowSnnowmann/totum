@@ -27,7 +27,7 @@ from conftest import add_normalized_construction
 
 from totum import certificates
 from totum.certificates import follows, shapes
-from totum.certificates.atom_reader import _read_atoms
+from totum.certificates.atom_reader import _DEEPEST_ATOMS, _read_atoms
 from totum.certificates.atoms import _COMPLEX_GAMMA, Atom, Follow, Jet, _atoms_in, _CheckedBox
 from totum.certificates.core import Claim, Polynomial, Refused, _ask
 from totum.certificates.follows import _OWN, _again, _carried, _key, _places, _read_definitions
@@ -1028,8 +1028,9 @@ def test_waves_that_share_their_angles_stand_for_themselves_at_once() -> None:
 
 # --- Atoms nested deeper than Python nests calls. ---
 
-_DEEP = 4096
-"""As deep as atoms of a file may nest."""
+_DEEP = _DEEPEST_ATOMS - 1
+"""How many atoms a chain has over x, the first of its atoms, when it nests as deep as a file may
+(ADR 127): x is 1 deep, and the last of them `_DEEPEST_ATOMS`."""
 
 
 @contextmanager
@@ -1066,9 +1067,10 @@ def test_keys_and_shapes_of_atoms_nested_deep_need_no_call_in_a_call() -> None:
 
 
 def test_a_file_whose_atoms_nest_as_deep_as_a_file_may_is_checked_through_use() -> None:
-    """A sine of a sine, 4,096 deep, whose square is not below zero, and a statement that uses it
-    with each atom standing for itself: each key is worked out with no call in a call. With a call
-    for each part of a key, the use was refused at Python's limit on nested calls."""
+    """4,095 sines, each of the one before, over x: a chain of 4,096 atoms, as deep as a file may
+    nest. A statement says that the square of the last is not below zero, and another uses it with
+    each atom standing for itself: each key is worked out with no call in a call. With a call for
+    each part of a key, the use was refused at Python's limit on nested calls."""
     atoms: list[Data] = [{"name": "x"}, *({"sin": [["1", [[n, 1]]]]} for n in range(_DEEP))]
     square = [["1", [[_DEEP, 2]]]]
     shown = {"rule": "numbers", "atoms": atoms, "always": [[">=", square]]}
