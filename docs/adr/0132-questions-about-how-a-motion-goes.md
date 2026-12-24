@@ -189,7 +189,9 @@ and each product and sum after. Each atom, claim and part that is compared or fo
 w^1000 at w = 3^200, in a file of 10 KB, is refused for the size of its number in 0.01 s and 35 MB; sixty powers near
 w^1000 at w = 2^120, in 13 KB, are refused for work in 0.01 s and 28 MB, each checked alone in a process. The file of
 the puck, with the open question, the answered one and their sides, costs 36,386 units of work in all, and no
-statement of it comes within 1% of its allowance. F and H are checked by their own rules, as any statement.
+statement of it comes within 1% of its allowance. F and H are checked by their own rules, as any statement. The
+prover checks the question with its sides before it answers, and so F, H and what they cite are checked twice there:
+a question costs the prover about twice its sides.
 
 ## Decided against
 
