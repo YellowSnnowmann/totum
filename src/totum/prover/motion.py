@@ -610,6 +610,8 @@ class Moment:
     theorem: object = None
     """In `joined`, as it is written: the theorem of `comes`, which `joined` puts last in the
     stretch of the moment, and takes out of what is kept."""
+    up_to: tuple[Claim, ...] = ()
+    """With `first`: what is so at every moment from the moment before up to it, and at it."""
 
     def goal(self) -> tuple[Claim, ...]:
         """What is so at it, as written: with `by`, also that the clock is not past the
@@ -622,8 +624,9 @@ class Moment:
         return (*self.once, Claim(late - clock, ">="))
 
     def claims(self) -> tuple[Claim, ...]:
-        """All that it says: what is so at it, its deadline, and what it is the first moment of."""
-        return (*self.goal(), *([self.first] if self.first is not None else []))
+        """All that it says: what is so at it and up to it, its deadline, and what it is the
+        first moment of."""
+        return (*self.goal(), *self.up_to, *([self.first] if self.first is not None else []))
 
 
 @dataclass(frozen=True, eq=False)
@@ -647,6 +650,11 @@ class Reached:
     leaves: tuple[Proof, ...] = ()
     """With `after` and `comes`: that `-g > 0`, or `-g >= 0` and minus its change `> 0`, at the
     moment before."""
+    up_to: tuple[Proof, ...] = ()
+    """With `up_to`: each of its claims, from what is so from the moment before on, what holds up
+    to the moment, and `below`."""
+    below: tuple[Claim, ...] = ()
+    """With `up_to`: `-g >= 0`, which is so at every moment up to the moment."""
     then: tuple[Claim, ...] = ()
     start: bool = False
     """Whether it is the first moment, whose sign may take the start for true."""

@@ -686,6 +686,12 @@ def _ask_said(
             )
     firsts = [inner.first[0]] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.parts if part.first is not None]
+    # And the first moment of each of moments one after another (ADR 130).
+    chains = [
+        *inner.moments,
+        *(at for one in inner.endings for part in one.parts for at in part.moments),
+    ]
+    firsts += [at.first for at in chains if at.first is not None]
     for first in firsts:
         if not (_named(first.of) & numbered or _fields_in(first.of, fields)) or (
             _named(first.of) & moving

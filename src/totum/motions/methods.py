@@ -125,6 +125,7 @@ def says(
     after: bool = False,
     then: Sequence[object] = (),
     comes: bool = False,
+    up_to: Sequence[object] = (),
 ) -> Says:
     """One thing that an ending says of the motion from its start on.
 
@@ -149,24 +150,26 @@ def says(
     first moment alone. `comes=True`, with `first`, says that the moment comes, unless the
     motion ends first: the one theorem of its stretch that waits, in `because`, shows that. The
     joined that shows such a part takes one list of theorems for each stretch, as `joined` with
-    `then` does.
+    `then` does. `up_to=[...]`, with `first`, says what is so at every moment from the start
+    up to that moment, and at it.
     """
     soon, later = _as_claims(once, "once"), _as_claims(always, "always")
-    if not soon and not later:
+    until = _as_claims(up_to, "up_to")
+    if not soon and not later and not until:
         raise ChemError("say what is then so, as in says(always=[x > 0])")
     numbers = _free_unknowns(for_each, "for_each")
     deadline = _a_deadline(by)
     moment = _a_first_moment(first)
     if deadline is not None and moment is not None:
         raise ChemError("say `by` or `first`, and not both")
-    if (deadline is not None or moment is not None) and not soon:
+    if (deadline is not None or moment is not None) and not soon and not until:
         raise ChemError("with `by` or `first`, say in `once` what is so at that moment")
     if not isinstance(comes, bool):
         raise ChemError(
             f"in `says`, `comes` is True or False, and not {comes!r}: the theorem that shows it is "
             "the one of its stretch, in `because`, that waits"
         )
-    chain = _chain_of(soon, moment, after, deadline, then, bool(later), comes)
+    chain = _chain_of(soon, moment, after, deadline, then, bool(later), comes, until)
     if any(one.theorem is not None for one in chain):
         raise ChemError(
             "in `says`, `comes` is True or False: the theorem that shows it is the one of its "
@@ -190,6 +193,7 @@ def moment(
     after: bool = False,
     by: object = None,
     comes: object = False,
+    up_to: Sequence[object] = (),
 ) -> Moment:
     """One later moment, for `then` of `says` or of `joined` (ADR 130): from the moment before.
 
@@ -198,21 +202,30 @@ def moment(
     moment comes by the time T on the clock t, if the motion is still going on then. With neither,
     it is the moment that a theorem of its stretch waits for. With `first`, `comes` says that the
     moment comes, unless the motion ends first: True in `says`, and in `joined` the theorem that
-    waits for a moment at which the formula is not below zero (above it, with `after`). `once` is
-    what is so at it:
+    waits for a moment at which the formula is not below zero (above it, with `after`). `up_to`
+    says what is so at every moment from the moment before up to it, with `first`. `once` is what
+    is so at it:
 
         says(first=-x >= 0, after=True, once=[v + w == 0],
              then=[moment(first=x >= 0, after=True, once=[v - w == 0])])
     """
-    soon = _as_claims(once, "once")
-    if not soon:
+    soon, until = _as_claims(once, "once"), _as_claims(up_to, "up_to")
+    if not soon and not until:
         raise ChemError("say what is so at the moment, as in moment(once=[x == 0], first=x >= 0)")
     deadline = _a_deadline(by)
     level = _a_first_moment(first)
     if deadline is not None and level is not None:
         raise ChemError("say `by` or `first`, and not both")
     _ask_after(level, after)
-    return _with_comes(Moment(tuple(soon), level, after, deadline), comes)
+    _ask_up_to(level, until)
+    made = Moment(tuple(soon), level, after, deadline, up_to=tuple(until))
+    return _with_comes(made, comes)
+
+
+def _ask_up_to(level: Claim | None, until: Sequence[Claim]) -> None:
+    """`up_to` is for the first moment of something."""
+    if until and level is None:
+        raise ChemError("`up_to` is for the first moment of something: say `first` too")
 
 
 def _with_comes(one: Moment, comes: object) -> Moment:
@@ -254,20 +267,23 @@ def _chain_of(
     then: Sequence[object],
     always: bool,
     comes: object = False,
+    up_to: Sequence[Claim] = (),
 ) -> tuple[Moment, ...]:
     """The moments one after another that a part or a join says, or none if it says what one of
     today's moments says: the first from what it says of its own moment, then those of `then`.
     `always` after a first moment is so from it on, which a moment of today does not say."""
     _ask_after(level, after)
+    _ask_up_to(level, up_to)
     later = [one for one in _listed(then, "then", "moments")]
     chained = [one for one in later if isinstance(one, Moment)]
     if len(chained) != len(later):
         raise ChemError("`then` takes later moments, each made with `moment`")
-    if comes is False and not (after or chained or (level is not None and always)):
+    if comes is False and not (after or chained or up_to or (level is not None and always)):
         return ()
-    if not once:
+    if not once and not up_to:
         raise ChemError("say in `once` what is so at the first moment, as in once=[x == 0]")
-    first = _with_comes(Moment(tuple(once), level, bool(after), deadline), comes)
+    made = Moment(tuple(once), level, bool(after), deadline, up_to=tuple(up_to))
+    first = _with_comes(made, comes)
     return (first, *chained)
 
 

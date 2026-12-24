@@ -211,6 +211,7 @@ class _Chain:
         whole = [*s.given, *s.throughout]
         fields = ("moment", "value", "goal", *(() if moment.after else ("sign",)))
         fields += ("comes", *(("leaves",) if moment.after else ())) if moment.comes else ()
+        fields += ("up_to",) if moment.up_to else ()
         _only(link, fields, "a moment has a proof that is not read")
         _ask(all(word in link for word in fields), "a first moment shows that it is one")
         _ask(not self.waited, "with `first`, no link waits: the moment is the first one")
@@ -230,6 +231,18 @@ class _Chain:
         self.followed += [g, *([change] if change is not None else [])]
         if moment.comes:
             self._comes(link, moment, before, ever, change)
+        # Up to the moment, g <= 0: what is so at every moment up to it is shown from that, and
+        # from what is so from the moment reached on. Not from `now`, of that moment alone, nor
+        # from g == 0, which is so only at the moment.
+        proofs = link.get("up_to", [])
+        _ask(
+            isinstance(proofs, list) and len(proofs) == len(moment.up_to),
+            "each claim needs a proof",
+        )
+        for (kind, of), steps in zip(moment.up_to, proofs, strict=True):
+            run = _run(s, steps, before)
+            _allow(run, [*whole, (">=", _add({}, g, -1))], [*ever, *self.held])
+            _shows(run, kind, of)
         # At the moment, g == 0; with `after` it came up to 0 from below, so its change is not
         # below zero. What is so at every moment up to it is so there; what was so at the moment
         # reached alone is not.
@@ -241,9 +254,9 @@ class _Chain:
         )
         for (kind, of), steps in zip(moment.goal, proofs, strict=True):
             run = _run(s, steps, before)
-            _allow(run, [*whole, *then], [*ever, *self.held])
+            _allow(run, [*whole, *then, *moment.up_to], [*ever, *self.held])
             _shows(run, kind, of)
-        reached = [*moment.goal, *self.held, *then]
+        reached = [*moment.goal, *moment.up_to, *self.held, *then]
         self.held = []
         return reached
 

@@ -24,9 +24,11 @@ class Moment:
     With `first`, `g >= 0` or `g == 0`, it is the first moment, at the one before or later, at
     which that is so, if there is one; with `after`, the first after the one before, and not at it.
     With `comes`, a first moment comes, unless the motion ends first: a link of its stretch shows
-    that. With `by`, the clock and the deadline, it comes by then if the motion is still going on
-    at it, and the last claim of `goal` is that the clock is not past it. With neither, it is the
-    moment that a link waits for, at the one before or later. All of `goal` is so at it.
+    that. With `up_to`, its claims are so at every moment from the one before up to a first
+    moment, and at it. With `by`, the clock and the deadline, it comes by then if the motion is
+    still going on at it, and the last claim of `goal` is that the clock is not past it. With
+    neither, it is the moment that a link waits for, at the one before or later. All of `goal` is
+    so at it.
     """
 
     goal: list[Claim]
@@ -34,6 +36,7 @@ class Moment:
     after: bool = False
     by: tuple[Polynomial, Polynomial] | None = None
     comes: bool = False
+    up_to: list[Claim] = field(default_factory=list)
 
 
 @dataclass

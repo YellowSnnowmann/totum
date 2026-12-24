@@ -646,6 +646,7 @@ def _ending_key(keys: _Keys, ending: Ending) -> Key:
             ("first", first(at.first)),
             ("after", at.after),
             ("comes", at.comes),
+            ("up_to", claims(at.up_to)),
             ("goal", claims(at.goal)),
         )
 

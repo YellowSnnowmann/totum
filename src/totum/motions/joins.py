@@ -186,6 +186,7 @@ def joined(
     after: bool = False,
     then: Sequence[object] = (),
     comes: object = None,
+    up_to: Sequence[object] = (),
 ) -> bool:
     """Put theorems together to one about a motion, and check that each builds on those before it.
 
@@ -271,7 +272,10 @@ def joined(
     theorem waits, from the moment before, for a moment at which `g` is not below zero (above
     it, with `after`), and is put last in the stretch of the moment. Nothing else of what it says
     is used. With `after`, `g` is shown to leave the level first: below zero at the moment before,
-    or not above zero and falling.
+    or not above zero and falling. `up_to=[...]`, with `first`, says what is so at every moment
+    from the start up to that moment, and at it: each claim is shown from what is so at every
+    moment and from then on, what the theorems that hold up to it say, and that `g` is not above
+    zero; not from `g == 0`, which is so at the moment alone.
     """
     return _joined(
         sys._getframe(1).f_code,
@@ -289,6 +293,7 @@ def joined(
         after=after,
         then=then,
         comes=comes,
+        up_to=up_to,
     )
 
 
@@ -309,6 +314,7 @@ def _joined(
     after: object = False,
     then: Sequence[object] = (),
     comes: object = None,
+    up_to: Sequence[object] = (),
 ) -> bool:
     """Join a chain for the caller of either public proof word."""
     changing = _rates(rates)
@@ -318,9 +324,12 @@ def _joined(
     if deadline is not None and moment is not None:
         raise ChemError("say `by` or `first`, and not both")
     wanted, at_last = _as_claims(always, "always"), _as_claims(once, "once")
-    if not wanted and not at_last:
+    until = _as_claims(up_to, "up_to")
+    if not wanted and not at_last and not until:
         raise ChemError("say what follows from all of it, as in always=[x > 0]")
-    told_chain = _chain_of(at_last, moment, after, deadline, then, bool(wanted), comes or False)
+    told_chain = _chain_of(
+        at_last, moment, after, deadline, then, bool(wanted), comes or False, until
+    )
     chain = _checked_chain(told_chain, changing)
     if comes is True or any(at.comes and at.theorem is None for at in chain):
         raise ChemError(_COMES_IN_JOINED)
@@ -788,15 +797,21 @@ def _reached(
         finally:
             _now.given[:] = before
     comes, leaves = _it_comes(told, number, one, known, rate) if one.comes else (None, ())
+    # Up to the moment `g` is not above zero; what is so then is not taken from `g == 0`.
+    below = (Claim(-level.of, ">="),) if one.up_to else ()
+    with told.at(False):
+        _now.given.extend([*told.held, *below])
+        told._helped()
+        until = tuple(_need(claim, why, told.helpers) for claim in one.up_to)
     then = (Claim(level.of, "=="), *([Claim(rate, ">=")] if rate is not None else []))
     with told.at(False):
-        _now.given.extend([*told.held, *then])
+        _now.given.extend([*told.held, *then, *one.up_to])
         told._helped()
         proofs = tuple(_need(claim, why, told.helpers) for claim in one.once)
-    told.now[:] = [*one.once, *told.held, *then]
+    told.now[:] = [*one.once, *one.up_to, *told.held, *then]
     told.held.clear()
     told.followed += [level.of, *([rate] if rate is not None else [])]
-    return Reached(number, one, proofs, sign, value, comes, leaves, then, number == 0)
+    return Reached(number, one, proofs, sign, value, comes, leaves, until, below, then, number == 0)
 
 
 def _it_comes(

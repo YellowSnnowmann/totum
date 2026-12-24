@@ -273,8 +273,8 @@ def _without_held(s: Statement) -> Statement:
         ]
 
     def chain_less(moments: Sequence[Moment]) -> list[Moment]:
-        """Each moment, with what is so at it left out."""
-        return [replace(one, goal=[]) for one in moments]
+        """Each moment, with what is so at it, and up to it, left out."""
+        return [replace(one, goal=[], up_to=[]) for one in moments]
 
     if s.rule == "numbers":
         return replace(s, always=[], goal=[])

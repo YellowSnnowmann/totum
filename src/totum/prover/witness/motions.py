@@ -572,6 +572,8 @@ def _moment_data(table: _Table, one: Moment) -> dict[str, Any]:
         data["after"] = True
     if one.comes:
         data["comes"] = True
+    if one.up_to:
+        data["up_to"] = [table.claim(claim) for claim in one.up_to]
     if one.by is not None:
         data["by"] = [_data(table.formula(formula)) for formula in one.by]
     return data
@@ -604,7 +606,9 @@ def _marker(
         written["comes"] = writer(False).end(link.comes)
     if link.leaves:
         written["leaves"] = [writer(link.start).end(proof) for proof in link.leaves]
-    written["goal"] = [writer(False, *link.then).end(proof) for proof in link.goal]
+    if link.up_to:
+        written["up_to"] = [writer(False, *link.below).end(proof) for proof in link.up_to]
+    written["goal"] = [writer(False, *link.then, *one.up_to).end(proof) for proof in link.goal]
     return written
 
 

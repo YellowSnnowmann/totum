@@ -840,7 +840,7 @@ def _chain_of(moments: Sequence[Moment]) -> list[Polynomial]:
     and of its deadline or the formula of its first moment."""
     said: list[Polynomial] = []
     for one in moments:
-        said += [of for _, of in one.goal]
+        said += [of for _, of in [*one.goal, *one.up_to]]
         said += [*(one.by or ()), *([one.first[1]] if one.first is not None else [])]
     return said
 
@@ -874,17 +874,27 @@ def _chain_in_words(
         elif one.first is not None:
             kind, of = one.first
             level = f"{_formula_in_words(atoms, of, naming)} {kind} 0"
-            comes = "comes, unless the motion ends first, and at it"
-            if one.comes and one.after:
-                line = f"the first moment after {at} at which {level} {comes}: {so}"
-            elif one.comes:
-                line = f"the first moment, at {at} or later, at which {level} {comes}: {so}"
+            # With `up_to`, what is so at every moment up to it comes first, then what is so at
+            # it, if anything is.
+            up = f"at every moment from {at} up to it: {claims(one.up_to)}" if one.up_to else ""
+            and_at = f", and at it: {so}" if one.goal else ""
+            if one.comes:
+                which = (
+                    f"the first moment after {at} at which {level}"
+                    if one.after
+                    else f"the first moment, at {at} or later, at which {level}"
+                )
+                rest = f"; {up}{and_at}" if one.up_to else f", and at it: {so}"
+                line = f"{which} comes, unless the motion ends first{rest}"
             elif one.after:
-                line = f"if there is a first moment after {at} at which {level}, then at it: {so}"
+                line = f"if there is a first moment after {at} at which {level}, then "
+                line += f"{up}{and_at}" if one.up_to else f"at it: {so}"
             else:
-                line = (
-                    f"if at some moment, at {at} or later, {level}, then at the first such "
-                    f"moment: {so}"
+                line = f"if at some moment, at {at} or later, {level}, then "
+                line += (
+                    f"{up.replace('up to it', 'up to the first such moment')}{and_at}"
+                    if one.up_to
+                    else f"at the first such moment: {so}"
                 )
         elif number:
             line = f"at a moment, at that one or later, unless the motion ends first: {so}"

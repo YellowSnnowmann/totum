@@ -551,7 +551,10 @@ def _is_one_ending(one: Ending, other: Ending) -> bool:
                 part.by is None,
                 part.first is None,
                 tuple(
-                    (len(one.once), one.first is None, one.after, one.comes, one.by is None)
+                    (
+                        (len(one.once), len(one.up_to)),
+                        (one.first is None, one.after, one.comes, one.by is None),
+                    )
                     for one in part.moments
                 ),
             )

@@ -1036,3 +1036,180 @@ def test_a_key_tells_a_moment_that_comes_from_one_that_may_not(back: Data) -> No
     other.moments[0].comes = True
     keyed = [_ending_key(keys, Ending(way.name, way.some, [one])) for one in (part, other)]
     assert keyed[0] != keyed[1]
+
+
+# --- What is so up to a first moment. ---
+
+UP = TOP.replace("once=[v == 0],\n", "once=[v == 0],\n            up_to=[v >= 0],\n").replace(
+    "once=[v + s == 0], first=-y >= 0,", "once=[v + s == 0], up_to=[y >= 0], first=-y >= 0,"
+)
+
+
+@pytest.fixture(scope="module")
+def up() -> Data:
+    return written(UP)
+
+
+def test_what_is_so_up_to_each_moment_that_comes(up: Data) -> None:
+    assert said(up)["it_lands"][-3:-1] == [
+        "so, the first moment, at the start or later, at which -v >= 0 comes, unless the motion "
+        "ends first; at every moment from the start up to it: v >= 0, and at it: v == 0",
+        "then, the first moment after that one at which -y >= 0 comes, unless the motion ends "
+        "first; at every moment from that one up to it: y >= 0, and at it: v + s == 0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("program", "line"),
+    [
+        (
+            FLOOR.replace("once=[v + u == 0],", "once=[v + u == 0], up_to=[y >= 0],"),
+            "so, if there is a first moment after the start at which -y >= 0, then at every "
+            "moment from the start up to it: y >= 0, and at it: v + u == 0",
+        ),
+        (
+            FLOOR.replace("once=[v + u == 0],", "up_to=[y >= 0],"),
+            "so, if there is a first moment after the start at which -y >= 0, then at every "
+            "moment from the start up to it: y >= 0",
+        ),
+        (
+            WARM.replace("[[], [it_stays_warm]]", "[]").replace(
+                "always=[4 * x - 1 > 0],", "up_to=[1 - 2 * x >= 0],"
+            ),
+            "so, if at some moment, at the start or later, 2 * x - 1 >= 0, then at every moment "
+            "from the start up to the first such moment: -2 * x + 1 >= 0, and at it: "
+            "2 * x - 1 == 0",
+        ),
+    ],
+)
+def test_what_is_so_up_to_a_moment_that_may_not_come(program: str, line: str) -> None:
+    [*_, last] = said(written(program)).values()
+    assert last[-1] == line
+
+
+def test_the_prover_asks_what_is_so_up_to_a_moment() -> None:
+    program = FLOOR.replace("first=-y >= 0,\n        after=True,", "up_to=[y >= 0],")
+    assert problem(program) == "`up_to` is for the first moment of something: say `first` too"
+    assert problem('x = unknown("x")\nmoment(up_to=[x >= 0])') == (
+        "`up_to` is for the first moment of something: say `first` too"
+    )
+
+
+def test_the_second_checker_asks_what_is_so_up_to_a_moment(up: Data) -> None:
+    """y >= 0 up to the landing. It is not shown from -y == 0, which is so at the landing alone,
+    nor from what is so at the top alone, as the stretch begins there."""
+
+    def empty(one: Data, _: Data) -> None:
+        one["moments"][1]["up_to"] = []
+
+    def alone(one: Data, _: Data) -> None:
+        del one["moments"][1]["first"], one["moments"][1]["after"], one["moments"][1]["comes"]
+
+    def from_the_moment(one: Data, _: Data) -> None:
+        y = atom(one, "y")
+        markers(one)[1]["up_to"][0].append(["given", "==", poly(("-1", [[y, 1]])), True])
+
+    def from_the_top(one: Data, _: Data) -> None:
+        v = atom(one, "v")
+        markers(one)[1]["up_to"][0].append(["given", "==", poly(("1", [[v, 1]])), False])
+
+    def missing(one: Data, _: Data) -> None:
+        del markers(one)[1]["up_to"]
+
+    for change, message in [
+        (empty, "a field of a moment is there only when it is so"),
+        (alone, "`up_to` is for the first moment of something"),
+        (from_the_moment, "a proof assumes what it may not"),
+        (from_the_top, "a proof assumes what it may not"),
+        (missing, "a first moment shows that it is one"),
+    ]:
+        assert forged(up, "it_lands", change) == f"it_lands: {message}"
+
+
+def test_a_key_holds_what_is_so_up_to_a_moment(back: Data) -> None:
+    statement = certificates.statement_reader._read_statement(
+        back["statements"][number_of(back, "it_goes_back")]
+    )
+    keys = _Keys(statement.atoms)
+    [way] = statement.endings
+    [part] = way.says
+    other = copy.deepcopy(part)
+    other.moments[0].up_to = list(other.moments[0].goal)
+    keyed = [_ending_key(keys, Ending(way.name, way.some, [one])) for one in (part, other)]
+    assert keyed[0] != keyed[1]
+
+
+# --- What the formula of a first moment may name. ---
+
+CHOSEN = """
+x, c = unknown("x"), unknown("c")
+meets = ending("it meets", says(once=[x - 5 == 0, c <= 0], first=x + c >= 0, after=True))
+
+
+@theorem
+def never():
+    with stated("todo"):
+        return same_for_all([c], of=[], show=lambda: goes([(x, 1)], [x == -1], [meets]))
+"""
+
+
+def test_a_first_moment_after_another_names_what_moves_under_numbers_the_same_for_all() -> None:
+    """With only a number that is chosen, the moment is at the start or never, as the choice
+    says: the goal would say nothing."""
+    assert problem(CHOSEN.replace("first=x + c >= 0", "first=c >= 0")) == (
+        "'c >= 0' says which moment is the first, and names a number and nothing that moves, so "
+        "the moment may never come: say it in a `given` around `same_for_all`, where it is claimed "
+        "and shown"
+    )
+
+    def only_the_number(one: Data, _: Data) -> None:
+        [way] = one["inner"]["ways"]
+        level = way["says"][0]["moments"][0]["first"]
+        level[1] = [term for term in level[1] if term[1] != [[atom(one, "x"), 1]]]
+
+    assert forged(written(CHOSEN), "never", only_the_number) == (
+        "never: the first moment of something that names a number and nothing that moves may "
+        "never come: say it in `given`, where it is claimed and shown"
+    )
+
+
+def _chain(atoms: list[certificates.Atom], level: Any, goal: Any) -> Statement:
+    """A joined whose two moments are each the first after the one before at which `level >= 0`,
+    with `goal == 0` at each. x is atom 0, and moves at the rate 1."""
+    moments = [Moment([("==", goal)], (">=", level), True) for _ in range(2)]
+    one: certificates.Polynomial = {(): Fraction(1)}
+    return Statement("joined", atoms, [], [], [], [], [], {0: one}, set(), moments=moments)
+
+
+def test_the_formula_of_a_first_moment_names_no_number_that_a_motion_defines() -> None:
+    """Such a number is taken in what is so at a moment, as any claim may hold one (ADR 126), and
+    not in the formula that says which moment it is."""
+    from totum.certificates.atoms import Follow
+    from totum.certificates.follows import _ask_where_they_are
+
+    x, top = {((0, 1),): Fraction(1)}, {((1, 1),): Fraction(1)}
+    atoms = [
+        certificates.Atom("unknown", "x"),
+        certificates.Atom("follow", "top.y", follow=Follow(0, 0)),
+    ]
+    with pytest.raises(certificates.Refused, match="a number that a motion defines is not in"):
+        _ask_where_they_are(_chain(atoms, {**x, **top}, x))
+    _ask_where_they_are(_chain(atoms, x, {**x, **top}))
+
+
+def test_the_formula_of_a_first_moment_has_no_whole_number_that_moves_nor_a_field() -> None:
+    from totum.certificates.atoms import Jet
+    from totum.certificates.statement_reader import _ask_its_moments, _ask_wholes_fixed
+
+    x: certificates.Polynomial = {((0, 1),): Fraction(1)}
+    it: certificates.Polynomial = {((1, 1),): Fraction(1)}
+    whole = _chain(
+        [certificates.Atom("unknown", "x"), certificates.Atom("whole", "n")], {**x, **it}, x
+    )
+    with pytest.raises(certificates.Refused, match="a whole number of a motion is fixed"):
+        _ask_wholes_fixed(whole)
+    jet = Jet(((0, (0,)),), (0,), 0, (), (0,))
+    field = certificates.Atom("jet", "F", members=(x,), jet=jet)
+    chain = _chain([certificates.Atom("unknown", "x"), field], {**x, **it}, x)
+    with pytest.raises(certificates.Refused, match="a field is not in the formula of the first"):
+        _ask_its_moments(chain, chain.moments, [], set())

@@ -272,12 +272,12 @@ _PARTS = {
 """For a rule whose statement has a list of parts, the fields that it reads of each."""
 
 
-_MARKER = frozenset(("moment", "sign", "value", "leaves", "comes", "goal"))
+_MARKER = frozenset(("moment", "sign", "value", "leaves", "comes", "up_to", "goal"))
 """The fields of the marker that ends the stretch of a moment, among the links of a "joined" with
 moments (ADR 130): the number of the moment, and the proofs of what is so at it."""
 
 
-_MOMENT = frozenset(("goal", "first", "after", "comes", "by"))
+_MOMENT = frozenset(("goal", "first", "after", "comes", "up_to", "by"))
 """The fields of one moment of a chain (ADR 130). Each is there only when it says something."""
 
 
@@ -1064,8 +1064,15 @@ def _read_moments(found: Json, n: int) -> list[Moment]:
             all(one.get(word, True) is not None for word in ("by", "first")),
             "a field of a moment is there only when it is so",
         )
+        up_to = one.get("up_to", [None])
+        _ask(
+            isinstance(up_to, list) and bool(up_to),
+            "a field of a moment is there only when it is so",
+        )
+        up = [(kind, _polynomial(of, n)) for kind, of in one.get("up_to", [])]
+        _ask(all(kind in _KINDS for kind, _ in up), "a claim is of no known kind")
         by, first = _read_moment(one, n)
-        moments.append(Moment(goal, first, "after" in one, by, "comes" in one))
+        moments.append(Moment(goal, first, "after" in one, by, "comes" in one, up))
     return moments
 
 
@@ -1209,7 +1216,9 @@ def _ask_what_it_tells(s: Statement) -> None:
             _ask_its_moment(s, part, ending.some | part.each)
             _ask_its_chain(s, part, ending.some | part.each)
             inside = _unknowns(s.atoms, *(of for _, of in [*part.goal, *part.always]))
-            inside |= _unknowns(s.atoms, *(of for one in part.moments for _, of in one.goal))
+            inside |= _unknowns(
+                s.atoms, *(of for one in part.moments for _, of in [*one.goal, *one.up_to])
+            )
             _ask(inside <= exact | moving | ending.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
@@ -1269,7 +1278,7 @@ def _ask_how_it_goes(s: Statement) -> None:
             _ask_its_chain(s, part, one.some | part.each)
             inside = _unknowns_and_wholes(s.atoms, *(of for _, of in [*part.goal, *part.always]))
             inside |= _unknowns_and_wholes(
-                s.atoms, *(of for moment in part.moments for _, of in moment.goal)
+                s.atoms, *(of for moment in part.moments for _, of in [*moment.goal, *moment.up_to])
             )
             _ask(inside <= fixed | moving | one.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
@@ -1352,7 +1361,8 @@ def _ask_its_moments(
     """What each moment of a chain has to be, whatever its proof is (ADR 130).
 
     - Each says something at it, and is by a deadline, the first of something, or a moment that
-      a link waits for. `after` and `comes` are only for the first of something.
+      a link waits for: a first moment may say something only up to it, in `up_to`. `after`,
+      `comes` and `up_to` are only for the first of something.
     - By a deadline, as for a part (`_ask_its_moment`): the clock is one unknown with the rate 1,
       the deadline is made of what never changes and of the ending's own numbers (`own`), and the
       last claim of `goal` is that the clock is not past it.
@@ -1362,8 +1372,8 @@ def _ask_its_moments(
       it, as in the level of an event (ADR 117): its change would need an argument of its own that
       it has no jump.
     - One way to write each statement: a single moment that says what `goal`, `by` and `first`
-      say is written with them. That is one moment without `after` and `comes`, and with no
-      `always` after it if it is the first of something.
+      say is written with them. That is one moment without `after`, `comes` and `up_to`, and
+      with no `always` after it if it is the first of something.
     """
     _ask(
         1 <= len(moments) <= _MOST_MOMENTS,
@@ -1374,9 +1384,13 @@ def _ask_its_moments(
             one.by is None or one.first is None,
             "a moment is by a deadline, or the first of something",
         )
-        _ask(bool(one.goal), "a moment says what is so at it")
+        _ask(
+            bool(one.goal) or (one.first is not None and bool(one.up_to)),
+            "a moment says what is so at it",
+        )
         _ask(not one.after or one.first is not None, "`after` is for the first moment of something")
         _ask(not one.comes or one.first is not None, "`comes` is for the first moment of something")
+        _ask(not one.up_to or one.first is not None, "`up_to` is for the first moment of something")
         if one.by is not None:
             clock, deadline = one.by
             ticks = _atoms_in(clock)
@@ -1412,7 +1426,7 @@ def _ask_its_moments(
                 "a field is not in the formula of the first moment after another, as in the level "
                 "of an event: its change would need its own argument that it has no jump",
             )
-    alone = len(moments) == 1 and not (moments[0].after or moments[0].comes)
+    alone = len(moments) == 1 and not (moments[0].after or moments[0].comes or moments[0].up_to)
     _ask(
         not alone or (moments[0].first is not None and bool(always)),
         "one moment of these kinds is written with `goal`, and `by` or `first`, and not as moments",
