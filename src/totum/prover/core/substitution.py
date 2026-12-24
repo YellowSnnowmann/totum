@@ -44,8 +44,10 @@ class _Formal:
     has to show, as nothing here did."""
 
     def over(self, base: Unknown, signed: bool, power: int) -> Unknown:
-        """One over a power of a divisor with the formulas put in, kept as the one divisor that it
-        is, as the second checker makes it (`follows._again`), and not taken apart."""
+        """One over a power of a divisor with the formulas put in, kept as one divisor and not taken
+        apart. What the divisor itself is over goes above: at y = 1 / b, one over x + y is b over
+        b x + 1. The second checker makes one over x + 1 / b of it (`follows._again`), so the writer
+        puts in the atoms of that too (`_Table.carried`)."""
         number = _number_alone(base)
         if number is not None or not base.top:
             return (1 / base) ** power
