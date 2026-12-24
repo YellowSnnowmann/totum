@@ -57,6 +57,7 @@ from totum.prover.witness.table import (
     _alone,
     _data,
     _definition_of,
+    _digits_of,
     _Table,
 )
 
@@ -1089,7 +1090,7 @@ def _write_witness(
     for name in names:
         if name.number not in witness:
             raise NotWritten(f"the exact witness has no value for {name.text}")
-        result.append([table.name(name), str(witness[name.number])])
+        result.append([table.name(name), _digits_of(witness[name.number])])
     return result
 
 

@@ -15,6 +15,7 @@ from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from types import CodeType, FunctionType
 from typing import overload
 
+from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
 from totum.certificates.same_for_all import _losing_a_value
 from totum.checking.evidence import (
     Evidence,
@@ -1131,6 +1132,8 @@ def theorem(
 
     def check(function: Callable[[], bool]) -> Theorem:
         name, body = getattr(function, "__name__", repr(function)), body_of(function)
+        if len(name) > _LONGEST_NAME:
+            raise ChemError(_TOO_LONG)
         if body is None:
             raise ChemError(
                 f"a theorem is a plain function, so take the other decorator away from '{name}'"

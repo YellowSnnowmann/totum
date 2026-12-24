@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import overload
 
+from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
 from totum.checking.evidence import (
     note,
 )
@@ -155,6 +156,8 @@ def law(
     def declared(test: Callable[..., object]) -> Law:
         statement = (test.__doc__ or "").strip()
         name = test.__name__
+        if len(name) > _LONGEST_NAME:
+            raise ChemError(_TOO_LONG)
         if not statement:
             raise ChemError(f"law '{name}' needs a docstring saying what it claims")
         if when is not None and not (when.__doc__ or "").strip():
