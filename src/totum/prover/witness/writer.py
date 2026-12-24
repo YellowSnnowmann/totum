@@ -443,6 +443,11 @@ class _Writer:
             self.table.formula(d._entry(k, None, step.at))
         for claim in step.facts:
             self.table.formula(claim.of)
+        if isinstance(step, EndsStep):
+            # And each atom of the start of each unknown at the arguments, which the checker
+            # works out whole, also where no fact has it: z - sqrt(k2) is 0 at a start sqrt(k2).
+            for value in step.starts:
+                self.table.formula(value)
         data = [_data(one) for one in at]
         if isinstance(step, EndsStep):
             self.steps.append(

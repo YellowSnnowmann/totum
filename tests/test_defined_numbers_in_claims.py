@@ -625,6 +625,65 @@ def test_a_time_with_a_root_is_shown_to_have_a_value_where_it_ends(drifting: Dat
     assert len(ending_step(statement)) == 12 and len(ending_step(statement)[11]) == 2
 
 
+ROOT_IN_A_START = """
+x, s, z = unknown("x"), unknown("s"), unknown("z")
+k1, k2 = unknown("k1"), unknown("k2")
+drift = follow(
+    "drift", [(x, 1), (s, 1), (z, 0)], of=[k1, k2], start=lambda: [(x, 0), (s, 0), (z, sqrt(k2))],
+    clock=s, at_time=lambda: sqrt(k1), where=[k1 > 0, k2 > 0],
+)
+
+
+def kept():
+    return [s >= 0, x - s >= 0, s - x >= 0, z - sqrt(k2) >= 0, sqrt(k2) - z >= 0]
+
+
+@theorem
+def it_drifts():
+    with given(k2 > 0):
+        return lasts(drift.motion, always=[], never_falls=kept())
+
+
+@theorem
+def where_it_stops():
+    with given(k1 > 0, k2 > 0):
+        return joined(
+            [it_drifts], drift.motion, once=[x - sqrt(k1) == 0, s - sqrt(k1) == 0],
+            start=drift.starts(), first=s - sqrt(k1) >= 0,
+        )
+
+
+@theorem
+def it_stops_in_time():
+    with given(k1 > 0, k2 > 0):
+        return lasts_for(
+            k1 + 1, drift.motion, clock=s, box=[(x, 0, k1 + 1), (z, 0, k2 + 1)], always=[],
+            never_falls=kept(), at_end=[s - sqrt(k1) >= 0],
+        )
+
+
+a, b = unknown("a"), unknown("b")
+
+
+@theorem
+def it_ends_where_it_drifted():
+    with given(a > 0, b > 0):
+        return show(
+            drift.end(x)(a, b) - drift.end(s)(a, b) == 0,
+            using=[ends(drift, at=[a, b], first=where_it_stops, goes=it_stops_in_time)],
+        )
+"""
+
+
+def test_ends_writes_the_start_of_each_unknown_at_the_arguments() -> None:
+    """z starts at sqrt(k2), which `ends` at (a, b) works out as sqrt(b), with the start of each
+    unknown, though no fact here has it: z - sqrt(k2) at the start is 0."""
+    data = written(ROOT_IN_A_START)
+    assert (
+        words_of(data, "it_ends_where_it_drifted")[-1] == "so: drift.x(a, b) - drift.s(a, b) == 0"
+    )
+
+
 def test_refuses_a_root_of_what_is_only_not_below_zero(drifting: Data) -> None:
     """A root of what may be 0 has a value and no derivative there, so `>=` does not do."""
 

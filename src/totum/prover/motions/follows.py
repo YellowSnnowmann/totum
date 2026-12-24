@@ -519,6 +519,9 @@ class EndsStep:
     """The clock above 0, not past the time of `goes`, and the claims of `first`."""
     values: tuple[tuple[Claim, Proof], ...] = ()
     """What makes the start and the time have a value at `at`, for `values` (ADR 126)."""
+    starts: tuple[Unknown, ...] = ()
+    """The start of each unknown at `at`, which the checker works out whole, so that each of its
+    atoms is one of the statement, also where no fact has it."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -620,7 +623,19 @@ class Ends(Help):
             Claim(deadline - clock, ">="),
             *(_put(claim, {**args, **end}) for claim in first.goal),
         )
-        step = EndsStep(d, at, first, first_given, goes, goes_given, begins, below, facts, values)
+        step = EndsStep(
+            d,
+            at,
+            first,
+            first_given,
+            goes,
+            goes_given,
+            begins,
+            below,
+            facts,
+            values,
+            tuple(starts.values()),
+        )
         valued = frozenset(_alone(value).number for value in end.values())  # type: ignore[union-attr]
         shown = [claim.once_shown(Ended(step, n, valued)) for n, claim in enumerate(facts)]
         return shown + _jets(d, at, {**args, **end}, shown[0])
