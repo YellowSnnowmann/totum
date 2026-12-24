@@ -100,31 +100,45 @@ def _check_witness(
             "the checker cannot evaluate an atom in this witness exactly",
         )
         low, high = evaluate(one.of)
+        # An exact point, one number twice, as `intervals` keeps it: each end is worked out once.
+        exact = low is high
         if one.kind == "inverse":
             _ask(high < 0 or low > 0, "an inverse may divide by zero in a witness")
-            _spend(_number_work(1, high) + _number_work(1, low))
-            values[atom] = (1 / high, 1 / low)
+            if exact:
+                _spend(_number_work(1, low))
+                inverse = 1 / low
+                values[atom] = (inverse, inverse)
+            else:
+                _spend(_number_work(1, high) + _number_work(1, low))
+                values[atom] = (1 / high, 1 / low)
         elif one.kind == "root":
             _ask(low >= 0, "a root may be below zero in a witness")
-            values[atom] = (_witness_root(low)[0], _witness_root(high)[1])
+            below = _witness_root(low)
+            values[atom] = below if exact else (below[0], _witness_root(high)[1])
         elif one.kind == "floor":
             # The whole part of each end: its top over its bottom.
-            _spend(_number_work(low, 1) + _number_work(high, 1))
-            values[atom] = (Fraction(low.__floor__()), Fraction(high.__floor__()))
+            if exact:
+                _spend(_number_work(low, 1))
+                whole = Fraction(low.__floor__())
+                values[atom] = (whole, whole)
+            else:
+                _spend(_number_work(low, 1) + _number_work(high, 1))
+                values[atom] = (Fraction(low.__floor__()), Fraction(high.__floor__()))
         elif one.kind == "log":
             _ask(low > 0, "a log argument may be nonpositive in a witness")
-            values[atom] = (_rational_log_bounds(low)[0], _rational_log_bounds(high)[1])
+            below = _rational_log_bounds(low)
+            values[atom] = below if exact else (below[0], _rational_log_bounds(high)[1])
         elif one.kind in ("sin", "cos"):
-            exact = _exact_wave(atoms, atom)
-            values[atom] = (
-                (exact, exact) if exact is not None else _witness_wave(one.kind, low, high)
-            )
+            wave = _exact_wave(atoms, atom)
+            values[atom] = (wave, wave) if wave is not None else _witness_wave(one.kind, low, high)
         elif low == high == 0:
-            values[atom] = (Fraction(1), Fraction(1))
+            exp_zero = Fraction(1)
+            values[atom] = (exp_zero, exp_zero)
         else:
             # exp is increasing, so its ends enclose it; `_exp_point` rounds each outward.
             grid = 2**96
-            values[atom] = (_exp_point(low, grid)[0], _exp_point(high, grid)[1])
+            below = _exp_point(low, grid)
+            values[atom] = below if exact else (below[0], _exp_point(high, grid)[1])
 
     for kind, formula in claims:
         low, high = evaluate(formula)

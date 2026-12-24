@@ -77,9 +77,9 @@ def _exact_power(number: Fraction, power: int) -> Fraction:
 
 
 def _interval_sum(a: Interval, b: Interval) -> Interval:
-    """The sum of two intervals, end by end. The sum of two exact points, as at a witness, is made
-    once: the comparisons that find them cost less than the sum."""
-    if a[0] == a[1] and b[0] == b[1]:
+    """The sum of two intervals, end by end. That of two exact points, as at a witness, where each
+    is one number twice, is made once."""
+    if a[0] is a[1] and b[0] is b[1]:
         _spend(_number_work(a[0], b[0]))
         total = _exact(a[0] + b[0])
         return total, total
@@ -226,8 +226,8 @@ def _log_series_bounds(argument: Fraction) -> Interval:
 
 def _scaled(a: Interval, number: Fraction) -> Interval:
     """An interval times a number. Its two products, and the comparisons, which cost less than
-    they do; one product for an exact point."""
-    if a[0] == a[1]:
+    they do; one product for an exact point, one number twice."""
+    if a[0] is a[1]:
         _spend(_number_work(a[0], number))
         one = _exact(a[0] * number)
         return one, one
@@ -242,11 +242,11 @@ def _times_interval(a: Interval, b: Interval) -> Interval:
     Its work is that of the four products, of the largest ends of each, and `_TERM` for each of
     the six comparisons that find the least and the most: measured, these cost less than the
     products do at every size (ADR 129), so their words are in the products' charge. An exact
-    point, as at a witness, is one end twice, and its products are made once: with two points,
+    point, as at a witness, is one number twice, and its products are made once: with two points,
     one product and no comparison.
     """
-    ours = (a[0],) if a[0] == a[1] else a
-    theirs = (b[0],) if b[0] == b[1] else b
+    ours = (a[0],) if a[0] is a[1] else a
+    theirs = (b[0],) if b[0] is b[1] else b
     count = len(ours) * len(theirs)
     _spend(_TERM * (3 * count - 2) + count * max(map(_words, ours)) * max(map(_words, theirs)))
     products = [_exact(x * y) for x in ours for y in theirs]
@@ -259,8 +259,8 @@ def _power_interval(a: Interval, power: int) -> Interval:
     Each end is raised with `_exact_power`, so a power too large to make is refused before it is.
     """
     low = _exact_power(a[0], power)
-    # An exact point, as at a witness, is raised once.
-    high = low if a[0] == a[1] else _exact_power(a[1], power)
+    # An exact point, as at a witness, one number twice, is raised once.
+    high = low if a[0] is a[1] else _exact_power(a[1], power)
     if power % 2 == 0 and a[0] < 0 < a[1]:
         _spend(_number_work(low, high))
         return (Fraction(0), max(low, high))
@@ -276,17 +276,28 @@ def _interval_of(
 
     Each power is asked by its size before it is made (`_exact_power`), and each product and sum
     after (`_exact`), also with `most_power` None, as at an exact witness, where a power has no
-    cap of its own.
+    cap of its own. The first factor of a term is not multiplied by 1, a term is not scaled by a
+    number 1, and the first term is not added to 0: each would make the numbers it was given.
     """
-    low = high = Fraction(0)
+    _spend(_pass_work(a))
+    total: Interval | None = None
     for monomial, number in a.items():
-        part: Interval = (Fraction(1), Fraction(1))
+        part: Interval | None = None
         for atom, power in monomial:
             _ask(most_power is None or power <= most_power, "a power is too high to be followed")
-            part = _times_interval(part, _power_interval(box[atom], power))
-        part = _scaled(part, number)
-        low, high = _interval_sum((low, high), part)
-    return (low, high)
+            raised = _power_interval(box[atom], power)
+            part = raised if part is None else _times_interval(part, raised)
+        if part is None:
+            # A number alone: an exact point.
+            alone = _exact(number)
+            part = (alone, alone)
+        elif number != 1:
+            part = _scaled(part, number)
+        total = part if total is None else _interval_sum(total, part)
+    if total is None:
+        zero = Fraction(0)
+        return (zero, zero)
+    return total
 
 
 def _derivative(a: Polynomial, atom: int) -> Polynomial:

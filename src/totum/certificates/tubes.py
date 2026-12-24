@@ -17,6 +17,7 @@ own (`work.bounded`).
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -66,6 +67,10 @@ def _moved(a: Polynomial, to: Mapping[int, int]) -> Polynomial:
     return found
 
 
+_Groups = dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]]
+"""The terms of a tube for each power of time and degree, with the sum of their sizes."""
+
+
 @dataclass(frozen=True)
 class Tube:
     """A polynomial in s0 = time, from 0 to 1 in each step, and s1, s2, ..., each from -1 to 1.
@@ -112,21 +117,10 @@ class Tube:
         ours, theirs = self._sorted(most), other._sorted(most)
         # One for each term, and one for each of its powers: a tube may have no term.
         width = 1 + len(next(iter(self.terms or other.terms), ()))
-        groups = [
-            (later, more, len(others), _words(wide))
-            for (later, more), (others, wide) in theirs.items()
-        ]
-        work = 0
-        for (time, degree), (some, large) in ours.items():
-            count, words = len(some), _words(large)
-            for later, more, size, wide_words in groups:
-                if time + later > most[0] or degree + more > most[1]:
-                    work += _TERM + words * wide_words
-                else:
-                    work += count * size * (_TERM + width + words * wide_words)
-        _spend(work)
+        _spend(_product_work(ours, theirs, most, width))
         budget = _current()
-        room = None if budget is None else budget.making()
+        # The most terms that it may make, each of `width`; with no budget open, no fewer than any.
+        most_terms = sys.maxsize if budget is None else budget.making() // width
         for (time, degree), (some, large) in ours.items():
             for (later, more), (others, wide) in theirs.items():
                 if time + later > most[0] or degree + more > most[1]:
@@ -136,7 +130,7 @@ class Tube:
                     for two, q in others:
                         powers = tuple(map(int.__add__, one, two, strict=True))
                         exact[powers] = exact.get(powers, 0) + p * q
-                    if room is not None and len(exact) * width > room:
+                    if len(exact) > most_terms:
                         assert budget is not None
                         budget.too_large(len(exact) * width)
         # Each is rounded down, which leaves out less than 1. No number is larger than the product
@@ -150,12 +144,10 @@ class Tube:
             raise _TooMuchWork(_TOO_MANY_BITS)
         return Tube(terms, off, self.one)
 
-    def _sorted(
-        self, most: Sequence[int]
-    ) -> dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]]:
+    def _sorted(self, most: Sequence[int]) -> _Groups:
         """The terms for each power of time and degree, with the sum of their sizes."""
         _spend(_TERM * (1 + len(self.terms)))
-        found: dict[tuple[int, int], tuple[list[tuple[tuple[int, ...], int]], int]] = {}
+        found: _Groups = {}
         first = 1 + most[2]
         for powers, number in self.terms.items():
             if number:
@@ -749,6 +741,71 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
             settled.add(atom)
         _ask(len(left) < len(waiting), "nothing says where an unknown starts")
         waiting = left
+
+
+def _product_work(ours: _Groups, theirs: _Groups, most: Sequence[int], width: int) -> int:
+    """The work of a product of tubes, before it is made, from the groups of their terms by power
+    of time and degree: for each pair of groups that it multiplies, 10, the `width` of a term and
+    the words of the sizes of the two groups, which bound those of their numbers, for each pair of
+    their terms; and for each pair of groups that it leaves out, 10 and the words of their sizes,
+    as it multiplies the sizes.
+
+    With few groups it goes through their pairs. With more pairs than powers of time and degree, it
+    sums the groups of `theirs` no higher than each power of time and degree, as a group of ours
+    meets those no higher than what it leaves of `most`: so no pass goes over the pairs, which
+    took as long as the product. The two give the same number; the sums cost 10 for each power.
+    """
+    top_time, top_degree = most[0], most[1]
+    cells = (top_time + 1) * (top_degree + 1)
+    if top_time < 0 or top_degree < 0 or len(ours) * len(theirs) <= cells:
+        each = [
+            (later, more, len(others), _words(wide))
+            for (later, more), (others, wide) in theirs.items()
+        ]
+        work = 0
+        for (time, degree), (some, size) in ours.items():
+            count, words = len(some), _words(size)
+            for later, more, many, wide in each:
+                if time + later > top_time or degree + more > top_degree:
+                    work += _TERM + words * wide
+                else:
+                    work += count * many * (_TERM + width + words * wide)
+        return work
+    _spend(_TERM * cells)
+    # For each power of time t and degree d, of the groups of `theirs` at t and d: how many, their
+    # terms, their terms times the words of their sizes, and the words of their sizes.
+    columns = top_degree + 1
+    tables = [[0] * cells for _ in range(4)]
+    met, terms, terms_words, met_words = tables
+    groups = words_of_all = 0
+    for (later, more), (others, wide) in theirs.items():
+        wide_words = _words(wide)
+        groups += 1
+        words_of_all += wide_words
+        if later <= top_time and more <= top_degree:
+            at = later * columns + more
+            met[at] += 1
+            terms[at] += len(others)
+            terms_words[at] += len(others) * wide_words
+            met_words[at] += wide_words
+    # Summed over those no higher in degree, then no higher in time.
+    for table in tables:
+        for at in range(cells):
+            if at % columns:
+                table[at] += table[at - 1]
+        for at in range(columns, cells):
+            table[at] += table[at - columns]
+    work = 0
+    for (time, degree), (some, size) in ours.items():
+        words = _words(size)
+        if time <= top_time and degree <= top_degree:
+            at = (top_time - time) * columns + top_degree - degree
+            n, k, kw, w = met[at], terms[at], terms_words[at], met_words[at]
+        else:
+            n = k = kw = w = 0
+        work += len(some) * (k * (_TERM + width) + words * kw)
+        work += (groups - n) * _TERM + words * (words_of_all - w)
+    return work
 
 
 def _any(tube: Tube) -> tuple[int, ...]:

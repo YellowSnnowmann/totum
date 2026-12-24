@@ -65,6 +65,7 @@ from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
 from totum.certificates.steps import Placed, Run
+from totum.certificates.tubes import _product_work
 from totum.certificates.work import (
     _CALL_TOO_MUCH,
     _DATA_TOO_MUCH,
@@ -162,12 +163,17 @@ def test_a_formula_over_a_box_is_charged_for_each_power_product_and_sum() -> Non
     box = {0: (Fraction(-1, 3), Fraction(5, 2))}
     found, units = spent(_interval_of, x, box)
     assert found == _interval_of(x, box)
-    # Three terms: each a scale and a sum, and two of them a power of each end and a product of
-    # it with the point 1.
-    assert units >= 2 * (2 * 2 * _TERM + 4 * _TERM) + 2 * 4 * _TERM + _TERM + 3 * 2 * _TERM
-    # At an exact point, as at a witness, each is made once, and costs less.
-    found, once = spent(_interval_of, x, {0: (Fraction(3), Fraction(3))})
-    assert found == (Fraction(1, 7), Fraction(1, 7)) and once < units
+    # A pass over it. x^2: the power of each end, of one word each, and the most of the two, as
+    # the box holds 0; it is not multiplied by 1, scaled by 1 or added to 0. -3 x: the power of
+    # each end, its scale by -3, and its sum with x^2, end by end. 1/7: its sum, end by end.
+    ends = 2 * (2 * _TERM + 1 + 1)
+    most = _number_work(Fraction(1, 9), Fraction(25, 4))
+    assert units == _pass_work(x) + ends + most + ends + (4 * _TERM + 2) + 2 * 2 * (_TERM + 1)
+    # At an exact point, as at a witness, one number twice, each is made once.
+    three = Fraction(3)
+    found, once = spent(_interval_of, x, {0: (three, three)})
+    assert found == (Fraction(1, 7), Fraction(1, 7))
+    assert once == _pass_work(x) + 2 * (2 * _TERM + 2) + 3 * (_TERM + 1)
 
 
 def test_the_series_of_exp_and_log_are_charged_by_their_grid() -> None:
@@ -962,3 +968,37 @@ def test_a_markov_chain_of_300_states_in_a_line_is_checked_at_once(alone: Path) 
         "values": ["1"] * line,
     }
     assert certificate_alone(alone, "check_markov_certificate", data)
+
+
+def _product_work_by_pairs(ours: Any, theirs: Any, most: list[int], width: int) -> int:
+    """The work of a product of tubes, by each pair of groups of their terms."""
+    work = 0
+    for (power, degree), (some, size) in ours.items():
+        for (later, more), (others, wide) in theirs.items():
+            if power + later > most[0] or degree + more > most[1]:
+                work += _TERM + _words(size) * _words(wide)
+            else:
+                work += len(some) * len(others) * (_TERM + width + _words(size) * _words(wide))
+    return work
+
+
+def test_the_work_of_a_product_of_tubes_is_the_same_by_sums_as_by_pairs() -> None:
+    chooser = random.Random(53)
+    for _ in range(300):
+        most = [chooser.randrange(0, 6), chooser.randrange(0, 4), 1]
+        tubes = []
+        for _ in range(2):
+            terms: dict[tuple[int, ...], int] = {}
+            for _ in range(chooser.randrange(0, 40)):
+                powers = (chooser.randrange(0, 8), chooser.randrange(0, 3), chooser.randrange(0, 2))
+                terms[powers] = chooser.choice([-1, 1]) * chooser.randrange(
+                    1, 2 ** chooser.randrange(1, 200)
+                )
+            tubes.append(Tube(terms, 0, 2**10))
+        ours, theirs = tubes[0]._sorted(most), tubes[1]._sorted(most)
+        width = 4
+        found, units = spent(_product_work, ours, theirs, most, width)
+        assert found == _product_work_by_pairs(ours, theirs, most, width)
+        # The sums cost 10 for each power of time and degree, when there are more pairs.
+        cells = (most[0] + 1) * (most[1] + 1)
+        assert units == (_TERM * cells if len(ours) * len(theirs) > cells else 0)
