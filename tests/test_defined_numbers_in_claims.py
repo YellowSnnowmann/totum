@@ -1375,6 +1375,68 @@ def test_a_time_with_a_division_ends_where_the_time_has_a_value() -> None:
     assert lines[-1] == "so: -k + k**2 * ratio.x(k) + ratio.x(k) == 0"
 
 
+GROWS = """
+x, s = unknown("x"), unknown("s")
+k1 = unknown("k1")
+grow = follow(
+    "grow", [(x, 1), (s, 1)], of=[k1], start=[(x, 0), (s, 0)], clock=s,
+    at_time=lambda: log(1 + k1**2) + 1,
+)
+kept = [s >= 0, x - s >= 0, s - x >= 0]
+
+
+@theorem
+def it_drifts():
+    return lasts(grow.motion, always=[], never_falls=kept)
+
+
+@theorem
+def where_it_stops():
+    return joined(
+        [it_drifts], grow.motion, once=[x - log(1 + k1**2) - 1 == 0], start=grow.starts(),
+        first=s - log(1 + k1**2) - 1 >= 0,
+    )
+
+
+@theorem
+def it_stops_in_time():
+    return lasts_for(
+        k1**2 + 2, grow.motion, clock=s, box=[(x, 0, k1**2 + 2)], always=[], never_falls=kept,
+        at_end=[s - log(1 + k1**2) - 1 >= 0],
+    )
+"""
+
+
+@pytest.mark.parametrize(
+    ("program", "definition", "at", "claim", "said_as"),
+    [
+        (DRIFT, "drift", "4", "drift.end(x)(4) - 2 == 0", "so: drift.x(4) - 2 == 0"),
+        (RATIO, "ratio", "1", "2 * ratio.end(x)(1) - 1 == 0", "so: 2 * ratio.x(1) - 1 == 0"),
+        (GROWS, "grow", "0", "grow.end(x)(0) - 1 == 0", "so: grow.x(0) - 1 == 0"),
+    ],
+    ids=["a root of a square", "one over a number", "the log of one"],
+)
+def test_ends_at_numbers_shows_a_value_of_each_root_one_over_and_log_as_written(
+    program: str, definition: str, at: str, claim: str, said_as: str
+) -> None:
+    """sqrt(k1) at 4 is 2, 1 / (1 + k1^2) at 1 is 1/2, and log(1 + k1^2) at 0 is 0, so none of
+    them is in the start or the time at those numbers. The checker still asks a fact of each as
+    written, at the numbers: 4 > 0, 2 != 0 and 1 > 0."""
+    data = written(
+        program
+        + f"""
+
+@theorem
+def at_a_number():
+    return show(
+        {claim},
+        using=[ends({definition}, at=[{at}], first=where_it_stops, goes=it_stops_in_time)],
+    )
+"""
+    )
+    assert words_of(data, "at_a_number")[-1] == said_as
+
+
 def test_refuses_a_timed_end_whose_clock_is_times_what_is_not_one(drifting: Data) -> None:
     def change(statement: Data, data: Data) -> None:
         [drift] = statement["follows"]

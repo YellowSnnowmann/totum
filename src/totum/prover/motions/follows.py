@@ -243,6 +243,9 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
     each argument with derivatives. With derivatives, also that each root is above zero, for the
     one over it that its derivative has. The second checker asks for one fact of each atom of its
     own list (`_values_needed`); the writer picks those from these.
+
+    They are read from the formulas as written, as the checker reads its list, and the arguments
+    are put in each after: at k1 = 4, sqrt(k1) is 2, but its fact 4 > 0 is still asked.
     """
     formulas = list(d.start.values())
     if d.timed:
@@ -257,10 +260,9 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
                 formulas.append((_itself(d.clock) - d.until).change(moved))
     found: list[Claim] = []
     for formula in formulas:
-        value = _replaced(formula, at, True)
-        for key in value.below:
+        for key in formula.below:
             found.append(Claim(Unknown(key.base, {}, _PLAIN), "!="))
-        for one in _all_names_in(*_parts_of(value)):
+        for one in _all_names_in(*_parts_of(formula)):
             if one.square is not None:
                 twice = tuple(2 * n for n in one.dimension)
                 found.append(Claim(Unknown(one.square, {}, twice), ">"))
@@ -272,7 +274,8 @@ def _value_claims(d: Follow, at: dict[int, Unknown]) -> list[Claim]:
                 found.append(Claim(Unknown(one.inverse, {}, _PLAIN), "!="))
     unique: dict[str, Claim] = {}
     for claim in found:
-        unique.setdefault(f"{claim.kind} {claim.of}", claim)
+        here = Claim(_replaced(claim.of, at, True), claim.kind)
+        unique.setdefault(f"{here.kind} {here.of}", here)
     return list(unique.values())
 
 
