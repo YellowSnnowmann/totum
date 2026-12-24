@@ -271,7 +271,8 @@ line says "if". The claims at the moment may take for true that the change of `g
 up to 0 from below: so `v + w == 0` follows from the energy and `-v >= 0`. Its formula has `>=`, and no field.
 
 **`comes`.** The theorem waits, from the moment before, for a moment at which `g` is not below zero, or above it with
-`after`, and is put last in the stretch. Only its goal is used, to show that: what it says is of a moment that may be
+`after`, and is put last in the stretch: it is the one theorem there that waits, and one that does not wait is
+refused. Only its goal is used, to show that: what it says is of a moment that may be
 later than the first one. The theorems after it begin where it began. With `after`, `g` is shown to leave zero first:
 below it at the moment before, or at most zero and falling. In a way of `goes` or an answer of `tells`, `says` takes
 `comes=True`, and the one theorem of the stretch that waits is the one. `comes` with `==` is refused.
