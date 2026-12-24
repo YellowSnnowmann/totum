@@ -125,8 +125,7 @@ def _ask_motion_question(s: Statement) -> None:
             # one whose first moment is by a deadline, or says what is so up to it, has none.
             _ask(
                 not part.moments or (part.moments[0].by is None and not part.moments[0].up_to),
-                "a part of a way whose first moment is by a deadline, or says what is so up to "
-                "it, has no other side yet",
+                _FIRST_BY_OR_UP_TO,
             )
             _ask(
                 not (part.so and part.goal),
@@ -556,6 +555,22 @@ _IN_TURN = (
 )
 """Why a failing place after a moment that is not a first moment is refused (shared rule 3)."""
 
+_FIRST_BY_OR_UP_TO = (
+    "a part of a way whose first moment is by a deadline, or says what is so up to it, has no "
+    "other side yet"
+)
+_NO_MOMENT = "a part has no such moment"
+_UP_TO = "a part that says what is so up to a moment has no other side there yet"
+_LATER_DEADLINE = (
+    "only the first moment of a part fails by a deadline: the moments before a later one come "
+    "with none"
+)
+_EQUAL_COMES = (
+    "a first moment with == has no other side yet where it has to come: one that comes is of a "
+    "claim with >="
+)
+"""The other refusals of a chain in a question, which the prover gives in these words too."""
+
 
 def _failing_in_turn(
     asked: Statement,
@@ -593,31 +608,17 @@ def _failing_in_turn(
     """
     moments = part.moments
     where = entry.get("moment")
-    _ask(
-        where is None or (type(where) is int and 0 <= where < len(moments)),
-        "a part has no such moment",
-    )
+    _ask(where is None or (type(where) is int and 0 <= where < len(moments)), _NO_MOMENT)
     form = entry["form"]
     before = moments if where is None else moments[:where]
     _ask(all(one.first is not None for one in before), _IN_TURN)
     reached = moments if where is None else moments[: where + 1]
-    _ask(
-        not any(one.up_to for one in reached),
-        "a part that says what is so up to a moment has no other side there yet",
-    )
-    _ask(
-        where == 0 or by is None,
-        "only the first moment of a part fails by a deadline: the moments before a later one come "
-        "with none",
-    )
+    _ask(not any(one.up_to for one in reached), _UP_TO)
+    _ask(where == 0 or by is None, _LATER_DEADLINE)
 
     def coming(one: Moment, goal: list[Claim]) -> Moment:
         assert one.first is not None
-        _ask(
-            one.first[0] == ">=",
-            "a first moment with == has no other side yet where it has to come: one that comes is "
-            "of a claim with >=",
-        )
+        _ask(one.first[0] == ">=", _EQUAL_COMES)
         (level,) = put([one.first])
         return Moment(goal, level, one.after, None, True)
 

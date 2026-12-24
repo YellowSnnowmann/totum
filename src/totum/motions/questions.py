@@ -17,6 +17,14 @@ from dataclasses import dataclass
 from fractions import Fraction
 from types import CodeType
 
+from totum.certificates.motion_questions import (
+    _EQUAL_COMES,
+    _FIRST_BY_OR_UP_TO,
+    _IN_TURN,
+    _LATER_DEADLINE,
+    _NO_MOMENT,
+    _UP_TO,
+)
 from totum.checking.evidence import (
     begin_stating,
     end_stating,
@@ -298,15 +306,23 @@ def _failing_in_turn(
     `motion_questions._failing_in_turn` forms them."""
     moments = part.moments
     where = entry.moment
+    # As the checker asks it, in its order and its words (`motion_questions._failing_in_turn`).
+    if moments[0].by is not None or moments[0].up_to:
+        raise ChemError(_FIRST_BY_OR_UP_TO)
     if where is not None and not 0 <= where < len(moments):
-        raise ChemError("the part has no such moment")
+        raise ChemError(_NO_MOMENT)
     before = moments if where is None else moments[:where]
+    if any(one.first is None for one in before):
+        raise ChemError(_IN_TURN)
+    if any(one.up_to for one in (moments if where is None else moments[: where + 1])):
+        raise ChemError(_UP_TO)
+    if where != 0 and by is not None:
+        raise ChemError(_LATER_DEADLINE)
 
     def coming(one: Moment, once: Sequence[Claim]) -> Moment:
-        if one.first is None:
-            raise ChemError(
-                "each moment before the one that fails is the first moment of something"
-            )
+        assert one.first is not None
+        if one.first.kind != ">=":
+            raise ChemError(_EQUAL_COMES)
         (level,) = put([one.first])
         return Moment(tuple(once), level, one.after, comes=True)
 
@@ -326,6 +342,8 @@ def _failing_in_turn(
         return [says([], always=[Claim(-level.of, ">")], moments=came)]
     failed = put([pick(one.once, entry.claim)])[0].opposite()
     if where > 0:
+        if level.kind != ">=":
+            raise ChemError(_EQUAL_COMES)
         return [says([], moments=[*came, Moment((failed,), level, one.after, comes=True)])]
     reached = says([Claim(level.of, ">" if one.after else ">=")], by=by)
     if one.after:

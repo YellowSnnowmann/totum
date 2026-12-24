@@ -1379,3 +1379,46 @@ def test_a_first_moment_of_equality_is_below_its_level_at_the_point(
     data = written(program)
     monkeypatch.undo()
     assert certificates.check(data).problems == [f"not_fast_at_one: {_ABOVE_THE_LEVEL}"]
+
+
+# --- The prover refuses a chain that has no other side in the checker's words. ---
+
+SHAPES = """
+x, w, c, h = unknown("x"), unknown("w"), unknown("c"), unknown("h")
+moving = [(x, w), (c, 1)]
+asked_way = ending("the way", WAY)
+failing = [FAILS]
+side = other_side([asked_way], failing, clock=c)
+"""
+
+_A_FIRST_BY = "says(once=[x - 1 >= 0], by=(c, 2), then=[moment(first=x - 3 >= 0, once=[w >= 3])])"
+_A_WAITED_FIRST = (
+    "says(first=x - 1 >= 0, once=[x - 1 == 0], "
+    "then=[moment(once=[w - 2 >= 0]), moment(first=x - 3 >= 0, once=[w - 3 >= 0])])"
+)
+_EQUAL_FIRST = (
+    "says(first=x - 1 == 0, once=[w - 1 >= 0], then=[moment(first=x - 3 >= 0, once=[w >= 3])])"
+)
+_EQUAL_LATER = (
+    "says(first=x - 1 >= 0, once=[w - 1 >= 0], then=[moment(first=x - 3 == 0, once=[w >= 3])])"
+)
+
+
+@pytest.mark.parametrize(
+    ("way", "failing", "message"),
+    [
+        (_A_FIRST_BY, 'fails("first", moment=1, claim=0)', "_FIRST_BY_OR_UP_TO"),
+        (_A_WAITED_FIRST, 'fails("first", moment=2, claim=0)', "_IN_TURN"),
+        (_A_WAITED_FIRST, 'fails("never", moment=2, claim=0)', "_IN_TURN"),
+        (_EQUAL_FIRST, 'fails("first", moment=1, claim=0)', "_EQUAL_COMES"),
+        (_EQUAL_LATER, 'fails("first", moment=1, claim=0)', "_EQUAL_COMES"),
+        (_EQUAL_LATER, 'fails("first", moment=2, claim=0)', "_NO_MOMENT"),
+    ],
+)
+def test_the_prover_refuses_a_chain_with_no_other_side_in_the_checker_words(
+    way: str, failing: str, message: str
+) -> None:
+    from totum.certificates import motion_questions
+
+    program = SHAPES.replace("WAY", way).replace("FAILS", failing)
+    assert problem(program) == getattr(motion_questions, message)
