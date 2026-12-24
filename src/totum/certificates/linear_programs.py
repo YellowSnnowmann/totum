@@ -1,7 +1,9 @@
 """Linear programs: a primal and dual witness, or a Farkas ray, with exact arithmetic.
 
 `check_linear_program_certificate` reads a serialized witness. The rule `linear_program` uses it
-inside a statement.
+inside a statement. Each number is read by the reader of every number of the file
+(`core._read_number`), and the work of a check is bounded by the rows that the file writes: the
+number of variables is the width of each row, and a ray with no row to weigh is refused at once.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -9,7 +11,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Sequence
 from fractions import Fraction
 
-from .core import Json, Refused, _ask
+from .core import Json, Refused, _ask, _read_number
 from .statements import Statement
 
 
@@ -60,14 +62,7 @@ def _check_linear_program_certificate(
     _ask(isinstance(constraints, list), "constraints are a list")
 
     def number(value: object) -> Fraction:
-        _ask(type(value) is int or isinstance(value, str), "an LP number is exact")
-        if isinstance(value, str):
-            try:
-                return Fraction(value)
-            except ValueError, ZeroDivisionError:
-                _ask(False, "an LP number is exact")
-        assert type(value) is int
-        return Fraction(value)
+        return _read_number(value, "an LP number is exact", integers=True)
 
     def vector(value: object, length: int | None = None) -> tuple[Fraction, ...]:
         _ask(isinstance(value, list), "an LP vector is a list")
@@ -111,6 +106,10 @@ def _check_linear_program_certificate(
     else:
         ray = vector(data["ray"], len(rows))
         _ask(all(v >= 0 for v in ray), "a Farkas weight is negative")
+        # The number of variables is the width of each row, and with no row it is written alone:
+        # then each sum below is 0, and the ray contradicts no bound. That is said at once, with
+        # the words it would get, and not after a sum for each of a count that nothing bounds.
+        _ask(bool(rows), "the Farkas ray does not contradict the bounds")
         _ask(
             all(
                 sum((ray[i] * rows[i][j] for i in range(len(rows))), Fraction()) >= 0

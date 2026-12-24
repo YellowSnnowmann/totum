@@ -9,8 +9,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from fractions import Fraction
 
-from .core import Refused, _ask
-from .intervals import _fraction
+from .core import Refused, _ask, _read_number
 from .names import _plain_name
 from .polynomials import _partial_derivative, _polynomial
 from .rational import _determinant, _read_rational_list
@@ -53,7 +52,7 @@ def _check_rank_certificate(data: object) -> None:
     columns = len(raw_matrix[0])
     _ask(all(len(row) == columns for row in raw_matrix), "a rank certificate matrix is rectangular")
     matrix = [
-        [_fraction(entry, "matrix entries are exact rationals") for entry in row]
+        [_read_number(entry, "matrix entries are exact rationals") for entry in row]
         for row in raw_matrix
     ]
     rows = len(matrix)

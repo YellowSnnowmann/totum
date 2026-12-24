@@ -1,7 +1,8 @@
 """Exact rational vectors and matrices, as the standalone certificates read them.
 
-Reads lists and matrices of fractions written as text, and has the determinant, product,
-transpose, and the tests for a symmetric or positive definite matrix. All of it is exact.
+Reads lists and matrices of fractions written as text, each with the reader of every number of the
+file (`core._read_number`), and has the determinant, product, transpose, and the tests for a
+symmetric or positive definite matrix. All of it is exact.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -9,8 +10,8 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Sequence
 from fractions import Fraction
 
-from .core import Polynomial, _ask
-from .intervals import _fraction, _interval_of
+from .core import Polynomial, _ask, _read_number
+from .intervals import _interval_of
 
 
 def _read_rationals(data: object, what: str) -> tuple[Fraction, ...]:
@@ -20,7 +21,7 @@ def _read_rationals(data: object, what: str) -> tuple[Fraction, ...]:
     for value in data:
         _ask(isinstance(value, str), f"each {what} value is written as a rational")
         assert isinstance(value, str)
-        exact = Fraction(value)
+        exact = _read_number(value, f"each {what} value is in reduced form")
         _ask(str(exact) == value, f"each {what} value is in reduced form")
         values.append(exact)
     return tuple(values)
@@ -29,7 +30,7 @@ def _read_rationals(data: object, what: str) -> tuple[Fraction, ...]:
 def _read_rational_list(data: object, size: int, what: str) -> list[Fraction]:
     _ask(isinstance(data, list) and len(data) == size, f"{what} has one entry per variable")
     assert isinstance(data, list)
-    return [_fraction(value, f"{what} uses exact rationals") for value in data]
+    return [_read_number(value, f"{what} uses exact rationals") for value in data]
 
 
 def _read_rational_matrix(data: object, size: int, what: str) -> list[list[Fraction]]:
