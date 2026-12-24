@@ -40,7 +40,7 @@ def _pi_units(atoms: Sequence[Atom], end: Polynomial) -> Fraction | None:
             total = _add_numbers(total, turns)
         else:
             return None
-    return total if (2 * total).denominator == 1 else None
+    return total if _multiply_numbers(total, 2).denominator == 1 else None
 
 
 def _quarter_wave(kind: str, quarter: int) -> int:

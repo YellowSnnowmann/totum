@@ -17,7 +17,7 @@ from .intervals import _exact, _exp_point, _fraction, _interval_of, _log_point
 from .polynomials import _number
 from .statements import Statement
 from .stream import _StreamSteps
-from .work import _number_work, _spend
+from .work import _add_numbers, _number_work, _spend
 
 
 def _flow_derivatives(
@@ -172,7 +172,7 @@ def _check_encloses(s: Statement, data: Json, before: Sequence[Statement]) -> No
             _spend(2 * _number_work(hull[atom][1], box[atom][1]))
             hull[atom] = (min(hull[atom][0], box[atom][0]), max(hull[atom][1], box[atom][1]))
         # The bottom of the sum of the times may grow with each step that has a bottom of its own.
-        place, elapsed = end, _exact(elapsed + h)
+        place, elapsed = end, _exact(_add_numbers(elapsed, h))
     _ask(elapsed == s.time, "the steps take another time than the one that is said")
     for claims, where in ((s.goal, place), (s.always, hull)):
         for kind, of in claims:

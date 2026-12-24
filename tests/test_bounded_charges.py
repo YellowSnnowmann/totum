@@ -19,17 +19,20 @@ from conftest import add_normalized_construction
 
 from totum import certificates
 from totum.certificates import (
+    Tube,
     box_roots,
     check_markov_certificate,
     crystallographic,
     exponentials,
     finite_states,
+    laws,
     linear_programs,
     lyapunov,
     network_certificates,
     rank_certificates,
     spectral_certificates,
 )
+from totum.certificates.atom_reader import _read_atoms
 from totum.certificates.atoms import Atom, _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.finite_states import _reaching
@@ -55,8 +58,10 @@ from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
 from totum.certificates.steps import Run
 from totum.certificates.work import (
+    _CALL_TOO_MUCH,
     _DATA_TOO_MUCH,
     _KEPT_TOO_LARGE,
+    _LAW_TOO_MUCH,
     _MOST_HELD,
     _TERM,
     _TOO_MUCH,
@@ -68,8 +73,10 @@ from totum.certificates.work import (
     _one_term_power_work,
     _opened,
     _pass_work,
+    _statement_bytes,
     _TooMuchWork,
     _words,
+    recording,
     unbounded,
 )
 
@@ -507,3 +514,112 @@ def test_an_integral_over_a_cycle_adds_and_divides_its_numbers_charged() -> None
     found, units = spent(_integral_over_cycle, rate, 0, 2)
     assert found == {((1, 1), (2, 3)): big / 3, ((1, 1), (2, 1)): Fraction(1), ((2, 1),): 3}
     assert units >= _pass_work(rate) + _number_work(big, 3) + _number_work(0, big / 3)
+
+
+# --- Laws. ---------------------------------------------------------------------------------------
+
+
+def _core_law(name: str, **more: Any) -> dict[str, Any]:
+    """A law of the core, with a source and nothing to prove."""
+    return {
+        "name": name,
+        "file": "",
+        "standing": "core",
+        "source": "a book",
+        "atoms": [],
+        "parameters": [],
+        "range": [],
+        "claim": None,
+        "uses": [],
+        "ranges": [],
+        "proof": [],
+        **more,
+    }
+
+
+def _with_laws(*laws: Any) -> dict[str, Any]:
+    return {"format": 2, "theorems": [], "statements": [], "laws": list(laws)}
+
+
+def test_each_law_is_checked_with_a_budget_of_its_own_and_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[Any] = []
+
+    def look(data: Any) -> Any:
+        seen.append(_current())
+        return _read_atoms(data)
+
+    monkeypatch.setattr(laws, "_read_atoms", look)
+    first, second = _core_law("first"), _core_law("second", source="another " * 50)
+    whole = _Budget(10**12, _TOO_MUCH)
+    with recording() as found, _opened(whole):
+        checked = certificates.check(_with_laws(first, second))
+    assert not checked.problems and checked.laws == [("first", "core"), ("second", "core")]
+    assert [budget.why for budget in seen] == [_LAW_TOO_MUCH, _LAW_TOO_MUCH]
+    assert [budget.allowance for budget in seen] == [
+        _allowance(_statement_bytes(first)),
+        _allowance(_statement_bytes(second)),
+    ]
+    assert all(budget.parent is whole for budget in seen)
+    assert [(one.kind, one.number, one.allowance) for one in found] == [
+        ("law", 0, seen[0].allowance),
+        ("law", 1, seen[1].allowance),
+    ]
+
+
+def test_a_law_nested_deeper_than_a_statement_may_is_refused_as_it_is_read() -> None:
+    deep: Any = []
+    for _ in range(200):
+        deep = [deep]
+    checked = certificates.check(_with_laws(_core_law("deep", atoms=deep)))
+    assert checked.problems == ["a statement nests at most 200 levels deep"]
+    shallow: Any = []
+    for _ in range(198):
+        shallow = [shallow]
+    assert certificates.check(_with_laws(_core_law("shallow", atoms=shallow))).problems != [
+        "a statement nests at most 200 levels deep"
+    ]
+
+
+# --- Tubes. --------------------------------------------------------------------------------------
+
+
+def _tube(terms: int, many: int, number: int = 3) -> Tube:
+    """A tube of `terms` terms, each a power of one of s1 ... s_many, and time to its power."""
+    found = {(0,) * (many + 1): 0}
+    for n in range(terms):
+        powers = [n % 3] + [0] * many
+        powers[1 + n % many] = 1 + n // (3 * many)
+        found[tuple(powers)] = number + n
+    return Tube(found, 1, 2**40)
+
+
+def test_a_product_of_tubes_charges_each_pair_of_terms_before_it_is_made() -> None:
+    a, b = _tube(30, 4), _tube(40, 4)
+    most = [10, 100, 4]
+    found, units = spent(a.times, b, most)
+    assert found == a.times(b, most)
+    # Each pair of terms, its powers and its numbers.
+    assert units >= (len(a.terms) - 1) * (len(b.terms) - 1) * (_TERM + 5)
+    assert refused_within(units // 2, a.times, b, most) == _TOO_MUCH
+
+
+def test_a_product_of_tubes_may_not_make_more_than_a_statement_may_hold() -> None:
+    a, b = _tube(300, 4), _tube(300, 4)
+    most = [10, 1000, 4]
+    full = _Budget(10**12, _TOO_MUCH)
+    full.keep(_MOST_HELD - 10_000)
+    with _opened(full), pytest.raises(_TooMuchWork) as refused:
+        a.times(b, most)
+    assert str(refused.value) == _KEPT_TOO_LARGE
+    assert len(a.times(b, most).terms) * 6 > 10_000
+
+
+def test_a_public_method_of_a_tube_takes_an_allowance_of_its_own() -> None:
+    huge = _tube(2_000, 4)
+    with pytest.raises(_TooMuchWork) as refused:
+        huge.times(huge, [10, 10**6, 4])
+    assert str(refused.value) == _CALL_TOO_MUCH
+    with unbounded():
+        assert huge.size() == sum(map(abs, huge.terms.values()))

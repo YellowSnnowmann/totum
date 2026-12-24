@@ -135,15 +135,16 @@ def _log_unit(x: Fraction, one: int) -> Interval:
     low = high = Fraction(0)
     power_low, power_high = a, b
     n = 1
-    # Each term: two quotients, two sums, four products, and the test of the next.
-    term = _steps_work(9, one)
+    # Each term: two quotients, four products, and the test of the next; and its two sums.
+    term = _steps_work(7, one)
     while power_high > Fraction(1, one):
         _spend(term)
-        low, high = low + 2 * power_low / n, high + 2 * power_high / n
+        low = _add_numbers(low, 2 * power_low / n)
+        high = _add_numbers(high, 2 * power_high / n)
         power_low, power_high = _dyadic_interval(power_low * a * a, power_high * b * b, one)
         n += 2
     # b <= 1/2, so 2 times the first omitted power times 4/3 bounds the tail.
-    return low, high + 3 * power_high
+    return low, _add_numbers(high, _multiply_numbers(power_high, 3))
 
 
 def _log_point(x: Fraction, one: int) -> Interval:
