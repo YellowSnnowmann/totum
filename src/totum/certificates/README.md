@@ -84,12 +84,12 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `statements.py` | 507 | `Statement`, `Premise`, `Ending`, `Says`, `Moment`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 1,206 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
-| `steps.py` | 1,582 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
+| `steps.py` | 1,593 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 351 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
-| `words.py` | 1,669 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
+| `words.py` | 1,729 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `statement_reader.py` | 1,656 | Reads a statement: how deep it nests, its fields, claims, construction, and names; what moments one after another have to be |
 | `witnesses.py` | 271 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
@@ -110,8 +110,8 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `rules_methods.py` | 773 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 220 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |
-| `same_for_all.py` | 591 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
-| `fields_chosen.py` | 263 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
+| `same_for_all.py` | 603 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
+| `fields_chosen.py` | 265 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
 | `encloses.py` | 237 | `encloses` |
 | `emerges.py` | 402 | `emerges` |
 | `laws.py` | 343 | Laws derived from other laws |

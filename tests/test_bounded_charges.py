@@ -68,7 +68,7 @@ from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
-from totum.certificates.steps import Placed, Run
+from totum.certificates.steps import _STEP, Placed, Run
 from totum.certificates.tubes import _product_work
 from totum.certificates.work import (
     _CALL_TOO_MUCH,
@@ -1005,6 +1005,110 @@ def test_a_markov_chain_of_300_states_in_a_line_is_checked_at_once(alone: Path) 
         "values": ["1"] * line,
     }
     assert certificate_alone(alone, "check_markov_certificate", data)
+
+
+_ASSUMED_OF_A_NUMBER = """
+    x, t = unknown("x"), unknown("t")
+    k, C = unknown("k"), unknown("C")
+    tick = [(x, k), (t, 1)]
+    near = ending("it is near", says(always=[x <= C]))
+
+
+    @theorem
+    def it():
+        with given(k > 0, C > 0), stated("one number, for every such motion"):
+            return same_for_all([C], of=[k], show=lambda: goes(
+                tick, [x == 0, t == 0], [near], throughout=[x <= 1],
+                assuming=[says(once=[t >= exp(k)])]))
+"""
+
+
+def test_the_claims_of_numbers_the_same_for_all_share_one_table_of_what_atoms_name(
+    alone: Path,
+) -> None:
+    """`same_for_all` asks of each claim that is taken for true of the motion what it names: a
+    number, a field, what moves. Each question made a table of its own of what the atoms name, and
+    walked again every atom below the claim: 100 claims over e of e of ... of k, 2,000 atoms deep,
+    took 5.1 s and spent 78 million units. One table for the statement walks each atom once."""
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    statement = _assumed_over_a_chain(data, 2000, own=False)
+    [assumed] = statement["inner"]["assuming"]
+    assumed["says"] *= 100
+    assert checked_alone(alone, data, megabytes=100) == ([], 0, 1)
+
+
+def test_what_a_table_of_what_atoms_name_holds_counts_against_what_a_statement_keeps(
+    alone: Path,
+) -> None:
+    """A chain of 4,000 atoms, each e of the one before and an unknown of its own, names the square
+    of its length: a table of what each atom names held 8 million names, and 485 MB, for 262 KB.
+    What a table holds counts against what a statement may keep, and this one is refused there."""
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    _assumed_over_a_chain(data, 4000, own=True)
+    problems, _, _ = checked_alone(alone, data, megabytes=400)
+    assert problems == [f"it: {_KEPT_TOO_LARGE}"]
+
+
+def _assumed_over_a_chain(data: Any, length: int, *, own: bool) -> Any:
+    """The statement of `_ASSUMED_OF_A_NUMBER`, made to assume that t is past the top of a chain of
+    `length` atoms, each e of the one before, and of an unknown of its own, fixed, if `own`."""
+    [number] = data["theorems"][0]["shows"]
+    statement = data["statements"][number]
+    atoms = statement["atoms"]
+    t = next(n for n, one in enumerate(atoms) if one.get("name") == "t")
+    top = next(n for n, one in enumerate(atoms) if "exp" in one)
+    for n in range(length):
+        power = [["1", [[top, 1]]]]
+        if own:
+            atoms.append({"name": f"u{n}"})
+            statement["inner"]["fixed"].append(len(atoms) - 1)
+            power.append(["1", [[len(atoms) - 1, 1]]])
+        atoms.append({"exp": power})
+        top = len(atoms) - 1
+    [assumed] = statement["inner"]["assuming"]
+    assumed["says"][0]["goal"] = [[">=", [["1", [[t, 1]]], ["-1", [[top, 1]]]]]]
+    return statement
+
+
+_PI_ABOVE_ZERO = """
+    x = unknown("x")
+
+
+    @theorem
+    def it():
+        with given(x >= 0):
+            return show(pi_angle + x > 0)
+"""
+
+
+def test_a_step_is_spent_before_it_is_taken_whatever_it_makes() -> None:
+    """`pi_positive` makes nothing that a primitive charges, so each step spends its own."""
+    atoms = [Atom("unknown", "x"), Atom("pi")]
+    with _opened(_Budget(10**9, _TOO_MUCH)):
+        run = Run(atoms, [])
+        _, units = spent(run.go, [["pi_positive", 1]] * 3)
+    assert units == 3 * _STEP
+    with _opened(_Budget(10**9, _TOO_MUCH)):
+        run = Run(atoms, [])
+        assert refused_within(_STEP - 1, run.go, [["pi_positive", 1]]) == _TOO_MUCH
+        assert not run.facts
+
+
+def test_many_steps_that_make_nothing_are_refused_at_the_work_that_a_site_allows(
+    alone: Path,
+) -> None:
+    """A step of `pi_positive` takes about 3.8 µs and spent nothing, so a site's `most_work` did
+    not stop a file of them: a million, 44 KB of gzip, took 19 s and 650 MB to check, and spent
+    1,743 units. Each step spends `_STEP` now, as honest steps spend about 3 units a µs."""
+    data = written(proved(_PI_ABOVE_ZERO))
+    [statement] = data["statements"]
+    pi = next(n for n, one in enumerate(statement["atoms"]) if "pi" in one)
+    [proof] = statement["proofs"]
+    # Before its last step, which adds up facts before them, so the proof is still a proof.
+    proof[-1:] = [["pi_positive", pi]] * 100_000 + proof[-1:]
+    assert checked_alone(alone, data) == ([], 1, 0)
+    refused = [f"it: {_file_too_much(500_000)}"]
+    assert checked_alone(alone, data, how="data 500000") == (refused, 0, 0)
 
 
 def _product_work_by_pairs(ours: Any, theirs: Any, most: list[int], width: int) -> int:
