@@ -16,6 +16,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import totum
+from totum.certificates.work import unbounded
 from totum.checking.evidence import Evidence, Sorry, gather, left_out
 from totum.checking.library_inputs import check_numbers, guard_arguments
 from totum.errors import ChemError, TheoremError
@@ -159,8 +160,15 @@ def check_file(path: Path) -> Result:
     return check(source, str(path))
 
 
+@unbounded()
 def check(source: str, filename: str = "<totum>") -> Result:
-    """Check a program. Every false theorem or assertion is reported; other errors stop it."""
+    """Check a program. Every false theorem or assertion is reported; other errors stop it.
+
+    The prover runs here, and calls functions of the second checker as it searches: those calls
+    spend no budget (`certificates.work.unbounded`), so that a long session does not weaken its
+    proofs. A check of written proofs that a program asks for still has a budget for each
+    statement.
+    """
     result = Result()
     try:
         tree = ast.parse(source, filename)
@@ -362,6 +370,7 @@ def _allows_import(module: str, names: tuple[str, ...] = ()) -> bool:
     )
 
 
+@unbounded()
 def run(result: Result) -> list[Problem]:
     """Start a checked program from its `@main`, if it has one, and return what went wrong.
 

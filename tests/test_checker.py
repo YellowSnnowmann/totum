@@ -11,6 +11,7 @@ from types import ModuleType
 import pytest
 
 from totum import certificates
+from totum.certificates.work import recording
 from totum.checking.checker import check, check_file, run
 from totum.checking.library import check_once
 from totum.cli import _certified, main
@@ -675,11 +676,15 @@ def test_each_example_starts_from_its_main_and_shows_what_it_prints(
     assert [line.rstrip() for line in printed.splitlines()] == _printed_in_comment(
         path
     ).splitlines()
-    # Each proof about every case is written down, and checked again from what was written.
+    # Each proof about every case is written down, and checked again from what was written, and
+    # no statement of it comes within ten times of what it may spend (ADR 129).
     book = Book()
     for theorem in result.theorems:
         book.add(theorem, str(path))
-    assert certificates.check(json.loads(json.dumps(book.data()))).problems == []
+    with recording() as spent:
+        assert certificates.check(json.loads(json.dumps(book.data()))).problems == []
+    near = [one for one in spent if 10 * one.units > one.allowance]
+    assert not near, near
 
 
 def test_a_theorem_can_negate_a_failed_cannot_make_claim() -> None:

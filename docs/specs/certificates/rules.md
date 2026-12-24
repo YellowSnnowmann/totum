@@ -96,6 +96,12 @@ and `periodic_orbit`. A power is asked by its size before it is made, so it is r
 Nothing that the library proves comes near: its largest such number has 3,564 bits. See
 [ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md).
 
+Every rule spends the work that it does from one budget for its statement: 5,000,000 units and 10,000 for each
+byte that the statement writes ([ADR 129](../../adr/0129-bounded-work-for-every-check.md)). The arithmetic of
+polynomials charges it, so a rule needs no budget of its own, and a refusal for work is a refusal whatever rule
+was checking, never a step left out. A rule with a count of its own, as the derivatives in the start, says its own
+words first when the statement's budget runs out inside it.
+
 Why each rule is enough:
 
 - the general rules, in [proofs for every case](../every-case.md),

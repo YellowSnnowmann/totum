@@ -11,6 +11,7 @@ sys.path.insert(0, "/totum/src")
 
 from totum import certificates
 from totum.certificates.gene_reaction import _check_gene_reaction
+from totum.certificates.work import unbounded
 from totum.checking import checker
 from totum.checking.evidence import Evidence
 from totum.prover.motion import Shown
@@ -96,8 +97,14 @@ def _theorem(theorem):
     return claim
 
 
+@unbounded()
 def check_program(source):
-    """Library programs stay checked between runs, so only the first use of one is slow."""
+    """Library programs stay checked between runs, so only the first use of one is slow.
+
+    The page lives across runs, so the prover's own calls of the second checker spend no budget:
+    one that every run spent from would weaken its proofs as a session goes on. A check of the
+    written proofs has a budget for each statement, as anywhere.
+    """
     output = StringIO()
     with redirect_stdout(output), redirect_stderr(output):
         try:
