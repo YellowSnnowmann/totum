@@ -8,6 +8,9 @@ the answer. The side is a statement that is checked by its own rule, and named b
 - no: a `there_is` with the same `given` and the other side of the claim, which is formed here,
   or a `refutes` with the same `given` and the same claim.
 
+Each atom and claim that the side is compared with the question by is charged before it is
+(ADR 129), as many questions may name one large side.
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -18,6 +21,7 @@ from .core import Json, _ask, _only
 from .rules_cases import _other_side
 from .statements import Statement
 from .words import _free, _side_in_words
+from .work import _TERM, _spend
 
 _YES = ("numbers", "cases")
 """The rules of a side yes: what is so in every case, and nothing more than that."""
@@ -97,6 +101,9 @@ def _check_whether(s: Statement, data: Json, before: Sequence[Statement]) -> Non
     _ask(type(number) is int and 0 <= number < len(before), "an answer names an earlier statement")
     other = before[number]
     _ask(other.rule != "refused", "the side of the question was refused")
+    # Each atom of the question, each claim given and claimed, and each term of them, compared.
+    said = [*s.given, *s.always]
+    _spend(_TERM * (len(s.atoms) + len(said)) + sum(len(of) for _, of in said))
     _ask(
         other.atoms[: len(s.atoms)] == s.atoms,
         "the side speaks of other numbers than the question",

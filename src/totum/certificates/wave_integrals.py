@@ -3,7 +3,9 @@
 Sines and cosines of an angle in turns of pi change sign at quarter turns. This works out which
 quarter an end is in, the magnitude of a wave at an end, and whether a wave is nonnegative on a
 stretch, so that an integral of its absolute value can be written as a sum of integrals. It also
-puts the end of a wave in for an atom.
+puts the end of a wave in for an atom. Each look through the atoms for a wave or a root of one,
+and each atom that the walk to the angles of waves visits, is charged `work._TERM` before it is
+made, and the numbers of a formula are added by `work`'s charged operations (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -15,6 +17,7 @@ from .atoms import Atom, _atoms_in
 from .core import Polynomial, _ask
 from .formulas import _exact_angle_wave, _settle_waves
 from .polynomials import _add, _atom, _number, _power, _put_atoms, _times
+from .work import _TERM, _add_numbers, _multiply_numbers, _pass_work, _spend
 
 _MOST_QUARTERS = 64
 """The most quarter turns that a sign-split integral may cross. The prover has the same."""
@@ -31,9 +34,10 @@ def _pi_units(atoms: Sequence[Atom], end: Polynomial) -> Fraction | None:
             return None
         one = atoms[monomial[0][0]]
         if one.kind == "pi":
-            total += number
+            total = _add_numbers(total, number)
         elif one.kind == "whole_turn" and set(one.of) <= {()}:
-            total += 2 * number * one.of.get((), Fraction(0))
+            turns = _multiply_numbers(_multiply_numbers(number, 2), one.of.get((), Fraction(0)))
+            total = _add_numbers(total, turns)
         else:
             return None
     return total if (2 * total).denominator == 1 else None
@@ -83,6 +87,7 @@ def _nonnegative_factor(atoms: Sequence[Atom], factor: Polynomial) -> bool:
 
 def _wave_atom(atoms: Sequence[Atom], kind: str, angle: Polynomial) -> int | None:
     """The atom for the sine or cosine of exactly this angle, if there is one."""
+    _spend(_TERM * len(atoms))
     return next((n for n, a in enumerate(atoms) if a.kind == kind and a.of == angle), None)
 
 
@@ -101,6 +106,7 @@ def _vanishing_part(
         return None
     top = _settle_waves(atoms, top)
     if kind == "cos":
+        _spend(_pass_work(top))
         found: Polynomial = {}
         for monomial, number in top.items():
             powers = dict(monomial)
@@ -108,7 +114,7 @@ def _vanishing_part(
                 return None
             powers[cosine] -= 1
             made = tuple(sorted((x, n) for x, n in powers.items() if n))
-            found[made] = found.get(made, Fraction(0)) + number
+            found[made] = _add_numbers(found.get(made, Fraction(0)), number)
         return {m: n for m, n in found.items() if n}
     even: dict[int, Polynomial] = {}
     odd: Polynomial = {}
@@ -151,6 +157,7 @@ def _end_wave_magnitude(atoms: Sequence[Atom], kind: str, end: Polynomial) -> Po
     _ask(wave is not None, "a symbolic end of a sign-split integral has no genuine wave atom")
     assert wave is not None
     square = _settle_waves(atoms, _times(_atom(wave), _atom(wave)))
+    _spend(_TERM * len(atoms))
     root = next((n for n, a in enumerate(atoms) if a.kind == "root" and a.of == square), None)
     _ask(root is not None, "a symbolic end of a sign-split integral has no root for its magnitude")
     assert root is not None
@@ -180,6 +187,7 @@ def _put_wave_end(
         if exact is not None:
             replacements[atom] = _number(exact)
             continue
+        _spend(_TERM * len(atoms))
         found = next(
             (n for n, other in enumerate(atoms) if other.kind == one.kind and other.of == angle),
             None,
@@ -213,10 +221,12 @@ def _wave_angle_atoms(atoms: Sequence[Atom]) -> set[int]:
     more.
     """
     found: set[int] = set()
+    _spend(_TERM * len(atoms))
     waiting = [atom for one in atoms if one.kind in ("sin", "cos") for atom in _atoms_in(one.of)]
     while waiting:
         atom = waiting.pop()
         if atom not in found:
+            _spend(_TERM)
             found.add(atom)
             waiting += _written_with(atoms[atom])
     return found

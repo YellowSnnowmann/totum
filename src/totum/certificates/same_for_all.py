@@ -3,12 +3,13 @@
 `_check_same_for_all` checks one such statement: its numbers and their formulas, and then the
 statement inside it by that one's own rule, which `driver.py` hands it. `_check_open_same_for_all`
 checks one that is stated, and has no proof. No other statement may read one, so no other rule
-names this one.
+names this one. The value of a number at the witness works each atom out once, with a list of its
+own, and charges each operation on two numbers before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Callable, Mapping, Sequence, Set
+from collections.abc import Callable, Generator, Mapping, Sequence, Set
 from dataclasses import replace
 from fractions import Fraction
 
@@ -18,6 +19,7 @@ from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _chec
 from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
 from .polynomials import _add, _atom, _polynomial, _put_atoms
 from .premises import _check_premises
+from .shapes import _waited
 from .statements import Statement
 from .steps import Run
 from .witnesses import _allow, _check_open, _check_witness, _shows
@@ -29,6 +31,14 @@ from .words import (
     _premises_split,
     _said,
     _witness_bound_claims,
+)
+from .work import (
+    _TERM,
+    _add_numbers,
+    _divide_numbers,
+    _multiply_numbers,
+    _one_term_power_work,
+    _spend,
 )
 
 type Rule = Callable[[Statement, Json, Sequence[Statement]], None]
@@ -309,28 +319,41 @@ def _about_the_lists(
 
 def _value_at(s: Statement, formula: Polynomial, values: Mapping[int, Fraction]) -> Fraction:
     """A formula of a number at an exact point. `_ask_formula` lets in only unknowns, and one
-    over a formula of them, so it is exact, and it has to have a value there."""
+    over a formula of them, so it is exact, and it has to have a value there.
 
-    def total(of: Polynomial) -> Fraction:
+    Each atom is worked out once, however many terms it is in, and waits on a list of its own
+    while what it is made of is worked out, not in a call (`shapes._waited`): so the atoms are
+    worked out, and refused, in the order of the calls that this replaces, and neither the depth
+    of the atoms nor the ways down to them make it longer. Each power, product, sum and quotient
+    is charged before it is made.
+    """
+    known: dict[int, Fraction] = {}
+
+    def total(of: Polynomial) -> Generator[int, Fraction, Fraction]:
         found = Fraction(0)
         for monomial, number in of.items():
             term = number
             for atom, power in monomial:
-                term *= value(atom) ** power
-            found += term
+                worth = known[atom] if atom in known else (yield atom)
+                _spend(_one_term_power_work(worth, 0, power))
+                term = _multiply_numbers(term, worth**power)
+            found = _add_numbers(found, term)
         return found
 
-    def value(atom: int) -> Fraction:
+    def value(atom: int) -> Generator[int, Fraction, Fraction]:
+        _spend(_TERM)
         one = s.atoms[atom]
         if one.kind in ("unknown", "whole"):
             _ask(atom in values, "the witness gives no value to what a number is made of")
-            return values[atom]
+            known[atom] = values[atom]
+            return known[atom]
         assert one.kind == "inverse"
-        below = total(one.of)
+        below = yield from total(one.of)
         _ask(below != 0, "a formula of a number has no value at the witness")
-        return 1 / below
+        known[atom] = _divide_numbers(1, below)
+        return known[atom]
 
-    return total(formula)
+    return _waited(total(formula), value)
 
 
 def _check_same_for_all(

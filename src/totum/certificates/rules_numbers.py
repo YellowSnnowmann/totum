@@ -2,7 +2,8 @@
 
 `numbers` shows a claim from its givens by a proof gone through by `Run`. `partials` rebuilds the
 residuals of derivative premises, with the chain rule and its domain, and the left inverse and
-kernel identities of a matrix.
+kernel identities of a matrix, whose goals are kept by their weight while the proofs are checked
+against them (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -21,11 +22,13 @@ from .polynomials import (
     _power,
     _put_atoms,
     _times,
+    _weight,
 )
 from .statements import Statement
 from .steps import Run, _lone_atom
 from .witnesses import _allow, _run, _shows
 from .words import _formula_in_words
+from .work import _keeping, _Kept
 
 
 def _check_numbers(
@@ -34,31 +37,36 @@ def _check_numbers(
     motion = (s.rates, s.fixed, s.start, s.throughout, s.goal)
     _ask(not any(motion), "what is said of numbers is not about a motion")
     _ask(len(data["proofs"]) == len(s.always), "each claim needs a proof")
-    rank_goals: list[Polynomial] = []
-    needed: set[int] = set()
-    if "matrix_rank" in data:
-        s.matrix_rank, rank_goals, needed = _matrix_rank_goals(s.atoms, data["matrix_rank"])
-    _ask(not rank_goals or len(rank_goals) == len(s.always), "each matrix product needs a proof")
-    traces = [None] * len(s.always) if residuals is None else residuals
-    for i, ((kind, goal), steps, trace) in enumerate(
-        zip(s.always, data["proofs"], traces, strict=True)
-    ):
-        run = _run(s, steps, before)
-        _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
-        _allow(run, s.given)
-        _shows(run, kind, goal)
-        if trace is not None:
-            s.partial_words.append(_read_residual(run, trace, kind, goal, s.given))
-        elif residuals is not None:
-            s.partial_words.append(f"{_formula_in_words(s.atoms, goal)} {kind} 0")
-
-        if rank_goals:
-            if i == 0:
-                _ask(needed <= run.exist, "a matrix rank operand may have no value")
-            _ask(
-                kind == "==" and run.same(goal, rank_goals[i]),
-                "a proof shows another matrix product",
+    with _keeping() as kept:
+        rank_goals: list[Polynomial] = []
+        needed: set[int] = set()
+        if "matrix_rank" in data:
+            s.matrix_rank, rank_goals, needed = _matrix_rank_goals(
+                s.atoms, data["matrix_rank"], kept
             )
+        _ask(
+            not rank_goals or len(rank_goals) == len(s.always), "each matrix product needs a proof"
+        )
+        traces = [None] * len(s.always) if residuals is None else residuals
+        for i, ((kind, goal), steps, trace) in enumerate(
+            zip(s.always, data["proofs"], traces, strict=True)
+        ):
+            run = _run(s, steps, before)
+            _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
+            _allow(run, s.given)
+            _shows(run, kind, goal)
+            if trace is not None:
+                s.partial_words.append(_read_residual(run, trace, kind, goal, s.given))
+            elif residuals is not None:
+                s.partial_words.append(f"{_formula_in_words(s.atoms, goal)} {kind} 0")
+
+            if rank_goals:
+                if i == 0:
+                    _ask(needed <= run.exist, "a matrix rank operand may have no value")
+                _ask(
+                    kind == "==" and run.same(goal, rank_goals[i]),
+                    "a proof shows another matrix product",
+                )
 
 
 def _check_partials(s: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -439,9 +447,10 @@ def _read_first_order(
 
 
 def _matrix_rank_goals(
-    atoms: Sequence[Atom], data: Json
+    atoms: Sequence[Atom], data: Json, kept: _Kept
 ) -> tuple[tuple[list[list[Polynomial]], int], list[Polynomial], set[int]]:
-    """Rebuild the left-inverse and kernel identities without doing row reduction."""
+    """Rebuild the left-inverse and kernel identities without doing row reduction. Each goal is
+    kept in `kept` by its weight, for as long as the caller holds them."""
     _ask(
         isinstance(data, dict)
         and set(data) == {"matrix", "pivots", "left_inverse", "null_vectors"},
@@ -500,5 +509,11 @@ def _matrix_rank_goals(
         for i, row in enumerate(left)
         for j, column in enumerate(pivots)
     ]
-    goals.extend(dot(row, v) for v in basis for row in source)
+    for goal in goals:
+        kept.add(_weight(goal))
+    for v in basis:
+        for row in source:
+            goal = dot(row, v)
+            kept.add(_weight(goal))
+            goals.append(goal)
     return (source, rank), goals, needed

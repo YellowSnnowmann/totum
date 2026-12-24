@@ -17,6 +17,7 @@ from .intervals import _exact, _exp_point, _fraction, _interval_of, _log_point
 from .polynomials import _number
 from .statements import Statement
 from .stream import _StreamSteps
+from .work import _number_work, _spend
 
 
 def _flow_derivatives(
@@ -40,6 +41,7 @@ def _flow_box(atoms: Sequence[Atom], box: dict[int, Interval]) -> dict[int, Inte
         low, high = _interval_of(atom.of, found, most_power=_MOST_POWER)
         if atom.kind == "inverse":
             _ask(low > 0 or high < 0, "a denominator may be zero")
+            _spend(_number_work(1, high) + _number_work(1, low))
             found[n] = (1 / high, 1 / low)
         else:
             _ask(atom.kind in ("exp", "log"), "a rate uses an unsupported function")
@@ -137,6 +139,9 @@ def _check_encloses(s: Statement, data: Json, before: Sequence[Statement]) -> No
         rates = {atom: _interval_of(s.rates[atom], extended) for atom in moving}
         for atom in moving:
             low, high = place[atom]
+            # Two comparisons with the box, and the two ends a step of h may reach, each two
+            # operations on the place and h times the rate, and a comparison with the box.
+            _spend(10 * _number_work(h, rates[atom][1]) + 10 * _number_work(high, box[atom][1]))
             _ask(box[atom][0] <= low and high <= box[atom][1], "a step does not begin in its box")
             _ask(
                 low + h * min(Fraction(0), rates[atom][0]) >= box[atom][0]
@@ -164,6 +169,7 @@ def _check_encloses(s: Statement, data: Json, before: Sequence[Statement]) -> No
             _ask(low <= worked[atom][0] and worked[atom][1] <= high, "an end is too narrow")
             end[atom] = (low, high)
         for atom in moving:
+            _spend(2 * _number_work(hull[atom][1], box[atom][1]))
             hull[atom] = (min(hull[atom][0], box[atom][0]), max(hull[atom][1], box[atom][1]))
         # The bottom of the sum of the times may grow with each step that has a bottom of its own.
         place, elapsed = end, _exact(elapsed + h)
@@ -197,6 +203,9 @@ def _end_of_step(
     end = dict(place)
     initial, extended = _flow_box(atoms, place), _flow_box(atoms, box)
     for atom in rates:
+        # The ends a step of h reaches, by its speed and by Taylor: about twenty operations on the
+        # place, h, its square and the intervals, and the comparisons of them.
+        _spend(40 * _number_work(h, place[atom][1]) + 20 * _number_work(h, speeds[atom][1]))
         low = max(box[atom][0], place[atom][0] + h * speeds[atom][0])
         high = min(box[atom][1], place[atom][1] + h * speeds[atom][1])
         here = _interval_of(rates[atom], initial)
@@ -219,6 +228,7 @@ def _starts(s: Statement) -> dict[int, Fraction]:
         alone = ((atom, 1),)
         _ask(set(of) <= {(), alone}, "the start is not one number for each unknown")
         _ask(atom not in found, "an unknown begins at two numbers")
+        _spend(_number_work(of.get((), Fraction(0)), of[alone]))
         found[atom] = -of.get((), Fraction(0)) / of[alone]
     _ask(
         found.keys() == {n for n, atom in enumerate(s.atoms) if atom.kind == "unknown"},

@@ -4,7 +4,8 @@ Each atom is read from its written form, and refused if it is not well formed: a
 between its bounds, a quotient by something that may vanish, an integral with ends that are not
 shown to be ordered, a motion whose rates do not close, and so on. Integrals of waves are checked
 for the sign of their integrand. This is where a file first meets the checker, and what it reads
-is only used after the rules have shown it.
+is only used after the rules have shown it. A look through the atoms for the waves of an integral,
+and each number of the slope of its tail, is charged before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -49,6 +50,7 @@ from .wave_integrals import (
     _vanishing_part,
     _wave_atom,
 )
+from .work import _TERM, _add_numbers, _multiply_numbers, _spend
 
 _HIGHEST_ORDER = 32
 """The highest order of a field that a jet is of, and so of each derivative of it.
@@ -464,7 +466,7 @@ def _tail_limit(atoms: Sequence[Atom], formula: Polynomial, by: int) -> Polynomi
                 continue
             for monomial, factor in one.of.items():
                 if monomial == ((by, 1),):
-                    slope += power * factor
+                    slope = _add_numbers(slope, _multiply_numbers(power, factor))
                 else:
                     _ask(
                         by not in _unknowns(atoms, {monomial: factor}),
@@ -897,6 +899,7 @@ def _read_abs_integral(
         first, last = int(2 * low), int(2 * high)
         _ask(first <= last, "a sign-split integral runs from the lower end to the higher one")
         _ask(last - first <= _MOST_QUARTERS, "a sign-split integral crosses too many quarter turns")
+        _spend(_TERM * len(atoms))
         waves = {
             n: a.kind for n, a in enumerate(atoms) if a.kind in ("sin", "cos") and a.of == _atom(by)
         }

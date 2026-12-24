@@ -21,6 +21,7 @@ from .shapes import _Keys
 from .statements import Ending, Premise, Says, Statement
 from .steps import Key, Run
 from .witnesses import _allow, _run
+from .work import _TERM, _spend
 
 _FORMS = ("always", "bounded", "for_good")
 """How `either` splits the motions by the whole life of one claim. See `_sides`."""
@@ -244,6 +245,7 @@ def _side(
     _ask(set(_claim_keys(theirs, other.given)) <= given, "a side is given something else")
     _ask(not other.exact or s.exact, "a side speaks only of fractions")
     here = [_ending_key(ours, way) for way in s.endings]
+    _spend(_TERM * len(here) * len(other.endings))
     _ask(
         all(_ending_key(theirs, way) in here for way in other.endings),
         "a side goes a way that is not one here",
@@ -251,6 +253,7 @@ def _side(
     # A side is true of every field that meets its premises. Each is one here, word for word, so
     # it is true of each field here (ADR 122). More would leave out the fields here that miss one.
     premises = [_premise_key(ours, premise) for premise in s.everywhere]
+    _spend(_TERM * len(premises) * len(other.everywhere))
     _ask(
         all(_premise_key(theirs, premise) in premises for premise in other.everywhere),
         "a side takes for true at every point what is not taken here",

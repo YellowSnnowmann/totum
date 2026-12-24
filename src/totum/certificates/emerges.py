@@ -23,15 +23,27 @@ from .intervals import (
 )
 from .polynomials import _add, _atom, _number, _power, _times
 from .statements import Emergence, Statement
+from .work import (
+    _TERM,
+    _add_numbers,
+    _divide_numbers,
+    _multiply_numbers,
+    _number_work,
+    _pass_work,
+    _spend,
+    _subtract_numbers,
+)
 
 
 def _lowest(a: Polynomial, atom: int) -> int:
     """The lowest power of an atom in a polynomial that is not 0."""
+    _spend(_pass_work(a))
     return min(dict(monomial).get(atom, 0) for monomial in a)
 
 
 def _lifted(a: Polynomial, atom: int, power: int) -> Polynomial:
     """A polynomial divided by a power of an atom that every term has."""
+    _spend(_pass_work(a))
     found: Polynomial = {}
     for monomial, number in a.items():
         powers = dict(monomial)
@@ -96,8 +108,10 @@ def _centred(a: Polynomial, box: Mapping[int, Interval], keep: Container[int] = 
         if atom in keep or low == high:
             narrow[atom] = (low, high)
         else:
-            moved[atom] = _add(_number((low + high) / 2), _atom(atom))
-            narrow[atom] = ((low - high) / 2, (high - low) / 2)
+            middle = _divide_numbers(_add_numbers(low, high), 2)
+            moved[atom] = _add(_number(middle), _atom(atom))
+            half = _divide_numbers(_subtract_numbers(high, low), 2)
+            narrow[atom] = (-half, half)
     return _interval_of(_put_in(a, moved), narrow, most_power=None)
 
 
@@ -133,7 +147,8 @@ def _pulled(
         below = _times_interval(below, _power_interval(lifted, power))
     _ask(below[0] > 0 or below[1] < 0, "a denominator may be 0 near the singular point")
     above = _centred(_lifted(top, clock, _lowest(top, clock)), box, (clock,))
-    return low, _times_interval(above, (1 / below[1], 1 / below[0]))
+    over = (_divide_numbers(1, below[1]), _divide_numbers(1, below[0]))
+    return low, _times_interval(above, over)
 
 
 def _bounds_of_numbers(
@@ -144,6 +159,7 @@ def _bounds_of_numbers(
     low: dict[int, Fraction] = {}
     high: dict[int, Fraction] = {}
     for atom in wanted:
+        _spend(_TERM)
         one = atoms[atom]
         if one.above is not None:
             low[atom] = max(low.get(atom, one.above), one.above)
@@ -160,6 +176,8 @@ def _bounds_of_numbers(
         alone = ((atom, 1),)
         if atom not in wanted or not set(of) <= {(), alone} or alone not in of:
             continue
+        # The quotient, and its comparison with the ends found so far.
+        _spend(_number_work(of.get((), Fraction(0)), of[alone]) * 3)
         value = -of.get((), Fraction(0)) / of[alone]
         if kind == "==" or (kind in (">", ">=") and of[alone] > 0):
             low[atom] = max(low.get(atom, value), value)
@@ -224,8 +242,11 @@ def _end_of_emergence(e: Emergence, found: Emerged) -> dict[int, Interval]:
         if power is None:
             ends[z] = (Fraction(0), Fraction(0))
         else:
-            scale = _exact_power(e.until, power + 1) / (power + 1)
-            ends[z] = (_exact(scale * size[0]), _exact(scale * size[1]))
+            scale = _divide_numbers(_exact_power(e.until, power + 1), power + 1)
+            ends[z] = (
+                _exact(_multiply_numbers(scale, size[0])),
+                _exact(_multiply_numbers(scale, size[1])),
+            )
     return ends
 
 
@@ -354,8 +375,11 @@ def _ask_emerged(e: Emergence, found: Emerged) -> None:
         if power is not None:
             h = power + 1 - e.orders[z]
             _ask(h >= 0, "the series is too short: what is left of its rate is of too low a power")
-            scale = _exact_power(e.until, h) / (power + 1)
-            reach = (_exact(scale * size[0]), _exact(scale * size[1]))
+            scale = _divide_numbers(_exact_power(e.until, h), power + 1)
+            reach = (
+                _exact(_multiply_numbers(scale, size[0])),
+                _exact(_multiply_numbers(scale, size[1])),
+            )
             if h > 0:
                 reach = (min(reach[0], Fraction(0)), max(reach[1], Fraction(0)))
         _ask(low <= reach[0] and reach[1] <= high, "a path may leave its box")
@@ -371,6 +395,8 @@ def _ask_emerged(e: Emergence, found: Emerged) -> None:
                 need - e.orders[z] >= 0,
                 "the series is too short: a rate changes with another number at too low a power",
             )
-            reached = _exact_power(e.until, need - e.orders[z]) * size_of_slope / need * sizes[w]
-            total = _exact(total + reached)
+            power_of_until = _exact_power(e.until, need - e.orders[z])
+            share = _divide_numbers(_multiply_numbers(power_of_until, size_of_slope), need)
+            reached = _multiply_numbers(share, sizes[w])
+            total = _exact(_add_numbers(total, reached))
         _ask(total < sizes[z], "the map of paths does not shrink distances")

@@ -104,8 +104,8 @@ def _sorted_work(a: Polynomial) -> int:
     return _pass_work(a) * len(a).bit_length() + len(a) * len(a).bit_length() * words * words
 
 
-def _waited(first: _Step, asked: Callable[[int], _Step]) -> Polynomial:
-    """What a walk over atoms makes, with no call in a call.
+def _waited[T](first: Generator[int, T, T], asked: Callable[[int], Generator[int, T, T]]) -> T:
+    """What a walk over atoms makes, with no call in a call: a formula, or a number.
 
     Each step asks for an atom, `asked` makes the step that works that atom out, and the step that
     asked waits on a list, the last to ask on top, and goes on with the answer exactly where a call
@@ -113,7 +113,7 @@ def _waited(first: _Step, asked: Callable[[int], _Step]) -> Polynomial:
     replaces, and no depth of atoms reaches Python's limit on nested calls.
     """
     waiting = [first]
-    answer: Polynomial | None = None
+    answer: T | None = None
     while True:
         top = waiting[-1]
         try:
@@ -121,7 +121,7 @@ def _waited(first: _Step, asked: Callable[[int], _Step]) -> Polynomial:
         except StopIteration as done:
             waiting.pop()
             if not waiting:
-                made: Polynomial = done.value
+                made: T = done.value
                 return made
             answer = done.value
         else:

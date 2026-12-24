@@ -21,6 +21,7 @@ from .statement_reader import _PARTS
 from .statements import Ending, Says, Statement
 from .steps import Key, Placed, Run, _lone_atom, _same_atom
 from .witnesses import _allow, _shows
+from .work import _TERM, _spend
 
 _OTHER_WAY = {"==": "!=", "!=": "==", **_OPPOSITE}
 
@@ -116,6 +117,8 @@ class _Method:
         """
         facts = [*self.s.given, *self.keeps, *path]
         here = [*facts, *self.place]
+        # The two lists, as they are made for each place of the method.
+        _spend(_TERM + len(facts) + len(here))
         _ask(isinstance(node, dict), "a step of a method is not written as its fields")
         if "ask" in node:
             _only(node, ("ask", "value", "yes", "no"), "a question has a field that is not read")
@@ -203,6 +206,7 @@ class _Method:
         )
         here = [_ending_key(ours, ending) for ending in s.endings]
         there = [_ending_key(theirs, ending) for ending in other.endings]
+        _spend(_TERM * len(here) * len(there))
         _ask(all(one in here for one in there), "that method gives an answer that is not one here")
         run = self.about(node["steps"], [*facts, *self.place])
         placed = Placed(run, other, node["into"])

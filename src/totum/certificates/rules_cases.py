@@ -3,9 +3,9 @@
 They are `there_is`, `there_is_by`, `refutes`, `cases`, and `each_n`.
 
 `there_is` and `refutes` show or refute a claim at an exact point, each number of it with at most
-`intervals._MOST_BITS` bits a part (ADR 128). `cases` shows one claim twice, where a comparison is
-true and where it is not. `each_n` shows a claim from what is true for each n and an n that is
-large enough.
+`intervals._MOST_BITS` bits a part (ADR 128), each product and sum charged before it is made
+(ADR 129). `cases` shows one claim twice, where a comparison is true and where it is not. `each_n`
+shows a claim from what is true for each n and an n that is large enough.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -21,6 +21,7 @@ from .polynomials import _add, _atom, _by_power, _polynomial, _put_atoms
 from .statements import Statement, _Cited
 from .witnesses import _allow, _in_declared_bounds, _run, _shows
 from .words import _witness_bound_claims
+from .work import _add_numbers, _multiply_numbers
 
 
 def _check_witness_terms(s: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -116,8 +117,8 @@ def _check_point(s: Statement, data: Json, before: Sequence[Statement]) -> None:
         for monomial, coefficient in of.items():
             term = coefficient
             for atom, power in monomial:
-                term = _exact(term * _exact_power(s.point_witness[atom], power))
-            total = _exact(total + term)
+                term = _exact(_multiply_numbers(term, _exact_power(s.point_witness[atom], power)))
+            total = _exact(_add_numbers(total, term))
         return total
 
     def holds(claim: Claim) -> bool:

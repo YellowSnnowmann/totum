@@ -2,7 +2,9 @@
 
 Checks that a statement has exactly the fields its rule reads (`_FIELDS`), reads each claim and
 the construction that says how its formulas are made from the atoms, and refuses what is not
-well formed. A construction is checked by exact arithmetic before any proof is read.
+well formed. A construction is checked by exact arithmetic before any proof is read; what it makes
+of one claim is kept by its weight while that claim is rebuilt, and its numbers are worked out by
+`work`'s charged operations (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -56,11 +58,13 @@ from .polynomials import (
     _power,
     _put_atoms,
     _times,
+    _weight,
 )
 from .premises import _read_examples, _read_premises
 from .statements import Emergence, Ending, Says, Statement
 from .tangents import _check_in_start, _read_in_start, _read_tangent
 from .words import _said
+from .work import _divide_numbers, _Kept, _multiply_numbers
 
 _CLAIM_FIELDS = ("given", "always", "start", "throughout", "goal")
 
@@ -492,6 +496,8 @@ def _read_construction(
                     )
                     continue
         known: list[Polynomial] = []
+        # What the operations make is kept by its weight while the claim is rebuilt.
+        kept = _Kept()
         for operation in operations:
             match operation:
                 case ["number", value]:
@@ -520,7 +526,7 @@ def _read_construction(
                 case ["inv", part]:
                     divisor = earlier(known, part)
                     _ask(set(divisor) == {()}, "a construction divisor must be a nonzero number")
-                    result = _number(1 / divisor[()])
+                    result = _number(_divide_numbers(1, divisor[()]))
                 case ["inv", part, atom]:
                     divisor = earlier(known, part)
                     _ask(
@@ -544,7 +550,8 @@ def _read_construction(
                         number, "a construction square root must be an exact number"
                     )
                     _ask(
-                        root >= 0 and matches(earlier(known, part), _number(root**2)),
+                        root >= 0
+                        and matches(earlier(known, part), _number(_multiply_numbers(root, root))),
                         "the construction does not match the written polynomial",
                     )
                     result = _number(root)
@@ -612,11 +619,14 @@ def _read_construction(
                     result = _determinant_construction(matrix)
                 case _:
                     raise Refused("there is no such polynomial construction operation")
-            known.append(_settle_waves(atoms, result) if _has_waves(atoms, result) else result)
+            made = _settle_waves(atoms, result) if _has_waves(atoms, result) else result
+            kept.add(_weight(made))
+            known.append(made)
         _ask(
             _construction_zero(atoms, _add(known[-1], claims[field][index][1], -1), bounds),
             "the construction does not match the written polynomial",
         )
+        kept.drop(kept.weight)
     _ask(
         len(seen) == sum(map(len, claims.values())),
         "a claim is missing its construction",
