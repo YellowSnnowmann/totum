@@ -26,7 +26,7 @@ from totum.certificates import Tube, driver, read, report, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
-from totum.certificates.polynomials import _power
+from totum.certificates.polynomials import _power, _times
 from totum.certificates.stream import _too_unpacked
 from totum.certificates.words import in_words
 from totum.certificates.work import (
@@ -275,9 +275,32 @@ def test_a_formula_too_large_is_refused_in_the_words_of_what_is_too_large() -> N
     assert refused(budget.too_large, _MOST_HELD + 1) == _TOO_LARGE
     assert _TOO_LARGE == "a formula would have more than 4,500,000 terms and factors"
     budget.keep(10)
-    assert refused(budget.too_large, _MOST_HELD) == _KEPT_TOO_LARGE
+    # Past what `making` allows beside 10 kept, a formula weighs more than what is kept.
+    assert refused(budget.too_large, budget.making() + 1) == _TOO_LARGE
     with _opened(budget), _within("the start"):
         assert refused(budget.too_large, _MOST_HELD + 1) == f"the start; {_TOO_LARGE}"
+    most = _Budget(10, _TOO_MUCH)
+    most.keep(_MOST_HELD - 10)
+    assert refused(most.too_large, most.making() + 1) == _KEPT_TOO_LARGE
+
+
+def test_a_product_refused_beside_what_is_kept_says_which_of_the_two_is_the_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What is kept narrows what a product may weigh as it is made. A product that weighs more than
+    what is kept is what is too large, and says so, as with nothing kept; beside a proof that keeps
+    most of the total, the refusal says that the proof keeps too much. The cap is 100 here, so that
+    a product of 55 terms passes it."""
+    monkeypatch.setattr(work, "_MOST_HELD", 100)
+    many: Polynomial = {((atom, 1),): Fraction(1) for atom in range(10)}
+    little = _Budget(10**9, _TOO_MUCH)
+    little.keep(10)
+    with _opened(little):
+        assert refused(_times, many, many) == _TOO_LARGE
+    most = _Budget(10**9, _TOO_MUCH)
+    most.keep(95)
+    with _opened(most):
+        assert refused(_times, many, many) == _KEPT_TOO_LARGE
 
 
 def test_the_kept_of_a_whole_counts_for_each_of_its_parts() -> None:
