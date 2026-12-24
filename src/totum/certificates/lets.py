@@ -12,11 +12,12 @@ whether the words still say what was checked. Each refusal here is one way in wh
   of the parameter of an integral. So within one text a name is one thing, no line can be taken
   for a line of a name but those, and no name is the n of "for each n" or the du of an integral.
 - A name stands for more than a number or one unknown, and for no formula that another name
-  stands for. Its formula refers only to atoms and to earlier names, and is worked out within caps
-  on its weight, its terms and their factors (`_SIZE`), on the weight of all names together
-  (`_ALL_SIZE`), and on the work done, counted in pairs of terms with their factors (`_WORK`).
-  Each is counted before the product is made. So a file of names cannot make the reader build a
-  huge polynomial, nor spend long or hold much memory on a small one.
+  stands for. Its formula refers only to atoms and to earlier names, with powers of at most 1,000
+  as in every formula, and is worked out within caps on its weight, its terms and their factors
+  (`_SIZE`), on the weight of all names together (`_ALL_SIZE`), and on the work done, counted in
+  pairs of terms with their factors (`_WORK`). Each is counted before the product is made. So a
+  file of names cannot make the reader build a huge polynomial, nor spend long or hold much memory
+  on a small one.
 - A name's formula reaches no unknown that a part of the words binds, as the sum over indices
   binds its position. `words._ask_names_bind_nothing` asks that where the
   words are printed, once all that they bind is known.
@@ -31,8 +32,16 @@ from collections.abc import Iterable
 from fractions import Fraction
 
 from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
-from .core import Json, Polynomial, _ask
-from .polynomials import _atom, _number, _product_work, _times, _weight
+from .core import Json, Polynomial, _ask, _read_number
+from .polynomials import (
+    _HIGHEST_POWER,
+    _TOO_HIGH_POWER,
+    _atom,
+    _number,
+    _product_work,
+    _times,
+    _weight,
+)
 from .statements import Let, Statement
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
@@ -210,10 +219,12 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
     """The formula of a name in atoms alone: each earlier name put in for its formula.
 
     A factor is an atom, by its number, or an earlier name, by its name. An atom to a power is one
-    factor, however large the power. A name is a factor at most `_POWER` times in one term, and
-    each product with it is counted before it is made, in terms and their factors
-    (`_product_work`): one that could pass `_SIZE` in weight, or the work left in `work[0]`, is
-    refused before it is made. The formula is at most `_SIZE` in weight when it is done.
+    factor, and a power is at most `polynomials._HIGHEST_POWER`, as in every formula that a file
+    writes: so the prover, which writes a name's formula as it writes any other, refuses the same
+    names. A name is a factor at most `_POWER` times in one term, and each product with it is
+    counted before it is made, in terms and their factors (`_product_work`): one that could pass
+    `_SIZE` in weight, or the work left in `work[0]`, is refused before it is made. The formula is
+    at most `_SIZE` in weight when it is done.
     """
     _ask(bool(data), "a name stands for a formula, and this one is empty")
     earlier = {one.name: one.expansion for one in lets}
@@ -225,7 +236,8 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
         )
         number, factors = term
         _ask(isinstance(number, str | int) and not isinstance(number, bool), "a number is inexact")
-        _ask(bool(_number(_fraction(number))), "a term of a name's formula is 0")
+        value = _fraction(number)
+        _ask(bool(_number(value)), "a term of a name's formula is 0")
         powers: dict[int, int] = {}
         named: list[tuple[Polynomial, int]] = []
         for factor in factors:
@@ -237,6 +249,7 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
             _ask(type(power) is int and power > 0, "a power is not a whole number above zero")
             if type(what) is int:
                 _ask(0 <= what < len(atoms), "a name's formula has an atom that is not there")
+                _ask(power <= _HIGHEST_POWER, _TOO_HIGH_POWER)
                 powers[what] = powers.get(what, 0) + power
             else:
                 _ask(
@@ -245,14 +258,14 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
                 )
                 _ask(power <= _POWER, f"a name is a factor at most {_POWER} times in one term")
                 named.append((earlier[what], power))
-        part: Polynomial = {tuple(sorted(powers.items())): _fraction(number)}
-        for value, power in named:
+        part: Polynomial = {tuple(sorted(powers.items())): value}
+        for formula, power in named:
             for _ in range(power):
-                cost = _product_work(part, value)
+                cost = _product_work(part, formula)
                 _ask(cost <= _SIZE, _TOO_LARGE)
                 work[0] -= cost
                 _ask(work[0] >= 0, _TOO_MUCH)
-                part = _times(part, value)
+                part = _times(part, formula)
         for monomial, of in part.items():
             total[monomial] = total.get(monomial, Fraction(0)) + of
         _ask(len(total) <= _SIZE, _TOO_LARGE)
@@ -273,12 +286,10 @@ _TOO_MUCH = "the formulas of the names take too much work to work out; name smal
 
 
 def _fraction(number: str | int) -> Fraction:
-    """An exact number of a file: a whole number or a fraction, in a text or as a whole number."""
-    try:
-        return Fraction(number)
-    except ValueError, ZeroDivisionError:
-        _ask(False, "a number of a name's formula is not exact")
-        raise
+    """An exact number of a file: a whole number or a fraction, in a text or as a whole number,
+    read as every number of a file is (`core._read_number`): with no exponent, point or `_`, and
+    at most 4,300 digits in each part."""
+    return _read_number(number, "a number of a name's formula is not exact", integers=True)
 
 
 def _ask_stands_for_enough(atoms: list[Atom], name: str, expansion: Polynomial) -> None:

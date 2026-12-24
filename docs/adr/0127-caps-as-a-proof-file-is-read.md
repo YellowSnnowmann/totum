@@ -59,7 +59,7 @@ proofs of derivatives in the start.
 | The rows of a Hamiltonian (`finite_spectrum`) | 32 | 3 | a Hamiltonian has at most 32 rows |
 
 A name's formula (`let`, [ADR 124](0124-names-in-the-printed-words.md)) has its own reader and keeps
-its own caps, with none on its powers: a power there is never multiplied out. Free text in quotes,
+its own caps, and since ADR 129 the cap on powers of every formula too, as the prover's. Free text in quotes,
 such as a citation, a coding sequence or a species, has no cap of length: the coding sequence of an
 example has 1,047 letters.
 
@@ -122,9 +122,8 @@ refuse:
 - Every formula that a proof writes is asked its powers and the digits of its numbers, and a bound
   of an unknown and a witness their digits. A construction does not write a power above 1,000 as a
   step: the claim is then written as its polynomial, as for any formula with no construction. A
-  name's formula is asked them too, though the checker reads it with no cap on its powers: so the
-  prover alone refuses a name of a formula with a power above 1,000 that no other formula of the
-  statement holds.
+  name's formula is asked them too, and since ADR 129 the checker asks its powers the same, so both
+  refuse a name of a formula with a power above 1,000, in the same words.
 - Atoms nested deeper than 4,096 are refused as the statement's atoms are written.
 - `ground_energy_polynomial` refuses a Hamiltonian of more than 32 rows before it works out its
   polynomial.
