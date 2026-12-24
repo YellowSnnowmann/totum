@@ -204,23 +204,24 @@ def test_a_motion_takes_the_same_statement_of_a_theorem_as_before() -> None:
 
 
 def test_a_help_with_more_than_one_statement_is_used_as_before() -> None:
+    """At pi, the statement for `x > 3` fits only by the bounds. It says the claim word for word,
+    so a proof would be taken from it if it fit, and the file would have the bounds."""
     data = written("""
         x, y = unknown("x"), unknown("y")
 
         @theorem
         def sums():
             with given(x > 3):
-                show(x**4 - x + 5 > 0)
+                show(y**2 + 1 > 0)
             with given(x > 0):
-                show(x**4 - x + 1 > 0)
+                show(y**2 + 2 > 0)
             return True
 
         @theorem
         def it():
-            with given(y > 0):
-                return show(y * (pi_angle**4 - pi_angle) + 6 * y > 0,
-                            using=[sums.where([(x, pi_angle)])])
+            return show(y**2 + 1 > 0, using=[sums.where([(x, pi_angle)])])
         """)
+    assert words_of(data, "it") == [["so: y**2 + 1 > 0"]]
     assert "pi_between" not in json.dumps(data)
 
 
