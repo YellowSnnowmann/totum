@@ -4,14 +4,26 @@ Reads lists and matrices of fractions written as text, each with the reader of e
 file (`core._read_number`), and has the determinant, product, transpose, and the tests for a
 symmetric or positive definite matrix. All of it is exact.
 
+Each product, quotient, sum and difference of two numbers is charged to the current budget before
+it is made, by `work`'s charged operations (ADR 129): so a determinant of many rows, or of numbers
+that grow as it is worked out, is bounded by its budget, as is every sum of products (`_total`).
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from fractions import Fraction
 
 from .core import Polynomial, _ask, _read_number
 from .intervals import _interval_of
+from .work import (
+    _TERM,
+    _add_numbers,
+    _divide_numbers,
+    _multiply_numbers,
+    _spend,
+    _subtract_numbers,
+)
 
 
 def _read_rationals(data: object, what: str) -> tuple[Fraction, ...]:
@@ -49,6 +61,15 @@ def _evaluate_vector_field(
     return [_evaluate_box_polynomial(poly, point) for poly in polynomials]
 
 
+def _total(numbers: Iterable[Fraction | int]) -> Fraction:
+    """The sum of some numbers, from 0 and in their order, as `sum(numbers, Fraction())` makes it,
+    with each sum charged before it is made."""
+    found = Fraction()
+    for number in numbers:
+        found = _add_numbers(found, number)
+    return found
+
+
 def _symmetric(matrix: Sequence[Sequence[Fraction]]) -> bool:
     return all(
         matrix[row][column] == matrix[column][row]
@@ -70,6 +91,8 @@ def _determinant(rows: Sequence[Sequence[Fraction]]) -> Fraction:
     table = [list(row) for row in rows]
     result = Fraction(1)
     for column in range(size):
+        # The search for a pivot asks each row below whether it is zero.
+        _spend(_TERM * (size - column))
         pivot = next((row for row in range(column, size) if table[row][column]), None)
         if pivot is None:
             return Fraction(0)
@@ -77,11 +100,14 @@ def _determinant(rows: Sequence[Sequence[Fraction]]) -> Fraction:
             table[column], table[pivot] = table[pivot], table[column]
             result = -result
         value = table[column][column]
-        result *= value
+        result = _multiply_numbers(result, value)
         for row in range(column + 1, size):
-            scale = table[row][column] / value
+            scale = _divide_numbers(table[row][column], value)
+            above, below = table[column], table[row]
             for index in range(column + 1, size):
-                table[row][index] -= scale * table[column][index]
+                below[index] = _subtract_numbers(
+                    below[index], _multiply_numbers(scale, above[index])
+                )
     return result
 
 
@@ -90,7 +116,10 @@ def _multiply_rational_matrices(
 ) -> list[list[Fraction]]:
     size = len(left)
     return [
-        [sum((left[i][k] * right[k][j] for k in range(size)), Fraction()) for j in range(size)]
+        [
+            _total(_multiply_numbers(left[i][k], right[k][j]) for k in range(size))
+            for j in range(size)
+        ]
         for i in range(size)
     ]
 

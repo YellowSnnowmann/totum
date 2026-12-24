@@ -1,7 +1,9 @@
 """Reaction network certificates: the matrix, what it conserves, and its deficiency.
 
 `check_network_certificate` rebuilds a formal network's stoichiometric matrix, a conservation
-basis, the deficiency, and reversibility, with its own row reduction.
+basis, the deficiency, and reversibility, with its own row reduction. Each operation of the row
+reduction on two numbers, and each complex that a search for what a reaction reaches visits, is
+charged to the current budget before it is done (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -11,6 +13,15 @@ from fractions import Fraction
 from math import gcd
 
 from .core import Json, _ask, _only
+from .rational import _total
+from .work import (
+    _TERM,
+    _divide_numbers,
+    _multiply_numbers,
+    _spend,
+    _subtract_numbers,
+    bounded_by_size,
+)
 
 
 def _network_rank(rows: Sequence[Sequence[Fraction]]) -> int:
@@ -20,18 +31,19 @@ def _network_rank(rows: Sequence[Sequence[Fraction]]) -> int:
         return 0
     rank = 0
     for column in range(len(matrix[0])):
+        _spend(_TERM * (len(matrix) - rank))
         pivot = next((row for row in range(rank, len(matrix)) if matrix[row][column]), None)
         if pivot is None:
             continue
         matrix[rank], matrix[pivot] = matrix[pivot], matrix[rank]
         divisor = matrix[rank][column]
-        matrix[rank] = [value / divisor for value in matrix[rank]]
+        matrix[rank] = [_divide_numbers(value, divisor) for value in matrix[rank]]
         for row in range(len(matrix)):
             if row == rank:
                 continue
             factor = matrix[row][column]
             matrix[row] = [
-                value - factor * pivot_value
+                _subtract_numbers(value, _multiply_numbers(factor, pivot_value))
                 for value, pivot_value in zip(matrix[row], matrix[rank], strict=True)
             ]
         rank += 1
@@ -40,6 +52,7 @@ def _network_rank(rows: Sequence[Sequence[Fraction]]) -> int:
     return rank
 
 
+@bounded_by_size
 def check_network_certificate(data: Json) -> None:
     """Rebuild a formal network's matrix, conservation basis, deficiency, and reversibility.
 
@@ -137,6 +150,7 @@ def check_network_certificate(data: Json) -> None:
         found = {start}
         waiting = [start]
         while waiting:
+            _spend(_TERM)
             for neighbor in graph.get(waiting.pop(), set()) - found:
                 found.add(neighbor)
                 waiting.append(neighbor)
@@ -178,7 +192,11 @@ def check_network_certificate(data: Json) -> None:
             vector.append(Fraction(pair[0], pair[1]))
         _ask(
             all(
-                sum(weight * change for weight, change in zip(vector, column, strict=True)) == 0
+                _total(
+                    _multiply_numbers(weight, change)
+                    for weight, change in zip(vector, column, strict=True)
+                )
+                == 0
                 for column in zip(*matrix, strict=True)
             ),
             "a returned conservation form changes in a reaction",

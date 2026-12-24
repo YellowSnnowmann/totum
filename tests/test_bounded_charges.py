@@ -7,14 +7,31 @@ what it stands for, ask that a budget below it refuses before the work is done, 
 calls with no budget open do what they did before.
 """
 
-from collections.abc import Callable
+import random
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from fractions import Fraction
 from typing import Any
 
 import pytest
 
+from totum import certificates
+from totum.certificates import (
+    box_roots,
+    check_markov_certificate,
+    crystallographic,
+    exponentials,
+    finite_states,
+    linear_programs,
+    lyapunov,
+    network_certificates,
+    rank_certificates,
+    spectral_certificates,
+)
 from totum.certificates.atoms import _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.finite_states import _reaching
 from totum.certificates.intervals import (
     _MOST_BITS,
     _TOO_MANY_BITS,
@@ -28,17 +45,29 @@ from totum.certificates.intervals import (
     _scaled,
     _times_interval,
 )
+from totum.certificates.rational import _determinant, _multiply_rational_matrices
 from totum.certificates.work import (
+    _DATA_TOO_MUCH,
     _TERM,
     _TOO_MUCH,
+    _allowance,
     _Budget,
+    _bytes,
+    _current,
     _number_work,
     _one_term_power_work,
     _opened,
     _pass_work,
     _TooMuchWork,
     _words,
+    unbounded,
 )
+
+
+@contextmanager
+def _nothing() -> Iterator[None]:
+    """A block that asks nothing of what it raises: a call that does not raise passes."""
+    yield
 
 
 def spent(call: Callable[..., Any], *arguments: Any) -> tuple[Any, int]:
@@ -132,3 +161,136 @@ def test_the_derivative_of_a_polynomial_charges_each_number_that_it_works_out() 
         + _number_work(Fraction(2), 1)
         + _number_work(0, Fraction(2))
     )
+
+
+# --- Matrices and the certificates that stand alone. -------------------------------------------
+
+
+def _determinant_as_before(rows: list[list[Fraction]]) -> Fraction:
+    """The determinant by the elimination that `rational._determinant` makes, uncharged."""
+    size, table, result = len(rows), [list(row) for row in rows], Fraction(1)
+    for column in range(size):
+        pivot = next((row for row in range(column, size) if table[row][column]), None)
+        if pivot is None:
+            return Fraction(0)
+        if pivot != column:
+            table[column], table[pivot] = table[pivot], table[column]
+            result = -result
+        value = table[column][column]
+        result *= value
+        for row in range(column + 1, size):
+            scale = table[row][column] / value
+            for index in range(column + 1, size):
+                table[row][index] -= scale * table[column][index]
+    return result
+
+
+def test_a_determinant_charges_each_operation_and_is_the_same_number() -> None:
+    chooser = random.Random(129)
+    for _ in range(200):
+        size = chooser.randrange(1, 7)
+        rows = [
+            [Fraction(chooser.randrange(-9, 10), chooser.randrange(1, 5)) for _ in range(size)]
+            for _ in range(size)
+        ]
+        if chooser.random() < 0.2:
+            rows[-1] = list(rows[0])
+        found, units = spent(_determinant, rows)
+        assert found == _determinant_as_before(rows)
+        assert units >= _TERM * size
+    rows = [
+        [Fraction(chooser.getrandbits(400) + 1, chooser.getrandbits(300) + 1) for _ in range(12)]
+        for _ in range(12)
+    ]
+    found, units = spent(_determinant, rows)
+    assert found == _determinant_as_before(rows) and found != 0
+    assert refused_within(units // 2, _determinant, rows) == _TOO_MUCH
+    assert spent(_multiply_rational_matrices, rows, rows)[1] > 12**3 * _number_work(
+        rows[0][0], rows[0][0]
+    )
+
+
+def _reaching_as_before(rows: list[list[Fraction]], targets: set[int]) -> set[int]:
+    """The states that reach a target, grown by a pass over every state until none is added."""
+    reached = set(targets)
+    while True:
+        grown = {
+            state
+            for state, row in enumerate(rows)
+            if state not in reached and any(p > 0 and t in reached for t, p in enumerate(row))
+        }
+        if not grown:
+            return reached
+        reached |= grown
+
+
+def test_the_states_that_reach_a_target_are_found_by_one_search_back() -> None:
+    chooser = random.Random(1290)
+    for _ in range(300):
+        size = chooser.randrange(1, 12)
+        rows = [[Fraction(chooser.random() < 0.2) for _ in range(size)] for _ in range(size)]
+        targets = set(chooser.sample(range(size), chooser.randrange(1, size + 1)))
+        assert _reaching(rows, targets) == _reaching_as_before(rows, targets)
+    # Three hundred states in a line, each into the next: once, and not once for each state.
+    line = 300
+    data = {
+        "kind": "absorption",
+        "transition": [
+            ["1" if j == min(i + 1, line - 1) else "0" for j in range(line)] for i in range(line)
+        ],
+        "targets": [line - 1],
+        "values": ["1"] * line,
+    }
+    began = time.process_time()
+    assert check_markov_certificate(data)
+    assert time.process_time() - began < 3
+
+
+_CERTIFICATES = [
+    (box_roots, "check_krawczyk_certificate", "_check_krawczyk_certificate"),
+    (crystallographic, "check_crystallographic_certificate", "_check_crystallographic_certificate"),
+    (exponentials, "check_exponential_certificate", "_check_exponential_certificate"),
+    (exponentials, "check_linear_motion_certificate", "_check_linear_motion_certificate"),
+    (finite_states, "check_markov_certificate", "_check_markov_certificate"),
+    (finite_states, "check_state_certificate", "_check_state_graph"),
+    (linear_programs, "check_linear_program_certificate", "_check_linear_program_certificate"),
+    (lyapunov, "check_instability_certificate", "_check_instability_certificate"),
+    (lyapunov, "check_routh_hurwitz_certificate", "_check_routh_hurwitz_certificate"),
+    (lyapunov, "check_stability_certificate", "_check_stability_certificate"),
+    (network_certificates, "check_network_certificate", "_ask"),
+    (rank_certificates, "check_rank_certificate", "_check_rank_certificate"),
+    (
+        rank_certificates,
+        "check_partial_derivative_certificate",
+        "_check_partial_derivative_certificate",
+    ),
+    (spectral_certificates, "check_spectral_certificate", "_spectral_claim"),
+]
+"""Each public check of a certificate, and what it calls first, which these tests stand in for."""
+
+
+@pytest.mark.parametrize(("module", "public", "inside"), _CERTIFICATES)
+def test_each_certificate_check_takes_an_allowance_by_the_size_of_its_data(
+    module: Any, public: str, inside: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Any] = []
+
+    def look(*arguments: Any) -> None:
+        seen.append(_current())
+        raise Refused("seen")
+
+    monkeypatch.setattr(module, inside, look)
+    data = {"rows": [["1/2", "3"]], "kind": "x"}
+    check = getattr(certificates, public)
+    assert check is getattr(module, public)
+    # The network's check refuses by raising; the others say False.
+    raising = public == "check_network_certificate"
+    outer = _Budget(1_000, _TOO_MUCH)
+    for around in (_nothing(), _opened(outer), unbounded()):
+        with around, pytest.raises(Refused) if raising else _nothing():
+            assert check(data) is False
+    first, inner, none = seen
+    assert first is not None and first.allowance == _allowance(_bytes(data))
+    assert first.why == _DATA_TOO_MUCH and first.parent is None
+    # Inside a budget it spends from that one, and inside `unbounded()` from none.
+    assert (inner, none) == (outer, None)

@@ -4,6 +4,7 @@
 inside a statement. Each number is read by the reader of every number of the file
 (`core._read_number`), and the work of a check is bounded by the rows that the file writes: the
 number of variables is the width of each row, and a ray with no row to weigh is refused at once.
+Each product and sum of two numbers is charged to the current budget before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -12,9 +13,12 @@ from collections.abc import Sequence
 from fractions import Fraction
 
 from .core import Json, Refused, _ask, _read_number
+from .rational import _total
 from .statements import Statement
+from .work import _multiply_numbers, bounded_by_size
 
 
+@bounded_by_size
 def check_linear_program_certificate(data: object) -> bool:
     """Check a serialized primal/dual or Farkas witness using only exact arithmetic."""
     try:
@@ -86,21 +90,22 @@ def _check_linear_program_certificate(
         _ask(all(v >= 0 for v in (*primal, *dual)), "a primal or dual value is negative")
         _ask(
             all(
-                sum((a * x for a, x in zip(row, primal, strict=True)), Fraction()) <= b
+                _total(_multiply_numbers(a, x) for a, x in zip(row, primal, strict=True)) <= b
                 for row, b in zip(rows, bounds, strict=True)
             ),
             "the primal point violates a constraint",
         )
         _ask(
             all(
-                sum((dual[i] * rows[i][j] for i in range(len(rows))), Fraction()) >= objective[j]
+                _total(_multiply_numbers(dual[i], rows[i][j]) for i in range(len(rows)))
+                >= objective[j]
                 for j in range(variables)
             ),
             "the dual does not bound the objective",
         )
-        value = sum((a * x for a, x in zip(objective, primal, strict=True)), Fraction())
+        value = _total(_multiply_numbers(a, x) for a, x in zip(objective, primal, strict=True))
         _ask(
-            value == sum((y * b for y, b in zip(dual, bounds, strict=True)), Fraction()),
+            value == _total(_multiply_numbers(y, b) for y, b in zip(dual, bounds, strict=True)),
             "the primal and dual values differ",
         )
     else:
@@ -112,13 +117,13 @@ def _check_linear_program_certificate(
         _ask(bool(rows), "the Farkas ray does not contradict the bounds")
         _ask(
             all(
-                sum((ray[i] * rows[i][j] for i in range(len(rows))), Fraction()) >= 0
+                _total(_multiply_numbers(ray[i], rows[i][j]) for i in range(len(rows))) >= 0
                 for j in range(variables)
             ),
             "the Farkas ray has a negative coefficient",
         )
         _ask(
-            sum((y * b for y, b in zip(ray, bounds, strict=True)), Fraction()) < 0,
+            _total(_multiply_numbers(y, b) for y, b in zip(ray, bounds, strict=True)) < 0,
             "the Farkas ray does not contradict the bounds",
         )
         value = None

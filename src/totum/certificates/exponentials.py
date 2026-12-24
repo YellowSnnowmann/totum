@@ -2,7 +2,9 @@
 
 `check_exponential_certificate` recomputes `sum (At)^k/k!` and bounds the omitted tail on its
 own, or checks `M(0) = I` and `M' = AM` for a polynomial-exponential `M`.
-`check_linear_motion_certificate` checks a state against its exponential and its start.
+`check_linear_motion_certificate` checks a state against its exponential and its start. Each
+operation on two numbers is charged to the current budget before it is made (ADR 129): the terms
+of the series grow with each power of the generator, and the budget bounds them.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -12,9 +14,23 @@ from math import factorial
 
 from .core import Json, Refused, _ask
 from .intervals import _fraction
-from .rational import _multiply_rational_matrices, _read_rational_list, _read_rational_matrix
+from .rational import (
+    _multiply_rational_matrices,
+    _read_rational_list,
+    _read_rational_matrix,
+    _total,
+)
+from .work import (
+    _add_numbers,
+    _divide_numbers,
+    _multiply_numbers,
+    _one_term_power_work,
+    _spend,
+    bounded_by_size,
+)
 
 
+@bounded_by_size
 def check_exponential_certificate(data: object) -> bool:
     """Check a matrix exponential's Taylor bound or its symbolic differential equation."""
     try:
@@ -54,24 +70,29 @@ def _check_exponential_certificate(data: object) -> None:
     term = [row[:] for row in identity]
     for order in range(1, degree + 1):
         product = _multiply_rational_matrices(term, generator)
-        term = [[entry * time / order for entry in row] for row in product]
-        total = [[total[i][j] + term[i][j] for j in range(size)] for i in range(size)]
+        term = [
+            [_divide_numbers(_multiply_numbers(entry, time), order) for entry in row]
+            for row in product
+        ]
+        total = [[_add_numbers(total[i][j], term[i][j]) for j in range(size)] for i in range(size)]
     _ask(value == total, "the written value is the exact rational Taylor sum")
 
     next_product = _multiply_rational_matrices(term, generator)
-    next_term = [[entry * time / (degree + 1) for entry in row] for row in next_product]
+    next_term = [
+        [_divide_numbers(_multiply_numbers(entry, time), degree + 1) for entry in row]
+        for row in next_product
+    ]
     nilpotent_through_degree = time == 0 or all(entry == 0 for row in next_term for entry in row)
     _ask(exact is nilpotent_through_degree, "exactness agrees with a zero next Taylor term")
     if exact:
         _ask(bound == 0, "an exact exponential has zero error")
         return
-    norm = max(
-        (sum((abs(value) for value in row), Fraction()) for row in generator),
-        default=Fraction(0),
-    )
-    argument = norm * abs(time)
+    norm = max((_total(abs(value) for value in row) for row in generator), default=Fraction(0))
+    argument = _multiply_numbers(norm, abs(time))
     _ask(argument < 1, "the Taylor remainder bound requires ||A||∞ times |time| below one")
-    required = argument ** (degree + 1) / (factorial(degree + 1) * (1 - argument))
+    _spend(_one_term_power_work(argument, 0, degree + 1))
+    power = argument ** (degree + 1)
+    required = _divide_numbers(power, _multiply_numbers(factorial(degree + 1), 1 - argument))
     _ask(bound >= required, "the written bound covers the Taylor remainder")
 
 
@@ -113,13 +134,17 @@ def _check_symbolic_exponential(data: dict[str, Json]) -> None:
         ]
         for i in range(size):
             for j in range(size):
-                initial[i][j] += coefficients[0][i][j]
+                initial[i][j] = _add_numbers(initial[i][j], coefficients[0][i][j])
         pairs = zip(coefficients, [*coefficients[1:], zero], strict=True)
         for degree, (current, following) in enumerate(pairs):
             product = _multiply_rational_matrices(generator, current)
             _ask(
                 all(
-                    (degree + 1) * following[i][j] + rate * current[i][j] == product[i][j]
+                    _add_numbers(
+                        _multiply_numbers(degree + 1, following[i][j]),
+                        _multiply_numbers(rate, current[i][j]),
+                    )
+                    == product[i][j]
                     for i in range(size)
                     for j in range(size)
                 ),
@@ -131,6 +156,7 @@ def _check_symbolic_exponential(data: dict[str, Json]) -> None:
     )
 
 
+@bounded_by_size
 def check_linear_motion_certificate(data: object) -> bool:
     """Check a linear-motion state against its exponential and initial vector."""
     try:
@@ -157,7 +183,9 @@ def _check_linear_motion_certificate(data: object) -> None:
     initial = _read_rational_list(data["initial"], size, "initial state")
     state = _read_rational_list(data["values"], size, "motion state")
     expected = [
-        sum((matrix_value[row][column] * initial[column] for column in range(size)), Fraction())
+        _total(
+            _multiply_numbers(matrix_value[row][column], initial[column]) for column in range(size)
+        )
         for row in range(size)
     ]
     _ask(state == expected, "the motion state is the exponential times its initial state")
@@ -165,6 +193,6 @@ def _check_linear_motion_certificate(data: object) -> None:
     state_error = _fraction(data["error_bound"], "the state error is rational")
     initial_norm = max((abs(value) for value in initial), default=Fraction(0))
     _ask(
-        state_error >= initial_norm * matrix_error,
+        state_error >= _multiply_numbers(initial_norm, matrix_error),
         "the state error covers the propagated matrix error",
     )

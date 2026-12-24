@@ -4,7 +4,8 @@ Rebuilds the stoichiometry and the exchange bounds from the file, checks each li
 (the intact one and the knockout) with its witness or Farkas ray, and writes the words that say
 what was shown. The program has to have one row for each bound, which the file writes as its rows:
 so their count is asked before any is rebuilt, as each has a number for every reaction and
-exchange, and a few kilobytes of reactions would make millions of them (ADR 127).
+exchange, and a few kilobytes of reactions would make millions of them (ADR 127). Each product and
+sum of two numbers is charged to the current budget before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -16,7 +17,9 @@ from itertools import pairwise
 from .core import Json, _ask, _read_number
 from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
+from .rational import _total
 from .statements import Statement
+from .work import _add_numbers, _multiply_numbers
 
 
 def _check_production_statement(s: Statement, data: Json, _before: Sequence[Statement]) -> None:
@@ -182,12 +185,9 @@ def _knockout_outcome(intact: Json, knockout: Json, kept: list[int]) -> str:
 
 
 def _production_value(program: Json) -> Fraction:
-    return sum(
-        (
-            _production_number(c) * _production_number(v)
-            for c, v in zip(program["objective"], program["primal"], strict=True)
-        ),
-        Fraction(),
+    return _total(
+        _multiply_numbers(_production_number(c), _production_number(v))
+        for c, v in zip(program["objective"], program["primal"], strict=True)
     )
 
 
@@ -284,7 +284,10 @@ def _weak_production_words(
         )
         _ask(
             all(
-                sum(value * coefficient for value, coefficient in zip(values, col, strict=True))
+                _total(
+                    _multiply_numbers(value, coefficient)
+                    for value, coefficient in zip(values, col, strict=True)
+                )
                 == 0
                 for col in zip(*matrix, strict=True)
             ),
@@ -300,7 +303,10 @@ def _weak_production_words(
     intake = dict(zip(nutrients, values[width:], strict=True))
     _ask(all(value >= 0 for value in intake.values()), "a nutrient input is negative")
     for name, row in zip(names, matrix, strict=True):
-        net = sum(x * v for x, v in zip(row, values[:width], strict=True)) + intake.get(name, 0)
+        net = _add_numbers(
+            _total(_multiply_numbers(x, v) for x, v in zip(row, values[:width], strict=True)),
+            intake.get(name, 0),
+        )
         _ask(net >= int(name == target), "the weak flux fails the net production requirements")
     return [
         *_network_words(names, matrix),

@@ -1,7 +1,8 @@
 """The integer trace of a planar or spatial lattice isometry.
 
 `check_crystallographic_certificate` checks an integer isometry in a positive rational metric, and
-the order that its trace gives.
+the order that its trace gives. Its matrices are charged to the current budget as `rational` works
+them out (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -17,8 +18,10 @@ from .rational import (
     _symmetric,
     _transpose_rational_matrix,
 )
+from .work import bounded_by_size
 
 
+@bounded_by_size
 def check_crystallographic_certificate(data: object) -> bool:
     """Check the hypotheses and trace-derived order of a 2D or 3D lattice rotation."""
     try:

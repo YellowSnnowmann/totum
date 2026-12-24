@@ -3,7 +3,8 @@
 Given the system, a box, and an approximate inverse of its Jacobian, this works out the Krawczyk
 image with exact intervals and asks that it lies strictly inside the box. That shows one root and
 no other in the box. Everything is recomputed here; nothing of the search is read. Each number of
-the image has at most `intervals._MOST_BITS` bits a part (ADR 128).
+the image has at most `intervals._MOST_BITS` bits a part (ADR 128), and each operation on two
+numbers is charged to the current budget before it is made (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -14,8 +15,18 @@ from fractions import Fraction
 from .atoms import _CheckedBox
 from .core import _MOST_POWER, Interval, Polynomial, Refused, _ask
 from .intervals import _derivative, _fraction, _interval_of, _interval_sum, _scaled, _times_interval
+from .work import (
+    _TERM,
+    _add_numbers,
+    _divide_numbers,
+    _multiply_numbers,
+    _spend,
+    _subtract_numbers,
+    bounded_by_size,
+)
 
 
+@bounded_by_size
 def check_krawczyk_certificate(data: object) -> bool:
     """Independently check that an exact Krawczyk image lies strictly inside its box."""
     try:
@@ -71,7 +82,7 @@ def _check_krawczyk_certificate(data: object) -> _CheckedBox:
         )
     _ask(_nonsingular_rational_matrix(preconditioner), "the preconditioner is nonsingular")
 
-    center = [(low + high) / 2 for low, high in box]
+    center = [_divide_numbers(_add_numbers(low, high), 2) for low, high in box]
     jacobian = [
         [_interval_of(_derivative(poly, column), dict(enumerate(box))) for column in range(size)]
         for poly in polynomials
@@ -94,7 +105,7 @@ def _krawczyk_image(
 ) -> list[Interval]:
     """Enclose the Newton image from bounded midpoint values and box derivatives."""
     size = len(box)
-    center = [(low + high) / 2 for low, high in box]
+    center = [_divide_numbers(_add_numbers(low, high), 2) for low, high in box]
     image: list[Interval] = []
     for row in range(size):
         base: Interval = (center[row], center[row])
@@ -107,10 +118,13 @@ def _krawczyk_image(
                 term = jacobian[inner][column]
                 product = _interval_sum(product, _scaled(term, preconditioner[row][inner]))
             factor = (
-                Fraction(int(row == column)) - product[1],
-                Fraction(int(row == column)) - product[0],
+                _subtract_numbers(int(row == column), product[1]),
+                _subtract_numbers(int(row == column), product[0]),
             )
-            offset = (box[column][0] - center[column], box[column][1] - center[column])
+            offset = (
+                _subtract_numbers(box[column][0], center[column]),
+                _subtract_numbers(box[column][1], center[column]),
+            )
             correction = _interval_sum(correction, _times_interval(factor, offset))
         image.append(_interval_sum(base, correction))
     return image
@@ -159,13 +173,17 @@ def _nonsingular_rational_matrix(rows: Sequence[Sequence[Fraction]]) -> bool:
     size = len(rows)
     table = [list(row) for row in rows]
     for column in range(size):
+        _spend(_TERM * (size - column))
         pivot = next((row for row in range(column, size) if table[row][column]), None)
         if pivot is None:
             return False
         table[column], table[pivot] = table[pivot], table[column]
         scale = table[column][column]
-        table[column] = [value / scale for value in table[column]]
+        table[column] = [_divide_numbers(value, scale) for value in table[column]]
         for row in range(column + 1, size):
             scale = table[row][column]
-            table[row] = [a - scale * b for a, b in zip(table[row], table[column], strict=True)]
+            table[row] = [
+                _subtract_numbers(a, _multiply_numbers(scale, b))
+                for a, b in zip(table[row], table[column], strict=True)
+            ]
     return True

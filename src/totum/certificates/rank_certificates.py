@@ -2,19 +2,21 @@
 
 `check_rank_certificate` checks a matrix rank from a nonzero minor and a basis of the kernel.
 `check_partial_derivative_certificate` checks a formal partial derivative of one rational
-polynomial.
+polynomial. Each operation on two numbers is charged to the current budget before it is made
+(ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from fractions import Fraction
 
 from .core import Refused, _ask, _read_number
 from .names import _plain_name
 from .polynomials import _partial_derivative, _polynomial
-from .rational import _determinant, _read_rational_list
+from .rational import _determinant, _read_rational_list, _total
+from .work import _multiply_numbers, bounded_by_size
 
 
+@bounded_by_size
 def check_rank_certificate(data: object) -> bool:
     """Check an exact rational matrix rank from a nonzero minor and a kernel basis."""
     try:
@@ -89,7 +91,10 @@ def _check_rank_certificate(data: object) -> None:
     _ask(
         all(
             all(
-                sum((entry * value for entry, value in zip(row, vector, strict=True)), Fraction())
+                _total(
+                    _multiply_numbers(entry, value)
+                    for entry, value in zip(row, vector, strict=True)
+                )
                 == 0
                 for row in matrix
             )
@@ -116,6 +121,7 @@ def _check_rank_certificate(data: object) -> None:
     )
 
 
+@bounded_by_size
 def check_partial_derivative_certificate(data: object) -> bool:
     """Replay an exact formal partial derivative of one rational polynomial."""
     try:

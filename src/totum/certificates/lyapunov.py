@@ -4,7 +4,9 @@
 quadratic Lyapunov witness. `check_instability_certificate` checks a positive eigenpair,
 `check_routh_hurwitz_certificate` all leading Hurwitz determinants, and the Hopf check the first
 Lyapunov coefficient. All with exact fractions. Each that is made here and worked with again has
-at most `intervals._MOST_BITS` bits a part (ADR 128).
+at most `intervals._MOST_BITS` bits a part (ADR 128). Each operation of a loop on two numbers, of a
+matrix, a series of derivatives or a sum, is charged to the current budget before it is made
+(ADR 129); the few formulas of the Hopf point are worked out once, on numbers under that cap.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -27,12 +29,15 @@ from .rational import (
     _read_rational_list,
     _read_rational_matrix,
     _symmetric,
+    _total,
     _transpose_rational_matrix,
 )
 from .statements import Statement
 from .words import _formula_in_words
+from .work import _add_numbers, _divide_numbers, _multiply_numbers, bounded_by_size
 
 
+@bounded_by_size
 def check_stability_certificate(data: object) -> bool:
     """Check an exact equilibrium and a strict quadratic Lyapunov witness."""
     try:
@@ -42,6 +47,7 @@ def check_stability_certificate(data: object) -> bool:
     return True
 
 
+@bounded_by_size
 def check_routh_hurwitz_certificate(data: object) -> bool:
     """Check exact Routh-Hurwitz evidence for a rational matrix using only exact arithmetic."""
     try:
@@ -51,6 +57,7 @@ def check_routh_hurwitz_certificate(data: object) -> bool:
     return True
 
 
+@bounded_by_size
 def check_instability_certificate(data: object) -> bool:
     """Check an exact positive-eigenpair witness for a polynomial equilibrium."""
     try:
@@ -115,15 +122,12 @@ def _check_hopf_certificate(
     # -J^{-1} times the parameter derivative of the field.
     tangent = (_exact((b * q - d * p) / det), _exact((c * p - a * q) / det), Fraction(1))
     slope = _exact(
-        sum(
-            (
-                weight
-                * _evaluate_box_polynomial(
-                    _add(_derivative(fx, axis), _derivative(gy, axis)), point
-                )
-                for axis, weight in enumerate(tangent)
-            ),
-            Fraction(),
+        _total(
+            _multiply_numbers(
+                weight,
+                _evaluate_box_polynomial(_add(_derivative(fx, axis), _derivative(gy, axis)), point),
+            )
+            for axis, weight in enumerate(tangent)
         )
     )
     _ask(slope != 0, "the trace derivative is zero along the equilibrium branch")
@@ -159,9 +163,10 @@ def _hopf_lyapunov_sign_value(
                 term = _derivative(term, 0)
             for _ in range(y_order):
                 term = _derivative(term, 1)
-            scale = comb(v_order, y_order) * _exact_power(a, v_order - y_order)
-            scale = _exact(scale * _exact_power(c, y_order))
-            total = _exact(total + scale * _evaluate_box_polynomial(term, point))
+            scale = _multiply_numbers(comb(v_order, y_order), _exact_power(a, v_order - y_order))
+            scale = _exact(_multiply_numbers(scale, _exact_power(c, y_order)))
+            value = _evaluate_box_polynomial(term, point)
+            total = _exact(_add_numbers(total, _multiply_numbers(scale, value)))
         return total
 
     def f(i: int, j: int) -> Fraction:
@@ -211,7 +216,8 @@ def _check_stability_certificate(data: object) -> None:
     product = _multiply_rational_matrices(lyapunov, jacobian)
     transpose_product = _multiply_rational_matrices(_transpose_rational_matrix(jacobian), lyapunov)
     symmetric = [
-        [_exact(product[i][j] + transpose_product[i][j]) for j in range(size)] for i in range(size)
+        [_exact(_add_numbers(product[i][j], transpose_product[i][j])) for j in range(size)]
+        for i in range(size)
     ]
     _ask(_symmetric(symmetric), "the Lyapunov derivative matrix is symmetric")
     negative = [[-value for value in row] for row in symmetric]
@@ -243,11 +249,13 @@ def _check_instability_certificate(data: object) -> None:
         for poly in polynomials
     ]
     image = [
-        sum((jacobian[row][column] * eigenvector[column] for column in range(size)), Fraction())
+        _total(
+            _multiply_numbers(jacobian[row][column], eigenvector[column]) for column in range(size)
+        )
         for row in range(size)
     ]
     _ask(
-        image == [eigenvalue * value for value in eigenvector],
+        image == [_multiply_numbers(eigenvalue, value) for value in eigenvector],
         "the vector is not an eigenvector for the stated eigenvalue",
     )
 
@@ -295,9 +303,9 @@ def _characteristic_coefficients(
         product = [
             [_exact(value) for value in row] for row in _multiply_rational_matrices(matrix, current)
         ]
-        coefficient = _exact(-sum((product[i][i] for i in range(size)), Fraction()) / order)
+        coefficient = _exact(_divide_numbers(-_total(product[i][i] for i in range(size)), order))
         coefficients.append(coefficient)
         for diagonal in range(size):
-            product[diagonal][diagonal] += coefficient
+            product[diagonal][diagonal] = _add_numbers(product[diagonal][diagonal], coefficient)
         current = product
     return coefficients
