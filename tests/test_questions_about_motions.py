@@ -351,6 +351,52 @@ def it_is_never_both():
     )
 """
 
+# --- What is so at the moments of `when` fails at one of them: `moment` on a claim of `so`. ---
+
+AT_SOME = """
+x, y, c = unknown("x"), unknown("y"), unknown("c")
+moving = [(x, 1), (y, -1), (c, 1)]
+up = ending("it is up whenever it is ahead", says(so=[y > 0], when=[x - 1 > 0]))
+once_down = [fails("moment", claim=0, deadline=2)]
+down = other_side([up], once_down, clock=c)
+
+
+@theorem
+def it_stays_down():
+    return lasts(moving, always=[], never_falls=[-y >= 0])
+
+
+@theorem
+def it_gets_ahead():
+    return hits(x - 3 / 2, moving, rising_by=1, clock=c, deadline=2)
+
+
+@theorem
+def it_is_down_when_ahead():
+    return goes(
+        moving, [x == 0, y == 0, c == 0], [down], by=answers(down, [it_stays_down, it_gets_ahead])
+    )
+
+
+@theorem
+def it_goes_on_until_two():
+    return lasts_for(
+        2, moving, clock=c, box=[(x, 0, 2), (y, -2, 0)], at_end=[c >= 2],
+        never_falls=[x - c >= 0, c - x >= 0, y + c >= 0, -y - c >= 0, c >= 0],
+    )
+
+
+@theorem
+def it_is_not_up_whenever_ahead():
+    return whether(
+        lambda by: goes([(x, 1), (y, -1)], [x == 0, y == 0], [up], by=by),
+        no=fails_at(
+            [(x, 0), (y, 0)], clock=c, fails=once_down,
+            shown_by=it_is_down_when_ahead, lasting=it_goes_on_until_two,
+        ),
+    )
+"""
+
 # --- The first moment of something comes, and what is said of it fails there: `first`. ---
 
 FIRST = """
@@ -398,9 +444,14 @@ def not_each_is_fast():
 
 
 @pytest.mark.parametrize(
-    ("program", "name"), [(APART, "it_is_never_both"), (FIRST, "not_each_is_fast")]
+    ("program", "name"),
+    [
+        (APART, "it_is_never_both"),
+        (FIRST, "not_each_is_fast"),
+        (AT_SOME, "it_is_not_up_whenever_ahead"),
+    ],
 )
-def test_the_other_side_of_two_more_forms_is_shown(program: str, name: str) -> None:
+def test_the_other_side_of_three_more_forms_is_shown(program: str, name: str) -> None:
     assert said(written(program))[name][-1].startswith("answer: no, as the motion from the point ")
 
 
