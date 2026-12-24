@@ -55,13 +55,13 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `core.py` | 86 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask` |
-| `names.py` | 105 | Plain names for theorems and unknowns; refuses hidden and mixed-alphabet text |
-| `stream.py` | 221 | Reading plain or gzip JSON as a stream, spooling motion steps; `read` |
+| `core.py` | 155 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
+| `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
+| `stream.py` | 243 | Reading plain or gzip JSON as a stream, spooling motion steps, to as many levels as a statement may nest; `read` |
 | `atoms.py` | 140 | `Atom` and `Jet`: what an atom is, as data |
-| `polynomials.py` | 165 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors |
+| `polynomials.py` | 344 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; powers of at most 1,000 in what is read |
 | `intervals.py` | 166 | Exact interval arithmetic, and bounds on `exp` and `log` |
-| `rational.py` | 98 | Exact rational lists and matrices for the standalone certificates |
+| `rational.py` | 99 | Exact rational lists and matrices for the standalone certificates |
 
 ### What a formula is and what is true of it
 
@@ -70,7 +70,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `formulas.py` | 759 | When two formulas are the same (`_vanishes`), their change along a motion, their value at an end, and `_Budget`, the work that a check may do |
 | `wave_integrals.py` | 222 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 172 | The Krawczyk test that a box holds one root, for `box_root` atoms |
-| `atom_reader.py` | 880 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed |
+| `atom_reader.py` | 954 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
 | `statements.py` | 438 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 554 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 900 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
@@ -79,7 +79,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `premises.py` | 217 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 289 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused |
 | `words.py` | 1,507 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach |
-| `statement_reader.py` | 1,266 | Reads a statement: its fields, claims, construction, and names |
+| `statement_reader.py` | 1,281 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
 | `witnesses.py` | 222 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
@@ -102,12 +102,12 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `encloses.py` | 225 | `encloses` |
 | `emerges.py` | 368 | `emerges` |
 | `laws.py` | 304 | Laws derived from other laws |
-| `finite_states.py` | 303 | `finite_states`, and the Markov and state-graph certificates |
+| `finite_states.py` | 302 | `finite_states`, and the Markov and state-graph certificates |
 | `gene_reaction.py` | 115 | `gene_reaction` |
 | `lyapunov.py` | 289 | `hopf`, and the stability, instability, and Routh-Hurwitz certificates |
-| `spectral_certificates.py` | 161 | `finite_spectrum`, and its density certificate |
-| `linear_programs.py` | 126 | `linear_program`, and the linear-program certificate |
-| `network_production.py` | 479 | `network_production`, knockouts and exchange bounds |
+| `spectral_certificates.py` | 171 | `finite_spectrum`, of at most 32 rows, and its density certificate |
+| `linear_programs.py` | 125 | `linear_program`, and the linear-program certificate |
+| `network_production.py` | 490 | `network_production`, knockouts and exchange bounds |
 
 ### Separate certificates
 
@@ -116,7 +116,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | Certificate |
 | --- | --- | --- |
-| `rank_certificates.py` | 156 | Matrix rank, and a formal partial derivative |
+| `rank_certificates.py` | 155 | Matrix rank, and a formal partial derivative |
 | `exponentials.py` | 170 | Matrix exponentials, and linear motions |
 | `crystallographic.py` | 72 | The integer trace of a lattice isometry |
 | `network_certificates.py` | 190 | A reaction network's matrix, conservation basis, and deficiency |

@@ -40,6 +40,10 @@ another is checked as well, and prints its terms in its own.
 
 A polynomial is a list of terms, each a fraction with powers of atoms: `[["-1/2", [[0, 2], [1, 1]]]]` is
 `-(1/2) x^2 y`. A claim is `[">", P]`, which says that P is above zero. The others are `>=`, `==`, and `!=`.
+A power is a whole number from 1 to 1,000. A number of the file is a whole number or a fraction
+written as text, `-?[0-9]+(/[0-9]+)?`; the number of a term, and of a linear program, may also be a
+JSON whole number. Nothing else is read: not `"1e3"`, `"0.5"`, nor `"1_000"`. Each part of a number
+has at most 4,300 digits. See [the sizes that a file may have](#the-sizes-that-a-file-may-have).
 
 Each checked statement with `given` claims carries a `witness`, a list of pairs
 `[atom, "fraction"]`. It gives each unknown in those claims one exact value that meets its
@@ -57,7 +61,7 @@ Format 2 requires one polynomial `construction` record for every covered claim, 
 For `each_n`, it can also be `each` or `large`. Each operation yields a polynomial.
 `["number", "3/4"]` yields a constant and `["atom", n]` an unknown, pi, or a whole turn. `["+", i, j]`,
 `["*", i, j]`, `["neg", i]`, and `["^", i, k]` use the results of earlier operations, and
-`k` is a nonnegative whole power. `["inv", i]` asks for a nonzero rational constant;
+`k` is a whole power from 0 to 1,000. `["inv", i]` asks for a nonzero rational constant;
 `["inv", i, atom]` names one over a single unknown declared strictly above a nonnegative bound
 in a claim about numbers. The checker verifies the argument and records the bound as a premise.
 `["sqrt", i, atom]` names a root whose argument equals the result of operation `i`.
@@ -74,6 +78,26 @@ replay. It carries no operations that led to P. A rational formula with a consta
 and a symbolic denominator is still a rational formula, even if no construction was recorded.
 The last result must equal the polynomial of the named claim. The operation list describes
 arithmetic inside the file and carries no source code or fingerprint of its program.
+
+## The sizes that a file may have
+
+A file is held to caps as it is read, so that a small one cannot make the checker work long
+([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md)). Each is far above what the prover
+writes for the library, and each is refused in words of its own:
+
+| What | At most | Largest that the library and the examples write |
+| --- | --- | --- |
+| digits in each part of a number | 4,300 | 96 |
+| a power in a formula, and `k` of `["^", i, k]` | 1,000 | 80, and 9 |
+| the order of a field, which each count of a jet is within | 32 | 3 |
+| atoms in a chain, each made of the one before | 4,096 | 4 |
+| levels of lists and objects in one statement, the statement the first | 200 | 18 |
+| characters in a name: of an atom, a field, a motion that defines numbers, a theorem, a law | 1,000 | 88 |
+| rows of a Hamiltonian | 32 | 3 |
+
+A file read by `check_file` nests at most 202 levels, as a statement is the third. The number of
+variables of a `linear_program` is the width of its rows, and a `network_production` has one row of
+its program for each bound that its rule gives, which are counted before any is rebuilt.
 
 ## The waves
 
