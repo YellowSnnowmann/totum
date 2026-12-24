@@ -26,6 +26,7 @@ from totum.certificates import Tube, driver, read, report, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
+from totum.certificates.polynomials import _power
 from totum.certificates.stream import _too_unpacked
 from totum.certificates.words import in_words
 from totum.certificates.work import (
@@ -498,6 +499,19 @@ def test_the_cap_on_exact_numbers_is_a_refusal_for_size_in_its_own_words() -> No
     assert refused(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
     big = Tube({(0,): 2**70_000}, 0, 1)
     assert refused(big.times, big, (2, 4, 0)) == TOO_MANY_BITS
+
+
+def test_a_power_of_one_term_to_the_first_is_the_product_that_it_was() -> None:
+    """A power of 1 makes no number larger, so it is charged as the one product with 1 that it was,
+    and a number past the cap on exact numbers, which only products make, comes back as it was.
+    Its square is asked by its size first, and refused."""
+    large: Polynomial = {((0, 1),): Fraction(3**90_000)}
+    budget = _Budget(10**12, _TOO_MUCH)
+    with _opened(budget):
+        assert _power(large, 1) == large
+        assert budget.spent() == _times_work({(): Fraction(1)}, large)
+        assert refused(_power, large, 2) == TOO_MANY_BITS
+    assert _power(large, 1) == large
 
 
 def _numbers(given: list[Any], witness: list[Any], steps: list[Any] | None = None) -> Any:

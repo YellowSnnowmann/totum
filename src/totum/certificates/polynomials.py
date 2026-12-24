@@ -159,20 +159,25 @@ def _power(a: Polynomial, power: int) -> Polynomial:
     number is first asked whether its power would have more bits than the cap on exact numbers
     allows, by ADR 98's estimate, as `intervals._exact_power` asks: a part of k bits to the power p
     has at least p (k - 1) + 1 bits. One that passes is charged by its words (`work`), made, and
-    asked again. A polynomial of more terms is multiplied out one product at a time, as before, so
-    that its terms come in the same order, each product charged.
+    asked again. To the power 1 it is the one product with 1 that it was, which grows nothing, and
+    is charged as that product. A polynomial of more terms is multiplied out one product at a time,
+    as before, so that its terms come in the same order, each product charged.
     """
     if power > 0 and len(a) == 1:
         [(monomial, number)] = a.items()
-        if max(_power_bits(number.numerator, power), _power_bits(number.denominator, power)) > (
+        if power == 1:
+            # The one product of 1 and a, which makes no number larger.
+            _spend(_times_work(_number(1), a))
+        elif max(_power_bits(number.numerator, power), _power_bits(number.denominator, power)) > (
             _MOST_BITS
         ):
             raise _TooMuchWork(_TOO_MANY_BITS)
-        _spend(_one_term_power_work(number, len(monomial), power))
+        else:
+            _spend(_one_term_power_work(number, len(monomial), power))
         powers: dict[int, int] = {}
         for atom, times in monomial:
             powers[atom] = powers.get(atom, 0) + times * power
-        value = _exact(number**power)
+        value = number**power if power == 1 else _exact(number**power)
         return {tuple(sorted(powers.items())): value} if value else {}
     _spend(_TERM)
     total = _number(1)
