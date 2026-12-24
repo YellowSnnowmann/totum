@@ -181,10 +181,10 @@ Measured with a2d22974 and with this part, each alone in a process, in CPU time:
 
 | Written by hand | Size | Before | Now |
 | --- | --- | --- | --- |
-| sin(x)^40000, taken down to waves of x | | 96 s | 0.6 s |
-| given sin(x)^1000 != 0, squared four times, against 1 > 0 | 608 B | refused, 7.7 s | refused, 0.19 s |
-| `lasts` of a claim on e of e of ... of a fixed x1, 4,096 atoms deep | 110 KB | "it cannot be read: RecursionError" | refused for its empty proof, 0.09 s |
-| a definition whose rate is a chain of 17 atoms one over 1 + c + c^2 | 31.8 KB | 7.5 s, 722 MB | refused for its size, 4.4 s, 567 MB |
+| sin(x)^40000, taken down to waves of x | | 96 s | 0.3 s |
+| given sin(x)^1000 != 0, squared four times, against 1 > 0 | 608 B | refused, 7.7 s | refused, 0.15 s |
+| `lasts` of a claim on e of e of ... of a fixed x1, 4,096 atoms deep | 110 KB | "it cannot be read: RecursionError" | refused for its empty proof, 0.07 s |
+| a definition whose rate is a chain of 17 atoms one over 1 + c + c^2 | 31.8 KB | 7.5 s, 722 MB | refused for its size, 2.7 s, 560 MB |
 
 The walks' charges cost the checker 0.1% of its CPU time in all on the 75 smaller honest files, the best of three
 runs of each against the change without them, and at most 3% on one file.
