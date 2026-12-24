@@ -1623,15 +1623,161 @@ def test_a_formula_of_each_takes_away_no_atom_of_what_is_asked(
 
 
 def test_a_formula_of_each_that_cancels_a_term_is_refused() -> None:
-    """With the way's numbers put in, a claim keeps each atom that it is made of: x + T x with
-    T := -1 would be 0, which has lost x."""
+    """With the way's numbers put in, a claim keeps each atom that may have no value: 1 / x + T / x
+    with T := -1 would be 0, which has a value at x = 0, where the asked claim has none."""
     from totum.certificates.motion_questions import _TAKEN_AWAY, _failing
 
-    cancels: certificates.Polynomial = {((0, 1),): Fraction(1), ((0, 1), (2, 1)): Fraction(1)}
+    cancels: certificates.Polynomial = {((3, 1),): Fraction(1), ((2, 1), (3, 1)): Fraction(1)}
     atoms = [certificates.Atom("unknown", name) for name in ("x", "c", "T")]
+    atoms.append(certificates.Atom("inverse", of={((0, 1),): Fraction(1)}))
     part = Says({2}, [], [(">=", cancels)])
     asked = Statement("goes", atoms, [], [], [], [], [], {0: {(): Fraction(1)}}, set())
     entry = {"part": 0, "form": "moment", "claim": 0, "each": [[2, [["-1", []]]]]}
     with pytest.raises(certificates.Refused) as refused:
         _failing(asked, atoms, 1, None, Ending("e", set(), [part]), set(), entry, [])
     assert str(refused.value) == _TAKEN_AWAY
+
+
+# --- A formula of `each` may take away what has a value everywhere. ---
+
+BEHIND_A_MARK = """
+x, w, a, c, N = unknown("x"), unknown("w"), unknown("a"), unknown("c"), unknown("N")
+behind = ending("it stays behind a mark", says(always=[1 + N * a - x >= 0], for_each=[N]))
+failing = [fails("moment", claim=0, deadline=2, each=[(N, 0)])]
+crossed = other_side([behind], failing, clock=c)
+
+
+@theorem
+def it_gets_past_one_and_a_half():
+    with given(w == 1):
+        return hits(x - 3 / 2, [(x, w), (c, 1)], rising_by=1, clock=c, deadline=2)
+
+
+@theorem
+def it_crosses():
+    with given(w == 1, a == 0):
+        return goes(
+            [(x, w), (c, 1)], [x == 0, c == 0], [crossed],
+            by=answers(crossed, [it_gets_past_one_and_a_half]),
+        )
+
+
+@theorem
+def it_goes_on_until_two():
+    with given(w == 1, a == 0):
+        return lasts_for(
+            2, [(x, w), (c, 1)], clock=c, box=[(x, 0, 2)], at_end=[c >= 2],
+            never_falls=[x - c >= 0, c - x >= 0, c >= 0],
+        )
+
+
+@theorem
+def the_question():
+    with given(1 - a >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [behind], by=by),
+            no=fails_at(
+                [(w, 1), (a, 0), (x, 0)], clock=c, fails=failing,
+                shown_by=it_crosses, lasting=it_goes_on_until_two,
+            ),
+        )
+"""
+
+PAST_A_MARK = """
+x, w, a, c, h, N, T = (unknown(n) for n in ("x", "w", "a", "c", "h", "N", "T"))
+moving = [(x, w), (c, 1)]
+gets = ending("it gets past a mark", WAY)
+failing = [FAILS]
+held = other_side([gets], failing, clock=c)
+
+
+@theorem
+def it_stays_put():
+    with given(w == 0, a == 0):
+        return lasts(moving, always=[], never_falls=[x >= 0, -x >= 0])
+
+
+@theorem
+def the_clock_gets_past_each_time():
+    return happens(c - T > 0, moving, counts_down=T + 1 - c, by=1)
+
+
+@theorem
+def it_goes_on_for_ever():
+    with given(w == 0, a == 0, h > 0):
+        return lasts_for(
+            h, moving, clock=c, box=[(x, 0, 0)], at_end=[c >= h],
+            never_falls=[x >= 0, -x >= 0, c >= 0],
+        )
+
+
+@theorem
+def it_is_held():
+    with given(w == 0, a == 0):
+        return goes(moving, [x == 0, c == 0], [held], by=answers(held, PROOFS))
+
+
+@theorem
+def the_question():
+    with given(w >= 0, a >= 0):
+        return whether(
+            lambda by: goes([(x, w)], [x == 0], [gets], by=by),
+            no=fails_at(
+                [(w, 0), (a, 0), (x, 0)], clock=c, fails=failing,
+                shown_by=it_is_held, lasting=it_goes_on_for_ever,
+            ),
+        )
+"""
+
+_FOR_GOOD = "says(once=[x - N * a > 0], always=[x - N * a > 0], for_each=[N])"
+
+
+@pytest.mark.parametrize(
+    ("way", "failing", "proofs"),
+    [
+        (
+            "says(once=[x - 1 - N * a > 0], for_each=[N])",
+            'fails("never", claim=0, each=[(N, 0)])',
+            "[it_stays_put]",
+        ),
+        (
+            _FOR_GOOD,
+            'fails("again", claim=0, each=[(N, 0)], after=T)',
+            "[it_stays_put, the_clock_gets_past_each_time]",
+        ),
+        (_FOR_GOOD, 'fails("then_never", claim=0, then=0, each=[(N, 0)])', "[it_stays_put]"),
+    ],
+)
+def test_a_formula_of_each_may_take_away_what_has_a_value_everywhere(
+    way: str, failing: str, proofs: str
+) -> None:
+    """With N := 0 the fixed number a is taken away: it has a value everywhere, as plain unknowns
+    do, so the claim of the other side has a value exactly where the asked one has."""
+    program = PAST_A_MARK.replace("WAY", way).replace("FAILS", failing).replace("PROOFS", proofs)
+    assert said(written(program))["the_question"][-1].startswith(_NO_FROM)
+
+
+def test_a_moment_on_always_may_take_away_what_has_a_value_everywhere() -> None:
+    assert said(written(BEHIND_A_MARK))["the_question"][-1].startswith(_NO_FROM)
+
+
+def test_an_atom_that_holds_a_number_of_each_is_not_taken_away_with_it() -> None:
+    """T^2 / (x - 2 - T), with T := 0: the atom holds T, which cannot be put in for there, and it
+    may have no value, so it is kept, and the claim refused."""
+    from totum.certificates.motion_questions import _TAKEN_AWAY
+
+    way, failing = _IN_WHEN
+    data = written(TAKEN_AWAY.replace("WAY", way).replace("FAILS", failing))
+    question = data["statements"][number_of(data, "not_fast")]
+    names = [atom.get("name") for atom in question["atoms"]]
+    x, t = names.index("x"), names.index("T")
+    question["atoms"].append({"inverse": [["1", [[x, 1]]], ["-2", []], ["-1", [[t, 1]]]]})
+    made = len(question["atoms"]) - 1
+    claim = question["asked"]["ways"][0]["says"][0]["when"][0]
+    claim[1] = [
+        [number, [[t, 2], [made, 1]]]
+        if sorted(monomial) == [[x, 1], [t, 2]]
+        else [number, monomial]
+        for number, monomial in claim[1]
+    ]
+    assert certificates.check(data).problems == [f"not_fast: {_TAKEN_AWAY}"]

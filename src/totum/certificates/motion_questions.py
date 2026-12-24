@@ -22,7 +22,7 @@ from fractions import Fraction
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask, _only, _read_number
 from .follows import _key
-from .formulas import _change, _reachable, _unknowns
+from .formulas import _change, _has_a_value, _reachable, _unknowns
 from .intervals import _exact, _exact_power
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms
 from .rules_cases import _other_side as _not
@@ -460,14 +460,17 @@ def _failing(
         "only a part that fails at a moment may fail by a deadline",
     )
     each = _formulas(asked, atoms, part, way.some | assumed_some, entry.get("each", []))
+    valued: dict[int, bool] = {}
 
     def put(claims: Sequence[Claim]) -> list[Claim]:
         """The claims with the formulas of `each` put in where each number is a plain factor.
 
-        Each claim keeps every atom that it is made of, but those numbers: a formula that is 0, or
-        that cancels a term, could take a division or a log away, and the claim would then have a
-        value where what is asked has none. So E's claims are the asked ones, for those numbers,
-        wherever either has a value.
+        Each claim keeps every atom that it is made of and that may have no value, as a root, one
+        over something or a log may: a formula that is 0, or that cancels a term, could take such
+        an atom away, and the claim would then have a value where what is asked has none. A claim
+        has a value where each of its atoms has one, so one that has a value everywhere, as a plain
+        unknown or a whole number has, may go. Then E's claims are the asked ones, for those
+        numbers, wherever either has a value.
         """
         made = [(kind, _put_atoms(of, each, keep=True)) for kind, of in claims]
         _ask(
@@ -475,13 +478,9 @@ def _failing(
             "a number of a way is inside a formula that it cannot be put in for",
         )
         _spend(_TERM * sum(len(of) for _, of in claims))
-        _ask(
-            all(
-                _atoms_in(of) - each.keys() <= _atoms_in(after)
-                for (_, of), (_, after) in zip(claims, made, strict=True)
-            ),
-            _TAKEN_AWAY,
-        )
+        for (_, of), (_, after) in zip(claims, made, strict=True):
+            gone = _atoms_in(of) - each.keys() - _atoms_in(after)
+            _ask(all(_has_a_value(atoms, atom, valued) for atom in gone), _TAKEN_AWAY)
         return made
 
     def pick(claims: Sequence[Claim], word: str) -> int:
@@ -699,7 +698,8 @@ _TAKEN_AWAY = (
     "atoms"
 )
 """Why a formula put in for a number of a failing part is refused if it cancels an atom of the
-claim: the claim of E would then have a value where what is asked has none."""
+claim that may have no value: the claim of E would then have a value where what is asked has
+none."""
 
 _FIRST_WITH_A_VALUE = (
     "the formula of a first moment that fails is a polynomial of unknowns, so far: one that may "
