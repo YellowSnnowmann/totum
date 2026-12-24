@@ -98,8 +98,8 @@ from the start on: -x + R >= 0
 each such motion goes one of these ways, which is then true of it:
 ```
 
-An assumption says nothing at the moments of `when` alone, so far, and has no `by` and no `first`. A proof takes a
-part of an assumption for true by naming it in `because`, as a theorem is named. One with `for_each`
+An assumption has no `so` and `when`, and no `by` and no `first`, so far. A proof takes a part of an assumption for
+true by naming it in `because`, as a theorem is named. One with `for_each`
 needs a formula for each of its numbers, of what never changes: `far.where([(M, N / 2)])`.
 
 - **Only `always`.** It is true at every moment, as what is in `throughout` is. So it lets a proof show nothing that

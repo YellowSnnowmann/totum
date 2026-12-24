@@ -69,10 +69,11 @@ already, so no name of a program that was taken is refused.
   ([ADR 115](0115-methods-that-follow-the-motion.md)): its joined is shown from the method's moment on, the words say
   "from the start on", and nothing shows it of the moments before.
 - **The prover.** `says(so=, when=)` refuses what the checker refuses, in its words: one without the other, `first`
-  with `so`, a number that a motion defines in `when`; `goes` refuses it in `assuming`, a method in an answer from
-  later, and `same_for_all` a `when` of the chosen numbers alone. Each claim of `so` is shown last, at the moments of
-  `when`, from what is so at every moment from the moment reached on, and each claim of `when` has to have a value
-  there. A statement without `so` and `when` is written, read and printed as before.
+  with `so`, a number that a motion defines in `when`; `goes` refuses it in `assuming`, and a method in an answer from
+  later. `same_for_all` refuses a `when` of the chosen numbers alone, or one that a choice may leave with no value,
+  and names the claim. Each claim of `so` is shown last, at the moments of `when`, from what is so at every moment
+  from the moment reached on, and each claim of `when` has to have a value there. A statement without `so` and `when`
+  is written, read and printed as before.
 
 ## Why it cannot let a false claim be checked
 
@@ -108,7 +109,9 @@ the cap on the terms of a formula; with the budget it is refused in 0.46 s and 6
 of what it is the root of: write a square of the root as what the root is of; the statement asks for more work than
 its size allows: ...". With r^20 and 12 squares, 1.7 KB, it was taken after 21 s and 821 MB, and is refused in 1.1 s
 and 90 MB. Each was checked alone in a process, on CPython 3.14.2, on a machine running other work at the same time;
-a test holds the first.
+a test holds the first. The bound grows with the file's size, as for every statement under ADR 129: a file of 40
+copies of the first proof, 28 KB, runs to the cap on the terms of a formula, in 9.5 s and 556 MB, as the same file with
+`always` and `throughout` does at the base, in 9.4 s and 550 MB. A site that needs less sets `most_work`.
 
 ## Decided against
 
