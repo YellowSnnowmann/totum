@@ -1,7 +1,7 @@
 """The rule `emerges`: the one motion that is regular at a singular point, from a series.
 
 The series is put into the rates again with whole numbers and the remainder is bounded with exact
-intervals.
+intervals, each number of them with at most `intervals._MOST_BITS` bits a part (ADR 128).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -13,7 +13,14 @@ from fractions import Fraction
 from .atoms import Atom, _atoms_in
 from .core import Claim, Interval, Json, Polynomial, _ask
 from .formulas import _change, _unknowns
-from .intervals import _derivative, _interval_of, _power_interval, _times_interval
+from .intervals import (
+    _derivative,
+    _exact,
+    _exact_power,
+    _interval_of,
+    _power_interval,
+    _times_interval,
+)
 from .polynomials import _add, _atom, _number, _power, _times
 from .statements import Emergence, Statement
 
@@ -217,8 +224,8 @@ def _end_of_emergence(e: Emergence, found: Emerged) -> dict[int, Interval]:
         if power is None:
             ends[z] = (Fraction(0), Fraction(0))
         else:
-            scale = e.until ** (power + 1) / (power + 1)
-            ends[z] = (scale * size[0], scale * size[1])
+            scale = _exact_power(e.until, power + 1) / (power + 1)
+            ends[z] = (_exact(scale * size[0]), _exact(scale * size[1]))
     return ends
 
 
@@ -347,8 +354,8 @@ def _ask_emerged(e: Emergence, found: Emerged) -> None:
         if power is not None:
             h = power + 1 - e.orders[z]
             _ask(h >= 0, "the series is too short: what is left of its rate is of too low a power")
-            scale = e.until**h / (power + 1)
-            reach = (scale * size[0], scale * size[1])
+            scale = _exact_power(e.until, h) / (power + 1)
+            reach = (_exact(scale * size[0]), _exact(scale * size[1]))
             if h > 0:
                 reach = (min(reach[0], Fraction(0)), max(reach[1], Fraction(0)))
         _ask(low <= reach[0] and reach[1] <= high, "a path may leave its box")
@@ -364,5 +371,6 @@ def _ask_emerged(e: Emergence, found: Emerged) -> None:
                 need - e.orders[z] >= 0,
                 "the series is too short: a rate changes with another number at too low a power",
             )
-            total += e.until ** (need - e.orders[z]) * size_of_slope / need * sizes[w]
+            reached = _exact_power(e.until, need - e.orders[z]) * size_of_slope / need * sizes[w]
+            total = _exact(total + reached)
         _ask(total < sizes[z], "the map of paths does not shrink distances")

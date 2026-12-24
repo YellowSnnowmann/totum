@@ -2,7 +2,8 @@
 
 Given the system, a box, and an approximate inverse of its Jacobian, this works out the Krawczyk
 image with exact intervals and asks that it lies strictly inside the box. That shows one root and
-no other in the box. Everything is recomputed here; nothing of the search is read.
+no other in the box. Everything is recomputed here; nothing of the search is read. Each number of
+the image has at most `intervals._MOST_BITS` bits a part (ADR 128).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -104,15 +105,13 @@ def _krawczyk_image(
             product: Interval = (Fraction(0), Fraction(0))
             for inner in range(size):
                 term = jacobian[inner][column]
-                scaled = _scaled(term, preconditioner[row][inner])
-                product = (product[0] + scaled[0], product[1] + scaled[1])
+                product = _interval_sum(product, _scaled(term, preconditioner[row][inner]))
             factor = (
                 Fraction(int(row == column)) - product[1],
                 Fraction(int(row == column)) - product[0],
             )
             offset = (box[column][0] - center[column], box[column][1] - center[column])
-            term = _times_interval(factor, offset)
-            correction = (correction[0] + term[0], correction[1] + term[1])
+            correction = _interval_sum(correction, _times_interval(factor, offset))
         image.append(_interval_sum(base, correction))
     return image
 

@@ -119,6 +119,10 @@ proof.
 - Exact division and powers in a program, exact quantities, and their unit conversions
   allow up to 2,000,000 bits in each part of a reduced result. See [size of exact
   results](numbers.md#size-of-exact-results).
+- The second checker allows 131,072 bits in each part of a number that it works out exactly, as at a witness,
+  and asks a power by its size before it makes it. The prover finds a witness with exact quantities, so it can find
+  one that the check of `--proofs` then refuses: `there_is(x**140000 > 2)` at x = -1000. See
+  [ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md).
 
 - `celsius(x)` makes a temperature point from a plain Celsius coordinate. Kelvin `Quantity` values are
   differences, and pH and dB readings are separate bounded log values. See [values](../values.md#numbers)

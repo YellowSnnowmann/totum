@@ -3,7 +3,8 @@
 A `Tube` is a polynomial in `s0` (time, from 0 to 1 in each step) and in numbers that each range
 over -1 to 1. `_check_reaches` follows every motion that starts in a box, step by step, with whole
 numbers. `_turned` asks that new tubes hold all that old ones do, and `_check_return_fixed_point`
-shows that a return map has a fixed point.
+shows that a return map has a fixed point. No whole number of a product of tubes, and no number of
+the intervals and powers here, has more than `intervals._MOST_BITS` bits (ADR 128).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -17,7 +18,11 @@ from .atoms import Atom, _atoms_in
 from .core import Claim, Interval, Json, Polynomial, _ask
 from .formulas import _change, _unknowns
 from .intervals import (
+    _MOST_BITS,
+    _TOO_MANY_BITS,
     _derivative,
+    _exact,
+    _exact_power,
     _exp_point,
     _fraction,
     _interval_of,
@@ -64,6 +69,9 @@ class Tube:
 
         Its third number is how many of s1, s2, ... count once for each power. Those after them are
         for small errors. They count as the highest degree, so that they stay alone in a term.
+
+        A product is the one operation of tubes whose numbers grow with each use, as a power is a
+        product of products. So each of its whole numbers is asked against `_MOST_BITS`.
         """
         exact: dict[tuple[int, ...], int] = {}
         off = self.off * other.size() + other.off * self.size() + self.off * other.off
@@ -79,7 +87,13 @@ class Tube:
                         exact[powers] = exact.get(powers, 0) + p * q
         # Each is rounded down, which leaves out less than 1.
         terms = {powers: number // self.one for powers, number in exact.items()}
-        return Tube(terms, -(-off // self.one) + len(exact), self.one)
+        off = -(-off // self.one) + len(exact)
+        _ask(
+            off.bit_length() <= _MOST_BITS
+            and all(number.bit_length() <= _MOST_BITS for number in terms.values()),
+            _TOO_MANY_BITS,
+        )
+        return Tube(terms, off, self.one)
 
     def _sorted(
         self, most: Sequence[int]
@@ -221,7 +235,8 @@ def _check_reaches(
             integrated = _interval_sum(
                 integrated, _scaled(_tube_bounds(_value(divergence, tubes, most)), lasting)
             )
-            elapsed += lasting
+            # The bottom of the sum of the times may grow with each step of a bottom of its own.
+            elapsed = _exact(elapsed + lasting)
         tubes = _read_tubes(step["tubes"], one, many, n, most)
         starts = [tube.at(0) for tube in tubes]
         if ready is None:
@@ -555,7 +570,7 @@ def _elementary_tube(kind: str, of: Tube, most: Sequence[int]) -> Tube:
     if kind == "exp":
         at = _exp_point(middle, one)
         coefficients = [_scaled(at, Fraction(1, factorial(n))) for n in range(degree + 1)]
-        tail = _exp_point(high, one)[1] * radius ** (degree + 1) / factorial(degree + 1)
+        tail = _exp_point(high, one)[1] * _exact_power(radius, degree + 1) / factorial(degree + 1)
     else:
         _ask(low > 0, "a log argument may be zero or negative")
         # On a positive interval the log is increasing. A constant model is tighter when
@@ -566,9 +581,9 @@ def _elementary_tube(kind: str, of: Tube, most: Sequence[int]) -> Tube:
             return Tube({zero: center}, ceil(max(center - a * one, b * one - center)), one)
         coefficients = [_log_point(middle, one)]
         for n in range(1, degree + 1):
-            c = Fraction((-1) ** (n - 1), n) / middle**n
+            c = Fraction((-1) ** (n - 1), n) / _exact_power(middle, n)
             coefficients.append((c, c))
-        tail = (radius / low) ** (degree + 1) / (degree + 1)
+        tail = _exact_power(radius / low, degree + 1) / (degree + 1)
     result = Tube({zero: 0}, 0, one)
     for a, b in reversed(coefficients):
         center = round((a + b) * one / 2)
@@ -609,11 +624,23 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
 
     Each unknown is between two numbers, with an s of its own for where, or is said to be equal to a
     formula in others. See `_solves` for derived atoms.
+
+    The atoms are gone through again and again, in order, until each is settled, so a chain of
+    starts that are each written in the next is gone through once for each link. Each time, an
+    unknown is asked only of the claims in which it stands alone with a number (`_starts_at` reads
+    no other), found once, in the order of `known`: with them all asked each time, 400 unknowns
+    started so took 24 seconds.
     """
     known = [*s.given, *s.start]
+    alone_in: dict[int, list[Claim]] = {}
+    for claim in known:
+        for monomial in claim[1]:
+            if len(monomial) == 1 and monomial[0][1] == 1:
+                alone_in.setdefault(monomial[0][0], []).append(claim)
     beside = close.beside(tubes, most)
     taken: set[int] = set()
     settled: set[int] = set()
+    made_of: dict[int, set[int]] = {}
     waiting = [atom for atom, what in enumerate(s.atoms)]
     while waiting:
         left = []
@@ -621,11 +648,13 @@ def _check_start(s: Statement, tubes: Sequence[Tube], close: _Gaps, most: Sequen
             what, tube = s.atoms[atom], tubes[atom]
             _ask(what.kind in ("unknown", "root", "inverse", "exp", "log"), "a reach has no wave")
             if what.kind != "unknown":
-                if not close.made_of(atom) <= settled:
+                if atom not in made_of:
+                    made_of[atom] = close.made_of(atom)
+                if not made_of[atom] <= settled:
                     left.append(atom)
                     continue
                 _solves(what.kind, close.of[atom], tube, beside, most)
-            elif not _starts_at(atom, known, tubes, settled, taken, most):
+            elif not _starts_at(atom, alone_in.get(atom, ()), tubes, settled, taken, most):
                 left.append(atom)
                 continue
             settled.add(atom)

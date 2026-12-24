@@ -58,3 +58,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 126](0126-numbers-a-motion-defines-in-claims.md) lets a number that a motion defines be in what a motion says, differentiated along it by the chain rule, and in `goes`, `tells` and `same_for_all`, with starts and times that have roots.
 
 [ADR 127](0127-caps-as-a-proof-file-is-read.md) caps what a proof file may hold as it is read, with one reader of every number, powers of at most 1,000, names of at most 1,000 characters and statements nested at most 200 levels deep, and has the prover refuse first what the caps refuse.
+
+[ADR 128](0128-a-cap-on-the-exact-numbers-of-a-check.md) refuses a number of more than 131,072 bits in its top or bottom wherever a check works one out exactly, and asks a power by its size before it is made.

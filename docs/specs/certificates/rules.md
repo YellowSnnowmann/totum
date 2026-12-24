@@ -89,6 +89,13 @@ The checker works out the other side of `on` itself: of `>` it is `<=`, of `>=` 
 each the other's. A number is on one side or the other, so the two are every case. The file does not say which
 paths a theorem took at an `if`. It has what each path showed, with the sides of the path given.
 
+A rule that works its bounds out exactly, with fractions, refuses a number of more than 131,072 bits in its top or
+its bottom, with "an exact bound would need more than 131,072 bits": a witness and a point witness, `encloses`,
+`emerges`, a Krawczyk image, `hopf` and the stability certificates, and the products of the tubes of `reaches`
+and `periodic_orbit`. A power is asked by its size before it is made, so it is refused before any of it is.
+Nothing that the library proves comes near: its largest such number has 3,564 bits. See
+[ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md).
+
 Why each rule is enough:
 
 - the general rules, in [proofs for every case](../every-case.md),
@@ -105,7 +112,8 @@ Why each rule is enough:
 powers are kept, and that all numbers are whole multiples of 1 / 2^`bits`. Each of its `steps` has its `time`, a
 tube for each atom, how much each may `grow`, and how the errors are `turned` from the step before. A tube is a list
 of terms and a width. A term has a power of time, then one for each place and error. `when` is the time in the last
-step at which an equality comes true.
+step at which an equality comes true. No whole number of a product of tubes, or of its width, may have more than
+131,072 bits.
 
 A motion may also have `gaps`, with three lists. `each` has sums of unknowns, such as x - y, numbered after all atoms.
 `rates` has how fast each atom changes, and `of` what each root is of or each one over something is over, both written
