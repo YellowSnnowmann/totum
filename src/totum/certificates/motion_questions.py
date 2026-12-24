@@ -17,6 +17,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from fractions import Fraction
 
 from .atoms import Atom, _atoms_in
@@ -174,7 +175,7 @@ def _check_whether_it_goes(s: Statement, data: Json, before: Sequence[Statement]
         _ask(why is None, why or "")
         s.answer = "answer: yes, all of it is so"
         return
-    fields = ("side", "point", "clock", "fails", "statement", "lasting")
+    fields = ("side", "point", "clock", "fails", "statement", "lasting", "sure")
     _only(answer, fields, "an answer has a field that is not read")
     point = _point(asked, answer.get("point"))
     shown = _earlier(before, answer.get("statement"))
@@ -182,7 +183,10 @@ def _check_whether_it_goes(s: Statement, data: Json, before: Sequence[Statement]
     lasting = _earlier(before, answer.get("lasting"))
     _ask(lasting.rule == "lasts_for", "how long the motion goes on is shown by `lasts_for`")
     virtual, clock, afters = _fresh(asked, shown, answer.get("clock"), answer.get("fails"))
-    way, needs, levels = _other_side(asked, virtual, clock, afters, answer["fails"])
+    sure = _sure_deadlines(asked, virtual, clock, answer.get("sure"))
+    for _, due in sure.values():
+        _ask(_value(asked.atoms, due, point) > 0, _SURE_AT_ZERO)
+    way, needs, levels = _other_side(asked, virtual, clock, afters, answer["fails"], sure)
     for how, g in levels:
         _check_level(asked, point, how, g)
     _check_shown(asked, point, shown, virtual, clock, way)
@@ -378,6 +382,7 @@ def _other_side(
     clock: int,
     afters: dict[int, int],
     fails: list[Json],
+    sure: dict[tuple[int, int], tuple[Polynomial, Polynomial]],
 ) -> tuple[Ending, list[bool], list[tuple[str, Polynomial]]]:
     """E, the way that F has to go: what is assumed, as written, and then the failing parts of
     each way (`_failing`), in `atoms`. Gives E, for each part of it whether it needs a motion that
@@ -385,11 +390,27 @@ def _other_side(
     at the start or later, with how it has to be at the point (`_check_level`).
 
     Its `some` numbers are those of the assumptions, which F shows there are, as the motion has to
-    meet them. They need no horizon: what an assumption says is what F's parts say.
+    meet them. They need no horizon: what an assumption says is what F's parts say, but for a
+    moment that is assumed to come (`sure`, ADR 133). F's way says no `sure`, and its part says
+    that the moment comes unless the motion ends first, which a motion that ends before it meets,
+    and the assumption not. So that part comes by its deadline in `sure`, which is above zero at
+    the point and not after the horizon, or else needs a motion that goes on for ever.
     """
     assumed_some = {atom for one in asked.assumed for atom in one.some}
-    parts = [part for one in asked.assumed for part in one.says]
-    needs = [False] * len(parts)
+    parts: list[Says] = []
+    needs: list[bool] = []
+    for i, one in enumerate(asked.assumed):
+        for j, part in enumerate(one.says):
+            if not part.sure:
+                parts.append(part)
+                needs.append(False)
+                continue
+            by = sure.get((i, j))
+            copy = replace(part, sure=False)
+            if by is not None:
+                copy = replace(copy, goal=_by_the_deadline(part.goal, by), by=by)
+            parts.append(copy)
+            needs.append(by is None)
     levels: list[tuple[str, Polynomial]] = []
     for way, (ending, entry) in enumerate(zip(asked.endings, fails, strict=True)):
         _spend(_TERM * (len(ending.says) + len(entry)))
@@ -399,6 +420,56 @@ def _other_side(
             parts.append(part)
             needs.append(needed)
     return Ending("", assumed_some, parts), needs, levels
+
+
+_THERE_ONLY = "a field of a failing part is there only when it says something"
+"""Why a field that says nothing is refused where it is written, so that one answer has one form."""
+
+_SURE_AT_ZERO = "a deadline of a moment that is assumed to come is above zero at the point"
+"""Why a deadline of a moment that is assumed to come is refused at or below zero: by a deadline
+is a later moment (ADR 109), and the clock starts at 0."""
+
+
+def _sure_deadlines(
+    asked: Statement, atoms: list[Atom], clock: int, data: Json
+) -> dict[tuple[int, int], tuple[Polynomial, Polynomial]]:
+    """The deadline by which each moment that what is asked assumes to come comes, by its
+    assumption and its part, with the clock: `[{"assumption": i, "part": j, "deadline": D}]`.
+
+    Each is of a part with `sure`, and not said for each of a number, whose moment may be later
+    for each value; one part takes one; D is made of what is fixed. The field is there only when
+    it holds one.
+    """
+    if data is None:
+        return {}
+    _ask(isinstance(data, list) and bool(data), _THERE_ONLY)
+    found: dict[tuple[int, int], tuple[Polynomial, Polynomial]] = {}
+    _spend(_TERM * len(data))
+    for entry in data:
+        _ask(isinstance(entry, dict), "a deadline of an assumed moment is written as its fields")
+        _only(entry, ("assumption", "part", "deadline"), "a deadline has a field that is not read")
+        i, j = entry.get("assumption"), entry.get("part")
+        _ask(
+            type(i) is int
+            and 0 <= i < len(asked.assumed)
+            and type(j) is int
+            and 0 <= j < len(asked.assumed[i].says),
+            "there is no such assumption",
+        )
+        assert isinstance(i, int) and isinstance(j, int)
+        part = asked.assumed[i].says[j]
+        _ask(part.sure, "a deadline is for a moment that is assumed to come")
+        _ask(
+            not part.each,
+            "a moment that is assumed to come for each of a number takes no deadline: it needs a "
+            "motion that goes on for ever",
+        )
+        _ask((i, j) not in found, "a moment that is assumed to come takes one deadline")
+        _ask("deadline" in entry, "a deadline gives its time")
+        by = _deadline(asked, atoms, clock, entry)
+        assert by is not None
+        found[i, j] = by
+    return found
 
 
 def _failing(
@@ -443,10 +514,7 @@ def _failing(
     fields = ("part", "form", "claim", "then", "each", "deadline", "after", "moment")
     _only(entry, fields, "a failing part has a field that is not read")
     # A field is there only when it says something, so that a failing part has one form in a file.
-    _ask(
-        entry.get("moment", 0) is not None and entry.get("each", [None]) != [],
-        "a field of a failing part is there only when it says something",
-    )
+    _ask(entry.get("moment", 0) is not None and entry.get("each", [None]) != [], _THERE_ONLY)
     number = entry.get("part")
     _ask(type(number) is int and 0 <= number < len(way.says), "a way has no such part")
     assert isinstance(number, int)

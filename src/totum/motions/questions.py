@@ -13,7 +13,7 @@ checker's own session: what the checker refuses is refused here, in its words.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from types import CodeType
 
@@ -81,6 +81,7 @@ class FailsAt:
     fails: tuple[Fails, ...]
     shown_by: Usable
     lasting: Usable
+    sure: tuple[tuple[int, int, Unknown], ...] = ()
 
 
 def fails(
@@ -161,6 +162,7 @@ def fails_at(
     fails: Sequence[object],
     shown_by: object,
     lasting: object,
+    sure: Sequence[object] = (),
 ) -> FailsAt:
     """The side no of a question about a motion: a point, and the motion from it.
 
@@ -188,7 +190,23 @@ def fails_at(
             raise ChemError(f"`{word}` takes an earlier theorem, and not {one!r}")
         theorems.append(one)
     chosen = tuple(one for one in found_fails if isinstance(one, Fails))
-    return FailsAt(tuple(found), _plain(clock, "clock"), chosen, theorems[0], theorems[1])
+    return FailsAt(
+        tuple(found), _plain(clock, "clock"), chosen, theorems[0], theorems[1], _sure_of(sure)
+    )
+
+
+def _sure_of(found: Sequence[object]) -> tuple[tuple[int, int, Unknown], ...]:
+    """The deadline of each moment that what is asked assumes to come, by the place of its
+    assumption and of its part: `(i, j, D)`."""
+    made = []
+    for one in _listed(found, "sure", "triples"):
+        if not (isinstance(one, tuple) and len(one) == 3 and all(type(n) is int for n in one[:2])):
+            raise ChemError(
+                "`sure` takes (assumption, part, deadline) for each moment that is assumed to "
+                "come, as in sure=[(0, 0, 2)]"
+            )
+        made.append((one[0], one[1], _a_formula(one[2], "sure")))
+    return tuple(made)
 
 
 def other_side(
@@ -197,12 +215,15 @@ def other_side(
     *,
     clock: object,
     assuming: Sequence[object] = (),
+    sure: Sequence[object] = (),
 ) -> Ending:
     """The way that the motion from the point of a side no has to go: what is assumed, as
     written, and for each way the parts that `fails` makes false of it, with the clock `clock`.
 
     The second checker forms the same way itself, and the theorem `shown_by` of `fails_at` shows
-    it, as any way of `goes`.
+    it, as any way of `goes`. A moment that what is assumed says comes (`sure`) is copied without
+    it: `sure=[(i, j, D)]` gives the part j of assumption i a deadline D, above zero, by which it
+    comes, and one with none needs a motion that goes on for ever.
     """
     endings = _listed(ways, "ways", "endings")
     if not endings or not all(isinstance(one, Ending) for one in endings):
@@ -213,7 +234,16 @@ def other_side(
     c = _plain(clock, "clock")
     assumed = [_assumption(one) for one in _listed(assuming, "assuming", "assumptions")]
     some = tuple(n for one in assumed for n in one.some)
-    parts = [part for one in assumed for part in one.parts]
+    # A moment that is assumed to come is copied without `sure`: by its deadline, as
+    # `motion_questions._other_side` makes it, or for ever without one.
+    due = {(i, j): deadline for i, j, deadline in _sure_of(sure)}
+    parts = [
+        replace(part, sure=False, by=(_itself(_names[c]), due[i, j]) if (i, j) in due else None)
+        if part.sure
+        else part
+        for i, one in enumerate(assumed)
+        for j, part in enumerate(one.parts)
+    ]
     for way, entry in zip(endings, chosen, strict=True):
         assert isinstance(way, Ending) and isinstance(entry, Fails)
         parts += _failing(way, entry, _itself(_names[c]))

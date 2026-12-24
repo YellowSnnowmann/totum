@@ -388,6 +388,16 @@ def _answer(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
         "fails": fails,
         "statement": statement,
         "lasting": lasting,
+        **(
+            {
+                "sure": [
+                    {"assumption": i, "part": j, "deadline": _data(table.formula(due))}
+                    for i, j, due in failing.sure
+                ]
+            }
+            if failing.sure
+            else {}
+        ),
     }
 
 

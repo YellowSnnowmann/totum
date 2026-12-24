@@ -1782,3 +1782,139 @@ def test_an_atom_that_holds_a_number_of_each_is_not_taken_away_with_it() -> None
         for number, monomial in claim[1]
     ]
     assert certificates.check(data).problems == [f"not_fast: {_TAKEN_AWAY}"]
+
+
+# --- What is asked assumes that a moment comes (`sure`). ---
+
+SURE = """
+x, w, t, c, h = unknown("x"), unknown("w"), unknown("t"), unknown("c"), unknown("h")
+moving = [(x, w), (t, 1), (c, 1)]
+there = says(once=[t - 1 >= 0], sure=True)
+behind = ending("it stays behind the mark", says(always=[1 - x >= 0]))
+failing = [fails("moment", claim=0, deadline=2)]
+crossed = other_side([behind], failing, clock=c, assuming=[there], sure=SURE_E)
+
+
+@theorem
+def it_gets_to_one():
+    return hits(t - 1, moving, rising_by=1, clock=c, deadline=2)
+
+
+@theorem
+def it_gets_past_one_and_a_half():
+    with given(w == 1):
+        return hits(x - 3 / 2, moving, rising_by=1, clock=c, deadline=2)
+
+
+@theorem
+def it_crosses():
+    with given(w == 1):
+        return goes(
+            moving, [x == 0, t == 0, c == 0], [crossed],
+            by=answers(crossed, [[it_gets_to_one], [it_gets_past_one_and_a_half]]),
+        )
+
+
+@theorem
+def it_goes_on_until_two():
+    with given(w == 1):
+        return lasts_for(
+            2, moving, clock=c, box=[(x, 0, 2), (t, 0, 2)], at_end=[c >= 2],
+            never_falls=[x - c >= 0, c - x >= 0, t - c >= 0, c - t >= 0, c >= 0],
+        )
+
+
+@theorem
+def a_puck_that_gets_to_one_crosses():
+    with given(w >= 0):
+        return whether(
+            lambda by: goes(
+                [(x, w), (t, 1)], [x == 0, t == 0], [behind], assuming=[there], by=by
+            ),
+            no=fails_at(
+                [(w, 1), (x, 0), (t, 0)], clock=c, fails=failing, sure=SURE_E,
+                shown_by=it_crosses, lasting=it_goes_on_until_two,
+            ),
+        )
+"""
+
+
+def test_a_moment_that_is_assumed_to_come_comes_by_a_deadline() -> None:
+    """The motion from the point gets to t = 1 by c = 2, and goes on past it, so it meets what is
+    assumed, `sure` and all."""
+    lines = said(written(SURE.replace("SURE_E", "[(0, 0, 2)]")))["a_puck_that_gets_to_one_crosses"]
+    assert lines[-1].startswith(_NO_FROM)
+
+
+def test_a_moment_assumed_to_come_with_no_deadline_needs_a_motion_for_ever() -> None:
+    """With `sure` dropped and no deadline, the other side's assumption is "t >= 1 comes, unless
+    the motion ends first", which a motion that ends after c = 2 and before t = 1 would meet, and
+    the `sure` one not: so it needs a motion that goes on for ever."""
+    program = SURE.replace("SURE_E", "()").replace(
+        "return hits(t - 1, moving, rising_by=1, clock=c, deadline=2)",
+        "return hits(t - 1, moving, rising_by=1)",
+    )
+    assert problem(program) == (
+        "the other side needs a motion that goes on for ever: show how long it goes on with a "
+        "time of its own, given above zero"
+    )
+
+
+@pytest.fixture(scope="module")
+def sure_by_two() -> Data:
+    return written(SURE.replace("SURE_E", "[(0, 0, 2)]"))
+
+
+def _sure_entries(change: Callable[[list[Data]], None]) -> Callable[[Data], None]:
+    def changed(statement: Data) -> None:
+        change(statement["answer"]["sure"])
+
+    return changed
+
+
+def _not_sure(statement: Data) -> None:
+    del statement["asked"]["assuming"][0]["says"][0]["sure"]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (_not_sure, "a deadline is for a moment that is assumed to come"),
+        (
+            _sure_entries(lambda found: found.append(dict(found[0]))),
+            "a moment that is assumed to come takes one deadline",
+        ),
+        (
+            _sure_entries(lambda found: found[0].__setitem__("deadline", [])),
+            "a deadline of a moment that is assumed to come is above zero at the point",
+        ),
+        (
+            _sure_entries(lambda found: found.clear()),
+            "a field of a failing part is there only when it says something",
+        ),
+        (
+            _sure_entries(lambda found: found[0].__setitem__("part", 1)),
+            "there is no such assumption",
+        ),
+    ],
+)
+def test_a_forged_deadline_of_a_moment_assumed_to_come_is_refused(
+    sure_by_two: Data, change: Callable[[Data], None], message: str
+) -> None:
+    name = "a_puck_that_gets_to_one_crosses"
+    assert forged(sure_by_two, name, change) == f"{name}: {message}"
+
+
+def test_a_moment_assumed_to_come_for_each_of_a_number_takes_no_deadline() -> None:
+    from totum.certificates.motion_questions import _sure_deadlines
+
+    atoms = [certificates.Atom("unknown", name) for name in ("t", "N", "c")]
+    part = Says({1}, [(">=", {((0, 1),): Fraction(1), ((1, 1),): Fraction(-1)})], [], sure=True)
+    asked = Statement("goes", atoms, [], [], [], [], [], {0: {(): Fraction(1)}}, set())
+    asked.assumed = [Ending("", set(), [part])]
+    with pytest.raises(certificates.Refused) as refused:
+        _sure_deadlines(asked, atoms, 2, [{"assumption": 0, "part": 0, "deadline": [["2", []]]}])
+    assert str(refused.value) == (
+        "a moment that is assumed to come for each of a number takes no deadline: it needs a "
+        "motion that goes on for ever"
+    )
