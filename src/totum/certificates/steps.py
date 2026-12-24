@@ -7,9 +7,19 @@ sum of products of known facts and squares is the goal. `Placed` writes a proof 
 statement into another, with formulas put in for atoms. This is the largest part of what has to be
 trusted, and the docstring of each step says what it shows.
 
+**Work** (ADR 129). The primitives charge what they make; here each pass over the atoms of a
+statement, each atom that a walk visits, and each look through what has a value is charged
+`work._TERM` an atom before it is made. What a run has shown, and what a `Placed` puts in for the
+atoms of another statement, is kept against the budget of the statement by its weight
+(`work._Kept`), for as long as the run or the `Placed` lasts: so the facts of every live run are
+counted, also those of the run around a proof inside `increases` or an integral, and none of a
+run that is done. A public method of `Run` or `Placed` called with no budget open takes an
+allowance of its own (`work.bounded`).
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
+import weakref
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
 
@@ -33,6 +43,7 @@ from .core import (
     Polynomial,
     Refused,
     _ask,
+    _read_number,
 )
 from .follows import _at_end, _ends, _jet, _placed_number
 from .formulas import (
@@ -56,29 +67,88 @@ from .polynomials import (
     _power,
     _put_atoms,
     _times,
+    _weight,
     _whole_valued,
 )
 from .shapes import Shape, _Keys
 from .statements import Definition, Premise, Statement
 from .wave_integrals import _nonnegative_factor, _wave_angle_atoms
+from .work import _TERM, _Kept, _spend, bounded
+
+
+def _release(kept: _Kept) -> None:
+    """Keep none of it any more: what held it is gone."""
+    kept.drop(kept.weight)
+
+
+def _held_for(owner: object) -> _Kept:
+    """What `owner` keeps, against the current budget, from now until it is gone."""
+    kept = _Kept()
+    weakref.finalize(owner, _release, kept)
+    return kept
+
+
+class _Facts(list[Claim]):
+    """The facts of a run, in their order, each kept by its weight (`polynomials._weight`) for as
+    long as the run lasts. A fact is only ever added at the end."""
+
+    __slots__ = ("kept",)
+
+    def __init__(self, kept: _Kept, claims: Iterable[Claim] = ()) -> None:
+        """Begin with these facts, kept in `kept`."""
+        super().__init__()
+        self.kept = kept
+        self.extend(claims)
+
+    def append(self, claim: Claim, /) -> None:
+        """Add a fact, once its weight is kept."""
+        self.kept.add(_weight(claim[1]))
+        super().append(claim)
+
+    def extend(self, claims: Iterable[Claim], /) -> None:
+        """Add facts, each once its weight is kept."""
+        for claim in claims:
+            self.append(claim)
+
+
+class _Formulas(list[Polynomial | None]):
+    """What a `Placed` puts in for each atom there, each kept by its weight while it lasts."""
+
+    __slots__ = ("kept",)
+
+    def __init__(self, kept: _Kept) -> None:
+        """Begin with none, kept in `kept`."""
+        super().__init__()
+        self.kept = kept
+
+    def append(self, formula: Polynomial | None, /) -> None:
+        """Add what an atom stands for, once its weight is kept."""
+        if formula is not None:
+            self.kept.add(_weight(formula))
+        super().append(formula)
 
 
 class Run:
     """One proof, gone through step by step. It keeps the facts that were shown, in their order.
 
     It is about numbers at one moment. `exist` holds the atoms that are known to have a value, and
-    a fact can only be about those.
+    a fact can only be about those. `facts` are kept against the budget of the statement for as
+    long as the run lasts, however they are set.
     """
 
+    @bounded
     def __init__(
         self, atoms: list[Atom], statements: Sequence[Statement], moves: Iterable[int] = ()
     ) -> None:
         """Begin with nothing. `moves` are the atoms in the rates of a motion, if this is in one."""
         self.atoms, self.statements = atoms, statements
         self.moves = set(moves)
+        # A pass over the atoms for those that always have a value.
+        _spend(_TERM * len(atoms))
         self.exist = {n for n, atom in enumerate(atoms) if atom.kind in _VALUED}
         self._waves_follow()
-        self.facts: list[Claim] = []
+        self._held = _held_for(self)
+        self._facts = _Facts(self._held)
         self.whole: list[Claim] = []
         """What was taken for true, and with it that all in it has a value."""
         self.taken: list[Claim] = []
@@ -104,18 +174,31 @@ class Run:
         self.definitions: Sequence[Definition] = ()
         """The motions of the statement that define numbers, for `ends`, `at_end` and `jet`."""
 
+    @property
+    def facts(self) -> list[Claim]:
+        """What was shown, in order."""
+        return self._facts
+
+    @facts.setter
+    def facts(self, claims: list[Claim]) -> None:
+        # The facts before are no longer this run's, and the new ones are kept as they are added.
+        _release(self._held)
+        self._facts = _Facts(self._held, claims)
+
     def _waves_follow(self) -> None:
         """A wave has a value wherever its angle has one, so it is there with the angle.
 
         This is asked again whenever an atom gets a value, as a root or an inverse that an angle
         is made of may get its value after the proof begins.
         """
+        _spend(_TERM * len(self.atoms))
         waiting = [
             n
             for n, atom in enumerate(self.atoms)
             if atom.kind in ("sin", "cos", "atan", "erf_integral", "jet") and n not in self.exist
         ]
         while waiting:
+            _spend(_TERM * len(waiting))
             left = []
             for n in waiting:
                 one = self.atoms[n]
@@ -128,6 +211,7 @@ class Run:
                 break
             waiting = left
 
+    @bounded
     def go(self, steps: Json) -> Run:
         """Take every step, or refuse."""
         for step in steps:
@@ -142,22 +226,26 @@ class Run:
             act(*rest)
         return self
 
+    @bounded
     def last(self) -> Claim:
         """What it shows."""
         _ask(bool(self.facts), "a proof has no steps")
         return self.facts[-1]
 
+    @bounded
     def fact(self, number: Json) -> Claim:
         """One of the facts so far."""
         _ask(type(number) is int and 0 <= number < len(self.facts), "there is no such fact")
         return self.facts[number]
 
+    @bounded
     def read(self, data: Json) -> Polynomial:
         """A formula in which everything has a value."""
         found = _polynomial(data, len(self.atoms))
         _ask(_atoms_in(found) <= self.exist, "it uses what may have no value")
         return found
 
+    @bounded
     def same(self, a: Polynomial, b: Polynomial) -> bool:
         """Whether two formulas are the same."""
         return _vanishes(self.atoms, _add(a, b, -1))
@@ -197,6 +285,7 @@ class Run:
                 if then_waves:
                     self._waves_follow()
                 continue
+            _spend(_TERM)
             self.exist.add(atom)
             one = self.atoms[atom]
             if one.kind == "integral" and one.opaque:
@@ -372,6 +461,7 @@ class Run:
             return _number(1)
         if kind == "log" and arg == _number(1):
             return {}
+        _spend(_TERM * len(self.exist))
         for n in sorted(self.exist):
             candidate = self.atoms[n]
             if candidate.kind != kind:
@@ -429,6 +519,7 @@ class Run:
             scale = self._gamma_function("exp", _add(_times(y, angle), _times(a, radius_log), -1))
             real, imag = self._gamma_components(a, y)
             if index == 1:
+                _spend(_TERM * len(self.exist))
                 partner = next(
                     (
                         n
@@ -459,6 +550,7 @@ class Run:
     def _gamma_integral_angle(self, real: Polynomial, imag: Polynomial) -> Polynomial:
         if not imag:
             return {}
+        _spend(_TERM * len(self.exist))
         for n in sorted(self.exist):
             one = self.atoms[n]
             if one.kind == "atan" and self.same(_times(one.of, real), imag):
@@ -681,7 +773,8 @@ class Run:
         above, plain = False, True
         for number, facts, squares in parts:
             _ask(isinstance(number, str), "a number is inexact")
-            part, kinds = _number(Fraction(number)), []
+            times = _read_number(number)
+            part, kinds = _number(times), []
             for one in facts:
                 kind, shown = against if one == -1 and against is not None else self.fact(one)
                 _ask(kind != "!=", "what is not zero may be below it")
@@ -691,7 +784,7 @@ class Run:
                 root = self.read(one)
                 part = _times(part, _times(root, root))
             if "==" not in kinds:
-                _ask(Fraction(number) > 0, "a part may be below zero")
+                _ask(times > 0, "a part may be below zero")
                 above |= not squares and all(kind == ">" for kind in kinds)
                 plain = False
             total = _add(total, part)
@@ -1082,6 +1175,8 @@ class Run:
         used = [*(of for _, of in (*other.given, *other.always, *other.throughout))]
         used += [part for first, after in other.steps.values() for part in (first, after)]
         needed = {atom for one in used for atom in _atoms_in(one)} | other.bounds
+        # Each of them is asked of there and here.
+        _spend(_TERM * (len(needed) + len(other.steps) + len(other.bounds)))
         for atom in needed:
             _ask(other.atoms[atom].kind == "unknown", "only steps of plain unknowns can be kept")
             to = names[atom]
@@ -1254,13 +1349,16 @@ class Placed:
     arguments, with the formulas put in, is the argument of the atom that stands for it.
     """
 
+    @bounded
     def __init__(self, run: Run, other: Statement, into: Json, *, law: bool = False) -> None:
         """Check that each formula may stand for its atom."""
         self.run, self.other = run, other
         self.keys = (_Keys(run.atoms), _Keys(other.atoms))
         """What each atom here and there is (`_same_atom`), each worked out once."""
         _ask(len(into) == len(other.atoms), "each atom needs an entry")
-        self.by: list[Polynomial | None] = []
+        # A visit of each atom there, and a pass for the whole numbers that a turn counts.
+        _spend(2 * _TERM * len(other.atoms))
+        self.by: list[Polynomial | None] = _Formulas(_held_for(self))
         # A whole number that a whole turn counts may stand only for itself, as the turn is fixed.
         turn_counts = {
             n for one in other.atoms if one.kind == "whole_turn" for n in _atoms_in(one.of)
@@ -1432,6 +1530,7 @@ class Placed:
             "it is a complex Gamma atom at other arguments",
         )
 
+    @bounded
     def put(self, formula: Polynomial) -> Polynomial:
         """A formula from there, in terms of what is here."""
         total: Polynomial = {}
@@ -1445,6 +1544,7 @@ class Placed:
             total = _add(total, part)
         return total
 
+    @bounded
     def ask_for(self, claims: Sequence[Claim], facts: Json, run: Run | None = None) -> None:
         """Each of these claims has to be a fact here."""
         _ask(len(claims) == len(facts), "each claim that is needed has to be shown")
@@ -1453,10 +1553,12 @@ class Placed:
             good = known == kind or (known, kind) in ((">", ">="), ("==", ">="), (">", "!="))
             _ask(good and self.run.same(self.put(shown), here), "a claim that is needed is missing")
 
+    @bounded
     def ask_for_premises(self, here: Sequence[Premise]) -> None:
         """Each premise at every point there is one here, with the formulas put in."""
         _ask_inherited(self.other.everywhere, here, self.put, self.run.same)
 
+    @bounded
     def ask_for_bounds(self, facts: Json) -> None:
         """For each unknown whose bound was used there, its formula has to be above that here."""
         shown = dict(facts)

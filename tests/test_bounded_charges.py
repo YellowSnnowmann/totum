@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import Any
 
 import pytest
+from conftest import add_normalized_construction
 
 from totum import certificates
 from totum.certificates import (
@@ -29,7 +30,7 @@ from totum.certificates import (
     rank_certificates,
     spectral_certificates,
 )
-from totum.certificates.atoms import _atoms_in, _in_order
+from totum.certificates.atoms import Atom, _atoms_in, _in_order
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.finite_states import _reaching
 from totum.certificates.intervals import (
@@ -45,9 +46,13 @@ from totum.certificates.intervals import (
     _scaled,
     _times_interval,
 )
+from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _multiply_rational_matrices
+from totum.certificates.steps import Run
 from totum.certificates.work import (
     _DATA_TOO_MUCH,
+    _KEPT_TOO_LARGE,
+    _MOST_HELD,
     _TERM,
     _TOO_MUCH,
     _allowance,
@@ -68,6 +73,9 @@ from totum.certificates.work import (
 def _nothing() -> Iterator[None]:
     """A block that asks nothing of what it raises: a call that does not raise passes."""
     yield
+
+
+NUMBER = "a number is a whole number or a fraction a/b, with at most 4,300 digits in each"
 
 
 def spent(call: Callable[..., Any], *arguments: Any) -> tuple[Any, int]:
@@ -294,3 +302,93 @@ def test_each_certificate_check_takes_an_allowance_by_the_size_of_its_data(
     assert first.why == _DATA_TOO_MUCH and first.parent is None
     # Inside a budget it spends from that one, and inside `unbounded()` from none.
     assert (inner, none) == (outer, None)
+
+
+# --- What a run keeps, and what it walks. --------------------------------------------------------
+
+
+X = [["1", [[0, 1]]]]
+"""The first atom, as a polynomial in the file."""
+X_SQUARED_PLUS_ONE = [["1", [[0, 2]]], ["1", []]]
+
+
+def _numbers(atoms: list[Any], always: list[Any], proofs: list[Any]) -> dict[str, Any]:
+    """A file of one claim about numbers, written by hand."""
+    statement = {
+        "rule": "numbers",
+        "proofs": proofs,
+        "given": [],
+        "always": always,
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "witness": [],
+        "atoms": atoms,
+    }
+    return add_normalized_construction(
+        {
+            "format": 2,
+            "theorems": [{"name": "t", "file": "", "shows": [0]}],
+            "statements": [statement],
+        }
+    )
+
+
+def test_the_facts_of_a_run_are_kept_while_it_lasts_and_given_back_after() -> None:
+    atoms = [Atom("unknown", "x")]
+    budget = _Budget(10**12, _TOO_MUCH)
+    with _opened(budget):
+        run = Run(atoms, [])
+        run.go([["given", ">", X_SQUARED_PLUS_ONE, True], ["square", 0]])
+        kept = sum(_weight(of) for _, of in run.facts)
+        # x^2 + 1, and its square x^4 + 2 x^2 + 1: a unit for each term and each factor.
+        assert budget.kept == kept == (2 + 1) + (2 + 2 + 1)
+        # A proof inside a proof: the facts of both are kept while both last.
+        inside = run._between(0, {}, {(): Fraction(1)}, [])
+        assert len(inside.facts) == 2
+        assert budget.kept == kept + sum(_weight(of) for _, of in inside.facts)
+        del inside
+        assert budget.kept == kept
+        # Facts that are set, rather than added, are kept as they are.
+        run.facts = [(">", {((0, 1),): Fraction(1)})]
+        assert budget.kept == 2
+        del run
+        assert budget.kept == 0
+
+
+def test_a_run_that_keeps_too_much_is_refused_in_the_words_of_what_is_kept() -> None:
+    budget = _Budget(10**12, _TOO_MUCH)
+    budget.keep(_MOST_HELD - 5)
+    with _opened(budget):
+        run = Run([Atom("unknown", "x")], [])
+        run.go([["given", ">", X_SQUARED_PLUS_ONE, True]])
+        with pytest.raises(_TooMuchWork) as refused:
+            run.go([["square", 0]])
+    assert str(refused.value) == _KEPT_TOO_LARGE
+
+
+def test_a_value_that_one_proof_shows_is_not_there_for_another_proof() -> None:
+    """Each run begins with what has a value whatever is shown, and no other: an atom that one
+    proof lets exist has no value in the next proof of the same statement."""
+    atoms = [{"name": "x"}, {"inverse": X_SQUARED_PLUS_ONE}]
+    over = [["1", [[0, 2], [1, 1]]], ["1", [[1, 1]]]]
+    always = [[">", X_SQUARED_PLUS_ONE], [">", over]]
+    first = ["sum", ">", X_SQUARED_PLUS_ONE, [["1", [], [X]], ["1", [], []]]]
+    lets_it_exist = [first, ["exists", 1, 0], first]
+    second = [["sum", ">", over, [["1", [], []]]]]
+    shown = certificates.check(
+        _numbers(atoms, always, [lets_it_exist, [first, ["exists", 1, 0], *second]])
+    )
+    assert not shown.problems
+    refused = certificates.check(_numbers(atoms, always, [lets_it_exist, second]))
+    assert refused.problems == ["t: it uses what may have no value"]
+
+
+def test_a_number_of_a_sum_is_read_as_every_number_of_the_file() -> None:
+    atoms = [{"name": "x"}]
+    always = [[">=", X_SQUARED_PLUS_ONE]]
+    for number in ("1e3", "0.5", "1_0", " 1"):
+        proof = [["sum", ">=", X_SQUARED_PLUS_ONE, [[number, [], [X]], ["1", [], []]]]]
+        assert certificates.check(_numbers(atoms, always, [proof])).problems == [f"t: {NUMBER}"]
+    proof = [["sum", ">=", X_SQUARED_PLUS_ONE, [["1", [], [X]], ["2/2", [], []]]]]
+    assert not certificates.check(_numbers(atoms, always, [proof])).problems

@@ -3,7 +3,8 @@
 `_run` starts a proof of a statement, `_allow` and `_shows` take what it may use and ask what it
 must show. `_check_witness` and its helpers ask that the given values and witnesses of a statement
 sit inside its declared bounds, with exact enclosures of pi, waves, and roots, each made of at most
-`intervals._MOST_BITS` bits a part (ADR 128).
+`intervals._MOST_BITS` bits a part (ADR 128). Each operation on two exact numbers, and each claim
+that `_allow` compares with another, is charged to the current budget before it is done (ADR 129).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -19,6 +20,7 @@ from .formulas import _exact_square_root, _exact_wave, _reachable
 from .intervals import _exp_point, _interval_of, _rational_log_bounds, _times_interval
 from .statements import Statement
 from .steps import Run, _total_integral
+from .work import _TERM, _number_work, _one_term_power_work, _spend
 
 
 def _in_declared_bounds(atom: Atom, value: Fraction) -> bool:
@@ -89,6 +91,8 @@ def _check_witness(
             continue
         if one.kind == "least":
             members = [evaluate(member) for member in one.members]
+            # Two comparisons for each member after the first.
+            _spend(sum(2 * _number_work(low, high) for low, high in members))
             values[atom] = (min(low for low, _ in members), min(high for _, high in members))
             continue
         _ask(
@@ -98,11 +102,14 @@ def _check_witness(
         low, high = evaluate(one.of)
         if one.kind == "inverse":
             _ask(high < 0 or low > 0, "an inverse may divide by zero in a witness")
+            _spend(_number_work(1, high) + _number_work(1, low))
             values[atom] = (1 / high, 1 / low)
         elif one.kind == "root":
             _ask(low >= 0, "a root may be below zero in a witness")
             values[atom] = (_witness_root(low)[0], _witness_root(high)[1])
         elif one.kind == "floor":
+            # The whole part of each end: its top over its bottom.
+            _spend(_number_work(low, 1) + _number_work(high, 1))
             values[atom] = (Fraction(low.__floor__()), Fraction(high.__floor__()))
         elif one.kind == "log":
             _ask(low > 0, "a log argument may be nonpositive in a witness")
@@ -149,26 +156,34 @@ def _witness_wave(kind: str, low: Fraction, high: Fraction) -> Interval:
     if low == high == 0:
         exact = Fraction(kind == "cos")
         return exact, exact
+    _spend(4 * _number_work(low, high))
     middle = (low + high) / 2
     radius = (high - low) / 2
     if abs(middle) > 4:
         pi_low, pi_high = _witness_pi()
+        # The turns of pi, and the middle and the radius less them.
+        _spend(8 * _number_work(middle, pi_high) + 2 * _number_work(radius, pi_high))
         turns = round(middle / (pi_low + pi_high))
         middle -= turns * (pi_low + pi_high)
         radius += abs(turns) * (pi_high - pi_low)
     if radius >= 2:
         return Fraction(-1), Fraction(1)
     scale = 2**96
+    # The middle on a grid of 2^96, and how far that moves it.
+    _spend(4 * _number_work(middle, scale) + 2 * _number_work(radius, middle))
     at = Fraction(round(middle * scale), scale)
     radius += abs(at - middle)
     exponent = int(kind == "sin")
     term = at**exponent
     value = term
     for power in range(exponent + 2, exponent + 32, 2):
+        # The square of `at`, a quotient, a product and a sum.
+        _spend(4 * _number_work(term, at))
         term *= -(at**2) / (power * (power - 1))
         value += term
     # The Taylor remainder uses the next order, whose derivative is bounded by 1.
     order = exponent + 31
+    _spend(_one_term_power_work(at, 0, order) + 6 * _number_work(value, radius))
     radius += abs(at) ** order / factorial(order)
     return max(Fraction(-1), value - radius), min(Fraction(1), value + radius)
 
@@ -181,6 +196,9 @@ def _witness_root(value: Fraction) -> Interval:
     # Scale small inputs too, so a positive root always has a positive lower endpoint.
     size = max(0, value.denominator.bit_length() - value.numerator.bit_length())
     scale = 1 << (96 + (size + 1) // 2)
+    # The square of the scale, a product, a quotient, and the root of what they make, each of
+    # numbers with at most twice the words of these.
+    _spend(8 * _number_work(value, scale))
     low = isqrt(value.numerator * scale**2 // value.denominator)
     return Fraction(low, scale), Fraction(low + 1, scale)
 
@@ -223,11 +241,24 @@ def _run(s: Statement, steps: Json, before: Sequence[Statement], phase: str = ""
 
 
 def _allow(run: Run, whole: Iterable[Claim], taken: Iterable[Claim] = ()) -> None:
-    """Only these may have been taken for true. Those in `taken` need not have a value by then."""
+    """Only these may have been taken for true. Those in `taken` need not have a value by then.
+
+    Each claim that the proof took is looked for among those it may take, one by one: so each
+    comparison is charged, `_TERM` and a unit for each term of the claim looked for, as two
+    formulas are compared term by term.
+    """
     whole, taken = list(whole), list(taken)
+    _spend(_looked_for(run.whole, len(whole)))
     _ask(all(claim in whole for claim in run.whole), "a proof assumes what it may not")
     both = [*whole, *taken]
+    _spend(_looked_for(run.taken, len(both)))
     _ask(all(claim in both for claim in run.taken), "a proof assumes what it may not")
+
+
+def _looked_for(claims: Sequence[Claim], among: int) -> int:
+    """The work of looking for each of some claims in a list of `among`: `_TERM` and a unit for
+    each term of the claim, for each one that it is compared with."""
+    return sum(among * (_TERM + len(of)) for _, of in claims)
 
 
 def _shows(run: Run, kind: str, goal: Polynomial, needed: Iterable[int] = ()) -> None:
