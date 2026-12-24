@@ -19,11 +19,8 @@ from totum.errors import ChemError
 from totum.motions.joins import (
     Assumed,
     _by_the_deadline,
-    _checked_chain,
     _is_polynomial,
     _placed,
-    _stretches,
-    put_in_turn,
     put_together,
 )
 from totum.motions.method_proofs import (
@@ -35,6 +32,7 @@ from totum.motions.method_proofs import (
     _is_one_ending,
 )
 from totum.motions.methods import Answered, Answers, Assumes, Ending, Says, _ask_moments_in_all
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,

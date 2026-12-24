@@ -16,11 +16,8 @@ from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.joins import (
     _by_the_deadline,
-    _checked_chain,
     _is_one_formula,
     _placed,
-    _stretches,
-    put_in_turn,
     put_together,
 )
 from totum.motions.methods import (
@@ -42,6 +39,7 @@ from totum.motions.methods import (
     WentBy,
     _ask_moments_in_all,
 )
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,
