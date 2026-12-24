@@ -63,13 +63,13 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `core.py` | 155 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
+| `core.py` | 160 | Types of a formula (`Polynomial`, `Claim`, `Interval`), the file format, `Refused`, `_ask`, the reader of every number (`_read_number`), and how deep a statement may nest (ADR 127) |
 | `work.py` | 868 | The unit of work and the budgets (ADR 129): one for each statement and each law, sized by its bytes, one for a file with `most_work`, a fresh one for a public call, `unbounded()` for the prover's own calls, what a statement may keep, the size of a statement, and a record of what each spent |
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
-| `stream.py` | 361 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
-| `atoms.py` | 177 | `Atom` and `Jet`: what an atom is, as data |
+| `stream.py` | 362 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
+| `atoms.py` | 179 | `Atom` and `Jet`: what an atom is, as data |
 | `intervals.py` | 318 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
-| `polynomials.py` | 566 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
+| `polynomials.py` | 570 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
 | `rational.py` | 154 | Exact rational lists and matrices for the standalone certificates |
 
 ### What a formula is and what is true of it
@@ -77,21 +77,21 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | Module | Lines | What it is |
 | --- | --- | --- |
 | `shapes.py` | 329 | What an atom or a formula is, as one `Shape` that is compared at once however deep it nests: the keys that `Placed`, `goes` and `tells` compare, and formulas of a definition as written; each atom worked out once, with no call in a call |
-| `formulas.py` | 1,231 | When two formulas are the same (`_vanishes`), their change along a motion (`_change`), their value at an end (`_at`), and what atoms are made of, each worked out with no call in a call and its work spent (ADR 129) |
+| `formulas.py` | 1,234 | When two formulas are the same (`_vanishes`), their change along a motion (`_change`), their value at an end (`_at`), and what atoms are made of, each worked out with no call in a call and its work spent (ADR 129) |
 | `wave_integrals.py` | 232 | Waves split where they change sign, and the end of a wave |
 | `box_roots.py` | 189 | The Krawczyk test that a box holds one root, for `box_root` atoms |
 | `atom_reader.py` | 957 | Reads atoms, jets, integrals, and motions from the file, and refuses what is not well formed, or nested deeper than 4,096 atoms, or of a field above order 32 |
 | `statements.py` | 458 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 1,169 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
-| `steps.py` | 1,570 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
+| `steps.py` | 1,566 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
-| `words.py` | 1,551 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
+| `words.py` | 1,554 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
-| `witnesses.py` | 283 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
+| `witnesses.py` | 285 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
 
@@ -117,8 +117,8 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `gene_reaction.py` | 115 | `gene_reaction` |
 | `lyapunov.py` | 310 | `hopf`, and the stability, instability, and Routh-Hurwitz certificates |
 | `spectral_certificates.py` | 181 | `finite_spectrum`, of at most 32 rows, and its density certificate |
-| `linear_programs.py` | 128 | `linear_program`, and the linear-program certificate |
-| `network_production.py` | 493 | `network_production`, knockouts and exchange bounds |
+| `linear_programs.py` | 132 | `linear_program`, and the linear-program certificate |
+| `network_production.py` | 497 | `network_production`, knockouts and exchange bounds |
 
 ### Separate certificates
 
@@ -136,7 +136,7 @@ a JSON-safe record, and they replay it.
 
 | Module | Lines | What it is |
 | --- | --- | --- |
-| `driver.py` | 405 | `check`, which goes through a file in order with a `_Session`, each statement under its own budget, and `_check`, the table of rules; `Checked`; `report` |
+| `driver.py` | 463 | `check`, which goes through a file in order with a `_Session`, each statement under its own budget, and `_check`, the table of rules; `Checked`; `report` |
 | `files.py` | 201 | `check_file`: the bytes of a file, the on-disk cache of verdicts, and the budget of a whole file |
 | `cli.py` | 35 | `main`, which prints what each theorem says |
 | `__main__.py` | 19 | `python -m certificates` |

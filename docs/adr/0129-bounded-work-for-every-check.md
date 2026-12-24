@@ -23,8 +23,8 @@ the work under those caps, and small files still held the checker for many secon
 - **A gzip file unpacks to more.** 20 MB of blanks fit in 19.5 KB, and took 5.6 s to read.
 
 Measured with a2d22974 and with this change, each file alone in a process on CPython 3.14.2, in CPU time, on a
-machine running other work at the same time. The times marked * are of 4b658945, measured on the same machine by
-the review of this design: wave A changed nothing of their work.
+machine running other work at the same time. The times marked * were measured at 4b658945, on the same machine:
+what changed between it and a2d22974 does not touch their work.
 
 | File, written by hand | Size | Before | Now |
 | --- | --- | --- | --- |
@@ -89,7 +89,7 @@ most_work=N)` give the whole file N units, which each statement and law spends f
 each character that `check_file` reads; the check then stops at the first statement refused. There is no flag of
 the command for it: a site that runs the checker passes it, and `totum --proofs` prints how many units the file
 took, and how near the nearest statement came to its allowance. Without `most_work`, a gzip file may unpack to at
-most 1,000 times its size, and 1 GiB: honest proof files compress at most 51 times.
+most 1,000 times its size, and 256 MiB: honest proof files compress at most 51 times, and the largest has 67 MB.
 
 **Refusals.** A refusal for work or for size is `work._TooMuchWork`, a `Refused`: nothing turns it into a value,
 a skip or a fallback. So is ADR 128's cap on exact numbers, with its own words. A cap with a count of its own,
@@ -101,7 +101,7 @@ inside it (`work._within`). The words:
 - "the file asks for more work than this check allows (N)";
 - "a formula would have more than 4,500,000 terms and factors"; "a proof keeps more than 4,500,000 terms and
   factors";
-- "a compressed proof file unpacks to at most 1,000 times its size, and at most 1,073,741,824 bytes".
+- "a compressed proof file unpacks to at most 1,000 times its size, and at most 268,435,456 bytes".
 
 A refused print leaves no theorem beside the problem, as a refusal before printing does. Each statement is
 printed once for its file, and each theorem that shows it gets the same lines, which may not be changed; what a
@@ -198,7 +198,7 @@ print the same bytes by `python -I -S certificates` of a2d22974 and of this chan
 Files written by hand change where they ask for more work than their size allows, or hold too much: each file of
 the table above is refused, some in other words than before, which refused them later or not at all. A true
 statement, that r^20 u >= 0 given r^18 p u >= 0, with r the root of p, a sum of 12 squares, was taken after 30 s
-and 786 MB (measured by the review), more than a site's worker holds: it is refused now, in words that say to
+and 786 MB (measured at 4b658945), more than a site's worker holds: it is refused now, in words that say to
 write it in more, smaller steps. Two tests of the stream now expect `check`'s words for a statement nested too deep,
 and a test of a power of one term sees 2 to the 1,000,000 refused by its size.
 
@@ -240,7 +240,9 @@ before it does it, so that no rule is bounded only by the formulas that it happe
   atom that a walk visits (keys and shapes, `_carried`, the angles of waves), and each look through the atoms for one
   that is there (`_again`, `_number_at`, `_jets`, `points._instance`) cost 10 an atom. A walk of shapes charges each
   atom that it works out, whatever its table already holds, so that what a statement spends depends on it alone. The
-  public methods of `Run`, `Placed` and `Tube` are bounded (`work.bounded`).
+  matching of the endings and premises of another motion in `rules_goes`, and of the lists of each place of a method
+  in `rules_methods`, cost 10 for each pair. The public methods of `Run`, `Placed` and `Tube` are bounded
+  (`work.bounded`).
 - **What is kept.** The facts of a run count by their weight toward what a statement may hold for as long as the run
   lasts, however they are set: the facts of every live run count together, also those of the run around the proof of
   an increase or an integral, and a run that is done keeps nothing. So do what a `Placed` puts in for each atom, what
