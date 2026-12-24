@@ -29,8 +29,13 @@ def a_puck_crosses_the_mark():
     with given(1 - a >= 0):
         return whether(
             lambda by: goes([(x, w)], [x == a], [behind], by=by),
-            no=fails_at([(w, 1), (a, 0), (x, 0)], clock=c, fails=failing,
-                        shown_by=it_crosses, lasting=it_goes_on_until_two),
+            no=fails_at(
+                [(w, 1), (a, 0), (x, 0)],
+                clock=c,
+                fails=failing,
+                shown_by=it_crosses,
+                lasting=it_goes_on_until_two,
+            ),
         )
 ```
 
