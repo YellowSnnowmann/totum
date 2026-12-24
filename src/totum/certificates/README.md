@@ -89,7 +89,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
-| `words.py` | 1,554 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
+| `words.py` | 1,614 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129); what each atom names, worked out once for a statement and kept (`_Table`: `_Frees`, `_Fields`) |
 | `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
 | `witnesses.py` | 285 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
@@ -108,8 +108,8 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `rules_methods.py` | 710 | `tells`, with a method that follows the motion (`move_on`) |
 | `stretches.py` | 195 | `lasts_for` |
 | `rules_goes.py` | 270 | `goes` |
-| `same_for_all.py` | 540 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
-| `fields_chosen.py` | 263 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
+| `same_for_all.py` | 552 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
+| `fields_chosen.py` | 265 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
 | `encloses.py` | 237 | `encloses` |
 | `emerges.py` | 402 | `emerges` |
 | `laws.py` | 343 | Laws derived from other laws |

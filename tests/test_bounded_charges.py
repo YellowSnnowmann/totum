@@ -1007,6 +1007,69 @@ def test_a_markov_chain_of_300_states_in_a_line_is_checked_at_once(alone: Path) 
     assert certificate_alone(alone, "check_markov_certificate", data)
 
 
+_ASSUMED_OF_A_NUMBER = """
+    x, t = unknown("x"), unknown("t")
+    k, C = unknown("k"), unknown("C")
+    tick = [(x, k), (t, 1)]
+    near = ending("it is near", says(always=[x <= C]))
+
+
+    @theorem
+    def it():
+        with given(k > 0, C > 0), stated("one number, for every such motion"):
+            return same_for_all([C], of=[k], show=lambda: goes(
+                tick, [x == 0, t == 0], [near], throughout=[x <= 1],
+                assuming=[says(once=[t >= exp(k)])]))
+"""
+
+
+def test_the_claims_of_numbers_the_same_for_all_share_one_table_of_what_atoms_name(
+    alone: Path,
+) -> None:
+    """`same_for_all` asks of each claim that is taken for true of the motion what it names: a
+    number, a field, what moves. Each question made a table of its own of what the atoms name, and
+    walked again every atom below the claim: 100 claims over e of e of ... of k, 2,000 atoms deep,
+    took 5.1 s and spent 78 million units. One table for the statement walks each atom once."""
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    statement = _assumed_over_a_chain(data, 2000, own=False)
+    [assumed] = statement["inner"]["assuming"]
+    assumed["says"] *= 100
+    assert checked_alone(alone, data, megabytes=100) == ([], 0, 1)
+
+
+def test_what_a_table_of_what_atoms_name_holds_counts_against_what_a_statement_keeps(
+    alone: Path,
+) -> None:
+    """A chain of 4,000 atoms, each e of the one before and an unknown of its own, names the square
+    of its length: a table of what each atom names held 8 million names, and 485 MB, for 262 KB.
+    What a table holds counts against what a statement may keep, and this one is refused there."""
+    data = written(proved(_ASSUMED_OF_A_NUMBER))
+    _assumed_over_a_chain(data, 4000, own=True)
+    problems, _, _ = checked_alone(alone, data, megabytes=400)
+    assert problems == [f"it: {_KEPT_TOO_LARGE}"]
+
+
+def _assumed_over_a_chain(data: Any, length: int, *, own: bool) -> Any:
+    """The statement of `_ASSUMED_OF_A_NUMBER`, made to assume that t is past the top of a chain of
+    `length` atoms, each e of the one before, and of an unknown of its own, fixed, if `own`."""
+    [number] = data["theorems"][0]["shows"]
+    statement = data["statements"][number]
+    atoms = statement["atoms"]
+    t = next(n for n, one in enumerate(atoms) if one.get("name") == "t")
+    top = next(n for n, one in enumerate(atoms) if "exp" in one)
+    for n in range(length):
+        power = [["1", [[top, 1]]]]
+        if own:
+            atoms.append({"name": f"u{n}"})
+            statement["inner"]["fixed"].append(len(atoms) - 1)
+            power.append(["1", [[len(atoms) - 1, 1]]])
+        atoms.append({"exp": power})
+        top = len(atoms) - 1
+    [assumed] = statement["inner"]["assuming"]
+    assumed["says"][0]["goal"] = [[">=", [["1", [[t, 1]]], ["-1", [[top, 1]]]]]]
+    return statement
+
+
 def _product_work_by_pairs(ours: Any, theirs: Any, most: list[int], width: int) -> int:
     """The work of a product of tubes, by each pair of groups of their terms."""
     work = 0
