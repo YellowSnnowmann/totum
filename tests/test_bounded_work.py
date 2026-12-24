@@ -7,20 +7,28 @@ calls, inside `unbounded()`, spend nothing. These tests hold the budgets, the si
 and the charges of the primitives to what ADR 129 says.
 """
 
+import gzip
 import json
 import random
+import shutil
+import subprocess
 import sys
 import threading
 from fractions import Fraction
+from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import pytest
 
 from totum import certificates
-from totum.certificates import Tube
+from totum.certificates import Tube, driver, read, report, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
+from totum.certificates.polynomials import _power
+from totum.certificates.stream import _too_unpacked
+from totum.certificates.words import in_words
 from totum.certificates.work import (
     _BASE,
     _CALL_TOO_MUCH,
@@ -63,6 +71,10 @@ from totum.certificates.work import (
     recording,
     unbounded,
 )
+from totum.checking.checker import Result, check_file, run
+from totum.checking.checker import check as check_program
+from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 
 def refused(action: Any, *arguments: Any) -> str:
@@ -287,6 +299,18 @@ def test_what_is_spent_is_recorded_only_while_it_is_recorded() -> None:
     assert found == [Spent("statement", 3, 30, 100), Spent("law", 0, 0, 5)]
 
 
+def test_a_recording_inside_another_leaves_the_other_every_row_in_its_place() -> None:
+    """As a test records what `totum --proofs` spent, and the command records its own check."""
+    budget = _Budget(100, _TOO_MUCH)
+    with recording() as outer:
+        _record("statement", 0, budget)
+        with recording() as inner:
+            _record("statement", 1, budget)
+        _record("statement", 2, budget)
+    assert [one.number for one in inner] == [1]
+    assert [one.number for one in outer] == [0, 1, 2]
+
+
 # --- The units of the primitives. -------------------------------------------------------------
 
 
@@ -489,6 +513,19 @@ def test_the_cap_on_exact_numbers_is_a_refusal_for_size_in_its_own_words() -> No
     assert refused(big.times, big, (2, 4, 0)) == TOO_MANY_BITS
 
 
+def test_a_power_of_one_term_to_the_first_is_the_product_that_it_was() -> None:
+    """A power of 1 makes no number larger, so it is charged as the one product with 1 that it was,
+    and a number past the cap on exact numbers, which only products make, comes back as it was.
+    Its square is asked by its size first, and refused."""
+    large: Polynomial = {((0, 1),): Fraction(3**90_000)}
+    budget = _Budget(10**12, _TOO_MUCH)
+    with _opened(budget):
+        assert _power(large, 1) == large
+        assert budget.spent() == _times_work({(): Fraction(1)}, large)
+        assert refused(_power, large, 2) == TOO_MANY_BITS
+    assert _power(large, 1) == large
+
+
 def _numbers(given: list[Any], witness: list[Any], steps: list[Any] | None = None) -> Any:
     """Given each `given >= 0` at the witness, that 1 >= 0, as the sum of 1, or by `steps`."""
     always = [["1", []]]
@@ -539,3 +576,727 @@ def test_a_statement_over_the_cap_on_exact_numbers_leaves_the_others_checked_as_
     ]
     taken = {"format": 2, "theorems": [{"name": "t", "file": "", "shows": [0, 1]}]}
     assert not certificates.check({**taken, "statements": [statements[1], statements[4]]}).problems
+
+
+# --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
+
+_ALONE = """
+import gzip, json, resource, sys, time
+sys.path.insert(0, sys.argv[1])
+import certificates
+began = time.process_time()
+if sys.argv[3] == "data":
+    with open(sys.argv[2], encoding="utf-8") as source:
+        checked = certificates.check(json.load(source))
+else:
+    most = None if sys.argv[3] == "file" else int(sys.argv[3])
+    checked = certificates.check_file(sys.argv[2], most_work=most)
+took = time.process_time() - began
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+peak *= 1 if sys.platform == "darwin" else 1024
+print(json.dumps({"problems": checked.problems, "theorems": len(checked.theorems),
+                  "resting": len(checked.resting), "seconds": took, "peak": peak}))
+"""
+"""Check one file with the checker's folder alone, and say what it refused, how many theorems it
+took and how many rest on what is open, its CPU time, and the most memory that the process held."""
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The checker's folder, copied where nothing else of Totum is."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
+
+
+def checked_alone(
+    alone: Path, data: Any, *, seconds: float = 2, megabytes: int = 150, how: str = "data"
+) -> tuple[list[str], int, int]:
+    """What the checker alone refuses of a file, and how many theorems it takes and rests, in a
+    process of its own, which must check it within `seconds` of CPU and `megabytes`. `how` is
+    "data" for `check`, "file" for `check_file`, or a number for `check_file` with that
+    `most_work`; a gzip file is written for `check_file` if `data` is bytes."""
+    path = alone / ("hostile.json.gz" if isinstance(data, bytes) else "hostile.json")
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    run = [sys.executable, "-I", "-c", _ALONE, str(alone), str(path), how]
+    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=300)
+    found = json.loads(done.stdout)
+    assert found["seconds"] < seconds, found
+    assert found["peak"] < megabytes * 2**20, found
+    return found["problems"], found["theorems"], found["resting"]
+
+
+def _file(*statements: Any) -> Any:
+    """A file whose last statement a theorem `t` shows."""
+    shows = [len(statements) - 1]
+    return {
+        "format": 2,
+        "theorems": [{"name": "t", "file": "", "shows": shows}],
+        "statements": list(statements),
+    }
+
+
+_C = f"{10**40 + 7}/{10**40 + 9}"
+"""A number of 40 digits over 40 digits, whose powers are large numbers."""
+
+
+def _given_only(atoms: list[Any], given: list[Any]) -> Any:
+    """Given `given >= 0`, at a witness of 1 for the first two unknowns, that 1 >= 0, by a proof
+    that takes the given and ends: `Run.same` asks whether the given is 1, and clears its atoms."""
+    one = [["1", []]]
+    return {
+        "rule": "numbers",
+        "proofs": [[["given", ">=", given, True]]],
+        "given": [[">=", given]],
+        "always": [[">=", one]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [
+            ["given", 0, [["normalized", given]]],
+            ["always", 0, [["normalized", one]]],
+        ],
+        "witness": [[0, "1"], [1, "1"]],
+        "atoms": atoms,
+    }
+
+
+def _merges_in_sums(power: int, high: int) -> Any:
+    """Given i^power + 1 + j + ... + j^high >= 0, with j = 1 / (1 + z) and i = 1 / (c y):
+    clearing i gives each power of j the number c^power, and clearing j merges them in sums."""
+    atoms: list[Any] = [{"name": "y"}, {"name": "z"}]
+    atoms += [{"inverse": [["1", []], ["1", [[1, 1]]]]}, {"inverse": [[_C, [[0, 1]]]]}]
+    given = [["1", []], *(["1", [[2, p]]] for p in range(1, high + 1)), ["1", [[3, power]]]]
+    return _given_only(atoms, given)
+
+
+def _merges_in_one_product(power: int, terms: int, below: int) -> Any:
+    """Given i^power + 1 + z + ... + z^terms + j >= 0, with j = 1 / (1 + z + ... + z^below):
+    clearing j makes one product whose pairs of large numbers merge `terms` times `below` times."""
+    atoms: list[Any] = [{"name": "y"}, {"name": "z"}]
+    atoms.append({"inverse": [["1", []], *(["1", [[1, s]]] for s in range(1, below + 1))]})
+    atoms.append({"inverse": [[_C, [[0, 1]]]]})
+    given = [["1", []], *(["1", [[1, r]]] for r in range(1, terms + 1))]
+    return _given_only(atoms, [*given, ["1", [[2, 1]]], ["1", [[3, power]]]])
+
+
+def _merges_in_products(power: int, high: int, terms: int) -> Any:
+    """Given i^power + 1 + the sum of z^r j^p for p <= high and r < terms >= 0, with
+    j = 1 / (1 + z): clearing j multiplies each part by (1 + z)^(high - p), and its large numbers
+    merge inside that product."""
+    atoms: list[Any] = [{"name": "y"}, {"name": "z"}]
+    atoms += [{"inverse": [["1", []], ["1", [[1, 1]]]]}, {"inverse": [[_C, [[0, 1]]]]}]
+    given: list[Any] = [["1", []]]
+    for p in range(high + 1):
+        for r in range(terms):
+            powers = ([[1, r]] if r else []) + ([[2, p]] if p else [])
+            if powers:
+                given.append(["1", powers])
+    return _given_only(atoms, [*given, ["1", [[3, power]]]])
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        _merges_in_sums(480, 60),
+        _merges_in_sums(960, 45),
+        _merges_in_sums(720, 80),
+        _merges_in_sums(720, 100),
+        _merges_in_one_product(960, 30, 30),
+        _merges_in_one_product(960, 60, 60),
+        _merges_in_products(960, 12, 12),
+        _merges_in_products(960, 20, 20),
+    ],
+    ids=[
+        "sums 480 60",
+        "sums 960 45",
+        "sums 720 80",
+        "sums 720 100",
+        "product 30 30",
+        "product 60 60",
+        "products 12 12",
+        "products 20 20",
+    ],
+)
+def test_sums_and_products_of_large_numbers_are_refused_as_their_numbers_grow(
+    alone: Path, statement: Any
+) -> None:
+    """A sum of two numbers of many words is as much work as their product, as `Fraction` takes
+    their gcd: each merge in a sum and in a product is charged by the words of the two (ADR 129).
+    Before, these files of 2.6 to 26 KB took 12 to 48 s each, inside their allowance."""
+    problems, _, _ = checked_alone(alone, _file(statement))
+    assert problems == [f"t: {_TOO_MUCH}"]
+
+
+def _squared(times: int) -> Any:
+    """Given i^1000 > 0, i = 1 / (3 y), squared `times` times, and the last fact summed to 1 >= 0:
+    `Run.same` clears i by 3 y to the power 1000 times 2 to the `times`."""
+    given = [["1", [[1, 1000]]]]
+    statement = _given_only([{"name": "y"}, {"inverse": [["3", [[0, 1]]]]}], given)
+    statement["given"][0][0] = ">"
+    steps = [["given", ">", given, True], *(["square", n] for n in range(times))]
+    statement["proofs"] = [[*steps, ["sum", ">=", [["1", []]], [["1", [times], []]]]]]
+    statement["witness"] = [[0, "1"]]
+    return statement
+
+
+@pytest.mark.parametrize("times", [10, 14, 17])
+def test_a_number_squared_again_and_again_is_refused_by_its_size_before_it_is_made(
+    alone: Path, times: int
+) -> None:
+    """3 y to the power 16,384,000 took 18.5 s in `Fraction`'s power alone, and to 131,072,000
+    over two minutes. ADR 98's estimate of its bits is asked first, against the cap of ADR 128."""
+    problems, _, _ = checked_alone(alone, _file(_squared(times)))
+    assert problems == [f"t: {TOO_MANY_BITS}"]
+
+
+def _product_of_one_over(count: int) -> Any:
+    """Given the product of `count` atoms 1 / (1 + x + x^2) >= 0, at x = 1 each, that 1 >= 0."""
+    atoms: list[Any] = []
+    product = []
+    for j in range(count):
+        atoms.append({"name": f"x{j}"})
+        atoms.append({"inverse": [["1", []], ["1", [[2 * j, 1]]], ["1", [[2 * j, 2]]]]})
+        product.append([2 * j + 1, 1])
+    statement = _given_only(atoms, [["1", product]])
+    statement["witness"] = [[2 * j, "1"] for j in range(count)]
+    return statement
+
+
+def _chain_lasts(length: int) -> Any:
+    """That c >= 0 lasts, along x' = 1 / x and s' = 1, where c is one over 1 plus the one before
+    and its square, `length` times, from x: the change of c is worked out by its rule."""
+    atoms = [{"name": "x"}, {"inverse": [["1", [[0, 1]]]]}, {"name": "s"}, {"name": "x1"}]
+    before = 0
+    for _ in range(length):
+        atoms.append({"inverse": [["1", []], ["1", [[before, 1]]], ["1", [[before, 2]]]]})
+        before = len(atoms) - 1
+    claim = [">=", [["1", [[before, 1]]]]]
+    return {
+        "rule": "lasts",
+        "rates": [[0, [["1", [[1, 1]]]]], [2, [["1", []]]]],
+        "fixed": [3],
+        "events": [],
+        "given": [],
+        "always": [claim],
+        "start": [claim],
+        "throughout": [],
+        "goal": [],
+        "proofs": [[]],
+        "construction": [
+            ["always", 0, [["normalized", claim[1]]]],
+            ["start", 0, [["normalized", claim[1]]]],
+        ],
+        "witness": [],
+        "atoms": atoms,
+    }
+
+
+def _root_of_squares(count: int, half: int) -> Any:
+    """Given r^(2 half - 2) p u >= 0, where r is the root of p, the sum of `count` squares, that
+    r^(2 half) u >= 0: `Run.same` clears the root by its square, as written."""
+    atoms: list[Any] = [{"name": f"x{n}"} for n in range(count)] + [{"name": "u"}]
+    p: list[Any] = [["1", [[n, 2]]] for n in range(count)]
+    atoms.append({"root": p})
+    r, u = count + 1, count
+    fact = [[term[0], sorted([*term[1], [r, 2 * half - 2], [u, 1]])] for term in p]
+    statement = _given_only(atoms, fact)
+    goal = [["1", [[u, 1], [r, 2 * half]]]]
+    statement["always"] = [[">=", goal]]
+    statement["construction"][1] = ["always", 0, [["normalized", goal]]]
+    statement["witness"] = [[n, "1"] for n in range(count)] + [[u, "1"]]
+    return statement
+
+
+@pytest.mark.parametrize(
+    ("statement", "megabytes"),
+    [
+        (_product_of_one_over(13), 300),
+        (_product_of_one_over(16), 300),
+        (_chain_lasts(16), 450),
+        (_chain_lasts(18), 450),
+        (_root_of_squares(12, 10), 200),
+        (_root_of_squares(21, 8), 200),
+    ],
+    ids=["product 13", "product 16", "lasts 16", "lasts 18", "root 12 10", "root 21 8"],
+)
+def test_a_small_file_that_asks_for_much_work_is_refused_within_its_allowance(
+    alone: Path, statement: Any, megabytes: int
+) -> None:
+    """Files of 1.4 to 3 KB that held the checker for 8 to 40 s and up to 2 GB, refused once they
+    spend 5,000,000 units and 10,000 for each of their bytes: about 2.5 s on CPython. The last of
+    the change's memory is bounded by its memos (ADR 129), for which "lasts 18" holds 390 MB."""
+    problems, _, _ = checked_alone(alone, _file(statement), seconds=8, megabytes=megabytes)
+    assert problems == [f"t: {_TOO_MUCH}"]
+
+
+def test_a_product_too_large_to_hold_is_refused_as_its_terms_are_put_in(alone: Path) -> None:
+    """With 20 unknowns of 1,000 characters that nothing uses, the product of 13 has an allowance
+    of 200 million units, and grows past 4,500,000 in weight before it spends them: 590 MB."""
+    statement = _product_of_one_over(13)
+    statement["atoms"] += [{"name": f"p{n}" + "q" * 990} for n in range(20)]
+    problems, _, _ = checked_alone(alone, _file(statement), seconds=12, megabytes=700)
+    assert problems == [f"t: {_TOO_LARGE}"]
+
+
+def test_a_statement_shown_by_many_theorems_is_printed_once(alone: Path) -> None:
+    """2,000 theorems each show one open statement 50 times: its words, a ladder of 14 roots, were
+    printed 100,000 times, past 40 s. Now once, and each theorem gets its own lines."""
+    atoms: list[Any] = [{"name": "x"}, {"name": "y"}]
+    for _ in range(14):
+        a, b = len(atoms) - 1, len(atoms) - 2
+        atoms.append({"root": [["1", []], ["1", [[b, 2]]], ["1", [[a, 2]]]]})
+    top = [["1", [[len(atoms) - 1, 1]]]]
+    statement = {
+        "rule": "numbers",
+        "open": "a note",
+        "given": [],
+        "always": [[">=", top]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["always", 0, [["normalized", top]]]],
+        "witness": [],
+        "atoms": atoms,
+    }
+    theorems = [{"name": f"t{n}", "file": "", "shows": [0] * 50} for n in range(2000)]
+    data = {"format": 2, "theorems": theorems, "statements": [statement]}
+    assert checked_alone(alone, data) == ([], 0, 2000)
+
+
+# --- A cap for the whole file, and what is read. -----------------------------------------------
+
+
+def test_a_file_with_a_cap_on_its_work_stops_at_the_first_statement_refused(alone: Path) -> None:
+    """Each refused statement spends its own allowance, so a file of many of them is bounded only
+    by a cap for the whole file, which every statement spends from, and which ends the check."""
+    data = _file(*([_merges_in_sums(480, 60)] * 5))
+    data["theorems"] = [{"name": f"t{n}", "file": "", "shows": [n]} for n in range(5)]
+    problems, _, _ = checked_alone(alone, data, seconds=4)
+    assert problems == [f"t{n}: {_TOO_MUCH}" for n in range(5)]
+    assert certificates.check(data, most_work=2_000_000).problems == [
+        f"t0: {_file_too_much(2_000_000)}"
+    ]
+    # The cap only refuses more: an honest file under it is checked as without it.
+    honest = _file(_numbers([], []))
+    assert certificates.check(honest, most_work=2_000_000) == certificates.check(honest)
+    # A statement over its own allowance stops the check too, in its own words.
+    assert certificates.check(data, most_work=10**12).problems == [f"t0: {_TOO_MUCH}"]
+    for wrong in (0, -1, True, 1.5, "1"):
+        with pytest.raises(ValueError, match="most_work is a whole number"):
+            certificates.check(honest, most_work=wrong)  # type: ignore[arg-type]
+
+
+def test_a_cap_on_the_work_of_a_file_pays_for_what_check_file_reads(alone: Path) -> None:
+    honest = _file(_numbers([], []))
+    assert checked_alone(alone, honest, how="file") == ([], 1, 0)
+    assert checked_alone(alone, honest, how="1000") == ([_file_too_much(1000)], 0, 0)
+    assert checked_alone(alone, honest, how="10000000") == ([], 1, 0)
+
+
+def test_a_compressed_file_that_unpacks_to_far_more_is_refused_as_it_unpacks(
+    alone: Path, tmp_path: Path
+) -> None:
+    """20 MB of blanks fit in about 20 KB of gzip, and took 6.8 s to read. Without a cap on the
+    work of the whole file, what a gzip file unpacks to is held to 1,000 times its size."""
+    blanks = gzip.compress(b"{" + b" " * 20_000_000 + b"}", mtime=0)
+    problems, _, _ = checked_alone(alone, blanks, how="file")
+    assert problems == [f"cannot read proof file: {_too_unpacked(1000 * len(blanks))}"]
+    path = tmp_path / "blanks.json.gz"
+    path.write_bytes(blanks)
+    with pytest.raises(ValueError, match="unpacks to at most 1,000 times its size"):
+        read(path)
+    # With a cap on its work, what is read is paid for instead.
+    problems, _, _ = checked_alone(alone, blanks, how="40000000")
+    assert problems == [_file_too_much(40_000_000)]
+    honest = gzip.compress(json.dumps(_file(_numbers([], []))).encode(), mtime=0)
+    path.write_bytes(honest)
+    assert read(path) == _file(_numbers([], []))
+    assert checked_alone(alone, honest, how="file") == ([], 1, 0)
+
+
+# --- What a file is told, and what it is printed. -----------------------------------------------
+
+
+def test_a_file_of_many_refused_statements_is_told_of_its_first_hundred() -> None:
+    """Each problem names the theorem that shows its statement, of up to 1,000 characters, so the
+    problems of 2,000 refused statements once made 2 MB of words, and of 260,000 260 MB."""
+    name = "t" * 1000
+    data = {
+        "format": 2,
+        "theorems": [{"name": name, "file": "", "shows": list(range(2000))}],
+        "statements": [{"rule": "numbers"}] * 2000,
+    }
+    problems = certificates.check(data).problems
+    assert len(problems) == 101
+    assert problems[:100] == [f"{name}: it cannot be read: KeyError('atoms')"] * 100
+    assert problems[100] == "and 1,900 more problems"
+
+
+def _nested(levels: int) -> Any:
+    """A list `levels` deep."""
+    nested: Any = []
+    for _ in range(levels - 1):
+        nested = [nested]
+    return nested
+
+
+def test_a_statement_nested_too_deep_is_refused_in_the_same_words_by_check_and_check_file(
+    alone: Path,
+) -> None:
+    """The stream of `check_file` reads past a statement nested deeper than 200 levels, so that it
+    is refused with its theorem's name, as `check` refuses it, and the next is checked."""
+    deep = _numbers([], [])
+    deep["proofs"] = [_nested(205)]
+    unread = {"rule": "numbers"}
+    data = {
+        "format": 2,
+        "theorems": [
+            {"name": "t0", "file": "", "shows": [0]},
+            {"name": "t1", "file": "", "shows": [1]},
+        ],
+        "statements": [deep, unread],
+    }
+    words = [
+        "t0: a statement nests at most 200 levels deep",
+        "t1: it cannot be read: KeyError('atoms')",
+    ]
+    assert checked_alone(alone, data) == (words, 0, 0)
+    assert checked_alone(alone, data, how="file") == (words, 0, 0)
+
+
+def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As a refusal before printing leaves none (ADR 129). Another refusal of a print leaves the
+    theorems printed before it, as before."""
+    data = {
+        "format": 2,
+        "theorems": [
+            {"name": "t0", "file": "", "shows": [0]},
+            {"name": "t1", "file": "", "shows": [1]},
+        ],
+        "statements": [_numbers([], []), _numbers([], [])],
+    }
+    printed = certificates.check(data)
+    assert [name for name, _ in printed.theorems] == ["t0", "t1"]
+    original = in_words
+    for kind, left in ((_TooMuchWork, []), (Refused, ["t0"])):
+        calls: list[object] = []
+
+        def refusing(
+            statement: Any, kind: type[Refused] = kind, calls: list[object] = calls
+        ) -> Any:
+            calls.append(statement)
+            if len(calls) == 2:
+                raise kind("the words would ask for too much")
+            return original(statement)
+
+        monkeypatch.setattr(driver, "in_words", refusing)
+        checked = certificates.check(data)
+        assert checked.problems == ["t1: the words would ask for too much"]
+        assert [name for name, _ in checked.theorems] == left
+        assert checked.rests == [False] * len(left)
+
+
+def test_each_statement_is_printed_once_and_each_theorem_gets_its_own_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[object] = []
+    original = in_words
+
+    def counted(statement: Any) -> list[str]:
+        calls.append(statement)
+        return original(statement)
+
+    monkeypatch.setattr(driver, "in_words", counted)
+    data = _file(_numbers([], []))
+    data["theorems"] = [{"name": f"t{n}", "file": "", "shows": [0, 0]} for n in range(3)]
+    checked = certificates.check(data)
+    assert len(calls) == 1
+    lines = [shown for _, shown in checked.theorems]
+    assert all(one == lines[0] for one in lines)
+    assert len({id(one) for theorem in lines for one in theorem}) == 6
+
+
+def test_what_each_statement_spends_is_reported_with_what_it_was_allowed(tmp_path: Path) -> None:
+    """The same units under `check`, and under `check_file` of the plain and the gzip file, which
+    spools the steps of a statement, and an allowance by each statement's bytes: whether it is
+    taken or refused."""
+    spooled = {**_numbers([], []), "steps": [["use", 12345, 0, [], [], []], [1, "é", None]]}
+    statements = [_numbers([], []), _merges_in_sums(48, 6), _chain_lasts(3), spooled]
+    data = {
+        "format": 2,
+        "theorems": [{"name": f"t{n}", "file": "", "shows": [n]} for n in range(4)],
+        "statements": statements,
+    }
+    found = report(data)
+    assert [(one.kind, one.number) for one in found] == [("statement", n) for n in range(4)]
+    for one, statement in zip(found, statements, strict=True):
+        assert one.allowance == _allowance(_statement_bytes(statement))
+    assert found[1].units > found[0].units > 0
+    problems = certificates.check(data).problems
+    assert len(problems) == 3
+    path = tmp_path / "proofs.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    zipped = tmp_path / "proofs.json.gz"
+    zipped.write_bytes(gzip.compress(path.read_bytes()))
+    for file in (path, zipped):
+        with recording() as spent:
+            assert certificates.check_file(file).problems == problems
+        assert spent == found
+
+
+# --- The prover refuses first, in the checker's words. --------------------------------------
+
+
+def proved(program: str) -> Result:
+    """A program that the prover takes."""
+    result = check_program("from totum import *\n" + dedent(program), "program.totum.py")
+    assert result.ok, result.problems
+    return result
+
+
+def written(result: Result) -> Any:
+    """The file that the prover writes of a program's theorems, as `json` reads it back."""
+    book = Book()
+    for theorem in result.theorems:
+        assert book.add(theorem)
+    return json.loads(json.dumps(book.data()))
+
+
+def test_the_prover_refuses_first_a_witness_over_the_cap_on_exact_numbers() -> None:
+    """The prover's own exact numbers allow 2,000,000 bits, so it took x = 3^200 for what is given,
+    and the checker refused the file for x^1000, of 317,000 bits."""
+    program = """
+        x = unknown("x")
+
+        @theorem
+        def big():
+            with given(x > 1, x**1000 > 0, example=[x == 3**{}]):
+                return show(x + 1 > 0)
+        """
+    result = proved(program.format(200))
+    with pytest.raises(NotWritten) as refused:
+        Book().add(result.theorems[0])
+    assert str(refused.value) == TOO_MANY_BITS
+    assert not certificates.check(written(proved(program.format(60)))).problems
+
+
+def test_the_prover_refuses_first_a_statement_nested_deeper_than_a_statement_may() -> None:
+    book = Book()
+    deep = _numbers([], [])
+    deep["proofs"] = [_nested(205)]
+    with pytest.raises(NotWritten, match=r"^a statement nests at most 200 levels deep$"):
+        book._checked_as_written(deep)
+    assert book._session.statements == []
+
+
+def test_the_prover_refuses_first_what_asks_for_more_work_than_its_size_allows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With an allowance of 10 units, a proof that a square is not below zero asks for more."""
+    result = proved(
+        """
+        x = unknown("x")
+
+        @theorem
+        def square():
+            return show(x**2 + 2 * x + 1 >= 0)
+        """
+    )
+    data = written(result)
+    monkeypatch.setattr(work, "_BASE", 10)
+    monkeypatch.setattr(work, "_PER_BYTE", 0)
+    assert certificates.check(data).problems == [f"square: {_TOO_MUCH}"]
+    with pytest.raises(NotWritten) as refused:
+        Book().add(result.theorems[0])
+    assert str(refused.value) == _TOO_MUCH
+
+
+@pytest.mark.parametrize(
+    ("program", "name", "of"),
+    [
+        (
+            """
+            x, y = unknown("x"), unknown("y")
+            A = let("A", x / 2 + y)
+
+            @theorem
+            def it():
+                return repeats([(x, A)], [(x, 0)], keeps=[x <= 1], each=[2 * y <= 1], new=[y])
+            """,
+            "A",
+            "y",
+        ),
+        (
+            """
+            n = unknown("n")
+
+            @theorem
+            def it():
+                def invariant(i):
+                    odd = let("odd", 2 * i.position + 1)
+                    return [i.sum(odd) == n**2]
+                return indexed(n, invariant)
+            """,
+            "odd",
+            "n",
+        ),
+    ],
+    ids=["what each step has anew", "the position of a sum over indices"],
+)
+def test_the_prover_refuses_a_name_over_what_only_the_rule_binds(
+    program: str, name: str, of: str
+) -> None:
+    """What `repeats` has anew at each step, and the position of a sum over indices, are known only
+    once its rule is checked. The prover now checks it before the names, as the checker does."""
+    with pytest.raises(NotWritten) as refused:
+        Book().add(proved(program).theorems[0])
+    assert str(refused.value) == (
+        f"the name {name!r} stands for a formula of {of}, which the words bind after its line; "
+        "write it out where it is bound"
+    )
+
+
+def test_the_prover_prints_a_shown_same_for_all_as_the_checker_does() -> None:
+    """What `same_for_all` witnesses is known once its rule is checked, and is not printed."""
+    result = proved(
+        """
+        x, k, C, y = (unknown(n) for n in ("x", "k", "C", "y"))
+        p = unknown("p", above=0)
+        N = integer("N")
+        F = field("F", "1", of=[y], order=1)
+        P = let("P", p ** (2 * N))
+        SMALL = everywhere([F(y)**2 <= P], at=[y], example=[(F, 0)])
+
+
+        @theorem
+        def one_band():
+            with given(k > 0, p > 0, C > 0), SMALL:
+                return same_for_all([(C, k**2)], of=[k], show=lambda: lasts(
+                    [(x, -k * x + F(x))], [4 * P - C * x**2 > 0]))
+        """
+    )
+    book = Book()
+    assert book.add(result.theorems[0])
+    data = json.loads(json.dumps(book.data()))
+    [(_, [shown])] = certificates.check(data).theorems
+    [number] = data["theorems"][0]["shows"]
+    assert book._session.words(number) == shown
+    assert not [line for line in shown if "-k**2 + C == 0" in line]
+
+
+@pytest.mark.parametrize(
+    "example", ["bouncing_ball", "a_spring_goes_round", "every_case", "sliding_puck"]
+)
+def test_the_prover_and_the_checker_spend_alike_on_each_statement(example: str) -> None:
+    """Each statement's units depend on it and on what it reads alone (ADR 129): what the prover's
+    session spent on it as it was written, and the checker's later, agree, and a book of one
+    theorem, which numbers its statements again, gives each the same allowance."""
+    result = check_file(Path(certificates.__file__).parents[3] / "examples" / f"{example}.totum.py")
+    assert result.ok, result.problems
+    book = Book()
+    for theorem in result.theorems:
+        assert book.add(theorem)
+    data = json.loads(json.dumps(book.data()))
+    found = report(data)
+    assert found
+    assert [(one.units, one.allowance) for one in found] == [
+        (budget.spent(), budget.allowance) for budget in book._session.budgets if budget is not None
+    ]
+    for theorem in result.theorems:
+        alone_book = Book()
+        assert alone_book.add(theorem)
+        for shown, number in alone_book._numbers.items():
+            assert alone_book._session.budgets[number].allowance == (  # type: ignore[union-attr]
+                book._session.budgets[book._numbers[shown]].allowance  # type: ignore[union-attr]
+            )
+
+
+def test_a_long_session_of_the_prover_is_never_refused_for_its_own_work() -> None:
+    """A page of the site checks program after program in one process: the prover's own calls of
+    the checker spend no budget, however many there have been."""
+    program = """
+        x = unknown("x")
+
+        @theorem
+        def square():
+            return show(x**2 + 2 * x + 1 >= 0)
+        """
+    for _ in range(100):
+        result = proved(program)
+        assert run(result) == []
+        assert not certificates.check(written(result)).problems
+    assert work._current() is None
+
+
+_FOLLOWED = {
+    "root": (
+        "u, r = unknown('u'), unknown('r')\n@theorem\ndef it():\n"
+        "    return root_between(u**3 + u - 2, by=u, start=0, end=2, rising_by=1, at=r)\n"
+    ),
+    "periodic_orbit": (
+        "x, y = unknown('x'), unknown('y')\nradial = 1 - x**2 - y**2\n"
+        "rates = [(x, -y + x * radial), (y, x + y * radial)]\n@theorem\ndef it():\n"
+        "    return periodic_orbit(rates, section=y, level=0, "
+        "interval=(-1001/1000, -999/1000), direction='decreasing', within=7, digits=6)\n"
+    ),
+    "emerges": (
+        "x, th, u = unknown('x'), unknown('th'), unknown('u')\n@theorem\ndef it():\n"
+        "    with given(x > 0):\n"
+        "        rates = [(x, 1), (th, x * u), (u, -(th + 3 * u) / x)]\n"
+        "    return emerges(rates, clock=x, series=[(th, 1 - x**2 / 6 + x**4 / 120),"
+        " (u, -exact('1/3') + x**2 / 30)], until=exact('0.5'), goal=[th > exact('0.95885')])\n"
+    ),
+    "reaches": (
+        "x, t = unknown('x'), unknown('t')\n@theorem\ndef it():\n"
+        "    return reaches([(x, -x), (t, 1)], start=[x >= 1, x <= exact('1.1'), t == 0],"
+        " goal=[x == exact('0.5'), t >= exact('0.69'), t <= exact('0.79')], within=1)\n"
+    ),
+    "handover": (
+        "x, t = unknown('x'), unknown('t')\n@theorem\ndef first():\n"
+        "    return reaches([(x, -x), (t, 1)], start=[x >= 1, x <= exact('1.1'), t == 0],"
+        " goal=[x == exact('0.5'), t >= exact('0.69'), t <= exact('0.79')], within=1)\n"
+        "@theorem\ndef second():\n"
+        "    return reaches([(x, -2 * x), (t, 1)], start=[x == exact('0.5'), t >= exact('0.6'),"
+        " t <= exact('0.8')], goal=[x == exact('0.25'), t >= exact('0.94'), t <= exact('1.15')],"
+        " within=1)\n@theorem\ndef it():\n    return handed_over(first, second)\n"
+    ),
+    "encloses": (
+        "x = unknown('x')\n@theorem\ndef it():\n"
+        "    return encloses([(x, -x)], start=[x == 1], time=1, steps=8, goal=[x > exact('0.3')])\n"
+    ),
+}
+"""A program for each motion or root that the library follows, writes with `Book.number`, and checks
+at once with `certificates.check`, by the rule of the statement that it writes."""
+
+
+@pytest.mark.parametrize(("rule", "program"), list(_FOLLOWED.items()), ids=list(_FOLLOWED))
+def test_a_motion_that_the_library_checks_at_once_refuses_first_what_asks_too_much(
+    rule: str, program: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The library writes such a statement alone and checks it at once, so the prover's session does
+    not check it again as it is written. With 10 units for a statement of its rule, the check
+    refuses it before anything is written, and the library says so in the checker's words."""
+    real = _budget_for
+
+    def tight(data: Any, why: str = _TOO_MUCH) -> _Budget:
+        budget = real(data, why)
+        if isinstance(data, dict) and data.get("rule") == rule:
+            budget.left = budget.allowance = 10
+        return budget
+
+    monkeypatch.setattr(driver, "_budget_for", tight)
+    checked: list[object] = []
+    monkeypatch.setattr(Book, "_checked_as_written", lambda book, data: checked.append(data))
+    result = check_program("from totum import *\n" + program, "program.totum.py")
+    assert result.problems and _TOO_MUCH in result.problems[0].message
+    assert checked == []

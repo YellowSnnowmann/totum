@@ -130,9 +130,11 @@ Checking the file writes the derivation, then runs the independent checker. It r
 ```text
 margin_to_zero.totum.py: not finished (2 theorems; resting 2 on sorry, 1 on assumptions)
 proofs.json: ok (0 theorems about every case, 2 resting on what is open, checked again)
+proofs.json: 6,266 units of work, and at most 1% of a statement's allowance
 ```
 
-The open premise is why the plan is not finished; the final line shows that the conditional derivation was checked.
+The open premise is why the plan is not finished; the line `proofs.json: ok` shows that the conditional derivation
+was checked, and the last how much work that took ([ADR 129](../adr/0129-bounded-work-for-every-check.md)).
 
 ## What the search finds
 

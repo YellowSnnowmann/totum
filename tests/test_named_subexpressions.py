@@ -37,6 +37,7 @@ from totum.certificates.words import (
 )
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 # The programs are proved once, in one process, for all the tests that change their files.
 pytestmark = pytest.mark.xdist_group("named_subexpressions")
@@ -70,6 +71,17 @@ def opened(data: Data) -> list[list[str]]:
     checked = certificates.check(data)
     assert not checked.problems, checked.problems
     return [lines for _, _, found in checked.resting for _, _, lines in found]
+
+
+def not_written(program: str) -> str:
+    """Why the prover refuses to write the proofs of a program, in the second checker's words."""
+    result = check("from totum import *\n" + dedent(program), "names.totum.py")
+    assert result.ok, [problem.message for problem in result.problems]
+    book = Book()
+    with pytest.raises(NotWritten) as refused:
+        for one in result.theorems:
+            book.add(one)
+    return str(refused.value)
 
 
 def why(data: Data) -> str:
@@ -1262,18 +1274,17 @@ def test_a_law_prints_a_theorem_it_rests_on_without_its_names(tmp_path: Path) ->
 
 def test_a_name_over_the_position_of_a_sum_over_indices_is_refused_from_the_program() -> None:
     """`odd stands for 2 * n + 1` above "the sum of odd over indices from 0 up to n" would read,
-    by scope, as n (2 n + 1) == n**2, which is false: so it is refused, with no hand edit."""
-    data = written(
-        ODD.replace("i.sum(2 * i.position + 1)", 'i.sum(let("odd", 2 * i.position + 1))')
-    )
-    assert why(data) == (
+    by scope, as n (2 n + 1) == n**2, which is false: so it is refused, with no hand edit. The
+    prover checks the rule first, as the checker does, so it refuses to write it (ADR 129)."""
+    program = ODD.replace("i.sum(2 * i.position + 1)", 'i.sum(let("odd", 2 * i.position + 1))')
+    assert not_written(program) == (
         "the name 'odd' stands for a formula of n, which the words bind after its line; write it "
         "out where it is bound"
     )
 
 
 def test_a_name_over_a_family_value_of_a_sum_over_indices_is_refused_from_the_program() -> None:
-    data = written("""
+    words = not_written("""
         n = unknown("n")
 
         @theorem
@@ -1285,7 +1296,7 @@ def test_a_name_over_a_family_value_of_a_sum_over_indices_is_refused_from_the_pr
 
             return indexed(n, invariant)
         """)
-    assert why(data) == (
+    assert words == (
         "the name 'sq' stands for a formula of x at index, which the words bind after its line; "
         "write it out where it is bound"
     )
@@ -1349,7 +1360,22 @@ def test_a_name_that_is_a_word_of_the_name_of_an_atom_is_refused(name: str) -> N
 
 
 def test_a_word_of_the_name_of_an_atom_is_refused_in_a_file() -> None:
-    data = written(FAMILY.replace("{name}", "k2"))
+    """A name over a family value is refused before it is written, so the file is of a name over
+    an unknown that the sum does not bind, beside the atoms `x at index` and `x next`."""
+    data = written("""
+        n, m = unknown("n"), unknown("m")
+        K = let("k2", m**2 + 1)
+
+
+        @theorem
+        def it():
+            def invariant(i):
+                x = i.family("x")
+                return [i.sum(x**2 + x, through=True) == i.sum(x**2 + x) + x**2 + x, K > 0]
+
+            return indexed(n, invariant)
+        """)
+    assert not certificates.check(data).problems
     [entry] = data["statements"][0]["let"]
     entry[0] = "index"
     assert why(data) == "the name 'index' is taken by an atom, a field or a motion"

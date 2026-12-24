@@ -44,10 +44,11 @@ def written(program: str) -> dict[str, Any]:
 
 
 def timed(data: dict[str, Any]) -> tuple[float, list[str]]:
-    """How long the second checker takes for a file, and what it refuses."""
-    began = time.perf_counter()
+    """How long the second checker takes for a file, in CPU time, which other work on the machine
+    does not lengthen as it lengthens the time on a clock, and what it refuses."""
+    began = time.process_time()
     problems = certificates.check(data).problems
-    return time.perf_counter() - began, problems
+    return time.process_time() - began, problems
 
 
 def last(data: dict[str, Any]) -> dict[str, Any]:
