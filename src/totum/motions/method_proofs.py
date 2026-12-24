@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import CodeType
 
+from totum.certificates.statement_reader import _SURE_IN_A_WAY
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.joins import _by_the_deadline, _is_one_formula, _placed, put_together
@@ -516,6 +517,7 @@ def _is_one_ending(one: Ending, other: Ending) -> bool:
                 len(part.always),
                 part.by is None,
                 part.first is None,
+                part.sure,
             )
             for part in ending.parts
         ]
@@ -629,6 +631,8 @@ def tells(
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
     if len({one.name.lower() for one in ways}) != len(ways):
         raise ChemError("two endings have the same name")
+    if any(part.sure for one in ways for part in one.parts):
+        raise ChemError(_SURE_IN_A_WAY)
     following = bool(place or so_far) or tau is not None
     if open_why:
         if (

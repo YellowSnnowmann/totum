@@ -14,6 +14,7 @@ returns, `Method` and the places in it, are here.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from totum.certificates.statement_reader import _SURE_OF_NOTHING
 from totum.errors import ChemError
 from totum.prover import (
     Claim,
@@ -49,6 +50,8 @@ class Says:
     shows it adds that, as last of its goal, and so does what is written."""
     first: Claim | None = None
     """With `first`: `once` is so at the first moment at which this is, if there is one."""
+    sure: bool = False
+    """Only in what `goes` assumes: the motion gets to the moment of `once`."""
 
     def claims(self) -> tuple[Claim, ...]:
         """All that it says, also of its moment: its deadline, or what it is the first moment of."""
@@ -117,6 +120,7 @@ def says(
     for_each: Sequence[object] = (),
     by: object = None,
     first: object = None,
+    sure: bool = False,
 ) -> Says:
     """One thing that an ending says of the motion from its start on.
 
@@ -134,8 +138,14 @@ def says(
     moment at which `g >= 0`, if there is one, as `joined` with `first` does. Each needs `once`, and
     `first` takes no `always`. The answer or the way is shown by a `joined` with the same `by` or
     `first`.
+
+    `sure=True` is for what `goes` assumes: the motion gets to the moment of `once`, so one that
+    ends first is not spoken of. "The puck is still on the table at t = 5" is
+    `says(once=[t >= 5], sure=True)`.
     """
     soon, later = _as_claims(once, "once"), _as_claims(always, "always")
+    if not isinstance(sure, bool):
+        raise ChemError(f"`sure` is True or False, and not {sure!r}")
     if not soon and not later:
         raise ChemError("say what is then so, as in says(always=[x > 0])")
     numbers = _free_unknowns(for_each, "for_each")
@@ -149,7 +159,9 @@ def says(
         raise ChemError(
             "with `first`, say in `once` what is so at that moment, and nothing in `always`"
         )
-    made = Says(tuple(soon), tuple(later), numbers, deadline, moment)
+    if sure and not soon:
+        raise ChemError(_SURE_OF_NOTHING)
+    made = Says(tuple(soon), tuple(later), numbers, deadline, moment, sure)
     for number in numbers:
         if not any(_mentions(claim.of, {number}) for claim in made.claims()):
             raise ChemError(

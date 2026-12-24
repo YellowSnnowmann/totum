@@ -523,7 +523,8 @@ def _endings(table: _Table, endings: Iterable[Any], named: bool = True) -> list[
 def _part_of(table: _Table, part: Any) -> dict[str, Any]:
     """One thing that an ending says. With `by`, its goal ends with the claim that the clock is not
     past the deadline, as that of the joined that shows it does; and the clock and deadline are
-    written, and so is the comparison of `first`."""
+    written, and so are the comparison of `first`, and `sure`, by which the moment is assumed to
+    come."""
     goal = [table.claim(claim) for claim in part.once]
     moment: dict[str, Any] = {}
     if part.by is not None:
@@ -532,6 +533,8 @@ def _part_of(table: _Table, part: Any) -> dict[str, Any]:
         moment["by"] = [_data(table.formula(clock)), _data(table.formula(late))]
     if part.first is not None:
         moment["first"] = [part.first.kind, _data(table.formula(part.first.of))]
+    if part.sure:
+        moment["sure"] = True
     return {
         "each": [table.name(_names[n]) for n in part.for_each],
         "goal": goal,

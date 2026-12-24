@@ -16,7 +16,7 @@ from types import CodeType, FunctionType
 from typing import overload
 
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
-from totum.certificates.same_for_all import _losing_a_value
+from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -582,6 +582,12 @@ def _ask_no_defined_numbers(
     chosen = {table._names[number] for number in numbered if number in table._names}
     named = {table._fields[one] for one in fields if one in table._fields}
     why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
+    # So is what is so at a moment that is assumed to come (ADR 133): it is part of `taken`.
+    says = [part for one in inner.assuming for part in one.parts]
+    come = [table.formula(claim.of) for part in says if part.sure for claim in part.once]
+    why = _choosing_a_moment(table.atoms, come, chosen, named)
     if why is not None:
         raise ChemError(why)
 
