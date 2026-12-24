@@ -907,7 +907,7 @@ DEFINED: Data = {
     ],
 }
 """A number that the motion `rise` defines, with x' = 1/x, read and then refused for its empty
-proof: what the review of definitions whose rates divide made its hostile file from."""
+proof: the statement that `defined_by_a_chain` makes hostile files of."""
 
 
 def defined_by_a_chain(depth: int, where: str = "rates", padding: int = 0) -> Data:
