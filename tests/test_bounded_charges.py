@@ -54,9 +54,10 @@ from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _multiply_rational_matrices
 from totum.certificates.rules_motion import _carried as _carried_by_links
 from totum.certificates.rules_motion import _integral_over_cycle
+from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
 from totum.certificates.statements import Statement
-from totum.certificates.steps import Run
+from totum.certificates.steps import Placed, Run
 from totum.certificates.work import (
     _CALL_TOO_MUCH,
     _DATA_TOO_MUCH,
@@ -623,3 +624,82 @@ def test_a_public_method_of_a_tube_takes_an_allowance_of_its_own() -> None:
     assert str(refused.value) == _CALL_TOO_MUCH
     with unbounded():
         assert huge.size() == sum(map(abs, huge.terms.values()))
+
+
+# --- Numbers the same for all, and the public methods of runs. ---------------------------------
+
+
+def _value_as_before(s: Statement, formula: Polynomial, values: dict[int, Fraction]) -> Fraction:
+    """`same_for_all._value_at` as it was: each atom worked out again for each way down to it, in
+    calls."""
+
+    def total(of: Polynomial) -> Fraction:
+        found = Fraction(0)
+        for monomial, number in of.items():
+            term = number
+            for atom, power in monomial:
+                term *= value(atom) ** power
+            found += term
+        return found
+
+    def value(atom: int) -> Fraction:
+        one = s.atoms[atom]
+        if one.kind in ("unknown", "whole"):
+            if atom not in values:
+                raise Refused("the witness gives no value to what a number is made of")
+            return values[atom]
+        below = total(one.of)
+        if below == 0:
+            raise Refused("a formula of a number has no value at the witness")
+        return 1 / below
+
+    return total(formula)
+
+
+def _outcome(call: Callable[..., Any], *arguments: Any) -> Any:
+    try:
+        return call(*arguments)
+    except Refused as refused:
+        return str(refused)
+
+
+def test_a_number_at_a_witness_works_each_atom_out_once_with_the_same_value() -> None:
+    chooser = random.Random(121)
+    for _ in range(300):
+        atoms = [Atom("unknown", f"x{n}") for n in range(3)]
+        for _ in range(chooser.randrange(1, 8)):
+            parts = chooser.sample(range(len(atoms)), min(len(atoms), 2))
+            of: Polynomial = {
+                ((part, chooser.randrange(1, 3)),): Fraction(chooser.randrange(-2, 3))
+                for part in parts
+            }
+            of[()] = Fraction(chooser.randrange(-2, 3))
+            atoms.append(Atom("inverse", of=of))
+        values = {n: Fraction(chooser.randrange(-3, 4)) for n in range(3) if chooser.random() < 0.9}
+        s = Statement("numbers", atoms, [], [], [], [], [], {}, set())
+        formula = {((len(atoms) - 1, 1),): Fraction(1), ((0, 1),): Fraction(2)}
+        assert _outcome(_value_at, s, formula, values) == _outcome(
+            _value_as_before, s, formula, values
+        )
+    # A chain of one over a formula of the one before, in which each is twice: as many ways down
+    # to the first as 2 to the length, but each atom is worked out once, with no call in a call.
+    atoms = [Atom("unknown", "x")]
+    for n in range(4_095):
+        twice: Polynomial = {((n, 1),): Fraction(0), ((n, 2),): Fraction(0), (): Fraction(1)}
+        atoms.append(Atom("inverse", of=twice))
+    s = Statement("numbers", atoms, [], [], [], [], [], {}, set())
+    found, units = spent(_value_at, s, {((4_095, 1),): Fraction(1)}, {0: Fraction(1)})
+    assert found == 1 and units < 4_096 * 1_000
+
+
+def test_each_public_method_of_a_run_and_of_what_it_places_takes_an_allowance_of_its_own() -> None:
+    methods: list[object] = [Run.__init__, Run.go, Run.last, Run.fact, Run.read, Run.same]
+    methods += [Placed.__init__, Placed.put, Placed.ask_for, Placed.ask_for_premises]
+    methods += [Placed.ask_for_bounds, Tube.plus, Tube.times, Tube.size, Tube.least, Tube.at]
+    methods += [Tube.when, Tube.slope]
+    for method in methods:
+        assert hasattr(method, "__wrapped__"), method
+    many = [Atom("unknown", f"x{n}") for n in range(600_000)]
+    with pytest.raises(_TooMuchWork) as refused:
+        Run(many, [])
+    assert str(refused.value) == _CALL_TOO_MUCH
