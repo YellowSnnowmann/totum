@@ -24,6 +24,13 @@ whether the words still say what was checked. Each refusal here is one way in wh
 - A rule whose words are made while it is checked, or by itself, takes no name: those words would
   print without them, or from atoms of another statement (`_NO_NAMES`).
 
+The work of working out the names is charged to the statement's budget too (ADR 129), and a
+statement that runs out of it there is refused with the words of the cap on that work first.
+
+This module also keeps the words of the refusals of printing (`_PRINT_TOO_MUCH`, `_WORDS_TOO_LONG`,
+`_NUMBER_TOO_LARGE`): a test holds every other string of `words.py` to be a word that its lines may
+print, which no name may be.
+
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
@@ -43,6 +50,7 @@ from .polynomials import (
     _weight,
 )
 from .statements import Let, Statement
+from .work import _add_numbers, _within
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
@@ -134,6 +142,31 @@ _ONE_WORD = "the name {!r} stands for one unknown, or pi, which prints as one wo
 """What is said of a name of one unknown, a whole number, pi or a box root alone."""
 
 
+_PRINT_TOO_MUCH = (
+    "the names of this statement take too much work to print; name fewer or smaller formulas"
+)
+"""What is said of names whose folds and checks would take more than `words._WORK` to print, or
+whose print runs out of the statement's budget (ADR 124, ADR 129)."""
+
+
+_MOST_WORDS = 16_000_000
+"""The most characters that the words of one statement may have, and that one print may keep of
+the words of its atoms: 10.5 times the most that an honest statement prints, 1,520,707 in a
+`partials` of the library (ADR 129)."""
+
+
+_WORDS_TOO_LONG = f"the words of this statement would be longer than {_MOST_WORDS:,} characters"
+
+
+_MOST_PRINTED_BITS = 14_284
+"""The most bits that the top, or the bottom, of a number in the words may have. A number of 14,284
+bits has at most 4,300 digits, which `str` writes under the interpreter's own limit; one of 14,285
+bits may have 4,301. So the words of a statement never depend on that limit, nor fail on it."""
+
+
+_NUMBER_TOO_LARGE = f"a number in the words would have more than {_MOST_PRINTED_BITS:,} bits"
+
+
 def _bound_name(name: str, reached: Iterable[str]) -> str:
     """What is said of a name over what the words bind, with the names of what it reaches. The
     words say it (`words._ask_names_bind_nothing`), and the prover too, of the numbers that
@@ -200,7 +233,10 @@ def _read_lets(data: Json, s: Statement, explicit: Iterable[str]) -> tuple[Let, 
             f"the name {name!r} reads as the differential of an integral; choose another",
         )
         _ask(name not in names, f"the name {name!r} is given twice")
-        expansion = _expanded(formula, atoms, lets, work)
+        # Its work is the statement's too: a statement that runs out of it here is told so with
+        # the words of this cap first (ADR 129).
+        with _within(_TOO_MUCH):
+            expansion = _expanded(formula, atoms, lets, work)
         _ask_stands_for_enough(atoms, name, expansion)
         key = frozenset(expansion.items())
         _ask(
@@ -267,7 +303,7 @@ def _expanded(data: Json, atoms: list[Atom], lets: list[Let], work: list[int]) -
                 _ask(work[0] >= 0, _TOO_MUCH)
                 part = _times(part, formula)
         for monomial, of in part.items():
-            total[monomial] = total.get(monomial, Fraction(0)) + of
+            total[monomial] = _add_numbers(total.get(monomial, Fraction(0)), of)
         _ask(len(total) <= _SIZE, _TOO_LARGE)
     found = {monomial: of for monomial, of in total.items() if of}
     _ask(_weight(found) <= _SIZE, _TOO_LARGE)
