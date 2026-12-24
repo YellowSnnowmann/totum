@@ -109,6 +109,37 @@ needs a formula for each of its numbers, of what never changes: `far.where([(M, 
   from the later of the two moments on, and what was so only at the moment reached is forgotten. A motion that ends
   first is spoken of too, and gets nothing from it: a way that waits says what comes unless the motion ends first, and
   one that says only `always` cannot wait.
+- **With `once` and `sure=True`.** The motion gets to that moment. One that ends first, or that `throughout` cuts
+  first, is not spoken of.
+
+### A moment that is assumed to come
+
+"If the puck is still on the table at t = 5, the table is at least 5 w long." The table ends the motion:
+`throughout=[L - x >= 0]`. With `once=[t >= 5]` alone, a puck that falls off at t = 1 ends first, so it is spoken of,
+and the claim is false of it. `says(once=[t >= 5], sure=True)` leaves it out, and prints:
+
+```text
+the motion gets to a moment, at the start or later, at which: t - 5 >= 0
+```
+
+- It is only for what `goes` assumes. A way of `goes` and an ending of `tells` say that a moment comes unless the
+  motion ends first, and neither takes it.
+- `says(once=[t > N], for_each=[N], sure=True)` speaks only of motions that go on for ever.
+- **A proof takes the same from it as from `once` alone.** Nothing says that the moment comes, so a claim that is
+  true only because of it can be stated, and not yet shown. `always=[L - 5 * w >= 0]` above is one: no rule takes a
+  claim of fixed numbers from a later moment back to the start. `once=[L - 5 * w >= 0]` is shown, at that moment.
+- Inside [`same_for_all`](language/claims.md#numbers-the-same-for-all), nothing in its `once` is made of a number or a
+  field that is chosen: a choice could put the moment past the end of every motion.
+
+Before you state such a goal, ask:
+
+1. Can the motion get to the moment inside `throughout`? With `throughout=[f > d]` it ends where `f == d`, so
+   `once=[f <= d]` never comes, and the claim says nothing. Write `f >= d`.
+2. Does `throughout` cut the motion where the stretch that you mean ends, and not later?
+3. Does `throughout` or `start` name a number that `same_for_all` chooses? A choice could cut each motion before the
+   moment, or leave none. Only what is in `once` is asked.
+
+[ADR 133](../adr/0133-a-moment-that-is-assumed-to-come.md) has the argument.
 
 ## Splits
 

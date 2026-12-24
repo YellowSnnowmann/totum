@@ -343,6 +343,8 @@ shown from the place, and each part of it without a goal has `before`: a proof f
 ## How a motion goes
 
 A `goes` statement has `ways`, endings as `tells` has them, and `assuming`, each with `some` and `says` and no name.
+A part of `assuming` with a `goal` may have `"sure": true`: the motion gets to that moment. A way may not, and no step
+of a proof reads it.
 `exact` says that it speaks only of fractions for what is `fixed`. `by` is one of these:
 
 | Field | What the rest of it has |
