@@ -249,8 +249,11 @@ these ways". A side yes prints "answer: yes, all of it is so".
 - Nothing builds on a `goes` but another `goes`: no `joined`, `comes_back`, or `goes_by` takes it, as its ways are true
   only of the motions that meet its assumptions.
 - A number of a way is a formula. It cannot be where something settles yet.
-- An assumed `always X` is refuted by nothing: a rule that a motion that is sure to fail X is not spoken of needs
-  `sure` as a proof step, and totum keeps that only as words ([ADR 68](../adr/0068-the-checker-prints-only-what-it-checked.md)).
+- An assumed `always X` is refuted by nothing: a rule that a motion that is bound to fail X is not spoken of needs, as
+  a proof step, a statement's own mark that no motion ends before its goal, which totum keeps only for the words
+  ([ADR 68](../adr/0068-the-checker-prints-only-what-it-checked.md)). That mark is not `sure=True` of an assumption,
+  above ([ADR 133](../adr/0133-a-moment-that-is-assumed-to-come.md)): one is shown of a statement, and the other is
+  assumed of the motions spoken of. Neither is a step that a proof may use.
 - A number of `for_each` of an assumption is put in for only where it is not inside a root, a division, or another
   atom: the second checker refuses that. The prover asks more, that all of each such claim is made of plain unknowns.
 - No exact example checks a `goes`, as none follows a motion through time: a stated one stays a listed gap.
