@@ -60,8 +60,8 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
 | `stream.py` | 243 | Reading plain or gzip JSON as a stream, spooling motion steps, to as many levels as a statement may nest; `read` |
 | `atoms.py` | 172 | `Atom` and `Jet`: what an atom is, as data |
-| `polynomials.py` | 344 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; powers of at most 1,000 in what is read |
 | `intervals.py` | 220 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128) |
+| `polynomials.py` | 344 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; powers of at most 1,000 in what is read |
 | `rational.py` | 99 | Exact rational lists and matrices for the standalone certificates |
 
 ### What a formula is and what is true of it

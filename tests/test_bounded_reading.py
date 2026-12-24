@@ -286,7 +286,11 @@ def test_a_power_of_one_term_is_the_product_of_its_copies() -> None:
         assert list(_power(one, power)) == list(by_products(one, power))
     assert _power({((0, 1),): Fraction(0)}, 3) == {}
     assert _power({}, 0) == {(): 1}
-    assert _power({((0, 1),): Fraction(2)}, 10**6) == {((0, 10**6),): Fraction(2) ** 10**6}
+    # Its number is asked first whether it would pass the cap on exact numbers (ADR 128): 2 to
+    # the 100,000 has 100,001 bits, and 2 to the 1,000,000 a million, refused before it is made.
+    assert _power({((0, 1),): Fraction(2)}, 10**5) == {((0, 10**5),): Fraction(2) ** 10**5}
+    with pytest.raises(Refused, match="more than 131,072 bits"):
+        _power({((0, 1),): Fraction(2)}, 10**6)
 
 
 # --- Fields. ---------------------------------------------------------------------------------

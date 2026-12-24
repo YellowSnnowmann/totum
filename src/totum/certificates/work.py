@@ -400,7 +400,7 @@ def _record(kind: str, number: int, budget: _Budget) -> None:
 
 def _words(number: Fraction | int) -> int:
     """How many words of 64 bits a number takes: its top and its bottom together, and one more."""
-    if isinstance(number, int):
+    if type(number) is int:
         return 1 + (number.bit_length() + 1) // 64
     return 1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
 
@@ -412,7 +412,10 @@ def _terms_work(a: Polynomial) -> int:
 
 def _numbers_words(a: Polynomial) -> int:
     """L: the words of all the numbers of a polynomial."""
-    return sum(map(_words, a.values()))
+    return sum(
+        1 + (number.numerator.bit_length() + number.denominator.bit_length()) // 64
+        for number in a.values()
+    )
 
 
 def _pass_work(a: Polynomial) -> int:
