@@ -88,7 +88,8 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
-| `words.py` | 1,772 | What a statement says, in words, from the checked data, with the names that it has (`_fold`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
+| `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
+| `words.py` | 1,551 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
 | `witnesses.py` | 283 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 

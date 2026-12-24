@@ -24,17 +24,10 @@ import pytest
 
 from totum import ChemError, certificates
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.folds import _fold, _named, _put_names, _Work
 from totum.certificates.polynomials import _times
 from totum.certificates.statement_reader import _read_statement
-from totum.certificates.words import (
-    _fold,
-    _formula_in_words,
-    _named,
-    _Names,
-    _put_names,
-    _Work,
-    in_words,
-)
+from totum.certificates.words import _formula_in_words, _Names, in_words
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
 from totum.prover.witness.table import NotWritten
@@ -1988,15 +1981,15 @@ def test_a_name_of_long_terms_weighs_its_factors_and_not_only_its_terms() -> Non
 
 def test_printing_weighs_the_factors_of_the_terms_that_it_looks_through() -> None:
     """To look through one term of 200 atoms for a name spends 201 of the budget, and not 1."""
-    from totum.certificates import words
+    from totum.certificates import folds
 
     long: Polynomial = {tuple((n, 1) for n in range(200)): Fraction(1)}
-    name = words._named(200, {tuple((n, 1) for n in range(199)): Fraction(1)})
-    plenty, little = words._Work(10**6), words._Work(150)
-    words._divided(long, name[1], name[2], plenty)
+    name = folds._named(200, {tuple((n, 1) for n in range(199)): Fraction(1)})
+    plenty, little = folds._Work(10**6), folds._Work(150)
+    folds._divided(long, name[1], name[2], plenty)
     assert 10**6 - plenty.left >= 201
     with pytest.raises(Refused, match="too much work to print"):
-        words._divided(long, name[1], name[2], little)
+        folds._divided(long, name[1], name[2], little)
 
 
 def test_an_atom_to_a_large_power_costs_nothing_more_in_a_name(

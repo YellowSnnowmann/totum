@@ -24,6 +24,7 @@ from totum.certificates.atom_reader import (
 from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, _atoms_in
 from totum.certificates.atoms import Follow as FollowAtom
 from totum.certificates.core import _TOO_MANY_DIGITS, _WHAT_A_NUMBER_IS, Refused
+from totum.certificates.folds import _lone_atom
 from totum.certificates.follows import _key as _definition_key
 from totum.certificates.formulas import _vanishes, _window_parts
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
@@ -36,7 +37,6 @@ from totum.certificates.polynomials import (
     _times,
 )
 from totum.certificates.statements import Definition
-from totum.certificates.words import _lone_atom
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _Below
 from totum.prover.core.claims import Claim

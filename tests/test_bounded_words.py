@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from totum import ChemError, certificates
-from totum.certificates import lets, words
+from totum.certificates import folds, lets, words
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.polynomials import _atom, _number, _says, _times
@@ -313,14 +313,14 @@ def test_a_division_by_a_name_spends_each_operation_on_two_numbers() -> None:
     big = Fraction(3**200, 7**90)
     a = plus(one(0, 2, big), one(0, 1, big), _number(big))
     by = plus(one(0, 1), _number(1))
-    name = words._named(1, by)
+    name = folds._named(1, by)
     plenty = _Budget(10**9, "too much")
     with _opened(plenty):
-        found = words._divided(a, by, name[2], words._Work(10**6))
-    assert found == words._divided(a, by, name[2], words._Work(10**6))
+        found = folds._divided(a, by, name[2], folds._Work(10**6))
+    assert found == folds._divided(a, by, name[2], folds._Work(10**6))
     assert plenty.spent() > 0
     with _opened(_Budget(plenty.spent() - 1, "too much")), pytest.raises(_TooMuchWork):
-        words._divided(a, by, name[2], words._Work(10**6))
+        folds._divided(a, by, name[2], folds._Work(10**6))
 
 
 def test_putting_names_back_spends_each_sum_of_two_numbers() -> None:
@@ -328,8 +328,8 @@ def test_putting_names_back_spends_each_sum_of_two_numbers() -> None:
     back = {3: plus(one(1, 1), one(2, 1))}
     budget = _Budget(10**9, "too much")
     with _opened(budget):
-        assert words._put_names(form, back, words._Work(100)) == words._put_names(
-            form, back, words._Work(100)
+        assert folds._put_names(form, back, folds._Work(100)) == folds._put_names(
+            form, back, folds._Work(100)
         )
     assert budget.spent() > 0
 
@@ -342,7 +342,7 @@ def test_names_that_run_out_of_the_statement_budget_say_so_with_their_own_words_
     atoms = [Atom("unknown", "x"), Atom("unknown", "y")]
     s = numbers_statement(atoms, plus(one(0, 2), one(1, 2), _number(1)))
     s.lets = (Let("A", plus(one(0, 2), one(1, 2))),)
-    real = words._fold
+    real = folds._fold
 
     def costly(*arguments: Any) -> Any:
         _spend(10**9)
