@@ -4,7 +4,7 @@ A "joined" with `moments` says, moment by moment, what is so at each: the first 
 each later one from the one before. Its links are gone through in order, as for any "joined", and
 a marker `{"moment": k, ...}` ends the stretch of moment k, with the proofs of what is so at it.
 The links after the last marker begin at the last moment, and `proofs` shows `always` from there
-on. `_check_links` in `rules_motion.py` goes through the links; `_Chain` holds what is known from
+on. `_check_links` in `rules_joined.py` goes through the links; `_Chain` holds what is known from
 one stretch to the next and checks each marker.
 
 What it keeps across the links, beside what `_check_links` keeps (`ever`, what is true from the

@@ -33,7 +33,7 @@ ends first, so it meets the assumption, and L - 5 w = -4.
   t - 5 >= 0", with "for each number N" or "for all numbers N and T" before it. "From that moment on" follows as before.
 - **The file** has `"sure": true` in the part. It is absent when it is false, so an old file, and what is printed of
   it, is the same. An older checker refuses the field, so it never reads such a part as one without it.
-- **A proof takes from such a part exactly what it takes from one without `sure`.** `rules_motion._assume` does not
+- **A proof takes from such a part exactly what it takes from one without `sure`.** `rules_joined._assume` does not
   look at the flag. No fact, no wait and no claim comes from it.
 - **No chosen number or field is in the `once` of such a part**, at any depth, inside `same_for_all`. With
   `once=[t >= C]`, a C past the end of every motion would leave none to speak of, and "there is C with which this is

@@ -1009,7 +1009,7 @@ def _assume(told: _Told, one: Assumed) -> list[Claim]:
     that does not end first, from a moment at which `once` is true. While nothing has been waited
     for, that is where the chain goes on. Once it has, that moment may be an earlier one: the chain
     goes on from the later of the two, at which only `always` is known (`_assume` in
-    `certificates/rules_motion.py`).
+    `certificates/rules_joined.py`).
     """
     with told.at(False):
         for number, value in one.each.items():

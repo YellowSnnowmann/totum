@@ -24,8 +24,8 @@ from test_methods_that_follow import LATE
 
 from totum import certificates
 from totum.certificates.formulas import _CLEARING_A_ROOT
+from totum.certificates.rules_joined import _common_starting_claims
 from totum.certificates.rules_methods import _ending_key
-from totum.certificates.rules_motion import _common_starting_claims
 from totum.certificates.shapes import _Keys
 from totum.certificates.statements import Ending, Moment, Says, Statement
 from totum.certificates.work import _TOO_MUCH

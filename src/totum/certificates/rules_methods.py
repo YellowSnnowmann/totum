@@ -16,7 +16,7 @@ from .formulas import _reachable, _unknowns, _unknowns_and_wholes, _vanishes
 from .placed import Placed, _lone_atom, _same_atom
 from .points import _premise_formulas
 from .polynomials import _add, _ask_unknowns, _atom, _number, _polynomial
-from .rules_motion import _check_joined
+from .rules_joined import _check_joined
 from .shapes import Shape, _Keys
 from .statement_reader import _MARKER, _PARTS
 from .statements import Ending, Moment, Says, Statement

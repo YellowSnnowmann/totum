@@ -64,7 +64,7 @@ from totum.certificates.lets import _NUMBER_TOO_LARGE
 from totum.certificates.placed import Placed
 from totum.certificates.polynomials import _weight
 from totum.certificates.rational import _determinant, _dot, _multiply_rational_matrices
-from totum.certificates.rules_motion import _carried as _carried_by_links
+from totum.certificates.rules_joined import _carried as _carried_by_links
 from totum.certificates.rules_motion import _integral_over_cycle
 from totum.certificates.same_for_all import _value_at
 from totum.certificates.shapes import _AsWritten, _Keys
@@ -516,7 +516,7 @@ def test_what_carried_makes_again_is_kept_while_it_works_and_given_back_after() 
 
 
 def _carried_as_before(s: Statement, followed: set[int]) -> bool:
-    """`rules_motion._carried` by passes over all the rates until none is added, as it was."""
+    """`rules_joined._carried` by passes over all the rates until none is added, as it was."""
     carried = followed & s.rates.keys()
     if any(not _atoms_in(s.rates[atom]) <= s.rates.keys() | s.fixed for atom in carried):
         return False

@@ -31,12 +31,12 @@ from .questions import _ask_question, _check_whether
 from .rounds import _check_comes_back, _check_handover
 from .rules_cases import _check_cases, _check_each_n, _check_point, _check_witness_terms
 from .rules_goes import _check_goes
+from .rules_joined import _check_joined
 from .rules_methods import _check_tells
 from .rules_motion import (
     _check_eventually,
     _check_happens,
     _check_hits,
-    _check_joined,
     _check_lasts,
     _check_no_closed_orbit,
     _check_repeats,
