@@ -293,7 +293,10 @@ def _point(asked: Statement, data: Json) -> dict[int, Fraction]:
     for atom, value in point.items():
         one = asked.atoms[atom]
         _ask(_in_declared_bounds(one, value), "the point is outside a declared bound")
-        _ask(one.kind != "whole" or value.denominator == 1, "the point gives a whole number")
+        _ask(
+            one.kind != "whole" or value.denominator == 1,
+            "the point gives a whole unknown a value that is not whole",
+        )
     for claim in [*asked.given, *asked.start]:
         _ask(
             _holds(asked.atoms, claim, point),

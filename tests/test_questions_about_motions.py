@@ -1476,3 +1476,12 @@ def test_never_when_takes_no_number_that_a_motion_defines_in_the_rest(in_a_chain
         "`never_when` takes no number that a motion defines in the rest of what comes, as `when` "
         "takes none"
     )
+
+
+def test_a_point_gives_a_whole_unknown_a_whole_value() -> None:
+    from totum.certificates.motion_questions import _point
+
+    asked = Statement("goes", [certificates.Atom("whole", "n")], [], [], [], [], [], {}, {0})
+    with pytest.raises(certificates.Refused) as refused:
+        _point(asked, [[0, "1/2"]])
+    assert str(refused.value) == "the point gives a whole unknown a value that is not whole"
