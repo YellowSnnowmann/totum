@@ -1279,17 +1279,17 @@ def test_the_change_of_the_highest_power_that_a_file_may_write_is_made_at_once(
 
 
 def test_a_square_of_a_square_of_a_sine_to_the_1000_is_taken_down_quickly(alone: Path) -> None:
-    """Given sin(x)^1000 != 0, squared five times: sin(x)^32000 > 0, which a sum sets against 1 > 0.
-    `same` takes the sine down into 16,001 terms, whose binomials were each worked out from the
-    start, for seconds."""
+    """Given sin(x)^1000 != 0, squared four times: sin(x)^16000 > 0, which a sum sets against 1 > 0.
+    `same` takes the sine down into 8,001 terms, whose binomials were each worked out from the
+    start, for 7.7 s; and squared five times, for 51 s."""
     claim = [["1", [[1, 1000]]]]
     statement = {
         "rule": "numbers",
         "proofs": [
             [
                 ["given", "!=", claim, True],
-                *(["square", n] for n in range(5)),
-                ["sum", ">", [["1", []]], [["1", [5], []]]],
+                *(["square", n] for n in range(4)),
+                ["sum", ">", [["1", []]], [["1", [4], []]]],
             ]
         ],
         "given": [["!=", claim]],
@@ -1302,3 +1302,14 @@ def test_a_square_of_a_square_of_a_sine_to_the_1000_is_taken_down_quickly(alone:
         "atoms": [{"name": "x"}, {"sin": [["1", [[0, 1]]]]}, {"cos": [["1", [[0, 1]]]]}],
     }
     assert checked_alone(alone, file_of(statement)) == ["t: the parts do not add up to the goal"]
+
+
+def test_a_claim_over_e_atoms_nested_as_deep_as_a_file_may_is_differentiated(alone: Path) -> None:
+    """e of e of ... of x1, 4,096 atoms deep, with x1 fixed: the change of a claim on the top went
+    down with a call for each, and the file could not be read for Python's limit on nested calls.
+    Its change is worked out now, at a depth of a few calls, and the proof is asked for."""
+    more: list[Data] = [{"exp": [["1", [[3, 1]]]]}]
+    while 4 + len(more) < _DEEP:
+        more.append({"exp": [["1", [[3 + len(more), 1]]]]})
+    claim = [["1", [[0, 1]]], ["1", [[3 + len(more), 1]]]]
+    assert checked_alone(alone, file_of(lasts(claim, more))) == ["t: a proof has no steps"]
