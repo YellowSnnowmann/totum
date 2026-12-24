@@ -1,5 +1,5 @@
 ---
-description: Where proofs for every case stop, of motions, matrices, methods and the numbers that a motion defines.
+description: Where proofs for every case stop, of motions, matrices, methods, moments one after another and questions about how a motion goes.
 ---
 
 # Limits of proofs for every case
@@ -175,3 +175,43 @@ claim that it cannot show, with a case if it finds one.
   [what cancels still counts](../every-case-trust.md#what-cancels-still-counts).
 - The rate added up by [`returns`](../returns.md) must be a polynomial in the countdown with
   fixed coefficients. A division by the countdown or dependence on another moving unknown is refused.
+
+## Moments one after another
+
+[Moments one after another](../every-case/joining.md#moments-one-after-another) hold at most 16 moments in all the
+parts of a statement ([ADR 130](../../adr/0130-moments-one-after-another.md)).
+
+- They are not in what `goes` assumes, nor in a motion with an event that has to happen, and nothing builds on a chain.
+- `first` takes `>=` or `==`, and only `>=` with `after` or `comes`. No field is in the formula of a moment after
+  another.
+- A moment that comes has no deadline, and `comes` with `after` takes a start that leaves the level at the first
+  order; the "if" form covers one that leaves it only at the second.
+- `either` splits the motions by a whole life, and not by a claim at a moment. Moments do not move with the start, so
+  they have no derivatives in it.
+
+## Claims at the moments of `when`
+
+[`so` with `when`](../methods.md#claims-at-some-moments) in a part of an ending or a way says what is so at the moments
+at which all of `when` is ([ADR 131](../../adr/0131-claims-at-the-moments-at-which-something-is-so.md)).
+
+- It is not in an answer from later, in what `goes` assumes, with `first`, or after moments one after another.
+- `when` holds no number that a motion defines. `abs` says the same only for a strict `when`.
+- No event in `goes` ties the moments of one motion together, as the time since the last or a count of them.
+
+## Questions about how a motion goes
+
+[A question about a motion](../goes.md#questions-about-how-a-motion-goes) is answered yes by a `goes`, or no by a point,
+a `goes` from it that goes the other side, and a `lasts_for`
+([ADR 132](../../adr/0132-questions-about-how-a-motion-goes.md)).
+
+- A way with a deadline, or with `so` after a moment of `once`, has no other side yet. In a chain, neither has `up_to`,
+  a failing place after a moment by a deadline or one that a link waits for, `never` of a moment that comes after
+  another, or `never_when` after first moments.
+- What holds at every moment is of `>` and `>=` alone. What is asked takes no premise, field or derivative in the
+  start, and no number that a motion defines in what is given, at first or at every moment.
+- A first moment of the other side is of a polynomial of unknowns, and with `==` not above zero at the point; a formula
+  of `each` takes away no atom of a claim that may have no value.
+- Numbers the same for all around what is asked are not done, nor a failing part that depends on the value of a way's
+  numbers, nor a horizon from anything but `lasts_for`.
+- A question is no fact that another proof may use. The prover's `fails_at` refuses a point that gives a whole unknown
+  its value, which the checker takes.
