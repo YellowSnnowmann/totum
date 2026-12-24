@@ -935,9 +935,77 @@ def test_a_moment_assumed_to_come_with_no_deadline_needs_a_motion_for_ever() -> 
 
 def test_a_moment_assumed_to_come_after_the_horizon_is_refused() -> None:
     """A deadline of 3 for t = 1, with a motion shown to go on only to 2: the motion may end
-    before the moment, and the assumption not."""
-    program = SURE.replace("SURE_E", "[(0, 0, 3)]").replace("deadline=2)", "deadline=3)")
+    before the moment, and the assumption not. The failing part keeps its deadline of 2, so only
+    the copy of what is assumed is past the horizon."""
+    program = SURE.replace("SURE_E", "[(0, 0, 3)]").replace(
+        "return hits(t - 1, moving, rising_by=1, clock=c, deadline=2)",
+        "return hits(t - 1, moving, rising_by=1, clock=c, deadline=3)",
+    )
     assert problem(program) == "a deadline is after the time that the motion goes on for"
+
+
+TRUE_BUT_ANSWERED_NO = """
+x, t, c, a = unknown("x"), unknown("t"), unknown("c"), unknown("a")
+moving = [(x, 1), (t, 1), (c, 1)]
+there = says(once=[t - 5 >= 0], sure=True)
+early = ending("it is early", says(always=[1 / 4 - t >= 0]))
+failing = [fails("moment", claim=0, deadline=1 / 2)]
+gone = other_side([early], failing, clock=c, assuming=[there], sure=[(0, 0, 6)])
+
+
+@theorem
+def it_gets_to_five():
+    return hits(t - 5, moving, rising_by=1, clock=c, deadline=6)
+
+
+@theorem
+def it_gets_past_a_third():
+    return hits(t - 1 / 3, moving, rising_by=1, clock=c, deadline=1 / 2)
+
+
+@theorem
+def it_is_late():
+    with given(a == 0):
+        return goes(
+            moving, [x == 0, t == 0, c == 0], [gone], throughout=[1 - x > 0],
+            by=answers(gone, [[it_gets_to_five], [it_gets_past_a_third]]),
+        )
+
+
+@theorem
+def it_goes_on_to_a_half():
+    with given(a == 0):
+        return lasts_for(
+            1 / 2, moving, clock=c, box=[(x, 0, 1), (t, 0, 1)], at_end=[c >= 1 / 2],
+            always=[1 - x > 0],
+            never_falls=[x - c >= 0, c - x >= 0, t - c >= 0, c - t >= 0, c >= 0],
+        )
+
+
+@theorem
+def is_it_early():
+    with given(a >= 0):
+        return whether(
+            lambda by: goes(
+                [(x, 1), (t, 1)], [x == a, t == 0], [early], throughout=[1 - x > 0],
+                assuming=[there], by=by,
+            ),
+            no=fails_at(
+                [(a, 0), (x, 0), (t, 0)], clock=c, fails=failing, sure=[(0, 0, 6)],
+                shown_by=it_is_late, lasting=it_goes_on_to_a_half,
+            ),
+        )
+"""
+
+
+def test_a_true_question_is_not_answered_no_by_a_moment_assumed_past_the_horizon() -> None:
+    """Each motion ends before t = 1, where 1 - x > 0 fails, so none gets to t >= 5, which is
+    assumed to come: the way is said of no motion, and the question is true. The answer no copies
+    the assumption by a deadline of 6, which `hits` shows of a motion that is gone by then; the
+    horizon is 1/2, so the copy says nothing of the motion from the point, and is refused."""
+    assert problem(TRUE_BUT_ANSWERED_NO) == (
+        "a deadline is after the time that the motion goes on for"
+    )
 
 
 @pytest.fixture(scope="module")
