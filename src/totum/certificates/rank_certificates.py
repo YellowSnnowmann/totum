@@ -8,7 +8,6 @@ polynomial. Each operation on two numbers is charged to the current budget befor
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-
 from .core import Refused, _ask, _read_number
 from .names import _plain_name
 from .polynomials import _partial_derivative, _polynomial
