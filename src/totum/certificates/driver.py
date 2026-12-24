@@ -154,6 +154,28 @@ def _printed(theorem: str, session: _Session, number: int) -> list[str]:
         raise Refused(f"{theorem}: {error}") from error
 
 
+def _without_frames[E: BaseException](error: E) -> E:
+    """The error, to be kept after its check: with no traceback, and none on the errors chained to
+    it (`__cause__`, `__context__`).
+
+    A traceback holds each frame that the error went through, with all that the frame held: the
+    runs with their facts, the tables of what atoms name, the polynomials being made, and through
+    the session's own frame the session. So a kept refusal kept the whole check that raised it, and
+    its weight against the statement's budget (`work._Kept`), for as long as the refusal was kept.
+    The chain is kept, and so are the words: `str` and `repr` read only an error's arguments.
+    """
+    waiting: list[BaseException] = [error]
+    seen: set[int] = set()
+    while waiting:
+        one = waiting.pop()
+        if id(one) in seen:
+            continue
+        seen.add(id(one))
+        one.__traceback__ = None
+        waiting += [chained for chained in (one.__cause__, one.__context__) if chained is not None]
+    return error
+
+
 class _Lines(list[str]):
     """The lines of a statement's words, printed once and given to each theorem that shows it as
     this one list, which nothing may change: a statement shown many times is not copied for each."""
@@ -194,7 +216,9 @@ class _Session:
         """For each statement, the budget that it spent from, or `None` if it was refused before
         its size was known."""
         self.refused: list[Exception | None] = []
-        """For each statement, why it was refused, or `None`."""
+        """For each statement, why it was refused, or `None`: the error, without the frames of
+        the check that raised it (`_without_frames`), so that a refused statement keeps nothing of
+        its check."""
         self.stages: list[str] = []
         """For each statement, what was being asked of it when it was refused, or "" if it was not:
         "read" (its size, and reading it), "rule", "names" or "bounds". The prover refuses to write
@@ -225,7 +249,7 @@ class _Session:
                 statement, rest = self._checked(data, number)
             self._stage = ""
         except Exception as error:  # A statement that cannot be read is refused, whatever is wrong.
-            refusal = error
+            refusal = _without_frames(error)
             # Others may build on it.
             statement = Statement("refused", [], [], [], [], [], [], {}, set())
             rest = frozenset()
@@ -242,7 +266,8 @@ class _Session:
 
         A law refused for work or size is not one of the laws after it, as the prover does not
         write it. The check of a file stops at the first law refused for any other reason, so no
-        law after one is asked.
+        law after one is asked. The refusal given has none of the frames of the check of the law
+        (`_without_frames`), as its caller may keep it.
         """
         if self._laws_refused:
             return None
@@ -251,10 +276,10 @@ class _Session:
         try:
             _check_law(data, number, self.laws, theorems, self.statements, self.rests, words)
         except _TooMuchWork as error:
-            return error
+            return _without_frames(error)
         except Exception as error:  # As the check of the file, which refuses the laws there.
             self._laws_refused = True
-            return error
+            return _without_frames(error)
         return None
 
     def drop(self) -> None:
@@ -439,8 +464,10 @@ def _checked_file(data: Json, stop: bool) -> Checked:
                 data["laws"], data["theorems"], statements, session.rests, checked.law_words
             )
     except Exception as error:
-        why = error if isinstance(error, Refused) else f"the file cannot be read: {error!r}"
-        note(str(why))
+        # Only its words are kept. Held in a name past this handler, the error would hold the
+        # frames that it went through, this one among them, and so the session and what a print
+        # kept, in a cycle that only the garbage collector breaks.
+        note(str(error) if isinstance(error, Refused) else f"the file cannot be read: {error!r}")
         if printing:
             # No consumer sees an earlier theorem beside a refused print, as none would beside a
             # refusal before printing.

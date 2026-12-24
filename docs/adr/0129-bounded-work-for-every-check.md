@@ -82,7 +82,9 @@ is real.
 its factors, while it is made: a product or a sum counts its weight as each new term goes in, and is refused there.
 What a statement keeps, the facts of its runs and the polynomials of its memos (`work._keeping`), may not weigh
 more than that with the one being made. The most that an honest product holds is 414,324, in a `partials` of
-`cosmos`.
+`cosmos`. A refused statement keeps none of it: the file's session keeps why it was refused, but without a
+traceback, on it or on what is chained to it (`driver._without_frames`), as one holds every frame that the
+refusal went through, and so the whole check.
 
 **A cap for the whole file, when it is asked for.** `check(data, most_work=N)` and `check_file(path,
 most_work=N)` give the whole file N units, which each statement and law spends from, and which pays 4 units for
@@ -299,7 +301,10 @@ spent: 100 claims taken for true of a motion over e of e of ... of k, 2,000 atom
 million units with 8ad67c17, as each claim walked the chain again with a table of its own, and take 0.5 s and 7.5
 million. What such a table holds counts against what the statement may keep, one for each atom and each name: a chain
 of 4,000 atoms, each e of the one before and of an unknown of its own, 262 KB, held 8 million names in 485 MB, and is
-refused at 0.3 s and 247 MB, where no table of the 75 smaller honest files holds more than 94.
+refused at 0.3 s and 247 MB, where no table of the 75 smaller honest files holds more than 94. Four such
+statements in one file, checked without `most_work`, held 906 MB at 4441801a, as the refusal of each kept its table,
+and now hold 264 MB: what one holds, and the data of the file. Eight held 1.8 GB and hold 287 MB, and eight
+statements of the three squares kept as facts, above, held 2.7 GB and hold 439 MB.
 
 **Dense files under the caps.** A statement may spend about a millisecond of CPython for each byte that it writes,
 and some files are dense. A Hamiltonian of complex rows costs a determinant of twice its rows at each of many points,
