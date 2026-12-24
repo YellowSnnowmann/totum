@@ -46,7 +46,11 @@ Each checked statement with `given` claims carries a `witness`, a list of pairs
 declared bound and whole-number constraint. The checker evaluates the claims with rational
 arithmetic. It computes reciprocals and encloses square roots, logs, pi, sines, and cosines
 with rational bounds when needed. It accepts a comparison when it holds throughout the resulting interval.
-An equality requires a single value of zero.
+An equality requires a single value of zero. No number that it makes may have more than 131,072 bits in its top
+or its bottom, and a power is asked by its size before it is made: `x^100000000 >= 0` at x = 3 is refused at
+once, with "an exact bound would need more than 131,072 bits"
+([ADR 128](../../adr/0128-a-cap-on-the-exact-numbers-of-a-check.md)). So is every other check that works its
+bounds out exactly, as [the rules](rules.md) say.
 
 An event has a separate `witness` for its guard together with the motion's givens, invariants,
 and assumptions throughout the flight. An initial bound on a moving state does not constrain
@@ -207,8 +211,9 @@ of its claims has a value, which may take `given` and `where` for true, with the
 
 `there_is` and `refutes` statements carry a `witness` list of `[atom, value]` pairs. Each value is an exact rational
 string. The checker requires one value for every atom in the givens and claim, then evaluates the polynomials at
-those values. `there_is` requires the claim to hold; `refutes` requires it to fail. Both check the declared
-bounds and whole-number domains. A refutation names the earlier statement in `of`.
+those values, with each power, product and sum held to 131,072 bits a part, as for a witness. `there_is` requires
+the claim to hold; `refutes` requires it to fail. Both check the declared bounds and whole-number domains. A
+refutation names the earlier statement in `of`.
 
 ## Questions
 

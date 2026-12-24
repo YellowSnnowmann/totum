@@ -56,3 +56,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 125](0125-higher-derivatives-in-the-start.md) gives `tangent` derivatives of any order in the start, along several directions and in numbers that are moved, and prints one line for their rates.
 
 [ADR 126](0126-numbers-a-motion-defines-in-claims.md) lets a number that a motion defines be in what a motion says, differentiated along it by the chain rule, and in `goes`, `tells` and `same_for_all`, with starts and times that have roots.
+
+[ADR 128](0128-a-cap-on-the-exact-numbers-of-a-check.md) refuses a number of more than 131,072 bits in its top or bottom wherever a check works one out exactly, and asks a power by its size before it is made.
