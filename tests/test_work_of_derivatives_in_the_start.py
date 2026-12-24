@@ -459,10 +459,10 @@ def test_a_dag_of_roots_of_squares_in_the_rates_is_read_at_once() -> None:
     18 levels took 25 s, nearly all in reading the same roots again."""
     data = dag_of_roots(24)
     assert len(json.dumps(data)) < 5000
-    began = time.perf_counter()
+    began = time.process_time()
     statement = _read_statement(last(data))
     assert statement.in_start is not None
-    assert time.perf_counter() - began < 2
+    assert time.process_time() - began < 2
 
 
 def one_root_under_waves(count: int, waves: int) -> dict[str, Any]:
