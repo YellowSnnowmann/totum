@@ -26,12 +26,19 @@ has no value. So nothing that goes round a centre could be shown to go on.
 - **`follow` asks the second checker's own rule.** It writes the definition as a proof file has it, and runs
   `certificates.follows._check_definition` on it, the function that the checker runs on each definition of a
   statement. What that refuses, `follow` refuses, in its words: a rate that may have no derivative where it has a
-  value, and a name such as `sin`.
+  value, and a name such as `sin`. **This refuses some programs that ran before:** those that made such a definition
+  and used only its motion, as in `lasts(m.motion, ...)`, and none of its numbers. No proof could name one of its
+  numbers. Write the rates with `motion` there, or as the refusal says, `(1 + x^2) / sqrt(1 + x^2)` for
+  `sqrt(1 + x^2)`.
 - **What was so at the end is put in with nothing asked.** `ends`, `at_end` and a derivative carry claims from the
   moment at which the motion ends to the numbers that it defines. Each part of such a claim had a value then, and the
   second checker gives it one. So the prover does not ask again that a divisor is not zero. It does ask that a
-  divisor written as above zero is above zero, from what is carried, since the checker gives a value and not a sign.
-  Everything else that is put in at the arguments, such as what a cited theorem was given, is still asked for.
+  divisor written as above zero is above zero, since the checker gives a value and not a sign: from what was given
+  before, and only if that is not enough, from what is carried. Everything else that is put in at the arguments, such
+  as what a cited theorem was given, is still asked for.
+- **A proof has the atoms of both forms.** At `x1 = 1 / b` the prover writes `1 / (x + x1)` as `b / (b x + 1)`, and
+  the second checker makes it as `1 / (x + 1 / b)` and looks for that in the list of atoms. So the writer runs the
+  checker's own function for this, and puts in each atom that it makes and does not find.
 
 The second checker's rule for a definition is unchanged. Only its place is: one function for each definition.
 
@@ -40,7 +47,8 @@ The second checker's rule for a definition is unchanged. Only its place is: one 
 The proof that the rates are smooth may take for true, beside what it took before, each claim of what lasts that is a
 polynomial in unknowns alone, read as `>=`. Both checkers ask this one question of a claim: is each atom in it an
 unknown? So a floor such as `x^2 + v^2 >= x1^2 + v1^2` in `never_falls` keeps the motion away from the centre of its
-box.
+box. The prover first tries without these claims, and takes them only if the box is not enough. So what was shown
+before has the same proof.
 
 The refusal says so: "a rate may have no value where the motion may be: in the box, where each claim of what lasts
 that is a polynomial is not below 0".
@@ -96,6 +104,12 @@ check of the statement that names a number of it, whose size sets the budget.
 
 - **A `where` that is wrong is not refused.** Under `x > 0`, `max(x, -x)` is written `x`, and the rate is then x, also
   where x is below 0. The words print the rate as it is.
+- **Nothing can be shown of a motion with such a choice.** `follow` takes `max(x, -x)` or `abs(1 / x)`, but the words
+  about motions refuse a formula that was chosen by something that moves, as they always did. Write the formula that
+  is meant: `x`, or `1 / x`.
+- **An `until` that divides by an unknown cannot be used yet.** `follow` takes `1 - 2 x1 / x >= 0`. But a first moment
+  needs `throughout` to say why it has a value at each moment, and `ends` takes no theorem with a `throughout`. Write
+  it multiplied through, as `x - 2 x1 >= 0`.
 - **The same motion built under another `where`** may be written otherwise, as `x / x^2` for `1 / x` under `x != 0`,
   and is then another definition.
 - **A rate such as `sqrt(1 + x^2)`** is refused, though it has a derivative everywhere, unless one over the root is in

@@ -9,10 +9,15 @@ come to differ from it (ADR 134).
 from typing import Any
 
 from totum.certificates.core import Refused
-from totum.certificates.follows import _check_definition
+from totum.certificates.follows import _NO_DERIVATIVE, _check_definition
 from totum.certificates.work import _TOO_MUCH, _budget_for, _opened
 from totum.errors import ChemError
 from totum.prover.witness.table import _definition_of, _Table
+
+_WRITE_IT_IN = (
+    "; write it into the motion's rates, as (1 + x**2) / sqrt(1 + x**2) for sqrt(1 + x**2)"
+)
+"""What to do about it, which the prover adds to the second checker's words."""
 
 
 def _ask_definition(definition: Any) -> None:
@@ -30,4 +35,5 @@ def _ask_definition(definition: Any) -> None:
             _check_definition(tuple(table.atoms), written, set(), set(), {})
     except Refused as refused:
         if str(refused) != _TOO_MUCH:
-            raise ChemError(str(refused)) from None
+            more = _WRITE_IT_IN if str(refused) == _NO_DERIVATIVE else ""
+            raise ChemError(f"{refused}{more}") from None

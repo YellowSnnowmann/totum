@@ -126,8 +126,8 @@ derivative ([ADR 120](../../adr/0120-numbers-a-motion-defines-in-rates.md)).
 
 ## Rates that divide
 
-A rate, or the formula at which the motion ends, may divide by the unknowns or take a root of them. Give it as a
-function of no arguments, with what is so where it has a value in `where`:
+A rate may divide by the unknowns, or take a root of them. Give the rates as a function of no arguments, with what is
+so where they have a value in `where`:
 
 ```python totum
 x, v, s, x1, a = (unknown(n) for n in ("x", "v", "s", "x1", "a"))
@@ -163,12 +163,16 @@ def where_it_has_doubled():
 
 - **The motion ends where a rate has no value**, such as where x gets to 0. Nothing rests on `where`: it only lets
   `1 / x` be written. Take care that it is right, though. Under `x > 0`, `max(x, -x)` is written x, and that is then
-  the rate, also where x is below 0. The second checker prints the rate as it is.
+  the rate, also where x is below 0. The second checker prints the rate as it is. And no `lasts` or `joined` takes a
+  motion whose formula was chosen so: write `x`, or `1 / x` for `abs(1 / x)`.
+- **Write `until` without a division**, as `x - 2 * x1 >= 0` and not `1 - 2 * x1 / x >= 0`. `follow` takes the second,
+  but `ends` cannot use it yet.
 - **`rise.rises()`** is the claim that the formula of `until` rises, which `once` of `first` needs.
 - **A sign that `where` gives has to be so at the end too.** Say it in `once`, as `x > 0` here.
 - **A rate that may have no derivative where it has a value is refused**: `sqrt(1 + x**2)`, `abs(x)`, `atan(x)`,
   `log(1 + x**2)` and `sin(1 / x)` are, and `1 / x`, `exp(1 / x)` and `(1 + x**2) / sqrt(1 + x**2)` are not. The rule
-  asks that what a derivative needs is in the rates.
+  asks that what a derivative needs is in the rates. It is asked of every motion made with `follow`, also of one whose
+  numbers are not used.
 - **Around a centre**, a box holds a place where `1 / r` has no value. A polynomial in `never_falls` of `lasts_for`,
   such as `x**2 + v**2 - x1**2 - v1**2 >= 0`, keeps the motion away from it.
 

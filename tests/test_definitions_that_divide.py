@@ -3,16 +3,25 @@
 import json
 from collections.abc import Callable
 from textwrap import dedent
+from time import process_time
 from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
 
-from totum import certificates
+from totum import certificates, unknown
 from totum.certificates.stretches import _NO_VALUE as NO_VALUE
 from totum.checking.checker import Result, check
+from totum.prover.core.arithmetic import _Below
+from totum.prover.core.claims import Claim
+from totum.prover.core.state import _PLAIN
+from totum.prover.core.unknowns import Unknown, _key
+from totum.prover.polynomials import constant
+from totum.prover.proofs import Ended
 from totum.prover.witness import definitions
 from totum.prover.witness.book import Book
+from totum.prover.witness.table import _Table
+from totum.prover.witness.writer import _Writer
 
 Data = Any
 
@@ -48,6 +57,9 @@ def statement(data: Data, rule: str) -> Data:
 NO_DERIVATIVE = (
     "the rates, or the formula at which it ends, may have no derivative where the motion goes: "
     "what that needs is not in the rates of the motion itself"
+)
+WRITE_IT_IN = (
+    "; write it into the motion's rates, as (1 + x**2) / sqrt(1 + x**2) for sqrt(1 + x**2)"
 )
 NOT_ABOUT_IT = "`where` holds claims about the unknowns and arguments of the motion alone"
 PLAIN_NAME = "a motion that defines numbers has a plain name of letters, digits and _"
@@ -87,7 +99,7 @@ def test_a_rate_that_may_have_no_derivative_is_refused_by_both_in_the_same_words
 ) -> None:
     program = dedent(defined(rate, until, where))
     [problem] = said(program)
-    assert problem.endswith(words)
+    assert problem == words + WRITE_IT_IN
     # The file that the prover would have written, checked by the second checker alone.
     monkeypatch.setattr(definitions, "_ask_definition", lambda made: None)
     assert refused_definition(program) == words
@@ -96,8 +108,6 @@ def test_a_rate_that_may_have_no_derivative_is_refused_by_both_in_the_same_words
 def refused_definition(program: str) -> str:
     """What the second checker says of the one definition of a program that ends with it, in a
     file that has a number of it."""
-    from totum.prover.witness.table import _Table
-
     names: dict[str, Any] = {}
     exec("from totum import *\n" + program, names)
     made = names["m"]
@@ -324,6 +334,102 @@ def test_a_divisor_whose_sign_nothing_says_at_the_end_is_refused() -> None:
     assert "as what is above zero, and nothing says that it is so at the end" in problem
 
 
+def test_a_fact_that_divides_does_not_show_the_sign_of_its_own_divisor() -> None:
+    """`(x - x1) / x >= 0` says that x is at least x1 only if x is above zero already."""
+    begins = "def at_the_top():\n"
+    part = "    with given(x1 > 0, x > 0):\n        part = (x - x1) / x >= 0\n"
+    program = RISE.replace(begins, begins + part)
+    program = program.replace(
+        "once=[x > 0, rise.rises(), x - 2 * x1 == 0, ", "once=[part, rise.rises(), "
+    )
+    assert "once=[part" in program
+    [problem, *_] = said(program)
+    assert "as what is above zero, and nothing says that it is so at the end" in problem
+
+
+FLAT = """
+x, s, x1, b = (unknown(n) for n in ("x", "s", "x1", "b"))
+m = follow("m", lambda: [(x, 1), (s, 1)], of=[x1], start=[(x, x1), (s, 0)], clock=s,
+           until=x - x1 - 1 >= 0)
+
+@theorem
+def kept():
+    with given(x1 > 0):
+        return lasts(m.motion, always=[], never_falls=[x - x1 - s >= 0, s + x1 - x >= 0])
+
+
+@theorem
+def top():
+    with given(x1 > 0, x > 0):
+        more = {more}
+    with given(x1 > 0):
+        return joined([kept], m.motion, start=m.starts(), first=x - x1 - 1 >= 0,
+                      once=[m.rises(), x > 0, x - x1 - 1 == 0, 1 - s == 0, more])
+
+
+@theorem
+def gets():
+    with given(x1 > 0):
+        return lasts_for(1, m.motion, clock=s, box=[(x, x1, x1 + 2)], always=[],
+                         never_falls=[x - x1 >= 0, x - x1 - s >= 0, s + x1 - x >= 0],
+                         at_end=[x - x1 - 1 >= 0])
+
+
+@theorem
+def the_time():
+    with given(b > 0):
+        return show(1 - m.end(s)({at}) == 0,
+                    using=[ends(m, at=[{at}], first=top, goes=gets)])
+"""
+"""x' = 1 for a time of 1, with one more claim of its end."""
+
+
+@pytest.mark.parametrize("at", ["1 / b", "b + 1 / b", "1 / sqrt(b)"])
+@pytest.mark.parametrize(
+    "more",
+    ["1 / (x + x1) > 0", "x / x1 > 0", "sqrt(x * x1) > 0", "log(1 + x / x1) > 0", "exp(1 / x) > 0"],
+)
+def test_a_claim_that_divides_is_put_in_at_an_argument_that_divides(more: str, at: str) -> None:
+    """At x1 = 1 / b the prover writes one over x + x1 as b over b x + 1, and the second checker as
+    one over x + 1 / b: what is written has the atoms of both."""
+    assert problems(written(FLAT.format(more=more, at=at))) == []
+
+
+def test_a_number_and_its_derivative_are_shown_at_an_argument_that_divides() -> None:
+    program = RISE.replace("given(a > 0)", "given(b > 0)").replace("(a)", "(1 / b)")
+    program = program.replace("at=[a]", "at=[1 / b]").replace("- 3 * a", "- 3 / b")
+    for step in ("there", "along"):  # Each divides by b, so it is made where b is above zero.
+        program = program.replace(f"{step} = ", f"{step} = lambda: ").replace(
+            f"{step},", f"{step}(),"
+        )
+        program = program.replace(f"{step}]", f"{step}()]")
+    assert problems(written('b = unknown("b")\n' + program)) == []
+
+
+def test_a_long_search_is_not_made_for_a_sign_that_was_given() -> None:
+    """The root of x^2 + x1 is above zero whatever is so at the end, so no fact of it is tried.
+    With them the search for it took 40 seconds."""
+    program = FLAT.format(more="1 / sqrt(x**2 + x1) > 0", at="exp(b) / 2")
+    program = program.replace("m.rises(), ", "").replace("1 - s == 0, ", "")
+    program = program.replace("lasts_for(1,", "lasts_for(2,").replace("x1 + 2)", "x1 + 3)")
+    program = program.replace("show(1 - m.end(s)(exp(b) / 2) == 0", "show(m.end(s)(exp(b) / 2) > 0")
+    before = process_time()
+    assert problems(written(program)) == []
+    assert process_time() - before < 10
+
+
+def test_a_fact_of_a_step_gives_nothing_a_value_while_the_step_is_written() -> None:
+    """A part of what `ends` is given may not have its value from what `ends` says."""
+    part = _Below(_key(unknown("x").top), True)
+    claim = Claim(Unknown(constant(1), {part: 1}, _PLAIN), ">")
+    table, step = _Table(), object()
+    [atom] = {n for m in table.formula(claim.of) for n, _ in m}
+    said = claim.once_shown(Ended(step, 0, frozenset(), frozenset([part])))
+    writer = _Writer(Book(), table, lambda one: False)
+    writer.ending.add(id(step))
+    assert not writer.make_exist(atom, [said])
+
+
 def test_what_a_cited_theorem_is_given_is_shown_at_the_arguments_where_it_divides() -> None:
     """Only what was so at the end is put in with nothing asked. What `goes` is given is not."""
     given = RISE.replace(
@@ -374,6 +480,31 @@ def test_smooth_without_a_proof_says_where_the_rate_may_have_no_value(turned: st
     assert any(one.endswith(NO_VALUE) for one in changed(turned, empty))
 
 
+APART = """
+x, v, s = unknown("x"), unknown("v"), unknown("s")
+
+
+@theorem
+def it():
+    with given(x >= 0, v >= 0, v <= 1):
+        rates = [(x, 1 / (4 + x - v)), (v, 0), (s, 1)]
+        return lasts_for(exact("1/2"), rates, clock=s, box=[(x, 0, 2), (v, 0, 2)],
+                         always=[2 + x - v > 0], using=[4 + x - v > 0], at_end=[x >= 0],
+                         never_falls=[x >= 0, v >= 0, 1 - v >= 0, 1 + s - x >= 0])
+"""
+"""A rate that has a value in all of the box, and claims that last which would show it as well."""
+
+
+def test_smooth_rests_on_what_lasts_only_where_the_box_is_not_enough(turned: str) -> None:
+    """So a proof that the box gives is written as it was before what lasts could be used."""
+    for data, used in ((written(APART), False), (json.loads(turned), True)):
+        told = statement(data, "lasts_for")
+        faces = [[["1", [[x, 1]]]] for x, *_ in told["box"]]
+        lasting = [of for _, of in told["start"][1:] if of not in faces]
+        taken = [step[2] for step in told["smooth"] if step[0] == "given"]
+        assert any(of in lasting for of in taken) is used
+
+
 HALF = """
 x, s = unknown("x"), unknown("s")
 
@@ -398,6 +529,40 @@ def test_a_motion_that_ends_before_the_time_does_not_last_for_it() -> None:
         longer = json.loads(json.dumps(data))
         statement(longer, "lasts_for")["until"] = [[time, []]]
         assert problems(longer) != []
+
+
+def smooth_from(step: Data) -> list[str]:
+    """What the second checker says of a true `lasts_for`, if `smooth` rests on one claim."""
+    kept = "x**2 + s - 1 >= 0, 1 / x - 1 >= 0, 1 - x >= 0"
+    data = written(HALF.format(time="exact('1/2')", floor=kept))
+    told = statement(data, "lasts_for")
+    one = next(n for n, atom in enumerate(told["atoms"]) if "inverse" in atom)
+    told["smooth"] = step(told, one)
+    return problems(data)
+
+
+def test_smooth_does_not_take_that_x_is_above_zero_though_it_lasts() -> None:
+    """The set where x > 0 is not closed: the motion ends at its edge."""
+
+    def strict(told: Data, one: int) -> Data:
+        x = [["1", [[0, 1]]]]
+        assert [">", x] in told["start"]
+        above = ["sum", ">", x, [["1", [0], []]]]
+        return [["given", ">", x, False], above, ["nonzero", x, [["1", []]], 1], ["exists", one, 2]]
+
+    [problem] = smooth_from(strict)
+    assert problem.endswith("a proof assumes what it may not")
+
+
+def test_smooth_does_not_take_a_claim_that_divides_though_it_lasts() -> None:
+    """Where 1 / x is at least 1 is not closed either, and that would say that 1 / x has a value."""
+
+    def divides(told: Data, one: int) -> Data:
+        [of] = [of for _, of in told["start"] if any([one, 1] in m for _, m in of)]
+        return [["given", ">=", of, True]]
+
+    [problem] = smooth_from(divides)
+    assert problem.endswith("a proof assumes what it may not")
 
 
 def test_a_strict_claim_that_lasts_is_read_as_not_below_zero() -> None:

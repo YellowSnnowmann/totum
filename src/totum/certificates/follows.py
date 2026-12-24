@@ -433,8 +433,7 @@ def _check_motion(atoms: Sequence[Atom], d: Definition, known: dict[int, bool]) 
             atom in there or atom in timed or _has_a_value(atoms, atom, known)
             for atom in needed | _reachable(atoms, d.until)
         ),
-        "the rates, or the formula at which it ends, may have no derivative where the motion "
-        "goes: what that needs is not in the rates of the motion itself",
+        _NO_DERIVATIVE,
     )
     _check_tangents(atoms, d, there, known)
 
@@ -454,6 +453,11 @@ def _clock_part(d: Definition) -> Polynomial:
     value (`_check_motion`)."""
     return _by_power(d.until, d.clock).get(1, {})
 
+
+_NO_DERIVATIVE = (
+    "the rates, or the formula at which it ends, may have no derivative where the motion goes: "
+    "what that needs is not in the rates of the motion itself"
+)
 
 _VALUE_KINDS = {"root": (">",), "inverse": (">", "!="), "log": (">",)}
 """The atoms of a start or a time that have a value only somewhere, with the facts that give one
