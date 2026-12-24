@@ -7,6 +7,12 @@ to each other. They turn each other's ellipses, and the moons of Jupiter keep in
 `place` gives where a planet is at any time, if only the Sun pulls on it. `sky` puts the Sun and
 planets into a `world`, where everything pulls on everything, and lets time run. Times count from
 noon on 1 January 2000.
+
+Sunlight pushes too. On a grain of dust the push over the pull is `light_over_gravity`, the same at
+every distance, since both fall as one over the distance squared. A grain that goes round takes the
+light in a little from ahead, so the light also slows it, and it spirals into the Sun
+(`poynting_robertson_drag`, from Burns, Lamy and Soter, 1979): from the Earth's distance in 400
+years over that ratio. Grains for which the ratio is a half or more are blown out instead.
 """
 
 from totum.numbers.units import middle
@@ -18,6 +24,7 @@ _bodies = use("interacting_bodies")
 _curved = use("curved_spacetime")
 _moving = use("moving_bodies")
 _orbits = use("orbits")
+_em = use("electromagnetism")
 
 # The Sun, a day, and a century of 36525 days, and a degree and an arcsecond as
 # angles.
@@ -25,6 +32,11 @@ _sun = _orbits.sun
 _day, _century = quantity("1 day"), quantity("100 yr")
 _degree = pi / 180
 _arcsecond = _constants.arcsecond
+_c = _constants.speed_of_light
+_BURNS = (
+    "Burns, Lamy and Soter, Icarus 40, 1 (1979), doi:10.1016/0019-1035(79)90050-2, equations 19,"
+    " 21 to 23, 47, 48 and 50"
+)
 
 
 def _moon(pull, radius, half_length, month):
@@ -460,3 +472,194 @@ def there_is_no_planet_x():
     except ChemError:
         return True
     return False
+
+
+# --- Sunlight on grains of dust -------------------------------------------------------------
+
+
+def light_over_gravity(size, density, star=_sun, efficiency=1):
+    """The push of a star's light on a round grain over the pull of the star on it, beta.
+
+    The light pressure on the grain's cross section pi s^2, times the share `efficiency` (Q_pr) of
+    the momentum that it takes, over the pull on its mass 4/3 pi s^3 rho: 3 L Q_pr / (16 pi G M c
+    rho s) (Burns, Lamy and Soter, equation 19). Both fall as one over the distance squared, so
+    any distance gives the same ratio."""
+    if not (size > 0 * size and density > 0 * density):
+        raise ChemError("a grain has a size and a density above zero")
+    distance = quantity("1 au")
+    push = _em.light_pressure(star.brightness / (4 * pi * distance**2)) * efficiency * pi * size**2
+    pull = star.pull * exact("4/3") * pi * size**3 * density / distance**2
+    return push / pull
+
+
+def _drift(slowing, half_length, eccentricity):
+    """da/dt = -k (2 + 3 e^2) / (a (1 - e^2)^(3/2)), with k = beta G M / c (equation 47)."""
+    return (
+        -slowing
+        * (2 + 3 * eccentricity**2)
+        / (half_length * (1 - eccentricity**2) * sqrt(1 - eccentricity**2))
+    )
+
+
+def _rounding(slowing, half_length, eccentricity):
+    """de/dt = -(5/2) k e / (a^2 (1 - e^2)^(1/2)), with k = beta G M / c (equation 48)."""
+    return -exact("5/2") * slowing * eccentricity / (half_length**2 * sqrt(1 - eccentricity**2))
+
+
+def drift_rate(beta, half_length, pull=_sun.pull, eccentricity=0):
+    """How fast the half length of a grain's orbit shrinks under the drag of the light, averaged
+    over an orbit. Burns, Lamy and Soter write the eta Q_pr of their equation 47 for beta G M / c;
+    the two are the same, as both are 3 L Q_pr / (16 pi rho s c^2)."""
+    return _drift(beta * pull / _c, half_length, eccentricity)
+
+
+def rounding_rate(beta, half_length, eccentricity, pull=_sun.pull):
+    """How fast the eccentricity of a grain's orbit falls under the drag, averaged over an orbit."""
+    return _rounding(beta * pull / _c, half_length, eccentricity)
+
+
+def spiral_time(beta, half_length, pull=_sun.pull):
+    """How long a grain on a circle takes to fall into the star: c a^2 / (4 beta G M).
+
+    On a circle a times da/dt is -2 beta G M / c, the same all the way in, so a^2 falls at a steady
+    rate (equation 50)."""
+    return _c * half_length**2 / (4 * beta * pull)
+
+
+def _released_energy(beta, pull, half_length, eccentricity):
+    """The energy per mass of a grain made at the closest point of an orbit of a body that only
+    gravity holds, once the light pushes on it: v^2 / 2 - (1 - beta) G M / r (equations 21 and
+    22)."""
+    near = half_length * (1 - eccentricity)
+    speed2 = pull / half_length * (1 + eccentricity) / (1 - eccentricity)
+    return speed2 / 2 - (1 - beta) * pull / near
+
+
+def _a_slow_bound_grain(rate, beta, half_length, pull):
+    """Light pushes less than gravity pulls (beta from 0 below 1), and the orbit is slow: G M / a
+    is below a ten thousandth of c^2, so the grain goes below a hundredth of the speed of light.
+
+    The drag is the first term in v / c. At beta of 1 or more, light pushes at least as hard as
+    gravity pulls, so there is no orbit to shrink: the grain moves off in a line or away."""
+    return (
+        beta >= 0
+        and beta < 1
+        and half_length > 0 * half_length
+        and pull > 0 * pull
+        and pull * 10**4 < half_length * _c**2
+    )
+
+
+@law(when=_a_slow_bound_grain, source=_BURNS)
+def poynting_robertson_drag(rate, beta, half_length, pull):
+    """A grain on a circle in a star's light drifts in at da/dt = -2 beta G M / (c a).
+
+    In the grain's frame the light comes a little from ahead, by v / c, so its push has a part
+    against the motion, beta G M v / (c r^2). That takes angular momentum and the orbit shrinks."""
+    return agrees(rate, drift_rate(beta, half_length, pull))
+
+
+@theorem
+def sunlight_pushes_a_grain_by_5_7e_5_over_its_density_times_its_size():
+    """For the Sun, beta rho s is 5.7e-5 g/cm^2 with all the light taken, as Burns, Lamy and Soter
+    give (equation 19), to the 1% of its two digits, and their eta rho s is 2.53e11 g/s (equation
+    49), to 1% too. So a grain of 1 g/cm^3 that leaves a body on a circle is blown out if it is
+    smaller than between 1.1 and 1.2 micrometres, where beta is a half."""
+    grain = quantity("1 g/cm^3")
+    size = quantity("1 um")
+    product = light_over_gravity(size, grain) * size * grain
+    eta = light_over_gravity(size, grain) * _sun.pull / _c * size * grain
+    blown = (
+        light_over_gravity(quantity("1.1 um"), grain),
+        light_over_gravity(quantity("1.2 um"), grain),
+    )
+    return (
+        abs(product / quantity("5.7e-5 g/cm^2") - 1) < exact("0.01")
+        and abs(eta / quantity("2.53e11 g/s") - 1) < exact("0.01")
+        and blown[0] > exact("1/2") > blown[1]
+    )
+
+
+@theorem
+def from_the_earth_a_grain_falls_into_the_sun_in_400_years_over_beta():
+    """c a^2 / (4 beta G M) is 400 years over beta at 1 au (equation 50), to the 1% of 400; and
+    7.0e6 rho s R^2 years, to the 1% of 7.0, which is the same with beta from the theorem above."""
+    years = spiral_time(1, quantity("1 au"))
+    grain = quantity("1 g/cm^3")
+    size = quantity("1 um")
+    small = spiral_time(light_over_gravity(size, grain), quantity("1 au"))
+    return abs(years / quantity("400 yr") - 1) < exact("0.01") and abs(
+        small / (quantity("7.0e6 yr") * middle(size * grain / quantity("1 g/cm^2"))) - 1
+    ) < exact("0.01")
+
+
+@theorem
+def the_square_of_the_orbit_shrinks_at_a_steady_rate():
+    """For every k = beta G M / c and every half length a, 2 a da/dt is -4 k on a circle, so a^2
+    falls to zero in a^2 / (4 k), which is `spiral_time`."""
+    slowing, half_length = unknown("k", "m^2/s", above=0), unknown("a", "m", above=0)
+    with given(
+        example=[slowing == quantity("1 m^2/s"), half_length == quantity("1 m")],
+    ):
+        return show(2 * half_length * _drift(slowing, half_length, 0) == -4 * slowing)
+
+
+@theorem
+def a_grain_made_at_the_closest_point_escapes_once_beta_is_half_of_one_less_e():
+    """A grain shed by a comet at its closest point keeps the comet's speed. Its energy is zero
+    when beta is (1 - e) / 2 (equation 23): a half for a body on a circle, and less the more
+    stretched the orbit. Below that it stays bound."""
+    e, half_length = unknown("e", above=0), unknown("a", "m", above=0)
+    pull = unknown("GM", "m^3/s^2", above=0)
+    with given(
+        e < 1,
+        example=[
+            e == exact("1/2"),
+            half_length == quantity("1 m"),
+            pull == quantity("1 m^3/s^2"),
+        ],
+    ):
+        at_edge = show(
+            _released_energy((1 - e) / 2, pull, half_length, e) == 0 * pull / half_length
+        )
+    au = quantity("1 au")
+    none = quantity("0 m^2/s^2")
+    bound = _released_energy(exact("0.4"), _sun.pull, au, 0) < none
+    free = _released_energy(exact("0.6"), _sun.pull, au, 0) > none
+    return at_edge and bound and free
+
+
+@theorem
+def the_drag_rounds_an_orbit_while_it_shrinks_it():
+    """On a nearly round orbit the eccentricity falls by 5/4 of the share by which the half length
+    does, as Burns, Lamy and Soter say after equation 50: (de/dt / e) over (da/dt / a) is 5 (1 -
+    e^2) / (2 (2 + 3 e^2)). At e of a half it is 15/22, and the drift is faster than on a circle."""
+    slowing, half_length = quantity("1 m^2/s"), quantity("1 au")
+
+    def share(e):
+        return (_rounding(slowing, half_length, e) / e) / (
+            _drift(slowing, half_length, e) / half_length
+        )
+
+    round_ = share(exact("1e-6"))
+    stretched = share(exact("1/2"))
+    return (
+        abs(round_ - exact("5/4")) < exact("1e-9")
+        and abs(stretched - exact("15/22")) < exact("1e-9")
+        and drift_rate(exact("0.1"), half_length, eccentricity=exact("1/2"))
+        < drift_rate(exact("0.1"), half_length)
+    )
+
+
+@theorem
+def the_drag_holds_for_a_bound_grain_and_not_for_one_that_light_outpushes():
+    """A grain with beta of a tenth at 1 au drifts in by the law. One with beta of 1 is refused:
+    light then pushes as hard as gravity pulls, there is no orbit, and the grain coasts in a
+    line."""
+    au = quantity("1 au")
+    rate = drift_rate(exact("0.1"), au)
+    return (
+        poynting_robertson_drag.applies(rate, exact("0.1"), au, _sun.pull)
+        and poynting_robertson_drag(rate, exact("0.1"), au, _sun.pull)
+        and not poynting_robertson_drag.applies(rate, 1, au, _sun.pull)
+    )

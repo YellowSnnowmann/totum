@@ -758,3 +758,277 @@ def a_water_drop_of_radius_10_nm_has_about_ten_percent_more_vapour():
         and drop_vapour_ratio.applies(water_tension_20, _water_volume, quantity("9 nm"), _cold)
         and not drop_vapour_ratio.applies(water_tension_20, _water_volume, quantity("5 nm"), _cold)
     )
+
+
+def spreading_coefficient(solid_vapour, solid_liquid, liquid_vapour):
+    """What a liquid gains per area by covering a solid instead of leaving it dry.
+
+    Above zero it spreads into a film and keeps no angle; below zero it stands as a drop.
+    """
+    return solid_vapour - solid_liquid - liquid_vapour
+
+
+def work_of_adhesion(liquid_vapour, angle):
+    """The energy per area it takes to part a wetted solid from its liquid (Young and Dupre).
+
+    It is twice the liquid's tension where the liquid spreads, and nothing where it beads up
+    completely, at half a turn.
+    """
+    _above_zero("tension", liquid_vapour)
+    return liquid_vapour * (1 + cos(angle))
+
+
+def contact_angle_shift(line_tension, liquid_vapour, radius):
+    """How far the edge of a drop of this contact radius pulls the cosine of its angle down."""
+    _above_zero("tension", liquid_vapour)
+    _above_zero("radius", radius)
+    return line_tension / (liquid_vapour * radius)
+
+
+def _sits_at_an_angle(solid_vapour, solid_liquid, liquid_vapour, angle):
+    """All three energies are above zero, the angle is no more than half a turn, and the liquid
+    covers only part of the solid, so neither dry nor wetted solid beats the other by more than
+    the liquid's own tension."""
+    return (
+        solid_vapour > 0 * solid_vapour
+        and solid_liquid > 0 * solid_liquid
+        and liquid_vapour > 0 * liquid_vapour
+        and abs(solid_vapour - solid_liquid) <= liquid_vapour
+        and 0 <= angle <= pi
+    )
+
+
+@law(
+    when=_sits_at_an_angle,
+    source="Young, Phil. Trans. R. Soc. 95, 65 (1805), doi:10.1098/rstl.1805.0005, as written in "
+    "Tatyanenko and Apitsin, Phys. Rev. E 111, 035503 (2025), equation (1)",
+)
+def young(solid_vapour, solid_liquid, liquid_vapour, angle):
+    """Three surface energies meet along the edge of a drop, and their balance fixes its angle.
+
+    Pulled along the solid, the dry side pulls with `solid_vapour`, the wetted side with
+    `solid_liquid`, and the liquid's own surface with `liquid_vapour cos(angle)`, so
+    `solid_vapour = solid_liquid + liquid_vapour cos(angle)`. The cosine cannot pass one, so a
+    liquid whose spreading coefficient is above zero keeps no angle at all: it spreads into a
+    film, and the law is out of range there.
+
+    Exact for a flat, smooth, rigid solid and a drop large enough for its edge to cost nothing;
+    `a_drops_edge_pulls_its_angle_round` is what a small drop does instead. Only two of the three
+    energies can be measured on their own, so for a solid this balance is read as what fixes
+    `solid_vapour - solid_liquid` from a measured angle, and its content is the bound on the
+    cosine and the work of adhesion that follows.
+    """
+    balance = solid_vapour - solid_liquid - liquid_vapour * cos(angle)
+    return abs(balance) < liquid_vapour / 1000
+
+
+def _a_drop_small_enough_to_feel_its_edge(line_tension, liquid_vapour, radius, angle, wide_angle):
+    """The tension and the contact radius are above zero, both angles are no more than half a
+    turn, and the edge leaves a cosine that an angle can still have."""
+    if not (liquid_vapour > 0 * liquid_vapour and radius > 0 * radius):
+        return False
+    pulled = cos(wide_angle) - contact_angle_shift(line_tension, liquid_vapour, radius)
+    return 0 <= angle <= pi and 0 <= wide_angle <= pi and -1 <= pulled <= 1
+
+
+@law(
+    when=_a_drop_small_enough_to_feel_its_edge,
+    source="Tatyanenko and Apitsin, Phys. Rev. E 111, 035503 (2025), equations (2) and (3), the "
+    "modified Young equation, doi:10.1103/PhysRevE.111.035503",
+)
+def a_drops_edge_pulls_its_angle_round(line_tension, liquid_vapour, radius, angle, wide_angle):
+    """The edge of a small drop has a tension of its own, which turns its angle from a puddle's.
+
+    Where the three surfaces meet is a line, and holding it costs `line_tension` per length. A
+    drop of contact radius `radius` can shorten that line by pulling in, which leaves
+    `cos(angle) = cos(wide_angle) - line_tension/(liquid_vapour radius)`, with `wide_angle` the
+    angle the same liquid keeps on the same solid when the edge is straight.
+
+    Approximate, and only to a part in a thousand here: it takes the two surface tensions and the
+    line tension to be the same at every drop size, which is why what it returns is an apparent
+    line tension rather than the line excess of the grand potential itself. Measured apparent
+    values run from 1e-11 to 1e-10 J/m, so the turn is under a tenth of a degree for a drop a
+    micrometre across and several degrees for one of tens of nanometres.
+    """
+    pulled = cos(wide_angle) - contact_angle_shift(line_tension, liquid_vapour, radius)
+    return abs(cos(angle) - pulled) < exact("1/1000")
+
+
+def marangoni_number(tension_change, depth, difference, viscosity, diffusivity):
+    """How hard a temperature drop across a free surface drives flow along it.
+
+    `tension_change` is how much the surface tension falls for each kelvin, `difference` the drop
+    across a layer of this `depth`, and `viscosity` the dynamic one. Viscosity and the spreading
+    of heat take the drive away, so the number is their ratio.
+    """
+    _above_zero("fall in tension with heat", tension_change)
+    _above_zero("depth", depth)
+    _above_zero("temperature difference", difference)
+    _above_zero("viscosity", viscosity)
+    _above_zero("spread of heat", diffusivity)
+    return tension_change * difference * depth / (viscosity * diffusivity)
+
+
+# Pearson's linear stability analysis of a layer with a surface that does not dent gives cells at
+# a Marangoni number of 80, at a wavelength of about three depths (wavenumber 1.99).
+critical_marangoni = exact(80)
+
+
+def _a_layer_heated_from_below(
+    tension_change, depth, difference, viscosity, diffusivity, overturns: bool
+):
+    """The fall in tension with heat, the depth, the drop across the layer, the viscosity and the
+    spread of heat are all above zero, so the layer is heated from below, where the surface pulls
+    the warm liquid aside and more warm liquid follows. Heated from above it is refused: the drop
+    then runs the other way and the surface damps the flow instead of driving it."""
+    return (
+        tension_change > 0 * tension_change
+        and depth > 0 * depth
+        and difference > 0 * difference
+        and viscosity > 0 * viscosity
+        and diffusivity > 0 * diffusivity
+    )
+
+
+@law(
+    when=_a_layer_heated_from_below,
+    source="Pearson, On convection cells induced by surface tension, J. Fluid Mech. 4, 489 "
+    "(1958), doi:10.1017/S0022112058000616, whose critical number and wavenumber are quoted by "
+    "VanHook, Schatz, McCormick, Swift and Swinney, arXiv:patt-sol/9507001",
+)
+def a_free_surface_cells_up_above_eighty(
+    tension_change, depth, difference, viscosity, diffusivity, overturns: bool
+):
+    """A thin layer heated from below breaks into cells once its Marangoni number passes 80.
+
+    The surface is hottest where warm liquid reaches it, and a hot surface pulls weakest, so the
+    surface slides away from the warm spot and drags more warm liquid up behind it. Viscosity and
+    the spread of heat hold that back, and the Marangoni number weighs the two.
+
+    Approximate: 80 is Pearson's number for a surface that does not dent, and the measured onset
+    for a hexagonal pattern is 84, a twentieth above it. A layer deep enough for its own weight
+    to matter overturns by buoyancy as well, which this number leaves out.
+    """
+    return overturns == (
+        marangoni_number(tension_change, depth, difference, viscosity, diffusivity)
+        > critical_marangoni
+    )
+
+
+# Water at 20 degrees, as `heat_flow` reads it from the same table: the volume of a kilogram, the
+# heat it takes to warm one, how thick it is, and how well it carries heat. The last three give
+# how fast heat spreads in it, and the first how fast motion does.
+# Wikipedia, Water (data page), 20 C row
+_water_litre = measured("1.0018(1)e-3 m^3/kg", "wikipedia-water-data")
+_water_heat = measured("4183(1) J kg^-1 K^-1", "wikipedia-water-data")
+_water_viscosity = measured("1001(1)e-6 Pa s", "wikipedia-water-data")
+_water_conduction = measured("0.5984(1) W m^-1 K^-1", "wikipedia-water-data")
+_water_spread = _water_conduction * _water_litre / _water_heat
+
+# How much the tension of water falls with each kelvin, from the two measured tensions above,
+# taken as a straight line across the 80 K between them.
+water_tension_fall = (water_tension_20 - water_tension_100) / (_hot - _cold)
+
+# The largest apparent line tension measured for a sessile drop on a smooth solid. Zhao, Luo,
+# Bonaccurso, Auernhammer, Deng, Li and Chen (Phys. Rev. Lett. 123, 094501, 2019) find magnitudes
+# of 1e-11 to 1e-10 J/m, with the sign changing at a critical angle.
+_largest_line_tension = quantity("1e-10 J/m")
+
+
+@theorem
+def mercury_on_glass_costs_more_wetted_than_dry():
+    """Mercury meets glass at about 140 degrees, where its tension is 486 mN/m.
+
+    Young's balance then puts wetted glass 372 mN/m per area above dry glass, and it takes
+    113 mN/m to pull the two apart again. Only the difference between the two solid energies
+    enters, so the 500 mN/m for dry glass below is a stand-in that only has to leave both above
+    zero. Half a turn, where a liquid touches at a point, costs nothing at all to part.
+    """
+    tension, angle = quantity("486 mN/m"), 7 * pi / 9
+    dry = quantity("500 mN/m")
+    adhesion = tension * cos(angle)
+    wetted = dry - adhesion
+    return (
+        young(dry, wetted, tension, angle)
+        and abs(adhesion + quantity("372 mN/m")) < quantity("1 mN/m")
+        and abs(work_of_adhesion(tension, angle) - quantity("113 mN/m")) < quantity("1 mN/m")
+        and work_of_adhesion(tension, pi) < tension / 1000
+    )
+
+
+@theorem
+def water_climbs_as_far_up_glass_as_an_angle_allows():
+    """Water rose 28.7(2) mm in a tube of 0.525(9) mm, and a wetting angle of zero lifts 28.3 mm.
+
+    The measured rise agrees with that, once the width of the tube is allowed for, so the cosine
+    of the angle is one as near as this can tell, and water spreads on clean glass instead of
+    standing on it. Young's balance is then out of range: no angle holds a liquid whose spreading
+    coefficient is above zero, while a solid that gains nine tenths of what the liquid's own
+    surface costs is still inside it.
+    """
+    radius, rise = measured("0.525(9) mm", "barozzi-2017"), measured("28.7(2) mm", "barozzi-2017")
+    spread = jurin_height(water_tension_20, _fluids.water_density, radius, 0 * pi)
+    tension, dry = water_tension_20, quantity("500 mN/m")
+    wetted = dry - tension * exact("11/10")
+    return (
+        agrees(rise, spread)
+        and spreading_coefficient(dry, wetted, tension) > 0 * tension
+        and not young.applies(dry, wetted, tension, 0 * pi)
+        and young.applies(dry, dry - tension * exact("9/10"), tension, 0 * pi)
+    )
+
+
+@theorem
+def the_edge_of_a_drop_tells_below_a_micrometre():
+    """With the largest line tension measured, 1e-10 J/m, water's angle is untouched at 10 um.
+
+    The cosine moves by 1.4e-4 there, under a part in a thousand, so a drop that size keeps a
+    puddle's angle. At a micrometre it moves by 1.4e-3, under a tenth of a degree near a right
+    angle, and at ten nanometres by 0.14, which is eight degrees. At a nanometre the edge asks for
+    a cosine of -1.4, which no angle has, and the law is refused: such a drop cannot stand at any
+    angle at all.
+    """
+    tension, wide = water_tension_20, pi / 2
+    far = contact_angle_shift(_largest_line_tension, tension, quantity("10 um"))
+    near = contact_angle_shift(_largest_line_tension, tension, quantity("1 um"))
+    tiny = contact_angle_shift(_largest_line_tension, tension, quantity("10 nm"))
+    edge = a_drops_edge_pulls_its_angle_round
+    return (
+        quantity("1.3e-4") < far < quantity("1.4e-4")
+        and quantity("1.3e-3") < near < quantity("1.4e-3")
+        and quantity("0.13") < tiny < quantity("0.14")
+        and edge(_largest_line_tension, tension, quantity("10 um"), wide, wide)
+        and edge.applies(_largest_line_tension, tension, quantity("10 um"), wide, wide)
+        and not edge.applies(_largest_line_tension, tension, quantity("1 nm"), wide, wide)
+    )
+
+
+@theorem
+def a_kelvin_across_a_millimetre_of_water_cells_it_up():
+    """Water's tension falls by 0.173 mN/m for each kelvin, from 72.74(36) to 58.92(29) mN/m.
+
+    Read as a straight line between two measurements 80 K apart, that fall is only pinned to
+    between 0.14 and 0.21 mN/m per kelvin, which is what the test below asks for.
+
+    A millimetre of it with a kelvin across it reaches a Marangoni number near 1200, fifteen times
+    Pearson's 80, so the surface breaks into cells. The threshold sits near 70 um; how far the
+    fall in tension is pinned down leaves a layer of 120 um certainly above it and one of 40 um
+    certainly below.
+    The measured onset of the hexagonal pattern, 84, sits a twentieth above Pearson's number.
+    Heated from above the layer is refused: the surface then pulls the flow it would have driven.
+    """
+    fall, drop = water_tension_fall, quantity("1 K")
+    thick, thin = quantity("1 mm"), quantity("120 um")
+    cells = a_free_surface_cells_up_above_eighty
+    number = marangoni_number(fall, thick, drop, _water_viscosity, _water_spread)
+    return (
+        quantity("0.14 mN m^-1 K^-1") < fall < quantity("0.21 mN m^-1 K^-1")
+        and quantity("1000") < number < quantity("1400")
+        and marangoni_number(fall, thin, drop, _water_viscosity, _water_spread) > critical_marangoni
+        and marangoni_number(fall, thin / 3, drop, _water_viscosity, _water_spread)
+        < critical_marangoni
+        and abs(exact(84) - critical_marangoni) <= critical_marangoni / 20
+        and cells(fall, thick, drop, _water_viscosity, _water_spread, True)
+        and cells.applies(fall, thick, drop, _water_viscosity, _water_spread, True)
+        and not cells.applies(fall, thick, -drop, _water_viscosity, _water_spread, False)
+    )

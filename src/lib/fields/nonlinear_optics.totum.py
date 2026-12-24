@@ -373,3 +373,135 @@ def a_cavity_holds_two_states_only_above_a_detuning_of_root_three():
         and not law(cavity_drive(1, alpha) + 1, 1, alpha)
         and not law.applies(1, -1, alpha)
     )
+
+
+# The focusing equation in two dimensions, i psi_z + Laplacian psi + |psi|^2 psi = 0, in its own
+# units. The virial V is the integral of r^2 |psi|^2, the square of the beam's width times its
+# power, and H is the conserved energy, the integral of |grad psi|^2 - |psi|^4 / 2.
+_VPT = (
+    "Chiao, Garmire and Townes, Phys. Rev. Lett. 13, 479 (1964); the criterion of Vlasov,"
+    " Petrishchev and Talanov, as given by Maucher, Krolikowski and Skupin, Nonlinearity 24, 1987"
+    " (2011), arXiv:1008.1891, section 3.2, eq. 7 and Lemma 4"
+)
+
+
+def virial(width, slope, energy, distance):
+    """V(z) = V0 + V0' z + 4 H z^2: the virial of the beam after it has gone `distance`, as
+    V'' = 8 H makes it."""
+    return width + slope * distance + 4 * energy * distance**2
+
+
+def collapse_distance(width, slope, energy):
+    """Where the virial of a beam of energy H below zero falls to zero, the larger root of
+    V(z) = 0: (-V0' - sqrt(V0'^2 - 16 H V0)) / (8 H). The beam collapses before it."""
+    return (-slope - sqrt(slope**2 - 16 * energy * width)) / (8 * energy)
+
+
+def _a_beam_of_negative_energy(distance, width, slope, energy):
+    """The beam has a width, V0 above zero, and its energy H is below zero."""
+    return width > 0 and energy < 0
+
+
+@law(when=_a_beam_of_negative_energy, source=_VPT)
+def negative_energy_collapses(distance, width, slope, energy):
+    """A beam whose energy is below zero collapses before the distance where its virial would
+    reach zero (Vlasov, Petrishchev and Talanov).
+
+    The virial cannot be below zero, but V'' = 8 H with H below zero bends it down to zero in a
+    finite distance; before then the width must go to zero while the power stays, so the beam
+    collapses. It holds for the cubic focusing equation in two dimensions, the paraxial Kerr
+    beam. A beam whose energy is not below zero may still collapse or may not, so the law says
+    nothing of it and refuses it.
+    """
+    return distance <= collapse_distance(width, slope, energy)
+
+
+@theorem
+def a_beam_of_negative_energy_cannot_go_on():
+    """For every width, slope and energy below zero, V'' = 8 H and the virial is zero where the
+    law says, at a distance above zero. A beam with V0 = 1, V0' = 0 and H = -1 collapses before
+    z = 1/2. The Townes power in these units is 2 pi 1.86225 = 11.70, the critical power of the
+    equation."""
+    width, slope = unknown("V0", above=0), unknown("V1")
+    energy, distance = unknown("H"), unknown("z")
+    curve = virial(width, slope, energy, distance)
+    bent = show(change(change(curve, [(distance, 1)]), [(distance, 1)]) == 8 * energy)
+    with given(energy < 0, example=[width == 1, slope == 0, energy == -1]):
+        end = collapse_distance(width, slope, energy)
+        zero = show(virial(width, slope, energy, end) == 0)
+        ahead = show(end > 0)
+    one, none, down = exact(1), exact(0), exact(-1)
+    return (
+        bent
+        and zero
+        and ahead
+        and collapse_distance(one, none, down) == exact("1/2")
+        and negative_energy_collapses(exact("1/4"), one, none, down)
+        and not negative_energy_collapses(one, one, none, down)
+        and negative_energy_collapses.applies(exact("1/4"), one, none, down)
+        # A beam of energy above zero may spread out for ever.
+        and not negative_energy_collapses.applies(exact("1/4"), one, none, one)
+        and exact("11.70") < 2 * pi * TOWNES < exact("11.71")
+    )
+
+
+_POCKELS = (
+    "Xie and Pfister, Low-frequency measurements of electro-optic coefficients of Na:KTP and RTA,"
+    " arXiv:physics/0507123, eqs. 3 and 4"
+)
+
+
+def pockels_change(index, coefficient, field):
+    """|delta n| = n^3 r E / 2, the change of index a field E makes in a crystal with the
+    electro-optic coefficient r."""
+    return index**3 * coefficient * field / 2
+
+
+def half_wave_voltage(wavelength, gap, index, coefficient, length):
+    """V_pi = lambda d / (n^3 r L): the voltage across a gap d that delays light by half a wave
+    over a length L of crystal, with the field across the beam."""
+    return wavelength * gap / (index**3 * coefficient * length)
+
+
+def _a_crystal_without_a_centre(change_, index, coefficient, field):
+    """The index is above one and the coefficient is above zero: the crystal has no centre of
+    symmetry."""
+    return index > 1 and coefficient > 0 * coefficient
+
+
+@law(when=_a_crystal_without_a_centre, source=_POCKELS)
+def pockels_effect(change_, index, coefficient, field):
+    """A field E changes the index of a crystal by n^3 r E / 2, in proportion to the field.
+
+    It is the second-order susceptibility with one of its fields steady, so it needs a crystal
+    with no centre of symmetry. Glass and water have none of it, r = 0: their index changes only
+    as E^2 (Kerr), and they are refused.
+    """
+    return agrees(change_, pockels_change(index, coefficient, field))
+
+
+@theorem
+def half_a_wave_needs_the_voltage_lambda_d_over_n_cubed_r_l():
+    """For every crystal, the half-wave voltage makes the phase 2 pi delta n L / lambda half a
+    turn. The law is checked with KTP's r33 = 36.3 pm/V and, for the sake of the example, an index
+    of 2: 10^5 V/m then changes it by about 1.45 10^-5."""
+    wavelength, gap = unknown("lambda", "m"), unknown("d", "m")
+    index, coefficient = unknown("n"), unknown("r", "m/V")
+    length, circle = unknown("L", "m"), unknown("circle", above=3)
+    with given(gap > 0, index > 0, coefficient > 0, length > 0, wavelength > 0):
+        voltage = half_wave_voltage(wavelength, gap, index, coefficient, length)
+        delay = 2 * circle * pockels_change(index, coefficient, voltage / gap) * length / wavelength
+        half = show(delay == circle)
+    # The paper prints no uncertainty for it: one unit of the last digit.
+    ktp = measured("36.3(1) pm/V", "xie-2005")
+    field = quantity("1e5 V/m")
+    made = pockels_change(exact(2), ktp, field)
+    return (
+        half
+        and exact("1.43e-5") < made < exact("1.47e-5")
+        and pockels_effect(made, exact(2), ktp, field)
+        and not pockels_effect(2 * made, exact(2), ktp, field)
+        and pockels_effect.applies(made, exact(2), ktp, field)
+        # Glass has a centre of symmetry, and so no Pockels coefficient.
+        and not pockels_effect.applies(made, exact("1.45"), 0 * ktp, field)
+    )

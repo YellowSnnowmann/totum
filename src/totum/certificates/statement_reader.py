@@ -980,6 +980,8 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         grows=grows if data["rule"] == "each_n" else None,
         time=time,
         root_at=data["at"] if data["rule"] == "root" and type(data.get("at")) is int else -1,
+        events=_read_events(data.get("events", []), atoms) if data["rule"] == "lasts" else [],
+        must=_read_must(data.get("events", []), n) if data["rule"] == "lasts" else None,
         endings=(
             _read_endings(data["endings"], atoms)
             if data["rule"] == "tells"
@@ -1031,6 +1033,8 @@ def _read_claims(data: Json, atoms: list[Atom], about: str) -> Statement:
         statement.in_start = _check_in_start(statement)
     if statement.rule in _WHOLE_IN_MOTION:
         _ask_wholes_fixed(statement)
+    if statement.rule == "lasts":
+        _ask_events_move_what_has_a_rate(statement)
     if statement.rule == "tells":
         _ask_what_it_tells(statement)
     if goes:
@@ -1057,15 +1061,15 @@ def _ask_wholes_fixed(s: Statement) -> None:
     `_change` gives a whole atom no rate, so each proof takes it for a number that does not change,
     and the words have to say so: a fixed number is printed as one that never changes. Each rule
     that reads `fixed` holds it so: `Placed` puts in for it only a formula that is whole, and an
-    event or a method step leaves it where it is. The events of `lasts` are read with their rule,
-    which asks the same of them (`_check_event`).
+    event or a method step leaves it where it is. The events of `lasts` are read here, so `_said`
+    names what they make of an unknown and this holds of them as well.
 
     What a statement speaks of is `_said`, the list that its words are made from, so that each
     part that a rule adds to the words is asked of here too: the deadline of `by`, the comparison
     of `first`, and what "goes" assumes. A list of its own here once missed `first`, and a whole
-    number in it could then jump. What the rule of `lasts` reads is not read yet here: its events,
-    the `when` of `so`, and the level of an event that has to happen. The rule asks the same of
-    them as it reads them (`_check_event`, and `_check_fixed` for the level).
+    number in it could then jump. What the rule of `lasts` reads is not read yet here: the `when` of
+    `so`, and the level of an event that has to happen. The rule asks the same of them as it reads
+    them (`_check_event`, and `_check_fixed` for the level).
     """
     wholes = {atom for atom in _reachable(s.atoms, *_said(s)) if s.atoms[atom].kind == "whole"}
     _ask(wholes <= s.fixed, "a whole number of a motion is fixed: it never changes")
@@ -1201,6 +1205,86 @@ _SO_WHEN = "`so` and `when` go together, and neither is empty"
 _CHAIN_SO = "with moments one after another, nothing is said at the moments of `when`, so far"
 """Why a part with both moments one after another and `so` is refused, by the checker and the
 prover alike: the joined that shows a chain has no proof of what is so at those moments."""
+
+
+def _read_events(
+    data: Json, atoms: Sequence[Atom]
+) -> list[tuple[dict[int, Polynomial], list[Claim]]]:
+    """What each event of a motion makes of the unknowns, and what holds just before it.
+
+    These are read here, and not only by the rule that checks their proofs, so that a statement
+    carries its own jumps. Without it a statement read from a file and put back into words loses
+    them: the words then say that what lasts does so through a motion with no jump in it, which is
+    another claim than the one the file holds, and a weaker one to assume.
+
+    `_check_event` asks the rest, of a statement that is proved: that an event changes something,
+    that the state it makes keeps each claim of `start`, with a proof for each, and that what is
+    given, what holds throughout and `when` have a case together. Those stay with the rule, whose
+    refusals say more about a forged event than this reading could. It also puts what it read in
+    the place of what is read here, because an event with `first` is held to a `when` that the
+    checker makes itself.
+    """
+    _ask(isinstance(data, list), "the events of a motion are a list")
+    events = []
+    for one in data:
+        _ask(type(one) is dict, "an event is written as its fields")
+        pairs = one.get("steps", [])
+        _ask(
+            isinstance(pairs, list)
+            and all(isinstance(pair, list) and len(pair) == 2 for pair in pairs),
+            "an event gives each unknown it changes one formula",
+        )
+        steps = {atom: _polynomial(of, len(atoms)) for atom, of in pairs}
+        _ask_unknowns(atoms, steps)
+        _ask(len(steps) == len(pairs), "an event changes an unknown twice")
+        said = one.get("when", [])
+        _ask(
+            isinstance(said, list)
+            and all(isinstance(claim, list) and len(claim) == 2 for claim in said),
+            "what holds before an event is a list of claims",
+        )
+        when = [(kind, _polynomial(of, len(atoms))) for kind, of in said]
+        _ask(all(kind in _KINDS for kind, _ in when), "a claim is of no known kind")
+        reached = _reachable(atoms, *steps.values(), *(of for _, of in when))
+        _ask(
+            all(atoms[atom].jet is None for atom in reached),
+            "a field is not in what an event makes, or in when it happens, yet",
+        )
+        _ask(
+            all(atoms[atom].kind != "follow" for atom in reached),
+            "a number that a motion defines is not in what an event makes, or in when it happens,"
+            " yet",
+        )
+        events.append((steps, when))
+    return events
+
+
+def _read_must(data: Json, n: int) -> Polynomial | None:
+    """The level of the one event that has to happen, if a motion has one.
+
+    Read here for the same reason as the events themselves: the words of a statement say something
+    else without it. `in_words` prints the level ("at the first moment after the start at which it
+    is not below zero ... an event happens, and at no other"), and with no level it prints the other
+    branch instead, "at each event, if ... just before it". That branch says the event may be
+    skipped, which the file does not say, so a statement read alone claimed that what lasts does so
+    through a motion whose reset need never happen.
+
+    The shape rule is the one `_check_lasts` asks as it reads the level. What only a proof needs
+    stays there: that the level is held still and has no jump of its own.
+    """
+    listed = data if type(data) is list else []
+    musts = [one for one in listed if type(one) is dict and "first" in one]
+    _ask(not musts or len(listed) == 1, "an event that has to happen is the only one of a motion")
+    return _polynomial(musts[0]["first"], n) if musts else None
+
+
+def _ask_events_move_what_has_a_rate(s: Statement) -> None:
+    """Only an unknown that moves jumps at an event, as `_check_event` asks of a proved statement.
+
+    It is asked of the statement as well, so that one carrying no proof is held to it.
+    """
+    for steps, _ in s.events:
+        _ask(steps.keys() <= s.rates.keys(), "only what has a rate jumps at an event")
 
 
 def _read_endings(data: Json, atoms: Sequence[Atom]) -> list[Ending]:

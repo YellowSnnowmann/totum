@@ -11,6 +11,12 @@ None of the five comes from stars, so `neutron_stars` can be held against what t
 Here `crowd` is the density next to that in the middle of a large nucleus. Around 1 the numbers rest
 on measurements. Further up, the shape of the formula is a guess that has not been tested on Earth,
 and the spread between soft and stiff matter shows how much hangs on it.
+
+A heavy nucleus has more neutrons than protons, and they stand out past the protons in a skin. The
+droplet formula of Myers and Swiatecki, as Centelles, Roca-Maza, Vinas and Warda (2009) write it,
+gives the skin from the symmetry energy of the matter at two densities: in the middle, and at the
+lower density that a whole nucleus has on average (`neutron_skin`). So the skin of lead measures
+the same slope that sets apart soft and stiff matter.
 """
 
 use("sources")
@@ -389,4 +395,189 @@ def the_formula_breaks_down_when_sound_outruns_light():
     """For stiff matter between 9 and 12 times the density of nuclei."""
     return sound_is_slower_than_light(stiff, exact(9)) and (
         not sound_is_slower_than_light(stiff, exact(12))
+    )
+
+
+# --- The neutron skin of a heavy nucleus ----------------------------------------------------
+
+_CENTELLES = (
+    "Centelles, Roca-Maza, Vinas and Warda, PRL 102, 122502 (2009), arXiv:0806.2886, equations 1 to"
+    " 4, from the droplet model of Myers and Swiatecki"
+)
+
+# e^2 = alpha hbar c, in MeV fm, for the push of the protons on each other.
+_charge2 = _middle(_constants.fine_structure * _hbar * _c / _MEV / quantity("1 fm"))
+
+# Centelles and others find that a nucleus of 208 nucleons has the symmetry energy of matter at
+# 0.1 nucleons per fm^3, in each of the models of their table 1, from 0.093 to 0.105.
+_LEAD_DENSITY = quantity("0.1 fm^-3")
+
+
+def symmetry_energy(made, crowd):
+    """How much more energy, for each nucleon, neutrons alone have than equal numbers, in MeV.
+
+    At the density of nuclei it is the `neutron_cost` that `matter` was made from."""
+    _check(made, crowd)
+    return _energy(made, crowd) - _energy(made, crowd, exact("1/2"))
+
+
+def _cube_root(number):
+    """The cube root of a number above zero."""
+    return _power(number, exact("1/3"))
+
+
+def nucleon_radius():
+    """The radius r0 of the room of each nucleon in the middle of a nucleus, in fm: 4/3 pi r0^3 is
+    one over the density, so a nucleus of A of them has the radius r0 A^(1/3)."""
+    return _cube_root(3 / (4 * pi * _middle(usual_density) * quantity("1 fm^3")))
+
+
+def nucleus_density(nucleons):
+    """The density at which matter has the symmetry energy of a nucleus of this many nucleons, next
+    to that in the middle of a large nucleus.
+
+    1 - 1 / (1 + c A^(1/3)), with c set so that 208 nucleons give 0.1 fm^-3 (Centelles and others,
+    equation 4). Smaller nuclei have more of their nucleons near the surface, where the density
+    falls, and so a lower one."""
+    share = _LEAD_DENSITY / _middle(usual_density)
+    c = (1 / (1 - share) - 1) / _cube_root(208)
+    return 1 - 1 / (1 + c * _cube_root(nucleons))
+
+
+def droplet_skin(neutrons, protons, bulk, nucleus):
+    """The neutron skin R_n - R_p of a nucleus, from the symmetry energy J of matter and a_sym of
+    the nucleus, both in MeV (Centelles and others, equations 2 and 3).
+
+    The surfaces of the neutrons and of the protons lie t = (2 r0 / 3 J)(J - a_sym) A^(1/3)
+    (I - I_C) apart, with I = (N - Z) / A and I_C = e^2 Z / (20 J R) for the push of the protons,
+    and R = r0 A^(1/3). The root mean squares of the radii then differ by sqrt(3/5)(t - e^2 Z /
+    (70 J)). Both surfaces are taken to be as wide, as in the droplet model; Centelles and others
+    find that a difference in width adds 0.15 to 0.31 fm times I in the models they tried."""
+    nucleons = neutrons + protons
+    size, root = nucleon_radius(), _cube_root(nucleons)
+    excess = (neutrons - protons) / nucleons
+    coulomb = _charge2 * protons / (20 * bulk * size * root)
+    apart = 2 * size / (3 * bulk) * (bulk - nucleus) * root * (excess - coulomb)
+    return sqrt(exact("3/5")) * (apart - _charge2 * protons / (70 * bulk)) * quantity("1 fm")
+
+
+def neutron_skin(made, neutrons, protons):
+    """The neutron skin of a nucleus in this matter, by the droplet formula."""
+    nucleons = neutrons + protons
+    return droplet_skin(
+        neutrons,
+        protons,
+        symmetry_energy(made, exact(1)),
+        symmetry_energy(made, nucleus_density(nucleons)),
+    )
+
+
+def _a_heavy_nucleus(skin, neutrons, protons, bulk, nucleus):
+    """The nucleus has from 40 to 238 nucleons and no fewer neutrons than protons, and its symmetry
+    energy is above zero and below that of matter.
+
+    The droplet formula is a series in A^(-1/3), for a surface thin next to the radius, and
+    Centelles and others hold it to the nuclei from 40 to 238 nucleons. Oxygen 16 is refused:
+    with 16 nucleons A^(-1/3) is 0.4, too large for the first terms of the series to be enough."""
+    return (
+        isinstance(neutrons, int)
+        and isinstance(protons, int)
+        and 40 <= neutrons + protons <= 238
+        and neutrons >= protons > 0
+        and 0 < nucleus < bulk
+    )
+
+
+@law(when=_a_heavy_nucleus, source=_CENTELLES)
+def droplet_neutron_skin(skin, neutrons, protons, bulk, nucleus):
+    """The neutrons of a heavy nucleus stand out past its protons by the droplet formula.
+
+    Neutrons pay the symmetry energy where they are many. Near the surface the matter is thinner
+    and the symmetry energy lower, so the extra neutrons gather there, the more so the faster the
+    symmetry energy falls with the density. The push of the protons on each other moves them out
+    too and takes a little off."""
+    return agrees(skin, droplet_skin(neutrons, protons, bulk, nucleus))
+
+
+@theorem
+def matter_that_nuclei_allow_gives_lead_the_same_symmetry_energy():
+    """Soft, usual and stiff matter have symmetry energies 3.5 MeV apart at the density of nuclei,
+    30.2 and 33.7 MeV at the ends. At 0.1 fm^-3, where lead's lies, they are within 0.2 MeV of
+    24.6: all the matter that nuclei allow crosses there, as Centelles and others find for their
+    models. That lies in the 23.3 to 24.9 MeV that they cite from the giant dipole resonance of
+    lead."""
+    lead = nucleus_density(208)
+    ends = [symmetry_energy(made, exact(1)) for made in (soft, stiff)]
+    inside = [symmetry_energy(made, lead) for made in (soft, usual, stiff)]
+    return (
+        abs(ends[1] - ends[0] - exact("3.5")) < exact("0.01")
+        and max(inside) - min(inside) < exact("0.2")
+        and all(exact("23.3") < x < exact("24.9") for x in inside)
+    )
+
+
+@theorem
+def the_skin_grows_with_the_slope_of_the_symmetry_energy():
+    """J - a_sym is L epsilon (1 - epsilon K_sym / (2 L)) for a symmetry energy J - L epsilon +
+    K_sym epsilon^2 / 2 near the density of nuclei, with epsilon = (1 - rho / rho_0) / 3
+    (Centelles and others, equation 5). So the skin goes with the slope L, and lead's is 0.079 fm
+    in soft matter, 0.110 in usual and 0.138 in stiff."""
+    bulk, slope, curve = unknown("J"), unknown("L", above=0), unknown("K")
+    epsilon = unknown("epsilon", above=0)
+    with given(
+        example=[
+            bulk == exact(32),
+            slope == exact(50),
+            curve == exact(-100),
+            epsilon == exact("1/9"),
+        ]
+    ):
+        series = show(
+            bulk - (bulk - slope * epsilon + curve * epsilon**2 / 2)
+            == slope * epsilon * (1 - epsilon * curve / (2 * slope))
+        )
+    lead = [neutron_skin(made, 126, 82) for made in (soft, usual, stiff)]
+    fm = quantity("1 fm")
+    return (
+        series
+        and lead[0] < lead[1] < lead[2]
+        and abs(lead[0] - exact("0.079") * fm) < quantity("0.001 fm")
+        and abs(lead[2] - exact("0.138") * fm) < quantity("0.001 fm")
+    )
+
+
+@theorem
+def prex_2_finds_more_skin_on_lead_than_the_droplet_gives_in_any_matter_that_nuclei_allow():
+    """Parity-violating electron scattering gives lead 208 a skin of 0.283(71) fm (PREX-2, 2021).
+    The droplet formula gives 0.079 to 0.138 fm, so each of soft, usual and stiff matter lies more
+    than 2 and fewer than 3 standard errors below it: stiff by 2.0, soft by 2.9. A difference in
+    the widths of the two surfaces, 0.03 to 0.07 fm in lead by Centelles and others, would not
+    close the gap to the middle."""
+    seen = measured("0.283(71) fm", "adhikari-2021-prex-2")
+    one = _middle(seen) * seen.error / seen.value / 3
+    below = [_middle(seen) - neutron_skin(made, 126, 82) for made in (soft, usual, stiff)]
+    return all(2 * one < gap < 3 * one for gap in below)
+
+
+@theorem
+def crex_finds_on_calcium_48_the_skin_that_the_droplet_gives():
+    """Calcium 48 has a skin of 0.121 fm, with errors of 0.026 from the experiment and 0.024 from
+    the model (CREX, 2022). The droplet formula gives 0.083 fm in soft matter, 0.100 in usual and
+    0.116 in stiff, each closer to it than the two errors added."""
+    seen = _middle(measured("0.121(26) fm", "adhikari-2022-crex"))
+    errors = quantity("0.026 fm") + quantity("0.024 fm")
+    return all(abs(neutron_skin(made, 28, 20) - seen) < errors for made in (soft, usual, stiff))
+
+
+@theorem
+def the_droplet_skin_holds_for_lead_and_not_for_oxygen():
+    """Lead 208 is in the range of the droplet formula and its skin there is the law's. Oxygen 16 is
+    refused: 16 nucleons are too few for the series in A^(-1/3)."""
+    bulk, lead = symmetry_energy(usual, exact(1)), symmetry_energy(usual, nucleus_density(208))
+    skin = droplet_skin(126, 82, bulk, lead)
+    oxygen = symmetry_energy(usual, nucleus_density(16))
+    return (
+        droplet_neutron_skin.applies(skin, 126, 82, bulk, lead)
+        and droplet_neutron_skin(skin, 126, 82, bulk, lead)
+        and not droplet_neutron_skin.applies(droplet_skin(8, 8, bulk, oxygen), 8, 8, bulk, oxygen)
     )

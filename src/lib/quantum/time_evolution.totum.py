@@ -774,3 +774,132 @@ def averages_need_matrices_and_a_constant_that_is_above_zero():
         and not stays_the_same.applies(_z, exact(1))
         and not stays_the_same.applies(_z, _m.identity(3))
     )
+
+
+_MARGOLUS_LEVITIN = (
+    "Margolus and Levitin, The maximum speed of dynamical evolution, Physica D 120, 188 (1998),"
+    " equation (4), arXiv:quant-ph/9710043, doi:10.1016/S0167-2789(98)00054-2"
+)
+_DEFFNER_CAMPBELL = (
+    "Deffner and Campbell, Quantum speed limits: from Heisenberg's uncertainty principle to"
+    " optimal quantum control, J. Phys. A 50, 453001 (2017), equations (12), (16) and (17),"
+    " arXiv:1705.08023, doi:10.1088/1751-8121/aa86c6"
+)
+
+
+def mandelstam_tamm_time(spread, hbar):
+    """The soonest a state whose energy is this uncertain can turn into an orthogonal one.
+
+    Equation (12) of the review, which reads pi hbar over twice the spread of the energy.
+    """
+    _must_be_above_zero(hbar)
+    if not spread > 0 * spread:
+        raise ChemError(
+            f"an energy eigenstate only gathers a phase and never turns orthogonal, so the spread "
+            f"must be above zero, not {spread}"
+        )
+    return pi * hbar / (2 * spread)
+
+
+def margolus_levitin_time(mean_energy, hbar):
+    """The soonest a state carrying this much energy above the ground state can turn into an
+    orthogonal one.
+
+    Margolus and Levitin write it as h over four times the energy, having put the zero of energy at
+    the ground state; with h as two pi hbar that is pi hbar over twice the energy.
+    """
+    _must_be_above_zero(hbar)
+    if not mean_energy > 0 * mean_energy:
+        raise ChemError(
+            f"a system resting in its ground state never leaves it, so the mean energy above that "
+            f"state must be above zero, not {mean_energy}"
+        )
+    return pi * hbar / (2 * mean_energy)
+
+
+def speed_limit_time(spread, mean_energy, hbar):
+    """The later of the two speed limits, which is the one that binds.
+
+    Equation (17) of the review, which Levitin and Toffoli showed is tight: neither bound implies
+    the other, and the pair of them is attained only by an equal mixture of the ground state and
+    one excited level.
+
+    Both bounds are pi hbar over twice an energy, so the later one is the one with the smaller
+    energy beneath it. The choice is made on those energies and not on the two times, because the
+    times carry the bound that pi brings and comparing them would be refused in just the case that
+    matters most, the one where the two bounds coincide.
+    """
+    by_spread = mandelstam_tamm_time(spread, hbar)
+    by_mean = margolus_levitin_time(mean_energy, hbar)
+    return by_spread if spread < mean_energy else by_mean
+
+
+def _a_state_that_turns_orthogonal(orthogonal_time, spread, mean_energy, hbar):
+    """The energy spread and the mean energy above the ground state are both above zero, hbar is
+    positive, and the state does reach an orthogonal one after a nonnegative time.
+
+    A spread of zero is refused because an energy eigenstate only gathers a phase: it never becomes
+    orthogonal to itself, so there is no time for a bound to hold. A mean energy of zero is refused
+    for the same reason, since with the ground state as the zero of energy a system of no energy is
+    resting in that state.
+    """
+    return (
+        spread > 0 * spread
+        and mean_energy > 0 * mean_energy
+        and hbar > 0 * hbar
+        and orthogonal_time >= 0 * orthogonal_time
+    )
+
+
+@law(when=_a_state_that_turns_orthogonal, source=_DEFFNER_CAMPBELL)
+def no_state_turns_orthogonal_before_the_speed_limit(orthogonal_time, spread, mean_energy, hbar):
+    """A state needs at least pi hbar over twice its energy spread, and at least as long again over
+    twice its mean energy above the ground state, to turn into an orthogonal state.
+
+    Both are lower bounds, so whichever is later is the one that binds. The evolution is by a
+    Hamiltonian that does not change with time, and the target is a state orthogonal to the first,
+    not merely a distant one.
+
+    The bound is tight, and a tight bound is undecidable by a plain comparison in exactly the case
+    that matters: the state that attains it sits on the bound, where two values that both carry
+    the bound pi brings cannot be told apart. So the law rejects only a time whose whole enclosure
+    falls short of the limit, which is the reading `dyson_remainder` takes of its own bound.
+    """
+    limit = speed_limit_time(spread, mean_energy, hbar)
+    return limit.least <= (limit * 0 + orthogonal_time).most
+
+
+@theorem
+def an_equal_pair_of_levels_meets_both_speed_limits_at_once():
+    """An equal mixture of the ground state and one excited level turns orthogonal at exactly the
+    speed limit, and meets the two bounds together.
+
+    This is the only state that attains the pair of them. With the ground state as the zero of
+    energy and a gap of two, the chances read off the state give a mean energy of one and a spread
+    of one, so both bounds come to pi halves. Following the state for that long by summing the
+    series, rather than by the phase this theorem is about to claim, leaves it orthogonal to where
+    it began. The mean and the spread are taken from the state, not from the bound they go on to
+    check.
+    """
+    gap = exact(2)
+    energy = _m.diagonal(0, gap)
+    start = _m.column(_m.root(_half), _m.root(_half))
+    weights = chances(start)
+    mean_energy = sum(w * e for w, e in zip(weights, (0, gap), strict=True))
+    second = sum(w * e**2 for w, e in zip(weights, (0, gap), strict=True))
+    spread = sqrt(second - mean_energy**2)
+    soonest = speed_limit_time(spread, mean_energy, 1)
+    overlap = (start.dagger @ evolved(start, energy, soonest, 1)).rows[0][0]
+    case = (soonest, spread, mean_energy, 1)
+    eigenstate = (soonest, 0 * spread, mean_energy, 1)
+    bound = no_state_turns_orthogonal_before_the_speed_limit
+    return (
+        mean_energy == 1
+        and spread == 1
+        and agrees(soonest, pi / 2)
+        and agrees(mandelstam_tamm_time(spread, 1), margolus_levitin_time(mean_energy, 1))
+        and (overlap * amplitude(1)).probability.least < exact("1e-20")
+        and bound(*case)
+        and bound.applies(*case)
+        and not bound.applies(*eigenstate)
+    )

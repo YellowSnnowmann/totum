@@ -5,6 +5,11 @@ waves at once. Two numbers sum up the ringing: the large separation, the even sp
 between overtones, and the frequency at which the ringing is strongest. Scaled to the Sun's, the
 first follows the root of the star's mean density, and the second its surface gravity
 (Chaplin and Miglio 2013).
+
+Hotter stars in the instability strip, the delta Scuti stars, swell and shrink as a whole. The
+period of their slowest, fundamental radial mode times the root of their mean density, the
+pulsation constant, is nearly the same for all of them (Fitch 1981), so the period fixes the
+mean density.
 """
 
 # Other programs of the library, which this one builds on.
@@ -124,3 +129,93 @@ def the_scaling_refuses_stars_too_hot_or_too_cold_to_ring():
     cold = separation_follows_the_density.applies(*star, quantity("3500 K"))
     hot = separation_follows_the_density.applies(*star, quantity("7500 K"))
     return inside and not (cold or hot)
+
+
+# The pulsation constant of the fundamental radial mode in the 14 models of delta Scuti stars of
+# 1.5, 2.0 and 2.5 solar masses that Fitch followed across the instability strip ranges from
+# 0.03274 to 0.03324 days (Fitch 1981, Table 2A).
+_LEAST_CONSTANT, _MOST_CONSTANT = quantity("0.03274 day"), quantity("0.03324 day")
+
+# The masses of Fitch's lightest and heaviest models.
+_LIGHTEST, _HEAVIEST = exact("1.5"), exact("2.5")
+
+
+def pulsation_constant(period, mass, radius):
+    """The period of a mode times the root of the mean density in the Sun's, for `mass` and
+    `radius` in shares of the Sun's: Q = P sqrt(rho/rho_sun)."""
+    _share("mass", mass)
+    _share("radius", radius)
+    return period * sqrt(mass / radius**3)
+
+
+def _a_delta_scuti_star(period, mass, radius):
+    """The mass is 1.5 to 2.5 solar masses, the span of Fitch's models, and the period and the
+    radius are above zero."""
+    return period > quantity("0 day") and radius > 0 and _LIGHTEST <= mass <= _HEAVIEST
+
+
+@law(
+    when=_a_delta_scuti_star,
+    source=(
+        "Fitch, l = 0, 1, 2, and 3 pulsation constants for evolutionary models of delta Scuti "
+        "stars, ApJ 249, 218 (1981), Table 2A, doi:10.1086/159279"
+    ),
+)
+def fundamental_period_follows_the_density(period, mass, radius):
+    """The period of the fundamental radial mode of a delta Scuti star times the root of its mean
+    density in the Sun's, `pulsation_constant`, is 0.03274 to 0.03324 days.
+
+    Approximate: that is the spread over Fitch's models, from the main sequence to the cool edge
+    of the instability strip, whose central densities range from 388 to 540,000 times the mean.
+    Overtones ring faster: the first has a constant of 0.02500 to 0.02558 days in the same
+    models. A star of 1 or 5 solar masses lies outside the models, and the law says nothing about
+    it.
+
+    Squares are compared, so no root is taken. The radius of an eclipsing star is rarely known
+    better than 1%, which leaves its density uncertain by some 17% at three standard errors; the
+    measured square may carry errors up to a quarter of the constant's square.
+    """
+    low, high = _LEAST_CONSTANT**2, _MOST_CONSTANT**2
+    spread = Quantity.bounded(exact(0), (0,) * 7, exact(1))  # From -1 to 1.
+    band = (low + high) / 2 + (high - low) / 2 * spread
+    measured_square = period**2 * mass / radius**3
+    return agrees(measured_square, band, within=high / 4)
+
+
+# AB Cassiopeiae, an Algol whose hotter star pulsates. Its mass is from the orbit (Hong et al.
+# 2017) and its radius from the TESS light curve; its strongest frequency was shown to be the
+# fundamental radial mode from its photometric amplitudes and phases, not from its period
+# (Miszuda et al. 2022, Tables 1 and A1 and section 5).
+_ab_cas_mass = measured("2.01(2)", "miszuda-2022")
+_ab_cas_radius = measured("1.861(23)", "miszuda-2022")
+_ab_cas_period = 1 / measured("17.156430(4) day^-1", "miszuda-2022")
+
+# The models of AB Cassiopeiae put its fundamental frequency at 0.7732 to 0.7747 of its first
+# overtone's (Miszuda et al. 2022, section 5).
+_ab_cas_overtone_period = _ab_cas_period * exact("0.774")
+
+
+@theorem
+def ab_cassiopeiae_rings_in_its_fundamental_mode_as_its_density_says():
+    """Its period of 0.0583 days and its mass and radius from the eclipses give a constant of
+    0.0326 days, inside Fitch's range.
+
+    Its first overtone, with a period 0.774 times as long, would give 0.0252 days and does not
+    agree: that period is too short for its density to be the fundamental.
+    """
+    star = (_ab_cas_mass, _ab_cas_radius)
+    return fundamental_period_follows_the_density(
+        _ab_cas_period, *star
+    ) and not fundamental_period_follows_the_density(_ab_cas_overtone_period, *star)
+
+
+@theorem
+def the_pulsation_constant_refuses_stars_outside_the_models():
+    """AB Cassiopeiae at 2.01 solar masses is inside; the same period and radius for a star of 1
+    or 5 solar masses are outside."""
+    inside = fundamental_period_follows_the_density.applies(
+        _ab_cas_period, _ab_cas_mass, _ab_cas_radius
+    )
+    light = fundamental_period_follows_the_density.applies(_ab_cas_period, 1, _ab_cas_radius)
+    heavy = fundamental_period_follows_the_density.applies(_ab_cas_period, 5, _ab_cas_radius)
+    return inside and not (light or heavy)

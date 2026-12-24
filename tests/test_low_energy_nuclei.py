@@ -1,6 +1,6 @@
 import pytest
 
-from totum import ChemError, certificates, quantity, use
+from totum import ChemError, certificates, exact, quantity, use
 from totum.checking.library import LIBRARY, check_once
 from totum.prover.witness.book import Book
 
@@ -67,3 +67,18 @@ def test_the_staggering_holds_on_both_sides_of_its_range() -> None:
     assert not binding.odd_even_staggering.applies(*vanadium)
     assert not binding.odd_even_staggering.applies(*light)
     assert (binding.three_point_gap(*vanadium) / quantity("1 MeV")).most < 0
+
+
+def test_the_ikeda_rule_counts_the_neutron_excess_through_the_continuum() -> None:
+    """Lead-208 has 44 more neutrons than protons, so its strengths differ by 132; calcium-40
+    has as many of each, so its two strengths are equal."""
+    beta = use("beta_spectrum")
+    law, far = beta.ikeda_sum_rule, quantity("60 MeV")
+    assert beta.ikeda_sum(126, 82) == 132
+    assert law.applies(exact(133), exact(1), 126, 82, far)
+    assert law(exact(133), exact(1), 126, 82, far)
+    assert not law(exact(80), exact(0), 126, 82, far)
+    assert law(exact("1/2"), exact("1/2"), 20, 20, far)
+    assert not law.applies(exact(133), exact(1), 126, 82, quantity("16 MeV"))
+    with pytest.raises(ChemError, match="number of protons must be a whole number"):
+        beta.ikeda_sum(126, -82)

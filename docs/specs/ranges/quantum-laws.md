@@ -23,6 +23,7 @@ These laws cover angular momentum, cold atoms, decoherence, the Dirac matrices, 
 | `coherence_dies_first` | `decoherence` | Both times are above zero. |
 | `clifford_rule` | `dirac` | The argument is four square matrices of four by four. |
 | `dirac_equation` | `dirac` | The state is a column of four amplitudes, and the momentum has three parts. |
+| `metric_bounds_curvature` | `geometric_phase` | Neither length along the settings is below zero, as a distance between states cannot be. |
 | `only_the_flux_inside_counts` | `geometric_phase` | The loop has at least two corners, and no side of it passes through the flux, which sits at the origin. |
 | `exclusion` | `identical_particles` | Each occupation is a whole number, not below zero. |
 | `uncertain` | `ladder_states` | The state has some length: it is not empty and not all zero. |

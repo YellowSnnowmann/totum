@@ -860,3 +860,150 @@ def gyroscopes_felt_the_earth_turn():
         and agrees(drag * _year / _mas, measured("37.2(72)", "everitt-2011"), within=22)
         and abs(drag * _year / _mas - exact("39.2")) < exact("0.5")
     )
+
+
+_BZ = (
+    "Blandford and Znajek, Mon. Not. R. Astron. Soc. 179, 433 (1977); Tchekhovskoy, Narayan and"
+    " McKinney, Astrophys. J. 711, 50 (2010), arXiv:0911.2228, eqs. 5 and 7 and appendix A;"
+    " Tchekhovskoy, Narayan and McKinney, Mon. Not. R. Astron. Soc. 418, L79 (2011),"
+    " arXiv:1108.0412, eqs. 1 and 2"
+)
+_PENROSE = (
+    "Penrose, Ann. N. Y. Acad. Sci. 224, 125 (1973); Mars, Class. Quantum Grav. 26, 193001"
+    " (2009), arXiv:0906.5566, eq. 1 and section 1"
+)
+_mu0 = _constants.vacuum_permeability
+
+
+def horizon_rate(mass_, spin):
+    """Omega_H = a c / (2 r_H), how fast the edge of a hole of mass M and spin a = J c / (G M^2)
+    turns, in radians a second. It is drag_at_edge, with lengths in G M / c^2."""
+    return drag_at_edge(exact(1), spin) * _c**3 / (_gravity * mass_)
+
+
+def jet_power(flux, mass_, spin, share):
+    """P = kappa Phi^2 Omega_H^2 / (mu0 c): the power a field of flux Phi through one half of the
+    edge carries off a turning hole. kappa is set by the shape of the field."""
+    return share * flux**2 * horizon_rate(mass_, spin) ** 2 / (_mu0 * _c)
+
+
+def _a_hole_that_turns_but_not_too_fast(power, flux, mass_, spin, share):
+    """The mass and the shape factor are above zero and the spin is from 0 to 0.95."""
+    return share > 0 and mass_ > 0 * mass_ and 0 <= spin <= exact("0.95")
+
+
+@law(when=_a_hole_that_turns_but_not_too_fast, source=_BZ)
+def blandford_znajek(power, flux, mass_, spin, share):
+    """A hole of spin a with a magnetic flux Phi through each half of its edge gives up its turning
+    as a jet of power P = kappa Phi^2 Omega_H^2 / (mu0 c), Omega_H = a c / (2 r_H).
+
+    kappa is about 0.053 for a field that leaves the edge straight out, and 0.044 for one that
+    bends round like a paraboloid. Blandford and Znajek found the power for slow holes, as a^2;
+    written with Omega_H it stays right up to a = 0.95 in the simulations of Tchekhovskoy, Narayan
+    and McKinney. Faster holes give less than this, and need terms in Omega_H^4 and Omega_H^6,
+    so they are refused.
+    """
+    return agrees(power, jet_power(flux, mass_, spin, share))
+
+
+def jet_efficiency(share, flux_share, spin, correction=1):
+    """The jet power over the rest mass that falls in, P / (Mdot c^2) =
+    (kappa / 4 pi) (Omega_H r_g / c)^2 phi^2 f, where phi = Phi / sqrt(Mdot r_g^2 c) in Gaussian
+    units is the flux the disc piles on the hole, and f the correction for fast holes."""
+    pace = drag_at_edge(exact(1), spin)
+    return share / (4 * pi) * pace**2 * flux_share**2 * correction
+
+
+def fast_hole_correction(spin):
+    """f = 1 + 1.38 x^2 - 9.2 x^4 with x = Omega_H r_g / c: the sixth-order fit of Tchekhovskoy,
+    Narayan and McKinney (2010) to the power of a fast hole."""
+    pace = drag_at_edge(exact(1), spin)
+    return 1 + exact("1.38") * pace**2 - exact("9.2") * pace**4
+
+
+@theorem
+def a_spinning_hole_can_give_back_more_than_falls_in():
+    """With Phi^2 = (mu0 / 4 pi) phi^2 Mdot r_g^2 c, the jet power over Mdot c^2 is
+    (kappa / 4 pi) (Omega_H r_g / c)^2 phi^2, for every flux, rate and spin. A hole at a = 0.99
+    with the flux phi = 47 that its disc piles on it and kappa = 0.044 gives back 1.3 to 1.4 times
+    the rest mass that falls in; the simulation found about 1.35 from the jet and 1.4 in all. A hole
+    that does not turn gives nothing."""
+    share, phi, rate = unknown("kappa"), unknown("phi"), unknown("Mdot", "kg s^-1")
+    reach, pace = unknown("r_g", "m"), unknown("Omega_H", "s^-1")
+    permeability, circle = unknown("mu0", "N A^-2"), unknown("circle", above=3)
+    with given(share > 0, rate > 0, reach > 0, permeability > 0, circle > 0):
+        flux_squared = permeability / (4 * circle) * phi**2 * rate * reach**2 * _c
+        power = share * flux_squared * pace**2 / (permeability * _c)
+        ratio = show(
+            power / (rate * _c**2) == share / (4 * circle) * (pace * reach / _c) ** 2 * phi**2
+        )
+    share_n, phi_n, fast = exact("0.044"), exact(47), exact("0.99")
+    efficiency = jet_efficiency(share_n, phi_n, fast, fast_hole_correction(fast))
+    ten_suns = 10 * _solar
+    flux = quantity("1e12 Wb")
+    power = jet_power(flux, ten_suns, exact("0.9"), share_n)
+    return (
+        ratio
+        and exact("1.3") < efficiency < exact("1.4")
+        and jet_efficiency(share_n, phi_n, exact(0)) == 0
+        and blandford_znajek(power, flux, ten_suns, exact("0.9"), share_n)
+        and not blandford_znajek(2 * power, flux, ten_suns, exact("0.9"), share_n)
+        and blandford_znajek.applies(power, flux, ten_suns, exact("0.9"), share_n)
+        # Near full turn the a^2 power is no longer the whole of it.
+        and not blandford_znajek.applies(power, flux, ten_suns, fast, share_n)
+    )
+
+
+@theorem
+def the_edge_of_a_hole_turns_at_most_at_c_over_two_r_g():
+    """At full turn the edge of a hole of ten suns goes round 10^4 times a second, c^3 / (2 G M),
+    and Omega_H r_g / c rises from 0 to 1/2 as the spin goes from 0 to 1."""
+    ten_suns = 10 * _solar
+    full = horizon_rate(ten_suns, exact(1))
+    return (
+        agrees(full, _c**3 / (2 * _gravity * ten_suns))
+        and quantity("1e4 s^-1") < full < quantity("1.03e4 s^-1")
+        and drag_at_edge(exact(1), exact(0)) == 0
+        and drag_at_edge(exact(1), exact(1)) == exact("1/2")
+    )
+
+
+def _a_slice_with_a_horizon(mass_, area, circle=pi):
+    """The slice holds a horizon, of area above zero."""
+    return area > 0
+
+
+@law(when=_a_slice_with_a_horizon, source=_PENROSE)
+def penrose_inequality(mass_, area, circle=pi):
+    """The mass of a slice of space is at least the mass its horizon accounts for:
+    M >= sqrt(A / 16 pi), in G = c = 1.
+
+    Penrose found it from cosmic censorship: a hole settles to Kerr, whose edge is never more than
+    16 pi M^2, and its edge only grows. For a slice that does not move in time, with no negative
+    energy on it, Huisken and Ilmanen, and then Bray, proved it. For a slice of no horizon it says
+    only that the mass is not negative, which is the positive mass theorem, and it is refused.
+    """
+    return 16 * circle * mass_**2 >= area
+
+
+@theorem
+def every_kerr_hole_obeys_the_penrose_inequality():
+    """For every mass above zero and turn up to the mass, the edge of Kerr is at most 16 pi M^2,
+    and it is 16 pi M^2 only if the hole does not turn. A hole of mass 1 and turn 0.6 has 0.9 of
+    the area its mass allows."""
+    mass_, turn, circle = unknown("M", above=0), unknown("a"), unknown("circle", above=3)
+    with given(turn**2 <= mass_**2, example=[mass_ == 2, turn == 1]):
+        bound = show(edge_area(mass_, turn, circle) <= 16 * circle * mass_**2)
+    with given(turn == 0, example=[mass_ == 2, turn == 0]):
+        still = show(edge_area(mass_, turn, circle) == 16 * circle * mass_**2)
+    one, turn_n = exact(1), exact("0.6")
+    area = edge_area(one, turn_n)
+    return (
+        bound
+        and still
+        and agrees(area / (16 * pi), exact("0.9"))
+        and penrose_inequality(one, area)
+        and not penrose_inequality(exact("0.9"), area)
+        and penrose_inequality.applies(one, area)
+        and not penrose_inequality.applies(one, 0 * area)
+    )

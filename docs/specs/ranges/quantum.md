@@ -23,6 +23,7 @@ print(atoms.ramsey_width(quantity("2 s")).show("Hz"))  # 0.25 Hz
 | `fermi_golden_rule` | `perturbation` | The state density per energy is positive and the proposed rate is nonnegative. |
 | `dyson_remainder` | `time_evolution` | Give a nonempty list or tuple of pairs of a Hermitian energy matrix and duration, in chronological order. The matrices have the same size, the durations are nonnegative, and hbar is positive. The centre of each segment turns by at most 400 radians. |
 | `follows_the_lower_level` | `time_evolution` | The link is positive, the sweep speed nonnegative, and the transition chance from zero to one. Use hbar = 1. |
+| `no_state_turns_orthogonal_before_the_speed_limit` | `time_evolution` | The energy spread and the mean energy above the ground state are both above zero, hbar is positive, and the state does reach an orthogonal one after a nonnegative time. |
 | `landau_zener` | `time_evolution` | The link and sweep speed are positive and the transition chance is from zero to one. Use hbar = 1. |
 | `optical_bloch` | `driven_atoms` | The Bloch vector has length at most one and the spontaneous decay rate is nonnegative. |
 | `steady_scattering` | `driven_atoms` | The spontaneous decay rate is positive. |
@@ -32,4 +33,5 @@ print(atoms.ramsey_width(quantity("2 s")).show("Hz"))  # 0.25 Hz
 | `ramsey_linewidth` | `driven_atoms` | The dark time is positive. |
 | `rashba_bands` | `spin_orbit` | The wavenumber and alpha are not below zero, the mass is above zero, and the branch is +1 or -1. |
 | `the_ends_keep_an_operator_free` | `spin_chains` | The hop and the pairing are above zero, and the chemical potential is not twice the hop, where the band closes. |
+| `honeycomb_phase` | `spin_chains` | The couplings are plain numbers and not all of them are zero. |
 | `transfer_matrices_commute` | `spin_chains` | Both weight sets have a and b nonzero, so that Delta is defined, and they share it. |

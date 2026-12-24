@@ -202,6 +202,8 @@ REST_ON_MEASURED_TABLES = {
     "src/lib/nuclei/nuclear_matter.totum.py": [
         "neutrons_alone_never_hold_together",
         "one_in_twenty_is_a_proton",
+        "prex_2_finds_more_skin_on_lead_than_the_droplet_gives_in_any_matter_that_nuclei_allow",
+        "crex_finds_on_calcium_48_the_skin_that_the_droplet_gives",
     ],
     "src/lib/astronomy/neutron_stars.totum.py": [
         "the_force_more_than_doubles_what_neutrons_can_hold",

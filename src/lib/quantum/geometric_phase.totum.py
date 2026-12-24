@@ -293,3 +293,88 @@ def a_loop_cannot_pass_through_the_flux_or_have_one_corner():
         and not only_the_flux_inside_counts.applies(through, _flux, 1)
         and not only_the_flux_inside_counts.applies(_square[:1], _flux, 1)
     )
+
+
+_METRIC = (
+    "Provost and Vallee, Commun. Math. Phys. 76, 289 (1980); Cheng, arXiv:1012.1337, eqs. 5, 6,"
+    " 12, 13 and 16; Roy, Phys. Rev. B 90, 165139 (2014), arXiv:1208.2055, eqs. 9 and 12"
+)
+
+
+def geometric_tensor(state, first, second):
+    """The metric and the curvature of a family of states at one point, from the state and how it
+    changes along two of its settings: Q_mn = <d_m u|d_n u> - <d_m u|u><u|d_n u>, whose real part
+    is the metric g and whose i part is minus half the Berry curvature. Gives g_11, g_22, g_12
+    and F."""
+    overlap = _superposition.overlap
+
+    def q(one, other):
+        return overlap(one, other) - overlap(one, state) * overlap(state, other)
+
+    mixed = q(first, second)
+    return q(first, first).re, q(second, second).re, mixed.re, -2 * mixed.im
+
+
+def _a_metric_of_states(first, second, mixed, curvature):
+    """Neither length along the settings is below zero, as a distance between states cannot be."""
+    return first >= 0 and second >= 0
+
+
+@law(when=_a_metric_of_states, source=_METRIC)
+def metric_bounds_curvature(first, second, mixed, curvature):
+    """The quantum metric bounds the Berry curvature: det g >= F^2 / 4, so sqrt(det g) >= |F| / 2.
+
+    Both come from one tensor, Q, made of the parts of the changes of the state that leave it,
+    so Q cannot be negative and neither can its determinant, det g - F^2 / 4. A state with two
+    levels meets the bound, as its states make a sphere. A metric with a length below zero is not
+    one of states, and it is refused.
+    """
+    return first * second - mixed**2 >= curvature**2 / 4
+
+
+def _spin_and_its_changes(tilt, around):
+    """A spin one half facing (tilt, around), as in facing, and its changes with the angle from
+    upright and the angle around, in radians."""
+    lean = turn(tilt * _half)
+    state = facing(tilt, around)
+    down_tilt = {"up": -lean.im * _half, "down": lean.re * _half * turn(around)}
+    down_around = {"down": lean.im * turn(around) * turn(exact("1/4"))}
+    return state, down_tilt, down_around
+
+
+@theorem
+def a_spin_meets_the_bound_that_the_metric_sets():
+    """For every unit Bloch vector n and changes a and b at right angles to it, the metric
+    a.b / 4 and the curvature n.(a x b) / 2 of a spin one half meet det g = F^2 / 4. A spin at 60
+    degrees from upright has g = diag(1/4, 3/16) and F = sqrt(3) / 4. Real states of three levels
+    have no curvature and a metric above zero, so they are inside the bound."""
+    n = [unknown(f"n{k}") for k in range(3)]
+    a = [unknown(f"a{k}") for k in range(3)]
+    b = [unknown(f"b{k}") for k in range(3)]
+
+    def dot(x, y):
+        return sum(p * q for p, q in zip(x, y, strict=True))
+
+    cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    with given(dot(n, n) == 1, dot(n, a) == 0, dot(n, b) == 0):
+        met = show(dot(a, a) * dot(b, b) / 16 - dot(a, b) ** 2 / 16 == (dot(n, cross) / 2) ** 2 / 4)
+    g11, g22, g12, curvature = geometric_tensor(*_spin_and_its_changes(exact("1/6"), exact(0)))
+    quarter = turn(exact("1/8"))
+    real = {"0": quarter.re, "1": quarter.im}
+    along = {"0": -quarter.im, "1": quarter.re}
+    out = {"2": quarter.im}
+    r11, r22, r12, flat = geometric_tensor({**real, "2": exact(0)}, along, out)
+    return (
+        met
+        and g11 == exact("1/4")
+        and g22 == exact("3/16")
+        and g12 == 0
+        and curvature**2 == exact("3/16")
+        and metric_bounds_curvature(g11, g22, g12, curvature)
+        and not metric_bounds_curvature(g11, g22 / 2, g12, curvature)
+        and metric_bounds_curvature(r11, r22, r12, flat)
+        and r11 * r22 - r12**2 > flat**2 / 4
+        and metric_bounds_curvature.applies(g11, g22, g12, curvature)
+        # A length below zero is not a distance between states.
+        and not metric_bounds_curvature.applies(-g11, g22, g12, curvature)
+    )

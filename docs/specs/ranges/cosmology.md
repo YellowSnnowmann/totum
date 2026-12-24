@@ -35,11 +35,14 @@ The [range catalog](../ranges.md) describes how Totum checks these ranges. These
 | `schutz_will_peak_height` | `black_hole_fields` | The frequency, damping rate, peak height and barrier term are positive. |
 | `schutz_will_damping_product` | `black_hole_fields` | The frequency, damping rate, peak height and barrier term are positive. |
 | `schutz_will_frequency_quartic` | `black_hole_fields` | The frequency, damping rate, peak height and barrier term are positive. |
+| `blandford_znajek` | `rotating_black_holes` | The mass and the shape factor are above zero and the spin is from 0 to 0.95. |
+| `penrose_inequality` | `rotating_black_holes` | The slice holds a horizon, of area above zero. |
 | `round_mass_sets_the_speed` | `galaxies` | The speed, the radius, and the pull are above zero. |
 | `settled_cluster_weighs_what_its_galaxies_say` | `galaxies` | The velocity spread and the radius are above zero, and the range of masses is above zero and runs from low up to high. |
 | `tangential_shear` | `galaxies` | The shear and both convergences are plain numbers, and neither convergence is negative. |
 | `jeans_collapse` | `galaxies` | The sound speed, the density, and the wavelength are above zero, and `grows` is true or false. |
 | `first_peak` | `oldest_light` | The angle is above zero, and the shift is a share from 0 to 1, not counting 1. |
+| `hot_gas_dims_the_low_frequencies` | `oldest_light` | The Compton y is above zero, and the electrons are above zero and at most 10 keV, where the series to second order is very accurate. |
 | `a_point_lens_makes_two_images` | `galaxies` | The ring is above zero, the source's offset is not below zero, the image is not on the lens, and both the image and the offset are under a hundredth of a radian, where an angle and its sine agree. |
 | `oort_constants_set_the_circular_speed` | `galaxies` | The disc turns, so A is above B, and the speed and the radius are above zero. |
 | `toomre_stars_steady_a_disc` | `galaxies` | The disc turns, kappa^2 above zero, its spread and density are positive, and `stable` is true or false. |

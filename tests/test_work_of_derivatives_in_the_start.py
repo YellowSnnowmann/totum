@@ -269,12 +269,15 @@ def test_waves_nested_450_deep_print_or_are_too_large_to_check() -> None:
         [],
         [one for one in statement["construction"] if one[0] != "start"],
     )
+    # The work is bounded by the cap of 500,000 products; the CPU limit only catches a cost per
+    # product gone wrong. Refusing takes about 4 s of CPU on a laptop and about 11 s on a shared CI
+    # runner, so the limit leaves room for the slower machine.
     took, problems = timed(plain)
     assert problems == []
-    assert took < 10
+    assert took < 20
     took, problems = timed(with_one)
     assert problems == [f"it: {TOO_LARGE}"]
-    assert took < 10
+    assert took < 20
 
 
 CURVE = """
