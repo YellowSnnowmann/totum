@@ -1485,3 +1485,34 @@ def test_a_point_gives_a_whole_unknown_a_whole_value() -> None:
     with pytest.raises(certificates.Refused) as refused:
         _point(asked, [[0, "1/2"]])
     assert str(refused.value) == "the point gives a whole unknown a value that is not whole"
+
+
+@pytest.mark.parametrize("in_a_chain", [False, True])
+def test_a_first_moment_that_fails_is_of_a_formula_with_a_value_at_every_moment(
+    in_a_chain: bool,
+) -> None:
+    """With g = 1 / (x - 1) and x = t, g >= 0 holds from t = 1 on, but not at t = 1, where g has
+    no value: there is no first such moment. A stated way of the motion from the point that says
+    g >= 0 comes, and what is so at its first moment, would be true, and so would what is asked.
+    Only a proof that g has a value at every moment would refuse it, so the other side takes a
+    polynomial of unknowns alone."""
+    from totum.certificates.motion_questions import _FIRST_WITH_A_VALUE, _failing
+
+    x: certificates.Polynomial = {((0, 1),): Fraction(1)}
+    over: certificates.Polynomial = {((2, 1),): Fraction(1)}
+    atoms = [
+        certificates.Atom("unknown", "x"),
+        certificates.Atom("unknown", "c"),
+        certificates.Atom("inverse", of={((0, 1),): Fraction(1), (): Fraction(-1)}),
+    ]
+    goal = [(">", x)]
+    if in_a_chain:
+        later = Moment([(">=", x)], (">=", x))
+        part = Says(set(), [], [], moments=[Moment(goal, (">=", over)), later])
+    else:
+        part = Says(set(), goal, [], first=(">=", over))
+    asked = Statement("goes", atoms, [], [], [], [], [], {0: {(): Fraction(1)}}, set())
+    entry = {"part": 0, "form": "first", "claim": 0, **({"moment": 0} if in_a_chain else {})}
+    with pytest.raises(certificates.Refused) as refused:
+        _failing(asked, atoms, 1, None, Ending("e", set(), [part]), set(), entry, [])
+    assert str(refused.value) == _FIRST_WITH_A_VALUE

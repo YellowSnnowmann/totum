@@ -515,6 +515,7 @@ def _failing(
         _ask(part.first is not None, "only the first moment of something fails as one")
         assert part.first is not None
         kind, g = put([part.first])[0]
+        _ask_a_value(atoms, g)
         failed = put([part.goal[pick(part.goal, "claim")]])[0]
         reached = says([(">=", g)], by=by)
         if kind == "==":
@@ -660,6 +661,7 @@ def _failing_in_turn(
     failed = _not(put([one.goal[pick(one.goal, "claim")]])[0])
     if where > 0:
         return [(says([], moments=[*came, coming(one, [failed])]), True)]
+    _ask_a_value(asked.atoms, g)
     reached_part = says([(">", g) if one.after else (">=", g)], by=by)
     if one.after:
         levels.append(("leaves", g))
@@ -676,6 +678,24 @@ _ABOVE_THE_LEVEL = (
     "come back to it"
 )
 """Why a first moment of g == 0 is refused where g > 0 at the point, the start of the motion."""
+
+_FIRST_WITH_A_VALUE = (
+    "the formula of a first moment that fails is a polynomial of unknowns, so far: one that may "
+    "have no value at a moment may have no first moment at its level"
+)
+"""Why a first moment of E's own, which its first part says comes, is of a polynomial alone."""
+
+
+def _ask_a_value(atoms: Sequence[Atom], g: Polynomial) -> None:
+    """The formula of a first moment that E says comes, at its first part, and then speaks of: a
+    polynomial of unknowns alone, which has a value at every moment. With one that may have none,
+    g >= 0 may hold from a moment on but not at it, as 1 / (x - 1) >= 0 does from x = 1 on: there
+    is no first such moment, and the second part of E, and the way, would say nothing. Only a
+    proof of F asks that g has a value at every moment, and F may be stated."""
+    _spend(_TERM * len(g))
+    _ask(
+        all(atoms[atom].kind in ("unknown", "whole") for atom in _atoms_in(g)), _FIRST_WITH_A_VALUE
+    )
 
 
 def _check_level(asked: Statement, point: dict[int, Fraction], how: str, g: Polynomial) -> None:
