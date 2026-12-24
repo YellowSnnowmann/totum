@@ -68,7 +68,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `names.py` | 124 | Plain names for theorems and unknowns, of at most 1,000 characters; refuses hidden and mixed-alphabet text |
 | `stream.py` | 362 | Reading plain or gzip JSON as a stream, spooling motion steps with their size, to as many levels as a statement may nest, past a statement nested deeper; what gzip may unpack to; `read` |
 | `atoms.py` | 179 | `Atom` and `Jet`: what an atom is, as data |
-| `intervals.py` | 318 | Exact interval arithmetic, bounds on `exp` and `log`, and the cap on the size of an exact number (ADR 128), a refusal for size |
+| `intervals.py` | 378 | Exact interval arithmetic, bounds on `exp`, `log` and pi (ADR 135), and the cap on the size of an exact number (ADR 128), a refusal for size |
 | `polynomials.py` | 570 | Exact arithmetic on polynomials in atoms, and their weight in terms and factors; each product, sum, power and pass charged before it is done (ADR 129); powers of at most 1,000 in what is read |
 | `rational.py` | 154 | Exact rational lists and matrices for the standalone certificates |
 
@@ -84,14 +84,14 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `statements.py` | 458 | `Statement`, `Premise`, `Ending`, `Says`, `Emergence`, `Move`, `InStart`, `Let`, and `_Cited` (what a proof reads) |
 | `tangents.py` | 581 | Derivatives in the start of any order (ADR 116, ADR 125): that each block of a `joined`, `tells` or `goes` is the derivative of its unknown in the start, moved along directions or in numbers |
 | `follows.py` | 1,169 | Numbers that a motion defines: reading and checking definitions, the steps `ends`, `at_end` and `jet`, and what such an atom may stand for |
-| `steps.py` | 1,566 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
+| `steps.py` | 1,582 | The steps of a proof: `Run`, which goes through them, and `Placed`; the largest part to trust |
 | `points.py` | 217 | A premise at every point, at one point: the steps `at_point` and `differentiated`, and what a statement that builds on one takes |
 | `premises.py` | 347 | What holds of fields at every point: reading it, and the example fields that meet it |
 | `lets.py` | 341 | Names for formulas in the words (`let`, ADR 124): reading them, and what is refused; the words of the caps of printing |
 | `folds.py` | 252 | Folding a formula into the names of its statement's words (ADR 124): dividing by each name's formula (`_divided`) and putting names back (`_put_names`), within a work of their own and the statement's budget |
 | `words.py` | 1,554 | What a statement says, in words, from the checked data, with the names that it has (`_Names`, folded by `folds`), and what they may not reach; each atom printed once in a print (`_Print`), within caps on the words (ADR 129) |
 | `statement_reader.py` | 1,291 | Reads a statement: how deep it nests, its fields, claims, construction, and names |
-| `witnesses.py` | 285 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
+| `witnesses.py` | 271 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
 ### Rules
 
