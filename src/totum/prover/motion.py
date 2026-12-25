@@ -313,7 +313,8 @@ class Shown:
             for one in (*(at.by or ()), *([at.first] if at.first is not None else []))
         ]
         said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
-        said += [claim for at in self.moments for claim in at.goal()]
+        # What is so at each moment of a chain and up to it, as for a part's (`Says.claims`).
+        said += [claim for at in self.moments for claim in (*at.goal(), *at.up_to)]
         rates = list((self.rates or {}).values())
         names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
