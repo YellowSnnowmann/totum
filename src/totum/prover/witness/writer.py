@@ -436,8 +436,10 @@ class _Writer:
                 first = self.add("jet", self.table.name(step.name))
                 for claim in step.facts:
                     self.table.formula(claim.of)
-                _jet_as_made(step.name, self.table)
-                self.exist.add(self.table.name(step.name))
+                # The derivative has a value, and so has each atom of its fact as the checker
+                # makes it, as for `ends`: a log there may have one by nothing else (ADR 134).
+                made = _jet_as_made(step.name, self.table)
+                self.exist |= _reachable(self.table.atoms, made) | {self.table.name(step.name)}
             else:
                 assert isinstance(step, EndsStep | AtEndStep)
                 first = self.end_step(step, given)

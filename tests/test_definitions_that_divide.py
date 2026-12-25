@@ -604,6 +604,49 @@ def test_a_number_and_its_derivative_are_shown_at_an_argument_that_divides() -> 
     assert problems(written('b = unknown("b")\n' + program)) == []
 
 
+STILL = """
+x, v, z, c, dx, dv, dz = (unknown(n) for n in ("x", "v", "z", "c", "dx", "dv", "dz"))
+x1, t2, p, t = (unknown(n) for n in ("x1", "t2", "p", "t"))
+m = follow("m", lambda: [(x, (v - 1) * log(v)), (v, 0), (z, (v - 1) / v), (c, 1)],
+           of=[x1, t2], start=[(x, x1), (v, 1), (z, 0), (c, 0)], clock=c, at_time=t2,
+           where=[v > 0], along=[(x1, [(x, dx), (v, dv), (z, dz)])])
+kept = [v - 1 >= 0, 1 - v >= 0, x - x1 >= 0, x1 - x >= 0, z >= 0, -z >= 0]
+
+@theorem
+def it_stays():
+    return lasts(m.motion, always=[v > 0], never_falls=kept)
+
+@theorem
+def at_the_time():
+    with given(t2 > 0):
+        return joined([it_stays], m.motion, start=m.starts(), first=c - t2 >= 0,
+                      once=[c - t2 == 0])
+
+@theorem
+def it_gets_there():
+    with given(t2 > 0):
+        return lasts_for(t2, m.motion, clock=c,
+                         box=[(x, x1 - 1, x1 + 1), (v, exact("1/2"), 2), (z, -1, 1)],
+                         always=[v > 0], never_falls=kept, at_end=[c - t2 >= 0])
+
+@theorem
+def it():
+    with given(t > 0):
+        return show(m.end(x, by=x1)(p, t) - m.end(dx)(p, t) == 0,
+                    using=[ends(m, at=[p, t], first=at_the_time, goes=it_gets_there),
+                           m.end(c, by=x1)(p, t) == 0])
+"""
+"""x' = (v - 1) log(v) for the time t2, with v at 1 all along. z carries 1 / v, which the
+derivative of the log needs. Nothing that is so at the end says that v is above zero there."""
+
+
+def test_a_log_that_has_a_value_only_by_a_derivative_is_written() -> None:
+    """The fact of the derivative of x in x1 has log(v) at the end, times that of the moment.
+    The second checker gives each atom of that fact a value, as for `ends` and `at_end`, and so
+    does the writer: only that gives the log one."""
+    assert problems(written(STILL)) == []
+
+
 def test_a_long_search_is_not_made_for_a_sign_that_was_given() -> None:
     """The root of x^2 + x1 is above zero whatever is so at the end, so no fact of it is tried.
     With them the search for it took 40 seconds."""
