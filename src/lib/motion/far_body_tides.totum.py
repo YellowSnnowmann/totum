@@ -10,22 +10,22 @@ alpha / |Y + beta q| + beta / |Y - alpha q|.
 
 The tide is what is left when the pair's mass is put at its centre: per G m3 (m1 + m2), it is
 alpha / |Y + beta q| + beta / |Y - alpha q| - 1 / |Y|. Each inverse distance is a series in
-|q| / |Y| whose terms are Legendre's polynomials (Murray and Dermott 1999, section 6.2), so the
+|q| / |Y| whose terms are Legendre's polynomials (Murray and Dermott 1999, section 6.3), so the
 tide is the sum over n >= 2 of nu c_n |q|^n P_n(cos theta) / |Y|^(n + 1), with nu = alpha beta,
 c_n = alpha^(n - 1) - (alpha - 1)^(n - 1), and theta the angle between q and Y. There is no term
 n = 1, because q is measured from the centre of mass. The series converges while the far body is
 further from the centre than either member is: max(alpha, beta) |q| < |Y|.
 
-Every formula here is exact, and takes unknowns as well as numbers. None takes a root itself: the
-exact tide and its slopes take inverse distances, which a caller passes in as one over a root or as
-a named inverse, and they are linear in them, so a claim can clear them without dividing. The
-terms are exact terms of the series; a sum that stops is an approximation, and
-`potential_to_fourth_order` holds one against the exact potential where the far body is at least
-four times as far as the pair is wide.
+Every formula here is exact, and takes unknowns as well as numbers; numbers outside a formula's
+range are refused. None takes a root itself: the exact tide and its slopes take inverse distances
+and pulls, which are linear in them, as `the_tide_and_its_slopes_are_linear` shows. The terms are
+exact terms of the series; a sum that stops is an approximation, and `potential_to_fourth_order`
+holds one against the exact potential where the far body is at least four times as far as the pair
+is wide.
 
-What this does not do: it gives the tide at a point. Its means over an orbit, bounds on the rest of
-the series, and the averaged motion they drive are not here; the quadrupole's average over both
-orbits is in `three_body_secular`.
+What this does not do: it gives the tide at a point. Its mean over the inner orbit, and over the
+far body's orbit too, is in `three_body_secular`, with the slow motion it drives. Bounds on the
+rest of the series beyond the fourth term are not here.
 """
 
 from fractions import Fraction
@@ -48,6 +48,13 @@ def _a_share(share):
     _counting.no_truth_values(share=share)
     if not isinstance(share, Unknown) and not 0 < share < 1:
         raise ChemError(f"the share of the first member's mass is between 0 and 1, not {share}")
+
+
+def _above_zero(**named):
+    """Refuse distances or inverse distances, given as numbers, that are not above zero."""
+    for name, value in named.items():
+        if not isinstance(value, Unknown) and not value > 0:
+            raise ChemError(f"the {name.replace('_', ' ')} is above zero, not {value}")
 
 
 def multipole_weights(order):
@@ -103,8 +110,13 @@ def tide_term(order, share, along, inner, distance):
     `along` is q . N, for the unit vector N from the pair's centre towards the far body, `inner` is
     q . q, and `distance` is R = |Y|. It is an exact term of the series, which converges while the
     far body is further from the centre than either member is. For order 2 it is the quadrupole,
-    nu (3 along^2 - inner) / (2 R^3).
+    nu (3 along^2 - inner) / (2 R^3). A distance that is not above zero, or a part along N longer
+    than q, is refused.
     """
+    _above_zero(distance=distance)
+    numbers = not any(isinstance(x, Unknown) for x in (along, inner))
+    if numbers and along**2 > inner:
+        raise ChemError(f"the part of q along N is at most |q|, not {along} with q . q = {inner}")
     nu = share * (1 - share)
     return (
         nu
@@ -120,9 +132,13 @@ def tide(share, inverse_first, inverse_second, inverse_centre):
     alpha / |Y + beta q| + beta / |Y - alpha q| - 1 / |Y|: Newton's potential of the far body with
     each member, less that with the pair's mass at its centre. Its potential energy is -G m3
     (m1 + m2) times this. Exact for point masses, slow and in weak gravity. It is linear in the
-    three inverse distances, so it holds for complex ones too, part by part.
+    three inverse distances, so it holds for complex ones too, part by part. An inverse distance
+    given as a number must be above zero.
     """
     _a_share(share)
+    _above_zero(
+        inverse_first=inverse_first, inverse_second=inverse_second, inverse_centre=inverse_centre
+    )
     return share * inverse_first + (1 - share) * inverse_second - inverse_centre
 
 
@@ -168,22 +184,28 @@ def _far_off(share, along, inner, distance):
     when=_far_off,
     # Two equal members at the edge of the range; the Earth and the Moon (in units of the Moon's
     # distance) seen from the Sun; a pair on the line to the far body; a light first member across
-    # it; and a heavy one, half way between.
+    # it; a heavy one, half way between; and the worst case of a sweep, at the edge.
     tried=[
         (exact("1/2"), exact("1/5"), exact("1/4"), exact(2)),
         (exact("81/82"), exact("1/2"), exact(1), exact(389)),
         (exact("1/3"), exact(1), exact(1), exact(4)),
         (exact("1/10"), exact(0), exact(1), exact(4)),
         (exact("9/10"), exact("-1/2"), exact(1), exact(5)),
+        (exact("4/25"), exact(-1), exact(1), exact(4)),
     ],
     within=exact("1/2000"),
 )
 def potential_to_fourth_order(share, along, inner, distance):
     """The far body's potential on the pair through its fourth term: 1 / R and the terms 2, 3, 4.
 
-    Per G m3 (m1 + m2), with the arguments of `tide_term`. Each term the sum leaves out is at most
-    (|q| / R)^n / (4 R), so where R >= 4 |q| the rest is at most 1 / (3072 R), and the potential
-    is at least 47 / (48 R): the sum is within 1/2000 of the whole.
+    Per G m3 (m1 + m2), with the arguments of `tide_term`. Each term is at most (|q| / R)^n / (4 R),
+    as |P_n| <= 1 and |nu c_n| = |alpha (-beta)^n + beta alpha^n| <= alpha beta (alpha^(n - 1) +
+    beta^(n - 1)) <= 1/4 for n >= 2. So where R >= 4 |q| the rest after the fourth term is at most
+    1 / (3072 R), and the potential is at least 47 / (48 R): the sum is within 1/2000 of the whole.
+    A sweep of 80,000 shares and angles at the edge found the worst case at a share of 0.16, with q
+    pointing straight away from the far body: off by 8.2e-5. At R = 3 |q| no case of the sweep was
+    off by more than 3.8e-4, so the edge at four is where the bound is shown, not where the sum
+    fails.
     """
     return 1 / distance + sum(
         tide_term(order, share, along, inner, distance) for order in (2, 3, 4)
@@ -262,20 +284,60 @@ def the_slope_on_the_line_is_newtons_pull():
     """Along the line through the pair, G m3 (m1 + m2) times the slope is Newton's pull, less the
     pull of the pair's mass at its centre.
 
-    A pair of 2 kg and 1 kg, 3 m wide, with a body of 1 kg 10 m from its centre, on the line beyond
-    the heavier member: it is 11 m from the lighter one and 8 m from the heavier. Along the line,
-    each p is 1 / r^2, and the pull on the far body is `mechanics.gravity` of each member, towards
-    the pair. The gravitational constant is the measured one, so the two agree within its error.
+    A pair of 2 kg and 1 kg, 3 m wide, with a body of 1 kg on the line beyond the lighter member:
+    8 m from it, 11 m from the heavier one, and so 10 m from the pair's centre of mass, which the
+    theorem checks. Along the line each p is 1 / r^2, and the pull on the far body is
+    `mechanics.gravity` of each member, towards the pair. The gravitational constant is the
+    measured one, so the two agree within its error.
     """
     first, second, far = quantity("2 kg"), quantity("1 kg"), quantity("1 kg")
     share = first / (first + second)
     near_first, near_second, centre = quantity("11 m"), quantity("8 m"), quantity("10 m")
+    on_one_line = centre == share * near_first + (1 - share) * near_second
+    on_one_line = on_one_line and near_first - near_second == quantity("3 m")
     slope = tide_slope_far(share, 1 / near_first**2, 1 / near_second**2, 1 / centre**2)
     pulled = _mechanics.gravity(far, first + second, centre) - _mechanics.gravity(
         far, first, near_first
     )
     pulled = pulled - _mechanics.gravity(far, second, near_second)
-    return agrees(_constants.gravitational * far * (first + second) * slope, pulled)
+    return on_one_line and agrees(_constants.gravitational * far * (first + second) * slope, pulled)
+
+
+@theorem
+def on_the_line_the_slopes_are_the_tides_own():
+    """On the line through the pair, the two slopes are the tide's own derivatives.
+
+    With q along Y, |Y + beta q| = R + beta r and |Y - alpha q| = R - alpha r, and `change` takes
+    the tide's derivative in R, which moves the far body along the line, and in r, which stretches
+    the pair along it; each p is then 1 / r^2. Shown for every share between 0 and 1 and every
+    R > r > 0. A test shows the same off the line, in three directions, which takes seconds.
+    """
+    with given(1 - _alpha > 0, _far - _r > 0):
+        beta = 1 - _alpha
+        near_first, near_second = _far + beta * _r, _far - _alpha * _r
+        whole = tide(_alpha, 1 / near_first, 1 / near_second, 1 / _far)
+        pulls = 1 / near_first**2, 1 / near_second**2, 1 / _far**2
+        return show(change(whole, [(_far, 1)]) == tide_slope_far(_alpha, *pulls)) and show(
+            change(whole, [(_r, 1)]) == tide_slope_pair(_alpha, pulls[0], pulls[1])
+        )
+
+
+@theorem
+def the_tide_and_its_slopes_are_linear():
+    """The tide is linear in its three inverse distances, and each slope in its pulls.
+
+    So for every number m, the tide of m u1, m u2 and m u0 is m times the tide of u1, u2 and u0,
+    and the same for the pulls of each slope, for every share between 0 and 1.
+    """
+    m, a, b, c = (unknown(name) for name in "mabc")
+    with given(1 - _alpha > 0):
+        return (
+            show(tide(_alpha, m * a, m * b, m * c) == m * tide(_alpha, a, b, c))
+            and show(
+                tide_slope_far(_alpha, m * a, m * b, m * c) == m * tide_slope_far(_alpha, a, b, c)
+            )
+            and show(tide_slope_pair(_alpha, m * a, m * b) == m * tide_slope_pair(_alpha, a, b))
+        )
 
 
 @theorem

@@ -86,6 +86,45 @@ def gravity(mass_a, mass_b, distance):
     return _constants.gravitational * mass_a * mass_b / distance**2
 
 
+def _not_a_number(value):
+    """Whether a value is an unknown of a claim, which is not checked here."""
+    return isinstance(value, Unknown)
+
+
+def pair_energy(strength, mass_a, mass_b, inverse_distance):
+    """The energy that gravity stores between two bodies: -G m m' / d, for G of `strength`.
+
+    It is given the inverse distance 1 / d between their centres, so that nothing is divided. The
+    energy is zero when they are infinitely far apart and falls as they come together, so a pair
+    whose energy of motion is below minus this cannot part. It is linear in the strength, in each
+    mass and in the inverse distance, as `energies_scale_with_mass_speed_and_nearness` shows.
+    Newton's, for bodies much slower than light and far from a black hole. A strength, mass or
+    inverse distance given as a number must be above zero.
+    """
+    for name, value in (
+        ("strength", strength),
+        ("mass", mass_a),
+        ("mass", mass_b),
+        ("inverse distance", inverse_distance),
+    ):
+        if not _not_a_number(value) and not value > 0 * value:
+            raise ChemError(f"the {name} of a pair is above zero, not {value}")
+    return -strength * mass_a * mass_b * inverse_distance
+
+
+def motion_energy(mass_, velocity):
+    """The energy of motion of a slow body from its velocity's components: m (v_1^2 + ...) / 2.
+
+    It is Newton's, for a body much slower than light; `kinetic_energy` checks that for a speed,
+    and here the components may be of any unit or unknown, so it is not checked. It grows as the
+    mass and as the square of the velocity, as `energies_scale_with_mass_speed_and_nearness`
+    shows. A mass given as a number must be above zero.
+    """
+    if not _not_a_number(mass_) and not mass_ > 0 * mass_:
+        raise ChemError(f"a body has a mass above zero, not {mass_}")
+    return mass_ * sum(v**2 for v in velocity) / 2
+
+
 def work(force, distance):
     """The energy a force gives to what it moves by this distance along itself."""
     return force * distance
@@ -325,6 +364,30 @@ def power_law_virial(kinetic, potential, exponent, surface, boundary):
     declarations of #349.
     """
     return agrees(virial_balance(kinetic, surface, boundary), exponent * potential)
+
+
+_m, _n, _u, _strength = (unknown(name, above=0) for name in ("m", "n", "u", "G"))
+_scale, _speed_scale = unknown("a", above=0), unknown("b")
+_velocity = [unknown(f"v{i}") for i in "123"]
+
+
+@theorem
+def energies_scale_with_mass_speed_and_nearness():
+    """The energy of motion grows as the mass and the square of the speed; the stored energy as
+    each mass and the inverse distance.
+
+    For every factor a above zero and b: m v^2 / 2 at a m and b v is a b^2 times it, and -G m n u
+    at a m, a n or a u is a times it. A claim may use this to carry a positive factor into a law.
+    """
+    moving = motion_energy(_m, _velocity)
+    stored = pair_energy(_strength, _m, _n, _u)
+    faster = [_speed_scale * v for v in _velocity]
+    return (
+        show(motion_energy(_scale * _m, faster) == _scale * _speed_scale**2 * moving)
+        and show(pair_energy(_strength, _scale * _m, _n, _u) == _scale * stored)
+        and show(pair_energy(_strength, _m, _scale * _n, _u) == _scale * stored)
+        and show(pair_energy(_strength, _m, _n, _scale * _u) == _scale * stored)
+    )
 
 
 @theorem

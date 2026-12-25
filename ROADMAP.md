@@ -220,8 +220,9 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   records the premises and links to the open tool gaps.
 - the Sun and planets as they pull on each other, tides, and planets of other stars, with the first one
   found again in the speeds of 1995. A far body's tide on a close pair, term by term in Legendre's
-  polynomials and held against Newton's exact potential, and its average over both orbits, the
-  energy of the Kozai cycle, which turns the Moon's perigee half as fast as it is seen to turn
+  polynomials and held against Newton's exact potential, and its mean over the inner orbit and over
+  both orbits, which drives the Kozai cycle for a far body held still or going round, and turns the
+  Moon's perigee half as fast as it is seen to turn
 - how stars burn and age, with the Sun from its birth on, red dwarfs that boil all through and the
   mass below which fusion fails, helium burning in a giant's core, what their light tells, and how far
   away things are, up to exploding stars half way across the universe

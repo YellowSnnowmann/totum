@@ -2,8 +2,8 @@
 
 Nothing here knows about orbits, springs, or any other pattern. Each body feels a force from
 every other one, and Newton's second law says how its speed changes. Patterns come out of that,
-and the formulas of other programs are held against them. The energy gravity stores between two
-bodies, -G m m' / d, is here too, so that the energy of a group can be added up.
+and the formulas of other programs are held against them. The energy gravity stores in a group,
+pair by pair, is added up here from `mechanics.pair_energy`.
 
 Time is cut into steps, so a path is an estimate. Its bounds cover only the arithmetic, and not
 the size of the steps. Halving the steps makes the path about four times better.
@@ -165,31 +165,18 @@ def follow_closely(bodies, push, pace):
 
 
 def energy_of_motion(bodies):
-    """The energy of motion of all the bodies together."""
-    return sum(one.mass * v**2 / 2 for one in bodies for v in one.velocity)
-
-
-def pair_energy(strength, mass_a, mass_b, inverse_distance):
-    """The energy that gravity stores between two bodies: -G m m' / d, for G of `strength`.
-
-    It is given the inverse distance 1 / d between their centres, so that nothing is divided: a
-    caller that has the distance as a root passes one over it, or a named inverse. The energy is
-    zero when they are infinitely far apart and falls as they come together, so a pair whose energy
-    of motion is below minus this cannot part. Exact, for numbers and for unknowns, and linear in
-    the strength, in each mass and in the inverse distance. Newton's, for bodies much slower than
-    light and far from a black hole.
-    """
-    return -strength * mass_a * mass_b * inverse_distance
+    """The energy of motion of all the bodies together: `mechanics.motion_energy` of each."""
+    return sum(_mechanics.motion_energy(one.mass, one.velocity) for one in bodies)
 
 
 def energy_of_gravity(bodies, strength):
-    """The energy that gravity stores among all the bodies: `pair_energy` for each pair, added up.
+    """The energy that gravity stores among all the bodies: `mechanics.pair_energy` of each pair.
 
     The distance of each pair is the root of the sum of the squares of the differences of their
     places, so no two bodies may be at the same place.
     """
     return sum(
-        pair_energy(
+        _mechanics.pair_energy(
             strength,
             a.mass,
             b.mass,
@@ -274,7 +261,7 @@ def smaller_steps_are_four_times_better_when_halved():
 
 
 @theorem
-def two_bodies_on_a_circle_store_twice_their_energy_of_motion():
+def two_bodies_on_a_circle_store_minus_twice_their_energy_of_motion():
     """Two equal bodies that circle their centre store -2 times their energy of motion (the virial).
 
     For a pull that falls as the distance squared, a circular orbit has 2 K + U = 0. Here two bodies
@@ -288,7 +275,7 @@ def two_bodies_on_a_circle_store_twice_their_energy_of_motion():
     ]
     motion_, stored = energy_of_motion(pair), energy_of_gravity(pair, _G)
     return agrees(2 * motion_ + stored, 0 * stored) and agrees(
-        stored, pair_energy(_G, mass_, mass_, 1 / _metre)
+        stored, _mechanics.pair_energy(_G, mass_, mass_, 1 / _metre)
     )
 
 

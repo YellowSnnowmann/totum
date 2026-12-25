@@ -51,21 +51,54 @@ def test_a_reduction_off_its_range_says_how_far_it_is_off() -> None:
     assert tides.potential_to_fourth_order.gap(*case) > exact("1/2000")
 
 
-def test_the_averaged_energy_refuses_an_orbit_that_does_not_close() -> None:
+def test_the_averaged_quadrupole_refuses_what_no_closed_orbit_has() -> None:
     secular = use("three_body_secular")
     with pytest.raises(ChemError):
         secular.averaged_energy(exact(1), exact(0), exact(0))
-    assert secular.secular_energy(0, 1, 0) == -2
+    assert secular.quadrupole_shape(0, 1, 0) == -2
+    for wrong, words in (
+        ((2, 0, 0), "e\\^2 is from 0 below 1, not 2"),
+        ((exact("1/2"), exact("3/4"), 0), "j\\^2 is from 0 to 1/2"),
+        ((exact("1/2"), 0, exact("3/4")), "e_N\\^2 is from 0 to 1/2"),
+    ):
+        with pytest.raises(ChemError, match=words):
+            secular.quadrupole_shape(*wrong)
+    with pytest.raises(ChemError, match="eta = sqrt"):
+        secular.spin_slope(-1, 1, 0)
+    with pytest.raises(ChemError, match="eta = sqrt"):
+        secular.quadrupole_shape_in_elements(0, 0, 0)
+    with pytest.raises(ChemError, match="sin omega is from -1 to 1"):
+        secular.turn_slope(exact("1/2"), 0, 2, 0)
+    for motion in (secular.fixed_far_body_motion, secular.orbiting_far_body_motion):
+        with pytest.raises(ChemError, match="the pace of an averaged motion is above zero"):
+            motion(exact("1/2"), 0, 0, 1, -1)
+
+
+def test_the_tide_refuses_distances_that_are_not_above_zero() -> None:
+    """A distance of zero is refused in words, not by a division by zero."""
+    tides = use("far_body_tides")
+    with pytest.raises(ChemError, match="the distance is above zero, not 0"):
+        tides.tide_term(2, exact("1/2"), exact(0), exact(1), exact(0))
+    with pytest.raises(ChemError, match="the part of q along N is at most"):
+        tides.tide_term(2, exact("1/2"), exact(2), exact(1), exact(5))
+    with pytest.raises(ChemError, match="the inverse second is above zero, not -1"):
+        tides.tide(exact("1/2"), exact(1), exact(-1), exact(1))
 
 
 def test_the_energy_of_a_pair_is_minus_the_strength_times_the_masses_over_the_distance() -> None:
-    bodies = use("interacting_bodies")
-    assert bodies.pair_energy(exact(2), exact(3), exact(5), exact("1/10")) == -3
+    mechanics, bodies = use("mechanics"), use("interacting_bodies")
+    assert mechanics.pair_energy(exact(2), exact(3), exact(5), exact("1/10")) == -3
+    assert mechanics.motion_energy(exact(2), [exact(3), exact(4)]) == 25
+    with pytest.raises(ChemError, match="the mass of a pair is above zero, not -3"):
+        mechanics.pair_energy(exact(2), exact(-3), exact(5), exact("1/10"))
+    with pytest.raises(ChemError, match="a body has a mass above zero, not 0"):
+        mechanics.motion_energy(exact(0), [exact(1)])
     pair = [
         bodies.body(exact(1), [exact(0), exact(0)], [exact(0), exact(0)]),
         bodies.body(exact(2), [exact(3), exact(4)], [exact(0), exact(0)]),
     ]
     assert bodies.energy_of_gravity(pair, exact(1)) == exact("-2/5")
+    assert bodies.energy_of_motion(pair) == 0
 
 
 SLOPES = """
@@ -94,11 +127,13 @@ def the_slopes_are_the_tides_own():
 """
 
 
+@pytest.mark.library_program("motion/far_body_tides")
 def test_the_two_slopes_are_the_tides_own_derivatives_for_every_place() -> None:
     """The tide is written with the roots of its three squared distances, and `change` takes its
-    derivative along d in Y and along d in q: each is the slope that the program gives. It is shown
-    here rather than in the program, where it would add seconds to every check that uses it. With
-    the two pulls of the pair swapped, the claim is refused."""
+    derivative along d in Y and along d in q: each is the slope that the program gives. The program
+    shows it on the line through the pair; here it is shown in three directions, which would add
+    seconds to every check that uses the program. With the two pulls of the pair swapped, the claim
+    is refused."""
     right = SLOPES.replace("SLOPE_FAR", "pulls").replace("SLOPE_PAIR", "pulls[:2]")
     assert check(right, "slopes.totum.py").ok
     wrong = SLOPES.replace("SLOPE_FAR", "pulls").replace("SLOPE_PAIR", "pulls[1::-1]")

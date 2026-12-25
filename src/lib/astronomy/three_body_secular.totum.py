@@ -7,7 +7,7 @@ as it tilts away. Kozai (1962) found this for asteroids pushed by Jupiter and Li
 satellites, and it is why a planet on a tilted wide orbit can end up skimming its star. The cycle
 only runs if the orbit starts tilted by more than about 39 degrees from the outer plane.
 
-Everything here is the quadrupole order of the averaged pull, with the inner body too light to
+The cycle here is the quadrupole order of the averaged pull, with the inner body too light to
 count (the test-particle limit) and the outer orbit circular. Outside that limit the inner orbit's
 own share of the angular momentum matters, the part of it along the outer orbit stops being
 conserved, and the eccentric Kozai-Lidov effect can turn the orbit right over; none of that is
@@ -15,22 +15,29 @@ here. The tilt is given throughout as its cosine, which is what the averaged mot
 in, and the claims are made about squares, because the conserved quantity itself carries a square
 root and would not be exact.
 
-The averaged energy itself is here too, in the vector form of Katz, Dong and Malhotra (2011),
-Phi = 1 - 6 e^2 - 3 j_z^2 + 15 e_z^2, and in the elements of Kozai: eta = sqrt(1 - e^2), the inner
-orbit's spin over that of a round orbit of the same size; h = eta cos i, its part along the outer
-orbit's axis; and sin omega, for the closest point measured from the line of nodes. Its unit is
-G m3 a^2 / (8 a3^3 (1 - e3^2)^(3/2)). So are its slopes, written out, and the motion they give by
-Hamilton's equations in Delaunay's elements: eta' = -k Phi_omega, omega' = k Phi_eta and
-Omega' = k Phi_h, with k = G m3 a^2 / (8 a3^3 (1 - e3^2)^(3/2) sqrt(G (m1 + m2) a)) (Holman, Touma
-and Tremaine 1997). The energy is held against the mean, over both orbits, of the quadrupole term
-of `far_body_tides` at each point; that is where it comes from.
+The averaged quadrupole is here too, in a form that holds for two settings. Its shape is Phi = 1 - 6
+e^2 - 3 j^2 + 15 e_N^2, for an inner orbit of eccentricity e, with j = sqrt(1 - e^2) cos i and e_N =
+e sin i sin omega, where the tilt i and the turn omega are measured from an axis N. The mean of (r /
+a)^2 P_2 of the angle between the inner separation and N, over one inner orbit, is Phi / 4. So a far
+body held still along N, at distance R, gives the pair an averaged energy of -G m3 a^2 Phi / (4 R^3)
+per unit of its reduced mass; and a far body on a circle of radius a3 about the axis N, averaged
+over its orbit too, gives +G m3 a^2 Phi / (8 a3^3), as Kozai (1962) and Lidov (1962) found, because
+the mean of P_2 over a circle is -1/2 of P_2 about its axis. The shape is written in Kozai's
+elements too: eta = sqrt(1 - e^2), the inner orbit's spin over that of a round orbit of the same
+size; h = eta cos i; and sin omega. Near a round orbit, where omega has no meaning, it is written in
+k = e cos omega and l = e sin omega. Its slopes are written out, and so are the motions they give by
+Hamilton's equations in Delaunay's elements, with signs that differ between the two settings: eta' =
+eps Phi_omega and omega' = -eps Phi_eta for the body held still, eta' = -k Phi_omega and omega' = k
+Phi_eta for the body on a circle.
 
-What this does not do: it is checked against the closed forms of the paper it comes from and
-against the mean of the pointwise tide, and not against an observed triple or against the
-unaveraged three bodies of `interacting_bodies`. One cycle runs over thousands of inner orbits,
-which is far too long to follow step by step here, so no `@reduction` holds the averaged motion
-against the motion it replaces. For the Moon the first order is not enough: it turns the perigee
-half as fast as it is seen to turn.
+What this does not do: it is checked against the closed forms of its sources and against the mean
+of the pointwise quadrupole of `far_body_tides` over one orbit and over two, and not against an
+observed triple or against the unaveraged three bodies of `interacting_bodies`. One cycle runs over
+thousands of inner orbits, which is far too long to follow step by step here, so no `@reduction`
+holds an averaged motion against the motion it replaces. The outer orbit is a circle: an
+eccentric one would change the unit by (1 - e3^2)^(-3/2) at this order (Naoz 2016), which is not
+checked here. For the Moon the first order is not enough: it turns the perigee half as fast as it
+is seen to turn.
 """
 
 _tides = use("far_body_tides")
@@ -210,106 +217,232 @@ def an_orbit_that_starts_round_is_most_stretched_at_the_kozai_angle():
     )
 
 
-# ---- The averaged energy, its slopes and its motion ----
+# ---- The averaged quadrupole: its shape, its slopes, and the two motions it drives ----
 
 
-def secular_energy(stretch_squared, spin_along_squared, stretch_along_squared):
-    """The quadrupole tide of a far body, averaged over both orbits: 1 - 6 e^2 - 3 j_z^2 + 15 e_z^2.
+def _a_number(value):
+    """Whether a value is a number to check, and not an unknown of a claim."""
+    return not isinstance(value, Unknown)
 
-    `stretch_squared` is e^2, the inner orbit's eccentricity squared; `spin_along_squared` is
-    j_z^2, with j_z = sqrt(1 - e^2) cos i the inner orbit's spin along the outer orbit's axis per
-    that of a round orbit; and `stretch_along_squared` is e_z^2 = e^2 sin^2 i sin^2 omega. Only the
-    squares enter, so no root is needed. The unit is G m3 a^2 / (8 a3^3 (1 - e3^2)^(3/2)), per unit
-    of the inner pair's reduced mass. It holds at quadrupole order, for an inner body too light to
-    count, and when both orbits are averaged: the outer one far and quick against the time the
-    inner one takes to change (Katz, Dong and Malhotra 2011; Kozai 1962; Lidov 1962). Exact, for
-    numbers and for unknowns.
+
+def _least(value):
+    """The least a number may be: its lower bound if it carries one, or itself."""
+    return value.least if hasattr(value, "least") else value
+
+
+def _most(value):
+    """The most a number may be: its upper bound if it carries one, or itself."""
+    return value.most if hasattr(value, "most") else value
+
+
+def _outside(value, low, high, name, *, open_high=False):
+    """Refuse a number that is surely below `low` or above `high` (or at it, for an open end).
+
+    A number with an error bound is refused only when all of it is outside, as a rounded sine of
+    an angle at the edge may be.
     """
-    return 1 - 6 * stretch_squared - 3 * spin_along_squared + 15 * stretch_along_squared
+    if not _a_number(value):
+        return
+    beyond = _least(value) >= high if open_high else _least(value) > high
+    if _most(value) < low or beyond:
+        end = "below" if open_high else "to"
+        raise ChemError(f"{name} is from {low} {end} {high}, not {value}")
 
 
-def secular_energy_in_elements(spin, spin_along_squared, turn_sine):
-    """The averaged energy in Kozai's elements, -5 + 6 eta^2 - 3 h^2 + 15 e^2 (1 - h^2 / eta^2) S^2.
+def _a_kepler_shape(stretch_squared, axis_spin_squared, axis_stretch_squared):
+    """Refuse squares, given as numbers, that no closed Kepler orbit has."""
+    _outside(stretch_squared, 0, 1, "e^2", open_high=True)
+    numbers = _a_number(stretch_squared)
+    _outside(axis_spin_squared, 0, 1 - stretch_squared if numbers else 1, "j^2")
+    _outside(axis_stretch_squared, 0, stretch_squared if numbers else 1, "e_N^2")
 
-    `spin` is eta = sqrt(1 - e^2), above zero; `spin_along_squared` is h^2, with h = eta cos i;
-    `turn_sine` is S = sin omega. It is `secular_energy` with e^2 = 1 - eta^2 and e_z^2 =
-    e^2 sin^2 i S^2, where sin^2 i = 1 - h^2 / eta^2. Same unit and the same range.
+
+def _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine=None):
+    """Refuse elements, given as numbers, that no closed tilted orbit has."""
+    if _a_number(spin) and not _most(spin) > 0:
+        raise ChemError(f"eta = sqrt(1 - e^2) is above 0 and at most 1, not {spin}")
+    _outside(spin, 0, 1, "eta")
+    _outside(axis_spin_squared, 0, spin**2 if _a_number(spin) else 1, "h^2")
+    _outside(turn_sine, -1, 1, "sin omega")
+    if turn_cosine is not None:
+        _outside(turn_cosine, -1, 1, "cos omega")
+
+
+def _a_pace(pace):
+    """Refuse a pace, given as a number, that is not above zero."""
+    if _a_number(pace) and not pace > 0:
+        raise ChemError(f"the pace of an averaged motion is above zero, not {pace}")
+
+
+def quadrupole_shape(stretch_squared, axis_spin_squared, axis_stretch_squared):
+    """The shape of the averaged quadrupole: Phi = 1 - 6 e^2 - 3 j^2 + 15 e_N^2.
+
+    For a Kepler ellipse of eccentricity e and an axis N: `stretch_squared` is e^2;
+    `axis_spin_squared` is j^2, with j = sqrt(1 - e^2) cos i; and `axis_stretch_squared` is
+    e_N^2 = e^2 sin^2 i sin^2 omega, where the tilt i and the turn omega of the closest point from
+    the line of nodes are measured from N. Phi / 4 is the mean over one orbit, weighted by time, of
+    (r / a)^2 P_2 of the angle between the separation and N (Kozai 1962): `one_orbit_mean` holds
+    it against the pointwise term of `far_body_tides`. It is -8 times phi_Quad of Katz, Dong and
+    Malhotra (2011), eq. 2. Only squares enter, so no root is needed. Exact for every closed orbit
+    and every axis; numbers outside those squares are refused.
     """
+    _a_kepler_shape(stretch_squared, axis_spin_squared, axis_stretch_squared)
+    return 1 - 6 * stretch_squared - 3 * axis_spin_squared + 15 * axis_stretch_squared
+
+
+def quadrupole_shape_in_elements(spin, axis_spin_squared, turn_sine):
+    """The shape in Kozai's elements: -5 + 6 eta^2 - 3 h^2 + 15 (1 - eta^2)(1 - h^2 / eta^2) S^2.
+
+    `spin` is eta = sqrt(1 - e^2), above 0 and at most 1; `axis_spin_squared` is h^2, with
+    h = eta cos i, at most eta^2; `turn_sine` is S = sin omega. It is `quadrupole_shape` with
+    e^2 = 1 - eta^2 and e_N^2 = e^2 sin^2 i S^2, where sin^2 i = 1 - h^2 / eta^2.
+    """
+    _kozai_elements(spin, axis_spin_squared, turn_sine)
     stretch_squared = 1 - spin**2
-    tilt_sine_squared = 1 - spin_along_squared / spin**2
-    return secular_energy(
-        stretch_squared, spin_along_squared, stretch_squared * tilt_sine_squared * turn_sine**2
+    tilt_sine_squared = 1 - axis_spin_squared / spin**2
+    return quadrupole_shape(
+        stretch_squared, axis_spin_squared, stretch_squared * tilt_sine_squared * turn_sine**2
     )
 
 
-def spin_slope(spin, spin_along_squared, turn_sine):
-    """How the averaged energy changes with eta while h and omega stay: Phi_eta.
+def spin_slope(spin, axis_spin_squared, turn_sine):
+    """How the shape changes with eta while h and omega stay: Phi_eta.
 
-    It is 12 eta + 30 S^2 (h^2 / eta^3 - eta), with the arguments of `secular_energy_in_elements`.
-    Written out; `the_slopes_are_the_energys_own` shows that it is that energy's derivative for
-    every case.
+    It is 12 eta + 30 S^2 (h^2 / eta^3 - eta), with the arguments of
+    `quadrupole_shape_in_elements`. Written out; `the_slopes_are_the_shapes_own` shows that it is
+    the derivative for every case.
     """
-    return 12 * spin + 30 * turn_sine**2 * (spin_along_squared / spin**3 - spin)
+    _kozai_elements(spin, axis_spin_squared, turn_sine)
+    return 12 * spin + 30 * turn_sine**2 * (axis_spin_squared / spin**3 - spin)
 
 
-def turn_slope(spin, spin_along_squared, turn_sine, turn_cosine):
-    """How the averaged energy changes with omega: Phi_omega = 30 (1 - eta^2)(1 - h^2 / eta^2) S C.
+def turn_slope(spin, axis_spin_squared, turn_sine, turn_cosine):
+    """How the shape changes with omega: Phi_omega = 30 (1 - eta^2)(1 - h^2 / eta^2) S C.
 
     `turn_cosine` is C = cos omega. Written out, as `spin_slope` is.
     """
-    return 30 * (1 - spin**2) * (1 - spin_along_squared / spin**2) * turn_sine * turn_cosine
+    _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine)
+    return 30 * (1 - spin**2) * (1 - axis_spin_squared / spin**2) * turn_sine * turn_cosine
 
 
-def node_slope(spin, spin_along, turn_sine):
-    """How the averaged energy changes with h while eta and omega stay: Phi_h.
+def node_slope(spin, axis_spin, turn_sine):
+    """How the shape changes with h while eta and omega stay: Phi_h.
 
-    It is -6 h - 30 h S^2 (1 - eta^2) / eta^2. Here `spin_along` is h itself, not its square.
+    It is -6 h - 30 h S^2 (1 - eta^2) / eta^2. Here `axis_spin` is h itself, not its square.
     Written out, as `spin_slope` is. It turns the line of nodes.
     """
-    return -6 * spin_along - 30 * spin_along * turn_sine**2 * (1 - spin**2) / spin**2
+    _kozai_elements(spin, axis_spin**2, turn_sine)
+    return -6 * axis_spin - 30 * axis_spin * turn_sine**2 * (1 - spin**2) / spin**2
 
 
-def secular_motion(spin, spin_along_squared, turn_sine, turn_cosine, pace):
-    """How eta, sin omega and cos omega change under the averaged tide: rates for `lasts` or `goes`.
+def quadrupole_shape_near_round(round_k, round_l, axis_spin_squared):
+    """The shape near a round orbit, in k = e cos omega and l = e sin omega.
 
-    eta' = -k Phi_omega and omega' = k Phi_eta, Hamilton's equations in Delaunay's elements, with
-    omega carried by its sine and cosine (S' = C omega', C' = -S omega'). `pace` is k = G m3 a^2 /
-    (8 a3^3 (1 - e3^2)^(3/2) sqrt(G (m1 + m2) a)), above zero for time that runs forwards. h does
-    not change, and the node turns at Omega' = k Phi_h, which no rate here needs. Pass unknowns.
+    1 - 6 (k^2 + l^2) - 3 h^2 + 15 l^2 (1 - h^2 / x), with x = 1 - k^2 - l^2 = eta^2 above zero and
+    h^2 at most x: `quadrupole_shape` with e_N^2 = l^2 sin^2 i. Omega has no meaning at e = 0, so a
+    round orbit is a point inside this chart.
     """
-    turn_rate = pace * spin_slope(spin, spin_along_squared, turn_sine)
+    x = 1 - round_k**2 - round_l**2
+    _kozai_elements(sqrt(x) if _a_number(x) and x > 0 else x, axis_spin_squared, 0)
+    return quadrupole_shape(
+        round_k**2 + round_l**2, axis_spin_squared, round_l**2 * (1 - axis_spin_squared / x)
+    )
+
+
+def round_slopes(round_k, round_l, axis_spin_squared):
+    """How the shape changes with k and with l: (Phi_k, Phi_l), written out.
+
+    Phi_k = -12 k - 30 k l^2 h^2 / x^2 and Phi_l = -12 l + 30 l (1 - h^2 / x) - 30 l^3 h^2 / x^2,
+    with x = 1 - k^2 - l^2. `the_slopes_are_the_shapes_own` shows them to be the derivatives of
+    `quadrupole_shape_near_round`.
+    """
+    x = 1 - round_k**2 - round_l**2
+    _kozai_elements(sqrt(x) if _a_number(x) and x > 0 else x, axis_spin_squared, 0)
+    inverse = 1 / x
+    across = -12 * round_k - 30 * round_k * round_l**2 * axis_spin_squared * inverse**2
+    along = -12 * round_l + 30 * round_l * (1 - axis_spin_squared * inverse)
+    return across, along - 30 * round_l**3 * axis_spin_squared * inverse**2
+
+
+def fixed_far_body_motion(spin, axis_spin_squared, turn_sine, turn_cosine, pace):
+    """How eta, sin omega and cos omega change in the tide of a far body held still along N.
+
+    Averaged over the inner orbit, the energy is H = -G m3 a^2 Phi / (4 R^3) per unit of the pair's
+    reduced mass, so Hamilton's equations in Delaunay's elements give eta' = eps Phi_omega and
+    omega' = -eps Phi_eta, with omega carried by its sine and cosine (S' = C omega', C' =
+    -S omega'). `pace` is eps = G m3 a^2 / (4 R^3 sqrt(G (m1 + m2) a)), above zero. h does not
+    change. It holds at quadrupole order, while the far body is far (R much more than a) and the
+    orbit changes slowly against one turn of it. Rates for `lasts` or `goes`: pass unknowns.
+    """
+    _a_pace(pace)
+    turn_rate = -pace * spin_slope(spin, axis_spin_squared, turn_sine)
     return [
-        (spin, -pace * turn_slope(spin, spin_along_squared, turn_sine, turn_cosine)),
+        (spin, pace * turn_slope(spin, axis_spin_squared, turn_sine, turn_cosine)),
         (turn_sine, turn_cosine * turn_rate),
         (turn_cosine, -turn_sine * turn_rate),
     ]
 
 
-def _averaged_by_sampling(eccentricity, tilt, turn):
-    """Put the inner body at 6 points of its orbit and the far body at 4 points of its circle,
-    and average the quadrupole term of far_body_tides over all 24 pairs, each inner point weighted
-    by the time spent there.
+def fixed_far_body_motion_near_round(round_k, round_l, axis_spin_squared, pace):
+    """The same motion near a round orbit: k' = -eps eta Phi_l and l' = eps eta Phi_k.
+
+    With eta = sqrt(1 - k^2 - l^2), from the elements by the chain rule: Phi_omega = k Phi_l -
+    l Phi_k and Phi_eta = -(eta / e^2)(k Phi_k + l Phi_l). `pace` is eps, as for
+    `fixed_far_body_motion`. Rates for `lasts` or `goes`: pass unknowns.
     """
+    _a_pace(pace)
+    spin = sqrt(1 - round_k**2 - round_l**2)
+    across, along = round_slopes(round_k, round_l, axis_spin_squared)
+    return [(round_k, -pace * spin * along), (round_l, pace * spin * across)]
+
+
+def orbiting_far_body_motion(spin, axis_spin_squared, turn_sine, turn_cosine, pace):
+    """How eta, sin omega and cos omega change when the far body goes round a circle about N.
+
+    Averaged over both orbits the energy is H = +G m3 a^2 Phi / (8 a3^3), so eta' = -k Phi_omega and
+    omega' = k Phi_eta (Holman, Touma and Tremaine 1997), carried as in `fixed_far_body_motion`.
+    `pace` is k = G m3 a^2 / (8 a3^3 sqrt(G (m1 + m2) a)), above zero. The node turns at
+    Omega' = k Phi_h, which no rate here needs. It holds at quadrupole order, for an inner body too
+    light to count, an outer orbit that is a circle, and an inner orbit that changes slowly against
+    one outer orbit. Rates for `lasts` or `goes`: pass unknowns.
+    """
+    _a_pace(pace)
+    turn_rate = pace * spin_slope(spin, axis_spin_squared, turn_sine)
+    return [
+        (spin, -pace * turn_slope(spin, axis_spin_squared, turn_sine, turn_cosine)),
+        (turn_sine, turn_cosine * turn_rate),
+        (turn_cosine, -turn_sine * turn_rate),
+    ]
+
+
+def _orbit_frame(eccentricity, tilt, turn):
+    """The places of an inner orbit at 6 even steps of its eccentric anomaly, with their weights."""
     tilt_sine, spin = sqrt(1 - tilt**2), sqrt(1 - eccentricity**2)
     closest = (cos(turn), sin(turn) * tilt, sin(turn) * tilt_sine)
     across = (-sin(turn), cos(turn) * tilt, cos(turn) * tilt_sine)
-    total = 0
     for j in range(6):
-        # Even steps of the eccentric anomaly E, each weighted by 1 - e cos E, the time it takes.
         angle = 2 * pi * j / 6
         place = [
             (cos(angle) - eccentricity) * closest[i] + spin * sin(angle) * across[i]
             for i in range(3)
         ]
-        weight = 1 - eccentricity * cos(angle)
-        for k in range(4):
-            far_angle = 2 * pi * k / 4
-            towards = (cos(far_angle), sin(far_angle), 0)
-            along = sum(place[i] * towards[i] for i in range(3))
-            inner = sum(place[i] ** 2 for i in range(3))
-            total = total + weight * _tides.multipole(2, along, inner, 1)
-    # The tide is -G m3 r^2 P_2 / a3^3 at each point; in the unit of the averaged energy, -8 times.
-    return -8 * total / 24
+        yield place, 1 - eccentricity * cos(angle)
+
+
+def _term(place, towards):
+    """The quadrupole term (r / a)^2 P_2 of far_body_tides, for a place and a unit direction."""
+    along = sum(place[i] * towards[i] for i in range(3))
+    return _tides.multipole(2, along, sum(x**2 for x in place), 1)
+
+
+def _one_orbit_by_sampling(eccentricity, tilt, turn):
+    """Put the inner body at 6 points of its orbit, even in its eccentric anomaly and weighted by
+    the time spent there, and average the quadrupole term of far_body_tides about the axis.
+    """
+    total = 0
+    for place, weight in _orbit_frame(eccentricity, tilt, turn):
+        total = total + weight * _term(place, (0, 0, 1))
+    return total / 6
 
 
 def _a_closed_tilted_orbit(eccentricity, tilt, turn):
@@ -319,88 +452,176 @@ def _a_closed_tilted_orbit(eccentricity, tilt, turn):
     return 0 <= eccentricity < 1 and -1 <= tilt <= 1
 
 
-@reduction(
-    of=_averaged_by_sampling,
-    when=_a_closed_tilted_orbit,
-    # A round orbit in the outer plane; a tilted stretched one; one across the outer plane and
+_TRIED = [
+    # A round orbit at right angles to the axis; a tilted stretched one; one along the axis and
     # nearly a line; one tilted backwards; and one at the critical tilt of the cycle.
-    tried=[
-        (exact(0), exact(1), 0 * pi),
-        (exact("1/2"), exact("1/2"), pi / 3),
-        (exact("9/10"), exact(0), pi / 2),
-        (exact("3/10"), exact("-4/5"), exact(1)),
-        (exact("3/5"), exact("4/5"), pi / 4),
-    ],
-    within=exact("1e-12"),
-)
-def averaged_energy(eccentricity, tilt, turn):
-    """The averaged energy of an inner orbit of eccentricity e, tilt cosine cos i and turn omega.
+    (exact(0), exact(1), 0 * pi),
+    (exact("1/2"), exact("1/2"), pi / 3),
+    (exact("9/10"), exact(0), pi / 2),
+    (exact("3/10"), exact("-4/5"), exact(1)),
+    (exact("3/5"), exact("4/5"), pi / 4),
+]
 
-    `secular_energy` with e^2, j_z^2 = (1 - e^2) cos^2 i and e_z^2 = e^2 (1 - cos^2 i) sin^2 omega.
-    The mean of the pointwise quadrupole over both orbits is a trigonometric sum of low degree, so
-    the 24 points give it exactly, and the two differ by the rounding of sines and cosines alone.
-    """
+
+def _shape_of(eccentricity, tilt, turn):
+    """The shape of an orbit of eccentricity e, tilt cosine cos i and turn omega."""
     stretch_squared = eccentricity**2
-    return secular_energy(
+    return quadrupole_shape(
         stretch_squared,
         (1 - stretch_squared) * tilt**2,
         stretch_squared * (1 - tilt**2) * sin(turn) ** 2,
     )
 
 
-_eta, _h = unknown("eta", above=0), unknown("h")
-_s, _c = unknown("S"), unknown("C")
+@reduction(
+    of=_one_orbit_by_sampling, when=_a_closed_tilted_orbit, tried=_TRIED, within=exact("1e-12")
+)
+def one_orbit_mean(eccentricity, tilt, turn):
+    """The mean of (r / a)^2 P_2 about an axis N over one orbit: a quarter of its shape.
+
+    e is the eccentricity, cos i the cosine of the tilt from N, and omega the turn of the closest
+    point from the line of nodes. The term is a sum of sines and cosines of the eccentric anomaly of
+    degree 3 with the weight, so 6 even points give its mean exactly, and the two differ by the
+    rounding of sines and cosines alone. A far body held still along N at distance R gives the pair
+    -G m3 a^2 / R^3 times this, per unit of its reduced mass.
+    """
+    return _shape_of(eccentricity, tilt, turn) / 4
+
+
+def _two_orbits_by_sampling(eccentricity, tilt, turn):
+    """Put the inner body at 6 points of its orbit and the far body at 4 points of its circle,
+    and average the quadrupole term of far_body_tides over all 24 pairs, each inner point weighted
+    by the time spent there.
+    """
+    total = 0
+    for place, weight in _orbit_frame(eccentricity, tilt, turn):
+        for k in range(4):
+            far_angle = 2 * pi * k / 4
+            total = total + weight * _term(place, (cos(far_angle), sin(far_angle), 0))
+    # The tide is -G m3 r^2 P_2 / a3^3 at each point; in the unit G m3 a^2 / (8 a3^3), -8 times.
+    return -8 * total / 24
+
+
+@reduction(
+    of=_two_orbits_by_sampling, when=_a_closed_tilted_orbit, tried=_TRIED, within=exact("1e-12")
+)
+def averaged_energy(eccentricity, tilt, turn):
+    """The averaged energy of an inner orbit when the far body goes round a circle: its shape.
+
+    In the unit G m3 a^2 / (8 a3^3), with e, cos i and omega measured from the outer orbit's axis.
+    The mean over both orbits is a sum of sines and cosines of low degree, so the 24 points give it
+    exactly, and the two differ by the rounding of sines and cosines alone.
+    """
+    return _shape_of(eccentricity, tilt, turn)
+
+
+_x, _y, _z, _v = unknown("x"), unknown("y"), unknown("z"), angle("v")
 
 
 @theorem
-def the_slopes_are_the_energys_own():
-    """The three slopes are the averaged energy's own derivatives, for every eta, h and omega.
+def a_far_body_on_a_circle_pulls_minus_half_as_one_held_still():
+    """The mean of P_2 over a circle about an axis n is -1/2 of P_2 about n.
 
-    `change` takes them from the energy: in eta and in h with the others held, and in omega with
-    S' = C and C' = -S. eta is above zero.
+    For a separation (x, y, z) and the direction (cos v, sin v, 0) of a far body on a circle about
+    the z axis, the quadrupole term of `far_body_tides` is the rate of the exhibited antiderivative,
+    and its integral over a whole turn is -pi times the term about the axis: the mean is -1/2 of it.
+    So the energy of a far body on a circle of radius a3 is -1/2 of that of one held still along
+    its axis at distance a3, which is how +G m3 a^2 Phi / (8 a3^3) follows from
+    -G m3 a^2 Phi / (4 R^3). Shown for every separation.
     """
-    energy = secular_energy_in_elements(_eta, _h**2, _s)
+    square = _x**2 + _y**2 + _z**2
+    term = _tides.multipole(2, _x * cos(_v) + _y * sin(_v), square, 1)
+    half_turns = _v / 2 + sin(_v) * cos(_v) / 2
+    antiderivative = 3 * (_x**2 * half_turns + _x * _y * sin(_v) ** 2) / 2
+    antiderivative = antiderivative + 3 * _y**2 * (_v - half_turns) / 2 - square * _v / 2
+    turn = whole_turn(1)
+    whole = integral(antiderivative, [(_v, 1)], by=_v, start=0, end=turn)
+    return show(change(antiderivative, [(_v, 1)]) == term) and show(
+        whole == -turn / 2 * _tides.multipole(2, _z, square, 1)
+    )
+
+
+_eta, _h = unknown("eta", above=0), unknown("h")
+_s, _c = unknown("S"), unknown("C")
+_k, _l = unknown("k"), unknown("l")
+
+
+@theorem
+def the_slopes_are_the_shapes_own():
+    """The slopes are the shape's own derivatives, for every case with eta and x above zero.
+
+    `change` takes them from the shape: in eta and in h with the others held, in omega with S' = C
+    and C' = -S, and in k and in l near a round orbit.
+    """
+    shape = quadrupole_shape_in_elements(_eta, _h**2, _s)
+    with given(1 - _k**2 - _l**2 > 0):
+        near = quadrupole_shape_near_round(_k, _l, _h**2)
+        across, along = round_slopes(_k, _l, _h**2)
+        assert show(change(near, [(_k, 1)]) == across)
+        assert show(change(near, [(_l, 1)]) == along)
     return (
-        show(change(energy, [(_eta, 1)]) == spin_slope(_eta, _h**2, _s))
-        and show(change(energy, [(_h, 1)]) == node_slope(_eta, _h, _s))
-        and show(change(energy, [(_s, _c), (_c, -_s)]) == turn_slope(_eta, _h**2, _s, _c))
+        show(change(shape, [(_eta, 1)]) == spin_slope(_eta, _h**2, _s))
+        and show(change(shape, [(_h, 1)]) == node_slope(_eta, _h, _s))
+        and show(change(shape, [(_s, _c), (_c, -_s)]) == turn_slope(_eta, _h**2, _s, _c))
     )
 
 
 @theorem
-def the_motion_has_the_published_rates():
-    """The rates of omega and of e are those of Holman, Touma and Tremaine (1997), for every case.
+def the_orbiting_motion_has_the_published_rates():
+    """For a far body on a circle, the rates of omega and e are Holman, Touma and Tremaine's (1997).
 
     In the unit 8 k: omega' = 6 [2 (1 - e^2) + 5 sin^2 omega (e^2 - sin^2 i)] / sqrt(1 - e^2), and
     e e' = -eta eta' = 30 e^2 eta sin^2 i sin omega cos omega, which is e times their
     (15/8) e sqrt(1 - e^2) sin 2 omega sin^2 i. Here e^2 = 1 - eta^2 and sin^2 i = 1 - h^2 / eta^2.
+    S and C change as the sine and cosine of omega do. The motion of a body held still has the
+    opposite signs and twice the pace: each rate is -2 times the orbiting one at the same pace.
     """
     pace = unknown("k", above=0)
     stretch_squared, tilt_sine_squared = 1 - _eta**2, 1 - _h**2 / _eta**2
-    [(_, spin_rate), (_, sine_rate), _] = secular_motion(_eta, _h**2, _s, _c, pace)
+    [(_, spin_rate), (_, sine_rate), (_, cosine_rate)] = orbiting_far_body_motion(
+        _eta, _h**2, _s, _c, pace
+    )
     turn_rate = pace * spin_slope(_eta, _h**2, _s)
     published = 6 * (2 * (1 - stretch_squared) + 5 * _s**2 * (stretch_squared - tilt_sine_squared))
+    held = [rate for _, rate in fixed_far_body_motion(_eta, _h**2, _s, _c, 2 * pace)]
     return (
         show(turn_rate == pace * published / _eta)
         and show(sine_rate == _c * turn_rate)
+        and show(cosine_rate == -_s * turn_rate)
         and show(
             -_eta * spin_rate == 30 * pace * stretch_squared * _eta * tilt_sine_squared * _s * _c
         )
+        and show(held[0] == -2 * spin_rate)
+        and show(held[1] == -2 * sine_rate)
+        and show(held[2] == -2 * cosine_rate)
     )
 
 
 @theorem
-def a_round_start_and_its_greatest_stretch_have_one_energy():
-    """An orbit that starts round, and the same orbit at its greatest stretch, have one energy.
+def the_shape_above_a_round_orbits_is_linear_in_the_squares():
+    """Phi less the shape of a round orbit with the same j is -6 e^2 + 15 e_N^2: linear in both.
 
-    The greatest stretch is e^2 = 1 - (5/3) h^2 at omega = 90 degrees, as Naoz (2016) eq. (20) and
-    `greatest_eccentricity_squared` have it; there sin^2 i = 1 - h^2 / eta^2 = 2/5. So the averaged
-    energy, which the motion keeps, gives eq. (20), for every h with h^2 below 3/5.
+    So for every number m, the shape at m e^2 and m e_N^2, less that of the round orbit, is m times
+    the shape at e^2 and e_N^2 less the same. A claim may use it to clear a denominator.
+    """
+    a, b, c, m = unknown("a"), unknown("b"), unknown("c"), unknown("m")
+    above = quadrupole_shape(a, b, c) - quadrupole_shape(0, b, 0)
+    return show(quadrupole_shape(m * a, b, m * c) - quadrupole_shape(0, b, 0) == m * above)
+
+
+@theorem
+def a_round_start_and_its_greatest_stretch_lie_on_one_level():
+    """The most stretched orbit of Naoz (2016) eq. (20) lies on the level of the round start.
+
+    An orbit that starts round with spin along the axis h has the shape 1 - 3 h^2. At e^2 =
+    1 - (5/3) h^2 and omega = 90 degrees, where sin^2 i = 1 - h^2 / eta^2 = 2/5, the shape is the
+    same, for every h with h^2 below 3/5. So the motion, which keeps the shape, can reach eq. (20)'s
+    stretch from a round start. That the greatest stretch comes at omega = 90 degrees is not shown.
     """
     with given(3 - 5 * _h**2 > 0):
         greatest = 1 - 5 * _h**2 / 3
-        round_start = secular_energy(0, _h**2, 0)
-        stretched = secular_energy(greatest, _h**2, greatest * exact("2/5"))
+        round_start = quadrupole_shape(0, _h**2, 0)
+        stretched = quadrupole_shape(greatest, _h**2, greatest * exact("2/5"))
         return show(round_start == stretched)
 
 
@@ -437,14 +658,24 @@ def at_first_order_the_moons_perigee_turns_half_as_fast_as_it_does():
 
 
 @theorem
-def an_orbit_that_is_no_longer_closed_has_no_averaged_energy():
-    """An eccentricity of 1 is a fall straight in, not an orbit, and the averaged energy refuses it.
+def an_orbit_that_is_no_longer_closed_has_no_averaged_quadrupole():
+    """An eccentricity of 1 is a fall straight in, not an orbit, and the means refuse it.
 
-    So does a tilt whose cosine is above 1. A round orbit in the outer plane is inside the range,
-    and its energy is -2: the mean of P_2 over two circles in one plane is 1/4.
+    So does a tilt whose cosine is above 1, and so do squares that no orbit has. A round orbit at
+    right angles to the axis is inside the range: there P_2 is -1/2 all the way round, and its
+    energy on a circle is -2, as the mean of P_2 over two circles in one plane is 1/4.
     """
+    refused = True
+    for wrong in ((2, 0, 0), (0, 2, 0), (exact("1/2"), 0, exact("3/4"))):
+        try:
+            quadrupole_shape(*wrong)
+            refused = False
+        except ChemError:
+            pass
     return (
-        not averaged_energy.applies(exact(1), exact(0), 0 * pi)
-        and not averaged_energy.applies(exact(0), exact("5/4"), 0 * pi)
+        refused
+        and not averaged_energy.applies(exact(1), exact(0), 0 * pi)
+        and not one_orbit_mean.applies(exact(0), exact("5/4"), 0 * pi)
         and averaged_energy(exact(0), exact(1), 0 * pi) == -2
+        and one_orbit_mean(exact(0), exact(1), 0 * pi) == exact("-1/2")
     )
