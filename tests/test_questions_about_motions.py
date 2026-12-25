@@ -755,6 +755,49 @@ def test_the_other_side_copies_no_assumption_of_moments_one_after_another() -> N
     assert problem(program) == "an assumption has no moments one after another, so far"
 
 
+# --- What the function of `by` shows is the question's alone, even when it fails after it. ---
+
+AFTER_AN_ERROR = (
+    WITHIN
+    + """
+
+@theorem
+def it_stays_within_one_after_all():
+    with given(1 - x0**2 >= 0):
+        try:
+            whether(
+                lambda by: [goes([(x, -x**3)], [x == x0], [within], by=by), FAILS],
+                yes=answers(within, [it_keeps_within_one]),
+            )
+        except Exception:
+            pass
+        return goes([(x, -x**3)], [x == x0], [within], by=answers(within, [it_keeps_within_one]))
+
+
+@theorem
+def it_stays_within_one_again():
+    with given(1 - x0**2 >= 0):
+        return whether(
+            lambda by: goes([(x, -x**3)], [x == x0], [within], by=by),
+            yes=it_stays_within_one_after_all,
+        )
+"""
+)
+
+
+@pytest.mark.parametrize("fails", ["1 / 0", "by is None or 1 / 0"], ids=["asked", "yes"])
+def test_a_theorem_that_goes_on_after_its_question_fails_shows_only_its_own_goes(
+    fails: str,
+) -> None:
+    """The function fails after its `goes`: as it states what is asked, or as it shows the side
+    yes. What it showed is not the theorem's, so the theorem shows one `goes`, with no statement
+    left open for the question, and a later question takes it for its side yes."""
+    data = written(AFTER_AN_ERROR.replace("FAILS", fails))
+    shown = data["statements"][number_of(data, "it_stays_within_one_after_all")]
+    assert shown["rule"] == "goes" and "open" not in shown
+    assert said(data)["it_stays_within_one_again"][-1] == "answer: yes, all of it is so"
+
+
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
 
 

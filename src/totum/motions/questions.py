@@ -442,7 +442,10 @@ def whether_it_goes(
 
 
 def _said(ask: Callable[[object], object], by: object, *, stated: bool) -> Shown:
-    """The one `goes` that `ask(by)` says, which is not kept as shown by the theorem."""
+    """The one `goes` that `ask(by)` says, which is not kept as shown by the theorem.
+
+    What `ask` showed is forgotten even if it fails after it, so a theorem that goes on after the
+    error shows only what it shows itself, and no statement open for the question alone."""
     if not callable(ask):
         raise ChemError(
             "a question about a motion takes a function of `by`, as in lambda by: goes(...)"
@@ -453,11 +456,11 @@ def _said(ask: Callable[[object], object], by: object, *, stated: bool) -> Shown
         begin_stating("asked")
     try:
         ask(by)
+        found = shown_here()[before:]
     finally:
         if opened:
             end_stating()
-    found = shown_here()[before:]
-    forget_shown(before)
+        forget_shown(before)
     if len(found) != 1 or not isinstance(found[0], Shown) or found[0].rule != "goes":
         raise ChemError(
             "a question about a motion asks how it goes: its function of `by` says one `goes`"
