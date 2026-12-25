@@ -733,8 +733,9 @@ def _said_inside(
     That is the rates, and what is given, always, at first, at every moment and at the end; all
     that each part of an ending, a way or an assumption says, also of its moment and of each of
     its moments one after another (`Says.claims`); the moments one after another of the statement
-    itself (ADR 130); the `when` of each event and of `so`; the deadline of `by` and the comparison
-    of `first`; and what is claimed at every point, which is printed with the numbers (ADR 121).
+    itself (ADR 130); what each event makes of the unknowns, and its `when`; the `when` of `so`;
+    the deadline of `by` and the comparison of `first`; and what is claimed at every point, which
+    is printed with the numbers (ADR 121).
     """
     said = [*(inner.rates or {}).values()]
     said += [one.of for one in inner.given if not any(one is other for other in witnessed)]
@@ -742,6 +743,7 @@ def _said_inside(
     parts = [part for one in (*inner.endings, *inner.assuming) for part in one.parts]
     said += [claim.of for part in parts for claim in part.claims()]
     said += [claim.of for at in inner.moments for claim in at.claims()]
+    said += [of for jump in inner.events for of in jump.steps.values()]
     said += [one.of for jump in inner.events for one in jump.when]
     said += [one.of for one in inner.so_when]
     said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
