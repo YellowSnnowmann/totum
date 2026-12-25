@@ -952,7 +952,8 @@ def test_a_claim_at_a_moment_that_clears_a_root_is_refused_within_its_allowance(
 ) -> None:
     """Given r^18 p u >= 0, with r the root of p, a sum of 12 squares, the claim at the landing is
     r^20 u >= 0: comparing the two clears the root by its square (ADR 129). Measured: 1.1 s and
-    91 MB."""
+    91-96 MB on a laptop, and 2.1 s on a CI runner, so it has 8 s and 200 MB, as other files of
+    about a second have."""
     data = _bare(written(FLOOR), "it_lands_as_fast_as_it_left")
     one = data["statements"][number_of(data, "it_lands_as_fast_as_it_left")]
     r, u, p = _with_a_root(one, 12)
@@ -962,7 +963,7 @@ def test_a_claim_at_a_moment_that_clears_a_root_is_refused_within_its_allowance(
     one["witness"] = [[n, "1"] for n in range(r - 13, r)]
     one["moments"][0]["goal"] = [[">=", [["1", [[u, 1], [r, 20]]]]]]
     markers(one)[0]["goal"] = [[["given", ">=", fact, True]]]
-    problems, _, _ = checked_alone(alone, data, seconds=2, megabytes=100)
+    problems, _, _ = checked_alone(alone, data, seconds=8, megabytes=200)
     assert problems == [f"it_lands_as_fast_as_it_left: {_CLEARING_A_ROOT}; {_TOO_MUCH}"]
 
 
