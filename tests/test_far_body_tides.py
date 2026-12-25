@@ -246,3 +246,19 @@ def test_a_lone_body_of_negative_mass_is_refused_even_with_no_pair_to_weigh() ->
     lone = [bodies.body(exact(-1), [exact(0)], [exact(0)])]
     with pytest.raises(ChemError, match="the mass of a body is not below zero, not -1"):
         bodies.energy_of_gravity(lone, exact(1))
+
+
+def test_a_sine_and_a_cosine_that_no_angle_has_are_refused_together() -> None:
+    """Each may be from -1 to 1 and the two still be no angle's: sin^2 + cos^2 must be 1. A pair
+    whose rounding straddles 1, as the sine and cosine of a turn of pi / 4 do, is taken."""
+    secular = use("three_body_secular")
+    half = exact("1/2")
+    assert secular.fixed_far_body_motion(half, 0, 0, 1, 1)[1][1] == -6
+    for law in (secular.fixed_far_body_motion, secular.orbiting_far_body_motion):
+        with pytest.raises(ChemError, match="no angle has sin omega = 0 and cos omega = 0"):
+            law(half, 0, 0, 0, 1)
+    with pytest.raises(ChemError, match="no angle has sin omega = 3/5 and cos omega = 3/5"):
+        secular.turn_slope(half, 0, exact("3/5"), exact("3/5"))
+    root = sqrt(half)
+    assert agrees(secular.turn_slope(half, 0, root, root), exact("45/4"))
+    assert secular.turn_slope(half, 0, exact("3/5"), exact("-4/5")) == exact("-54/5")

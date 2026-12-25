@@ -282,7 +282,11 @@ def _a_kepler_shape(stretch_squared, axis_spin_squared, axis_stretch_squared):
 
 
 def _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine=None):
-    """Refuse elements, given as numbers, that no closed tilted orbit has."""
+    """Refuse elements, given as numbers, that no closed tilted orbit has.
+
+    A sine and a cosine of omega given together, both as numbers, must be an angle's: a pair whose
+    squares surely do not add up to 1 is refused.
+    """
     if _a_number(spin) and not _most(spin) > 0:
         raise ChemError(f"eta = sqrt(1 - e^2) is above 0 and at most 1, not {spin}")
     _outside(spin, 0, 1, "eta")
@@ -290,6 +294,14 @@ def _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine=None):
     _outside(turn_sine, -1, 1, "sin omega")
     if turn_cosine is not None:
         _outside(turn_cosine, -1, 1, "cos omega")
+        # Each may be in its range and the two still be no angle's: sin^2 + cos^2 must be 1.
+        if _a_number(turn_sine) and _a_number(turn_cosine):
+            circle = turn_sine**2 + turn_cosine**2
+            if _surely_above(circle, 1) or _surely_below(circle, 1):
+                raise ChemError(
+                    f"no angle has sin omega = {turn_sine} and cos omega = {turn_cosine}:"
+                    " their squares add up to 1"
+                )
 
 
 def _near_round(round_k, round_l, axis_spin_squared):
