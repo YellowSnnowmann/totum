@@ -402,12 +402,12 @@ def ending(name: object, *parts: object, some: Sequence[object] = ()) -> Ending:
         raise ChemError("say what an ending means, as in ending('it stays', says(always=[x > 0]))")
     found = tuple(one for one in parts if isinstance(one, Says))
     numbers = _free_unknowns(some, "some")
+    # All that the parts say, also of their moments, as for a number of `for_each` in `says`.
+    said = [c for one in found for c in one.claims()]
     for number in numbers:
         text = _names[number].text
         if any(number in one.for_each for one in found):
             raise ChemError(f"{text} cannot be both some number and any number")
-        said = [c for one in found for c in (*one.once, *one.always, *one.so, *one.when)]
-        said += [c for one in found for moment in one.moments for c in moment.goal()]
         if not any(_mentions(c.of, {number}) for c in said):
             raise ChemError(f"{text} is in `some`, and nothing that is said is about it")
     return Ending(name, found, numbers)

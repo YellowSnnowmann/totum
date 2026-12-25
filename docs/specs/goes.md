@@ -85,6 +85,10 @@ rates and begins as `start` says, and that goes as each of `assuming` says, one 
 - A way is an [`ending`](methods.md#what-an-ending-is), printed as an answer of `tells` is. What it says of a later
   moment is so unless the motion ends first. It may say what is so at the moments at which something is, with
   [`so` and `when`](methods.md#claims-at-some-moments).
+- Each number of a way's `some` or `for_each` is named by what the way says: by a claim, or by a moment alone, in the
+  formula of its first moment, what is so up to it, or its deadline, which the words print too. So
+  `says(once=[x >= 0], first=x - N >= 0, for_each=[N])` prints "for each number N, if at some moment, at the start or
+  later, x - N >= 0, then at the first such moment: x >= 0". A number that nothing names is refused.
 
 ## What is assumed of each motion
 

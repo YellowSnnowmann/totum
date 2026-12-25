@@ -1,5 +1,6 @@
 """The first moment of something, among moments one after another (ADR 130): that it comes, what
-is so up to it, and what its formula may name.
+is so up to it, what its formula may name, and that a number which only a moment names is spoken
+of.
 
 Each example is proved, and checked again by the second checker, with the words that it prints.
 Each break that the design lists is a refusal here, by the prover and by the second checker, which
@@ -14,6 +15,7 @@ from typing import Any
 import pytest
 from test_defined_numbers_in_claims import PUT_IN
 from test_moments_one_after_another import (
+    CLOCK,
     FLOOR,
     WARM,
     Data,
@@ -644,3 +646,244 @@ def test_the_second_checker_reads_what_the_formula_of_a_first_moment_may_name() 
         ),
     ]:
         assert forged(written(program), name, change) == f"{name}: {message}"
+
+
+# --- What a number that only a moment names is. ---
+
+
+def resting(program: str) -> list[str]:
+    """What the second checker prints for the one statement of a program, which is stated."""
+    checked = certificates.check(written(program))
+    assert not checked.problems, checked.problems
+    [(_, [lines], _)] = checked.resting
+    return lines
+
+
+# A motion that passes marks. N is named only by a moment: the formula of a first moment, what is
+# so up to one, or a deadline. The words print it, so the ending speaks of N, as the prover
+# counts it (`Says.claims`) and as the second checker reads it.
+MARK = """
+x, t, N = unknown("x"), unknown("t"), unknown("N")
+mark = ending("it passes the mark", {part})
+
+
+@theorem
+def it_passes_the_mark():
+    with stated("x moves on"):
+        return goes([(x, 1), (t, 1)], [x == -1, t == 0], [mark])
+"""
+
+_PASSES = "if at some moment, at the start or later, x - N >= 0, then at the first such moment"
+_AFTER = "if there is a first moment after the start at which x - N >= 0, then at it"
+
+
+@pytest.mark.parametrize(
+    ("part", "lines"),
+    [
+        (
+            "says(once=[x >= 0], first=x - N >= 0, for_each=[N])",
+            [f"for each number N, {_PASSES}: x >= 0"],
+        ),
+        (
+            "says(once=[x >= 0], first=x - N >= 0, after=True, for_each=[N])",
+            [f"for each number N, {_AFTER}: x >= 0"],
+        ),
+        (
+            "says(once=[x == 0], first=x >= 0, then=[moment(once=[x >= 0], first=x - N >= 0)], "
+            "for_each=[N])",
+            [
+                "for each number N, if at some moment, at the start or later, x >= 0, then at the "
+                "first such moment: x == 0",
+                "then, for that N, if at some moment, at that one or later, x - N >= 0, then at "
+                "the first such moment: x >= 0",
+            ],
+        ),
+        ("says(once=[x >= 0], first=x - N >= 0), some=[N]", [f"{_PASSES}: x >= 0"]),
+        ("says(once=[x >= 0], first=x - N >= 0, after=True), some=[N]", [f"{_AFTER}: x >= 0"]),
+    ],
+)
+def test_a_number_of_an_ending_that_only_a_first_moment_names_is_spoken_of(
+    part: str, lines: list[str]
+) -> None:
+    """Before, the prover took such a number in `for_each` and the second checker refused it,
+    and both refused it in `some`."""
+    assert resting(MARK.format(part=part))[-len(lines) :] == lines
+
+
+@pytest.mark.parametrize(
+    ("part", "lines"),
+    [
+        (
+            "says(first=x >= 0, up_to=[x <= N]), some=[N]",
+            [
+                "if at some moment, at the start or later, x >= 0, then at every moment from the "
+                "start up to the first such moment: -x + N >= 0"
+            ],
+        ),
+        (
+            "says(once=[x >= 0], by=(t, N)), some=[N]",
+            [
+                "if the motion is still going on at the moment t is N, then at a moment, at the "
+                "start or later: x >= 0 and -t + N >= 0"
+            ],
+        ),
+        (
+            "says(once=[x == 0], first=x >= 0, then=[moment(first=x - 1 >= 0, up_to=[x <= N])]), "
+            "some=[N]",
+            [
+                "if at some moment, at the start or later, x >= 0, then at the first such moment: "
+                "x == 0",
+                "then, if at some moment, at that one or later, x - 1 >= 0, then at every moment "
+                "from that one up to the first such moment: -x + N >= 0",
+            ],
+        ),
+    ],
+)
+def test_a_number_of_an_ending_that_only_what_is_so_up_to_a_moment_or_its_deadline_names(
+    part: str, lines: list[str]
+) -> None:
+    """Before, the prover refused each, as nothing said was about N: it read the goals of the
+    moments alone, and `once` without the claim of its deadline. The second checker took them."""
+    assert resting(MARK.format(part=part))[-len(lines) :] == lines
+
+
+def test_a_number_the_same_for_all_named_only_by_a_first_moment_still_may_never_come() -> None:
+    """The formula of a first moment speaks of c, and with nothing that moves the moment is at
+    the start or never, as the choice says: the prover and the second checker refuse it so."""
+    only = CHOSEN.replace("once=[x - 5 == 0, c <= 0]", "once=[x - 5 == 0]")
+    assert ran(only).ok
+    assert problem(only.replace("first=x + c >= 0", "first=c >= 0")) == (
+        "'c >= 0' says which moment is the first, and names a number and nothing that moves, so "
+        "the moment may never come: say it in a `given` around `same_for_all`, where it is claimed "
+        "and shown"
+    )
+
+    def only_the_number(one: Data, _: Data) -> None:
+        [way] = one["inner"]["ways"]
+        level = way["says"][0]["moments"][0]["first"]
+        level[1] = [term for term in level[1] if term[1] != [[atom(one, "x"), 1]]]
+
+    assert forged(written(only), "never", only_the_number) == (
+        "never: the first moment of something that names a number and nothing that moves may "
+        "never come: say it in `given`, where it is claimed and shown"
+    )
+
+
+# The moment at which x is 0 comes at t == 2, which is C. C is named by that moment alone.
+LATER = CLOCK.replace(
+    'x, t = unknown("x"), unknown("t")', 'x, t, C = unknown("x"), unknown("t"), unknown("C")'
+).replace(
+    """    return joined(
+        [[they_keep_apart, it_rings], [], [it_is_late]],
+        rates,
+        once=[t - 1 == 0],
+        start=[x == -2, t == 0],
+        then=[moment(once=[x == 0, t - 2 == 0], first=x >= 0)],
+        always=[t - 2 >= 0],
+    )""",
+    """    return same_for_all(
+        [(C, 2)],
+        of=[],
+        show=lambda: joined(
+            [[they_keep_apart, it_rings], [], [it_is_late]],
+            rates,
+            once=[t - 1 == 0],
+            start=[x == -2, t == 0],
+            then=[moment(once=[x == 0, t - C == 0], first=x >= 0)],
+            always=[t - 2 >= 0],
+        ),
+    )""",
+)
+
+# Once warm, x is below one half up to that moment, which C says. C is named up to it alone.
+BELOW = """
+x, x0, C = unknown("x"), unknown("x0"), unknown("C")
+
+
+@theorem
+def it_is_below_a_half_until_it_is_warm():
+    with given(1 - 2 * x0 > 0):
+        return same_for_all(
+            [(C, 1)],
+            of=[],
+            show=lambda: joined(
+                [],
+                [(x, 1 - x)],
+                once=[2 * x - 1 == 0],
+                start=[x == x0],
+                first=2 * x - 1 >= 0,
+                up_to=[C - 2 * x >= 0],
+            ),
+        )
+"""
+
+
+def test_a_number_the_same_for_all_that_only_a_moment_of_a_joined_names_is_named() -> None:
+    """Moments one after another of the joined itself, and not of an ending, say C. Before, the
+    prover did not read them, and refused each as never naming C; the second checker took them."""
+    assert LATER != CLOCK
+    assert said(written(LATER))["it_rings_then_comes_to_zero"][-2] == (
+        "then, if at some moment, at that one or later, x >= 0, then at the first such moment: "
+        "x == 0 and t - C == 0"
+    )
+    assert said(written(BELOW))["it_is_below_a_half_until_it_is_warm"][-1] == (
+        "so, if at some moment, at the start or later, 2 * x - 1 >= 0, then at every moment from "
+        "the start up to the first such moment: -2 * x + C >= 0, and at it: 2 * x - 1 == 0"
+    )
+
+
+def test_a_first_moment_of_a_joined_that_names_only_a_chosen_number_may_never_come() -> None:
+    """The prover reads the moments of the joined itself, so this is the refusal of the first
+    moment, as the second checker's, and not that nothing names C."""
+    never = BELOW.replace("once=[2 * x - 1 == 0]", "once=[C - 1 >= 0]")
+    never = never.replace("first=2 * x - 1 >= 0", "first=C - 1 >= 0")
+    assert problem(never.replace("up_to=[C - 2 * x >= 0]", "up_to=[1 - C >= 0]")) == (
+        "'- 1 + C >= 0' says which moment is the first, and names a number and nothing that "
+        "moves, so the moment may never come: say it in a `given` around `same_for_all`, where it "
+        "is claimed and shown"
+    )
+
+    def only_the_number(one: Data, _: Data) -> None:
+        one["inner"]["moments"][0]["first"][1] = poly(("1", [[atom(one, "C"), 1]]), ("-1", []))
+
+    assert forged(written(BELOW), "it_is_below_a_half_until_it_is_warm", only_the_number) == (
+        "it_is_below_a_half_until_it_is_warm: the first moment of something that names a number "
+        "and nothing that moves may never come: say it in `given`, where it is claimed and shown"
+    )
+
+
+# A field U that only a moment of a way names: the formula of its first moment, or what is so at
+# a later moment.
+FIELD_IN_A_MOMENT = """
+x, q, k = unknown("x"), unknown("q"), unknown("k")
+U = field("U", "1", of=[q], order=2)
+there = ending("it gets there", {part})
+
+
+@theorem
+def it_gets_there():
+    with given(k > 0), stated("x moves on"):
+        return same_for_all([U], of=[k], show=lambda: goes([(x, 1)], [x == 0], [there]))
+"""
+
+
+@pytest.mark.parametrize(
+    ("part", "line"),
+    [
+        (
+            "says(once=[x - 1 == 0], first=x - U(x) >= 0)",
+            "if at some moment, at the start or later, x - U(x) >= 0, then at the first such "
+            "moment: x - 1 == 0",
+        ),
+        (
+            "says(once=[x - 1 == 0], first=x - 1 >= 0, then=[moment(once=[U(x) >= 0], "
+            "first=x - 2 >= 0)])",
+            "then, if at some moment, at that one or later, x - 2 >= 0, then at the first such "
+            "moment: U(x) >= 0",
+        ),
+    ],
+)
+def test_a_field_the_same_for_all_that_only_a_moment_names_is_named(part: str, line: str) -> None:
+    """Before, the prover read only `once`, `always`, `so` and `when` of a part for a field, and
+    refused each as never naming U; the second checker took them."""
+    assert resting(FIELD_IN_A_MOMENT.format(part=part))[-1] == line

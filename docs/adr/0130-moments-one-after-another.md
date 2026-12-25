@@ -242,8 +242,8 @@ No proof that the prover writes changes. The proof files of the 58 examples and 
 | `goes_by`, `either`, `either_fixed` | match endings and ways by `_ending_key`, which holds every field of every moment |
 | `comes_back`, `handover` | refuse a statement with moments: `comes_back` by its rule, `handover` as it is not sure |
 | a link that is a method | takes from a method's endings only what each says from the start on, and a part with moments says nothing from the start on |
-| `same_for_all` | the formula of each first moment names what moves; deadlines as before |
-| `goes`, `tells` | ways and endings may have moments; assumptions may not |
+| `same_for_all` | the formula of each first moment names what moves; deadlines as before; a moment, of the statement itself or of a part, names its numbers and fields as any claim does |
+| `goes`, `tells` | ways and endings may have moments; assumptions may not; a number of `some` or `for_each` may be named by a moment alone: the formula of its first moment, what is so up to it, or its deadline |
 | `later` | refuses a part with a first moment; takes chains of waited and `by` moments |
 | `in_start` | unchanged: its blocks are derivatives at the same time after a moved start, not at a moment, which moves with the start |
 | numbers a motion defines | refused in every formula of a first moment and every deadline; taken in `goal`, `up_to` and `always` |

@@ -637,8 +637,9 @@ def _ask_said(
     true of the motion and names a number or a chosen field names what moves too; a moment that
     `goes` assumes to come names neither; and what `first` says the moment is of names what moves,
     in the checker's order."""
+    said = _said_inside(inner, [claim for _, claim in choice], [p for _, p in field_choice])
     if fields:
-        _ask_fields_said(inner, fields, field_choice)
+        _ask_fields_said(inner, fields, field_choice, said)
     moving = set(inner.rates or ())
     top = numbered | listed
     wrong = sorted((top & (moving | set(inner.limits))) | (top - inner.fixed if moving else set()))
@@ -659,30 +660,6 @@ def _ask_said(
     for _, claim in choice:
         if not any(claim is given for given in inner.given):
             raise ChemError(f"what `show` says does not take '{claim}' as given")
-    witnessed = {id(claim) for _, claim in choice}
-    said = [
-        *(inner.rates or {}).values(),
-        *(one.of for one in inner.given if id(one) not in witnessed),
-    ]
-    said += [one.of for one in (*inner.always, *inner.start, *inner.throughout, *inner.goal)]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.always]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.once]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.claims()]
-    assumed = [one for ending in inner.assuming for part in ending.parts for one in part.always]
-    assumed += [one for ending in inner.assuming for part in ending.parts for one in part.once]
-    said += [one.of for one in assumed]
-    said += [one.of for jump in inner.events for one in jump.when]
-    said += [one.of for one in inner.so_when]
-    # The words of a moment by a deadline, and of the first moment of something, name these too.
-    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
-    # And what is claimed at every point, which is printed with the numbers (ADR 121).
-    witnessed_premises = [premise for _, premise in field_choice]
-    said += [
-        one
-        for premise in inner.everywhere
-        if not any(premise is other for other in witnessed_premises)
-        for one in premise.formulas()
-    ]
     named = set().union(*(_named(one) for one in said))
     unnamed = sorted(numbered - named)
     if unnamed:
@@ -693,7 +670,8 @@ def _ask_said(
     # And the moments of `so` in `lasts`, and each flight before an event that has to happen.
     taken += [*inner.so_when, *(j.below for j in inner.events if j.below is not None)]
     # And what `goes` assumes of each motion, which is taken for true of it as `throughout` is.
-    taken += assumed
+    taken += [one for ending in inner.assuming for part in ending.parts for one in part.always]
+    taken += [one for ending in inner.assuming for part in ending.parts for one in part.once]
     any_moment = "is taken for true at every moment, at first, or at an event"
     # And the `when` of a part of an ending or a way, which its `so` takes for true at its moments.
     its_own = "is a `when`, which is taken for true at its own moments"
@@ -744,11 +722,47 @@ def _fields_in_premise(premise: Premise, fields: Sequence[Field]) -> bool:
     return any(_fields_in(formula, fields) for formula in premise.formulas())
 
 
+def _said_inside(
+    inner: Shown, witnessed: Sequence[Claim], witnesses: Sequence[Premise]
+) -> list[Unknown]:
+    """The formulas of what `show` said that name its numbers and fields, each of which
+    `certificates/` reads as naming them too (`words._said`): but the givens that are formulas of
+    numbers (`witnessed`) and the premises that are witnesses of fields (`witnesses`), which name
+    what they are of alone. `_ask_said` and `_ask_fields_said` read these same formulas.
+
+    That is the rates, and what is given, always, at first, at every moment and at the end; all
+    that each part of an ending, a way or an assumption says, also of its moment and of each of
+    its moments one after another (`Says.claims`); the moments one after another of the statement
+    itself (ADR 130); the `when` of each event and of `so`; the deadline of `by` and the comparison
+    of `first`; and what is claimed at every point, which is printed with the numbers (ADR 121).
+    """
+    said = [*(inner.rates or {}).values()]
+    said += [one.of for one in inner.given if not any(one is other for other in witnessed)]
+    said += [one.of for one in (*inner.always, *inner.start, *inner.throughout, *inner.goal)]
+    parts = [part for one in (*inner.endings, *inner.assuming) for part in one.parts]
+    said += [claim.of for part in parts for claim in part.claims()]
+    said += [claim.of for at in inner.moments for claim in at.claims()]
+    said += [one.of for jump in inner.events for one in jump.when]
+    said += [one.of for one in inner.so_when]
+    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
+    said += [
+        one
+        for premise in inner.everywhere
+        if not any(premise is other for other in witnesses)
+        for one in premise.formulas()
+    ]
+    return said
+
+
 def _ask_fields_said(
-    inner: Shown, fields: Sequence[Field], field_choice: Sequence[tuple[Unknown, Premise]]
+    inner: Shown,
+    fields: Sequence[Field],
+    field_choice: Sequence[tuple[Unknown, Premise]],
+    said: Sequence[Unknown],
 ) -> None:
-    """A field is chosen for a motion, is named by more than its witness, and a premise that is
-    claimed of what is chosen names a chosen field or number (ADR 121)."""
+    """A field is chosen for a motion, is named by more than its witness in what is `said`
+    (`_said_inside`), and a premise that is claimed of what is chosen names a chosen field or
+    number (ADR 121)."""
     if inner.rates is None or inner.rule not in FIELDS_IN_MOTION:
         raise ChemError(
             "a field is said to be there only for a motion of "
@@ -767,20 +781,6 @@ def _ask_fields_said(
                 "a premise at every point that is taken for true names a field that "
                 "`same_for_all` chooses: claim it with `claimed_everywhere`"
             )
-    said = [*(inner.rates or {}).values()]
-    said += [c.of for c in (*inner.given, *inner.always, *inner.start, *inner.throughout)]
-    said += [c.of for c in inner.goal]
-    said += [c.of for e in inner.endings for part in e.parts for c in (*part.always, *part.once)]
-    said += [c.of for e in inner.endings for part in e.parts for c in (*part.so, *part.when)]
-    said += [c.of for jump in inner.events for c in jump.when]
-    said += [c.of for c in inner.so_when]
-    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
-    said += [
-        one
-        for premise in inner.everywhere
-        if not any(premise is other for other in witnessed)
-        for one in premise.formulas()
-    ]
     for one in fields:
         if not any(_fields_in(formula, [one]) for formula in said):
             raise ChemError(f"what `show` says never names field {one._name}, beside its witness")

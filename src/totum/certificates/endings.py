@@ -235,9 +235,6 @@ def _ask_what_it_tells(s: Statement) -> None:
             _ask_its_moment(s, part, ending.some | part.each)
             _ask_its_chain(s, part, ending.some | part.each)
             inside = _unknowns(s.atoms, *(of for _, of in _part_claims(part)))
-            inside |= _unknowns(
-                s.atoms, *(of for one in part.moments for _, of in [*one.goal, *one.up_to])
-            )
             _ask(inside <= exact | moving | ending.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
@@ -299,9 +296,6 @@ def _ask_how_it_goes(s: Statement) -> None:
             _ask_its_moment(s, part, one.some | part.each)
             _ask_its_chain(s, part, one.some | part.each)
             inside = _unknowns_and_wholes(s.atoms, *(of for _, of in _part_claims(part)))
-            inside |= _unknowns_and_wholes(
-                s.atoms, *(of for moment in part.moments for _, of in [*moment.goal, *moment.up_to])
-            )
             _ask(inside <= fixed | moving | one.some | part.each, "an ending has a free unknown")
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
@@ -309,9 +303,17 @@ def _ask_how_it_goes(s: Statement) -> None:
 
 
 def _part_claims(part: Says) -> list[Claim]:
-    """Every claim of one thing that an ending says, but its moment: `goal`, `always`, `so` and
-    `when`. Each names only what moves, what is fixed, and the ending's own numbers."""
-    return [*part.goal, *part.always, *part.so, *part.when]
+    """Every claim of one thing that an ending says, also of its moments: `goal`, `always`, `so`,
+    `when`, the comparison of `first`, and of each moment of a chain what is so at it and up to
+    it, and the comparison of its `first`. The deadline of a moment is the last claim of its goal.
+    Each names only what moves, what is fixed, and the ending's own numbers, and the printed words
+    name each: so a number of the ending that one of them names is one that the ending speaks of,
+    as the prover's `Says.claims` counts it."""
+    found = [*part.goal, *part.always, *part.so, *part.when]
+    found += [part.first] if part.first is not None else []
+    for one in part.moments:
+        found += [*one.goal, *one.up_to, *([one.first] if one.first is not None else [])]
+    return found
 
 
 def _ask_its_moment(s: Statement, part: Says, own: set[int]) -> None:
