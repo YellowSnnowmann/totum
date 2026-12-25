@@ -64,7 +64,8 @@ def _stretches[T](
     theorems: object, chain: Sequence[Moment], word: str, make: Callable[[object], T]
 ) -> list[list[T]]:
     """The theorems of each stretch of moments one after another, the last for `always`: with
-    `then`, one list for each; with one moment, or none, one list, all before it."""
+    `then`, one list for each; with one moment, one list for each of its two stretches, or one
+    list, all before it; with none, one list."""
     found = _listed(theorems, word, "theorems")
     lists = [one for one in found if isinstance(one, list)]
     if len(chain) > 1 or (chain and found and len(lists) == len(found)):

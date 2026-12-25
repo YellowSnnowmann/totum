@@ -1,6 +1,6 @@
 """The first moment of something, among moments one after another (ADR 130): that it comes, what
-is so up to it, what its formula may name, and that a number which only a moment names is spoken
-of.
+is so up to it, what its formula may name, that a number which only a moment names is spoken of,
+and the lists of theorems of a part with one moment.
 
 Each example is proved, and checked again by the second checker, with the words that it prints.
 Each break that the design lists is a refusal here, by the prover and by the second checker, which
@@ -887,3 +887,62 @@ def test_a_field_the_same_for_all_that_only_a_moment_names_is_named(part: str, l
     """Before, the prover read only `once`, `always`, `so` and `when` of a part for a field, and
     refused each as never naming U; the second checker took them."""
     assert resting(FIELD_IN_A_MOMENT.format(part=part))[-1] == line
+
+
+# --- The theorems of a part with one moment. ---
+
+# Once warm, it stays warm, as a way of `goes`: its one part has one first moment, and `always`
+# from that moment on needs the theorem that keeps it warm, which begins there.
+WARMS = (
+    WARM
+    + """
+
+warm = ending(
+    "it gets warm and stays warm",
+    says(once=[2 * x - 1 == 0], first=2 * x - 1 >= 0, always=[4 * x - 1 > 0]),
+)
+
+
+@theorem
+def it_warms():
+    with given(1 - 2 * x0 > 0):
+        return goes(warms, [x == x0], [warm], by=answers(warm, [[], [it_stays_warm]]))
+"""
+)
+
+# A ball thrown up from the floor, as a way: its one theorem holds up to the landing.
+LANDS = (
+    FLOOR
+    + """
+
+lands = ending("it lands", says(once=[v + u == 0], first=-y >= 0, after=True))
+
+
+@theorem
+def it_goes_up_and_lands():
+    return goes(falls, [y == 0, v == u], [lands], by=answers(lands, BECAUSE))
+"""
+)
+
+
+def test_a_part_with_one_moment_takes_a_list_of_theorems_for_each_stretch() -> None:
+    """As `joined` takes them: one list up to the moment, and one from it on. With all of them
+    before it, the theorem that keeps it warm would begin at the start, where it is not warm."""
+    assert said(written(WARMS))["it_warms"][-2:] == [
+        "if at some moment, at the start or later, 2 * x - 1 >= 0, then at the first such moment: "
+        "2 * x - 1 == 0",
+        "from that moment on: 4 * x - 1 > 0",
+    ]
+    flat = problem(WARMS.replace("[[], [it_stays_warm]]", "[it_stays_warm]"))
+    assert "theorem 'it_stays_warm' does not fit here: cannot show '- 1 + 2 x >= 0'" in flat
+
+
+@pytest.mark.parametrize(
+    "because",
+    ["[it_keeps_its_energy]", "[[it_keeps_its_energy]]", "[[it_keeps_its_energy], []]"],
+)
+def test_a_part_with_one_moment_takes_its_theorems_in_one_list_too(because: str) -> None:
+    """All before the moment, in one list, or in one list for the one part, as before."""
+    assert said(written(LANDS.replace("BECAUSE", because)))["it_goes_up_and_lands"][-1] == (
+        "if there is a first moment after the start at which -y >= 0, then at it: v + u == 0"
+    )

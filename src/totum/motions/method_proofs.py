@@ -372,8 +372,9 @@ class _Going:
                 named.append(Claim(_itself(_names[number]) - value, "=="))
         parts = node.ending.parts
         nested = [isinstance(one, list | tuple) for one in node.because]
-        # One part of moments one after another takes one list of theorems for each stretch.
-        if len(parts) == 1 and len(parts[0].moments) > 1 and len(nested) != 1:
+        # One part of moments one after another takes one list of theorems for each stretch, as
+        # `joined` does, also with one moment; or, with one moment, one list, all before it.
+        if len(parts) == 1 and parts[0].moments and len(nested) != 1:
             nested = [True]
             node = replace(node, because=(node.because,))
         if any(nested) and not (all(nested) and len(nested) == len(parts)):
