@@ -65,8 +65,9 @@ claim that it cannot show, with a case if it finds one.
   `encloses` say no time, so they are refused, and so is `by` with nothing that waits. `joined(..., first=g >= 0)`
   takes `>=` or `==`, and not `>`. `g` is at most 0 at the start, from what is given, `throughout`, and `start`
   alone, and has a value at every moment. No theorem waits, a theorem about numbers is not used at the first moment,
-  `always` is refused, and nothing builds on such a theorem. Both are in the endings of `tells` and the ways of
-  `goes`, in `says`, and in no assumption. See [by a deadline, and the first moment](../every-case/joining.md#by-a-deadline-and-the-first-moment-of-something).
+  and nothing builds on such a theorem. `always` is so from that moment on, shown by the theorems of a stretch that
+  begins there ([moments one after another](../every-case/joining.md#moments-one-after-another)). Both are in the
+  endings of `tells` and the ways of `goes`, in `says`, and in no assumption. See [by a deadline, and the first moment](../every-case/joining.md#by-a-deadline-and-the-first-moment-of-something).
 - `handed_over(first, second)` takes two theorems that used `reaches`, or a first that used `emerges` (the box that it
   shows is the start of the second), with the same number of them, put together
   in order. It has no rates of its own, so `joined` cannot use it, and it can only be the second of another

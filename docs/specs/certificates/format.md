@@ -307,9 +307,11 @@ A question about a motion ([ADR 132](../../adr/0132-questions-about-how-a-motion
 "fails": [...], "statement": f, "lasting": h}`: the value of each fixed and moving unknown; the clock, an atom of the
 `goes` f from the point; for each way in order `{"part", "form", "claim"}`, with `then`, `each` (`[[atom,
 polynomial], ...]`), `deadline` (a polynomial) or `after` (an atom of f) where its form takes them; and h, a
-`lasts_for` with f's rates and clock. A side no of a question whose assumptions say that a moment comes (`sure`) may
-have `"sure": [{"assumption": i, "part": j, "deadline": polynomial}, ...]`, at most one for each part, in any order.
-The field is absent when it has no entry: empty or null, it is refused.
+`lasts_for` with f's rates and clock. A part with moments one after another fails at one of them, `moment`, counted
+from 0, after each before it has come; without `moment`, what fails is its `always`, from the last moment on, in the
+form `moment`. A part without them has no `moment`. A side no of a question whose assumptions say that a moment comes
+(`sure`) may have `"sure": [{"assumption": i, "part": j, "deadline": polynomial}, ...]`, at most one for each part, in
+any order. The field is absent when it has no entry: empty or null, it is refused.
 
 ## Witness terms
 
