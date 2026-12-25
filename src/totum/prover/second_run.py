@@ -21,9 +21,12 @@ def with_pi_bounds_if_needed[T](
     were. Offered to one search at a time, they would answer what a rule asks to choose between
     ways to go on, such as which statement of a theorem fits, and would change what was shown.
 
-    The second run is only for a claim that met pi in a search. If it fails too, or prints, or
-    changes what is outside it, the first refusal stands, in its words. `attempt` runs all of the
-    claim, and `body` and `reaches` say what it is and what it can change (`branches.every_path`).
+    The second run is only for a claim that met pi in a search, and sets no name outside it. If it
+    fails too, or prints, or changes what is outside it, the first refusal stands, in its words.
+    What the first run changed outside the claim is not seen, as the look begins after it (ADR
+    135, What is not done): a look before every first run would cost each claim. `attempt` runs
+    all of the claim, and `body` and `reaches` say what it is and what it can change
+    (`branches.every_path`).
     It is given the unknowns that the claim made in its first run, so that the second makes the
     same ones, and a long search there is the same as the first run's (`search._found`).
     """

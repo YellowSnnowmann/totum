@@ -29,7 +29,8 @@ bounds. If it is not shown, and a search met pi, it runs once more, and then eve
 for sums of facts, each times a product of names. A long search, among products of all that is known, does not have
 them. So a claim that was shown before never sees them: its file is the same, byte for byte, and so is each formula that
 an answer picked in it. If the second run fails too, the refusal of the first one stands, in its words. A claim that
-prints, or that changes what is outside it, has no second run (`prover/second_run.py`).
+sets a name outside it has no second run, and one that prints in its second run, or changes there what is outside it,
+keeps the refusal of its first (`prover/second_run.py`). What its first run changed is not seen: see below.
 
 **A search among many products gets short numbers.** The exact bounds have numbers of 40 digits, which made one
 failing search 18 times slower. So a claim about pi alone gets the exact bounds, and another gets 333/106 and 355/113,
@@ -92,5 +93,14 @@ run, as one whose first `show` holds only by the bounds, makes there the searche
 - **Sides of `!=`.** `show(pi_angle != 3, using=[pi_angle - 3 > 0])` needs its side by name.
 - **A time or a box of `lasts_for` with pi in it.** Both are polynomials in fixed unknowns, and pi is not one. Take a
   time of 7 and show that `7 - 2 * pi_angle > 0`.
+- **What the first run changed outside the claim.** What the claim can reach is first seen as its second run begins,
+  as the paths of a claim are seen only from their first split ([ADR 69](0069-choices-stay-in-their-claim.md)). So
+  a change that the first run made before it failed is not seen, is made again, and the second run begins where the
+  first left things. With `seen = []`, `assert bool(seen) or (seen.append(1) or (show(4 - pi_angle > 0) and False))`
+  is false, with the bounds or without, and is taken. Each statement that it shows is still checked, so nothing false
+  is shown: what is wrong is the truth of the assert, and a change made twice. Seeing all that a claim can reach
+  before its first run closes this, but each claim pays for it, though no claim of the library or the examples has a
+  second run yet: checked without caches, `src/lib/motion` and `src/lib/foundations` take 8% more CPU (450 looks, about
+  33 ms each), and a small program, such as the pair of qubits of `docs/learn.md`, two to four times as much.
 - **Bounds on other constants**, such as e. The log of a rational has `log_enclosure`.
 - **A file with this step needs a checker that knows it.** An older checker refuses it as an unknown step.
