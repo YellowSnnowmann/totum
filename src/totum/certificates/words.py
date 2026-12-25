@@ -522,14 +522,17 @@ class _Table[T]:
     """What each atom of one list of atoms names, each worked out once and kept: `_Frees` and
     `_Fields` are its two kinds.
 
-    An atom refers only to atoms before it, as the reader asks, so each is worked out from the
-    first that it reaches up, and kept: one walk of each atom, however many paths lead to it, and
-    however many formulas ask. It waits on a list of its own, not in a call. One table serves every
-    question about one list of atoms: a rule that asks of many claims, as `same_for_all` does,
-    makes one for the statement and hands it to each. What each atom reaches, and each set of names
-    put together, is spent before it is made. What the table holds counts against what the
-    statement may keep (`work._Kept`), one for each atom and one for each name, for as long as the
-    table lasts: a chain of atoms each with a name of its own holds the square of its length.
+    Each atom is worked out from what it reaches, and kept: one walk of each atom, however many
+    paths lead to it, and however many formulas ask. The reader asks each atom to refer only to
+    atoms before it, but a statement made in another way may list an atom before what it is made
+    of, as a program that numbers a statement's atoms in an order of its own does: the walk takes
+    them in any order, and refuses atoms made of each other in a circle. It waits on a list of its
+    own, not in a call. One table serves every question about one list of atoms: a rule that asks of
+    many claims, as `same_for_all` does, makes one for the statement and hands it to each. What
+    each atom reaches, and each set of names put together, is spent before it is made. What the
+    table holds counts against what the statement may keep (`work._Kept`), one for each atom and
+    one for each name, for as long as the table lasts: a chain of atoms each with a name of its
+    own holds the square of its length.
     """
 
     def __init__(self, atoms: Sequence[Atom]) -> None:
@@ -556,6 +559,7 @@ class _Table[T]:
         known = self.known
         if number not in known:
             waiting = [number]
+            opened: set[int] = set()
             while waiting:
                 atom = waiting[-1]
                 if atom in known:
@@ -563,10 +567,14 @@ class _Table[T]:
                     continue
                 missing = [n for n in self._reached(atom) if n not in known]
                 if missing:
-                    assert all(n < atom for n in missing), "an atom refers to one after it"
+                    # What waits above an opened atom is what it is made of: to meet it again there
+                    # is to meet a circle.
+                    assert atom not in opened, "atoms are made of each other"
+                    opened.add(atom)
                     waiting += missing
                     continue
                 waiting.pop()
+                opened.discard(atom)
                 made = self._made(atom)
                 self.kept.add(1 + len(made))
                 known[atom] = made
