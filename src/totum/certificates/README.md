@@ -94,7 +94,7 @@ earlier rows of the same table, so there are no cycles. The table is in the orde
 | `frees.py` | 184 | The unknowns that the words of formulas name freely, and the fields that they name, each atom of a list worked out once (`_Table`) |
 | `words.py` | 1,103 | What a statement says, in words, from the checked data, each formula printed by `printing`, and what its names may not reach |
 | `constructions.py` | 327 | The construction of each claim: the exact operations that make its formula from the atoms, rebuilt and held to the formula written, before any proof is read |
-| `endings.py` | 461 | The endings of `tells` and the ways and assumptions of `goes`, as read, and the moments that a part or a "joined" speaks of: by a deadline, the first of something, and one after another (ADR 130); what each has to be, whatever its proof is |
+| `endings.py` | 463 | The endings of `tells` and the ways and assumptions of `goes`, as read, and the moments that a part or a "joined" speaks of: by a deadline, the first of something, and one after another (ADR 130); what each has to be, whatever its proof is |
 | `statement_reader.py` | 906 | Reads a statement: how deep it nests, its fields, claims, construction (by `constructions`), endings and moments (by `endings`), and names |
 | `witnesses.py` | 272 | What every rule shares: running a proof, bounds of unknowns, and witnesses |
 
