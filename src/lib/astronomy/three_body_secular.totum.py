@@ -39,13 +39,11 @@ observed triple or against the unaveraged three bodies of `interacting_bodies`. 
 thousands of inner orbits, which is far too long to follow step by step here, so no `@reduction`
 holds an averaged motion against the motion it replaces. The outer orbit is a circle: an
 eccentric one would change the unit by (1 - e3^2)^(-3/2) at this order (Naoz 2016), which is not
-checked here. For the Moon the first order is not enough: it turns the perigee half as fast as it
-is seen to turn.
+checked here. What the first order does for the Moon, whose perigee it turns half as fast as it is
+seen to turn, is in `solar_system`, beside the Moon.
 """
 
 _tides = use("far_body_tides")
-use("sources")
-_ESPENAK = "espenak-moon-orbit"
 
 # cos^2 of the tilt that the cycle needs, from Naoz (2016) eq. (21). The angles themselves,
 # 39.2 and 140.77 degrees, are the Kozai angles.
@@ -238,26 +236,49 @@ def _most(value):
     return value.most if hasattr(value, "most") else value
 
 
+def _surely_above(value, high):
+    """Whether all of a number is above a bound, each with its rounding, if it has one."""
+    return _least(value) > _most(high)
+
+
+def _surely_below(value, low):
+    """Whether all of a number is below a bound, each with its rounding, if it has one."""
+    return _most(value) < _least(low)
+
+
 def _outside(value, low, high, name, *, open_high=False):
     """Refuse a number that is surely below `low` or above `high` (or at it, for an open end).
 
-    A number with an error bound is refused only when all of it is outside, as a rounded sine of
-    an angle at the edge may be.
+    A number with an error bound, or a bound with one, is refused only when all of the number is
+    outside all of the bound, as a rounded sine of an angle at the edge may be.
     """
     if not _a_number(value):
         return
-    beyond = _least(value) >= high if open_high else _least(value) > high
-    if _most(value) < low or beyond:
+    beyond = _least(value) >= _most(high) if open_high else _surely_above(value, high)
+    if _surely_below(value, low) or beyond:
         end = "below" if open_high else "to"
         raise ChemError(f"{name} is from {low} {end} {high}, not {value}")
 
 
 def _a_kepler_shape(stretch_squared, axis_spin_squared, axis_stretch_squared):
-    """Refuse squares, given as numbers, that no closed Kepler orbit has."""
+    """Refuse squares, given as numbers, that no closed Kepler orbit has.
+
+    Each square has its range, and the three together must be an orbit's: with j^2 =
+    (1 - e^2) cos^2 i and e_N^2 = e^2 sin^2 i sin^2 omega, an orbit has
+    (1 - e^2) e_N^2 <= e^2 (1 - e^2 - j^2).
+    """
     _outside(stretch_squared, 0, 1, "e^2", open_high=True)
     numbers = _a_number(stretch_squared)
     _outside(axis_spin_squared, 0, 1 - stretch_squared if numbers else 1, "j^2")
     _outside(axis_stretch_squared, 0, stretch_squared if numbers else 1, "e_N^2")
+    squares = (stretch_squared, axis_spin_squared, axis_stretch_squared)
+    if all(_a_number(square) for square in squares):
+        room = stretch_squared * (1 - stretch_squared - axis_spin_squared)
+        if _surely_above((1 - stretch_squared) * axis_stretch_squared, room):
+            raise ChemError(
+                f"no orbit has e^2 = {stretch_squared}, j^2 = {axis_spin_squared} and"
+                f" e_N^2 = {axis_stretch_squared}: it needs (1 - e^2) e_N^2 <= e^2 (1 - e^2 - j^2)"
+            )
 
 
 def _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine=None):
@@ -271,9 +292,20 @@ def _kozai_elements(spin, axis_spin_squared, turn_sine, turn_cosine=None):
         _outside(turn_cosine, -1, 1, "cos omega")
 
 
+def _near_round(round_k, round_l, axis_spin_squared):
+    """Refuse k, l and h^2, given as numbers, that no closed tilted orbit near round has.
+
+    x = 1 - k^2 - l^2 is eta^2, above 0 and at most 1, and h^2 is at most it. No root is taken.
+    """
+    x = 1 - round_k**2 - round_l**2
+    if _a_number(x) and not _most(x) > 0:
+        raise ChemError(f"1 - k^2 - l^2 = eta^2 is above zero, not {x}")
+    _outside(axis_spin_squared, 0, x if _a_number(x) else 1, "h^2")
+
+
 def _a_pace(pace):
-    """Refuse a pace, given as a number, that is not above zero."""
-    if _a_number(pace) and not pace > 0:
+    """Refuse a pace, given as a number, that is not above zero. It may carry a unit."""
+    if _a_number(pace) and not _most(pace) > 0:
         raise ChemError(f"the pace of an averaged motion is above zero, not {pace}")
 
 
@@ -346,8 +378,8 @@ def quadrupole_shape_near_round(round_k, round_l, axis_spin_squared):
     h^2 at most x: `quadrupole_shape` with e_N^2 = l^2 sin^2 i. Omega has no meaning at e = 0, so a
     round orbit is a point inside this chart.
     """
+    _near_round(round_k, round_l, axis_spin_squared)
     x = 1 - round_k**2 - round_l**2
-    _kozai_elements(sqrt(x) if _a_number(x) and x > 0 else x, axis_spin_squared, 0)
     return quadrupole_shape(
         round_k**2 + round_l**2, axis_spin_squared, round_l**2 * (1 - axis_spin_squared / x)
     )
@@ -360,8 +392,8 @@ def round_slopes(round_k, round_l, axis_spin_squared):
     with x = 1 - k^2 - l^2. `the_slopes_are_the_shapes_own` shows them to be the derivatives of
     `quadrupole_shape_near_round`.
     """
+    _near_round(round_k, round_l, axis_spin_squared)
     x = 1 - round_k**2 - round_l**2
-    _kozai_elements(sqrt(x) if _a_number(x) and x > 0 else x, axis_spin_squared, 0)
     inverse = 1 / x
     across = -12 * round_k - 30 * round_k * round_l**2 * axis_spin_squared * inverse**2
     along = -12 * round_l + 30 * round_l * (1 - axis_spin_squared * inverse)
@@ -453,7 +485,12 @@ def _a_closed_tilted_orbit(eccentricity, tilt, turn):
     """The eccentricity is that of a closed orbit, from 0 below 1, and the tilt is a cosine, from -1
     to 1.
     """
-    return 0 <= eccentricity < 1 and -1 <= tilt <= 1
+    return (
+        not _surely_below(eccentricity, 0)
+        and _least(eccentricity) < 1
+        and not _surely_below(tilt, -1)
+        and not _surely_above(tilt, 1)
+    )
 
 
 _TRIED = [
@@ -634,38 +671,6 @@ def a_round_start_and_its_greatest_stretch_lie_on_one_level():
         round_start = quadrupole_shape(0, _h**2, 0)
         stretched = quadrupole_shape(greatest, _h**2, greatest * exact("2/5"))
         return show(round_start == stretched)
-
-
-# The Moon's sidereal and anomalistic months, as Espenak (NASA GSFC) gives them, and the Earth's
-# sidereal year from the NASA Earth Fact Sheet, each to its last digit.
-moon_sidereal_month = measured("27.32166(1) day", _ESPENAK)
-moon_anomalistic_month = measured("27.55455(1) day", _ESPENAK)
-earth_sidereal_year = measured("365.256(1) day", "nasa-earth-fact-sheet")
-
-
-@theorem
-def at_first_order_the_moons_perigee_turns_half_as_fast_as_it_does():
-    """The averaged tide of the Sun turns the Moon's perigee half as fast as it is seen to turn.
-
-    For a round orbit in the outer plane, eta = h = 1, the closest point turns at omega' + Omega' =
-    kappa (Phi_eta + Phi_h) = 6 kappa. With the Sun far heavier than the Earth and the Moon,
-    8 kappa / n is (n_sun / n)^2 to a part in 300,000, so the turn per month is (3/4) m^2 with m the
-    month over the year: 0.0042 of a turn. The perigee is seen to turn 1 - (sidereal / anomalistic
-    month) = 0.0084 of a turn each month, once in 8.85 years. The outer orbit is taken as round; the
-    Earth's eccentricity would add 0.04 per cent. Nature disagrees with the first order by a factor
-    of two, as Newton found and Clairaut explained in 1749: the Sun is not far enough for it. The
-    next orders of m, which this program does not have, make up the rest.
-    """
-    month, year = moon_sidereal_month, earth_sidereal_year
-    first_order = (month / year) ** 2 * (spin_slope(1, 1, 0) + node_slope(1, 1, 0)) / 8
-    seen = 1 - month / moon_anomalistic_month
-    share = first_order / seen
-    return (
-        spin_slope(1, 1, 0) == 12
-        and node_slope(1, 1, 0) == -6
-        and exact("0.49") < share.least
-        and share.most < exact("0.50")
-    )
 
 
 @theorem

@@ -43,18 +43,36 @@ def _an_order(order, least):
         raise ChemError(f"the order of a term is a whole number from {least} up, not {order!r}")
 
 
+def _least(value):
+    """The least a number may be: its lower bound if it carries one, or itself."""
+    return value.least if hasattr(value, "least") else value
+
+
+def _most(value):
+    """The most a number may be: its upper bound if it carries one, or itself."""
+    return value.most if hasattr(value, "most") else value
+
+
 def _a_share(share):
-    """Refuse a share of the pair's mass, given as a number, that is not between 0 and 1."""
+    """Refuse a share of the pair's mass, given as a number, that is surely not between 0 and 1.
+
+    A rounded number is refused only when all of it is outside, as for every range here.
+    """
     _counting.no_truth_values(share=share)
-    if not isinstance(share, Unknown) and not 0 < share < 1:
+    if not isinstance(share, Unknown) and (_most(share) <= 0 or _least(share) >= 1):
         raise ChemError(f"the share of the first member's mass is between 0 and 1, not {share}")
 
 
 def _above_zero(**named):
-    """Refuse distances or inverse distances, given as numbers, that are not above zero."""
+    """Refuse distances or inverse distances, given as numbers, that are surely not above zero."""
     for name, value in named.items():
-        if not isinstance(value, Unknown) and not value > 0:
+        if not isinstance(value, Unknown) and not _most(value) > 0:
             raise ChemError(f"the {name.replace('_', ' ')} is above zero, not {value}")
+
+
+def _no_longer_than(along, inner):
+    """Whether a part along N, squared, is not surely more than q . q, for numbers."""
+    return _least(along**2) <= _most(inner)
 
 
 def multipole_weights(order):
@@ -115,7 +133,7 @@ def tide_term(order, share, along, inner, distance):
     """
     _above_zero(distance=distance)
     numbers = not any(isinstance(x, Unknown) for x in (along, inner))
-    if numbers and along**2 > inner:
+    if numbers and not _no_longer_than(along, inner):
         raise ChemError(f"the part of q along N is at most |q|, not {along} with q . q = {inner}")
     nu = share * (1 - share)
     return (
@@ -177,7 +195,13 @@ def _far_off(share, along, inner, distance):
     """The share is between 0 and 1, along is no longer than the pair is wide, and the far body is
     at least four times as far from the pair's centre as the pair is wide.
     """
-    return 0 < share < 1 and along**2 <= inner and distance > 0 and 16 * inner <= distance**2
+    return (
+        _most(share) > 0
+        and _least(share) < 1
+        and _no_longer_than(along, inner)
+        and _most(distance) > 0
+        and _least(16 * inner) <= _most(distance**2)
+    )
 
 
 @reduction(

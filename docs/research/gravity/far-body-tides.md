@@ -30,7 +30,8 @@ converges while max(α, β) |q| < |Y|.
 ## What is added
 
 `motion/far_body_tides` (new). All its formulas are exact: polynomials, divisions, and no roots unless the
-caller passes one in. Numbers outside a formula's range are refused; unknowns are taken as they are.
+caller passes one in. Numbers outside a formula's range are refused; unknowns are taken as they are. A number
+with an error bound, such as a root the library made, is refused only when all of it is outside the range.
 
 | Function | What it gives |
 | --- | --- |
@@ -84,7 +85,9 @@ for a group.
   ≤ 1/4, so the rest is at most (1/4) ρ^5 / (1 - ρ) with ρ = |q|/|Y| ≤ 1/4, at most 1/3072 of 1/|Y|, and the
   potential is at least 47/48 of 1/|Y|; so `within` is 1/2000. A sweep found the worst case at 8.2e-5, and
   at ρ = 1/3 still 3.8e-4: the edge is where the bound is shown, not where the sum fails.
-- The one-orbit mean is exact for every closed Kepler orbit and every axis. The energy of a body held still
+- The one-orbit mean is exact for every closed Kepler orbit and every axis. Three squares are an orbit's
+  only together: with j^2 = (1 - e^2) cos^2 i and e_N^2 = e^2 sin^2 i sin^2 ω, (1 - e^2) e_N^2 ≤
+  e^2 (1 - e^2 - j^2), and the shape refuses numbers that break it. The energy of a body held still
   holds at quadrupole order, while the far body is far and the inner orbit changes slowly against one turn of
   it. The energy of a body on a circle needs the same, and an inner orbit that changes slowly against the
   outer one; the motion needs the inner body too light to count. The outer orbit is a circle: an eccentric
@@ -114,9 +117,11 @@ for a group.
 - The near-round motion against the motion in elements sent through the chain rule, exactly at points where
   e, η, sin ω and cos ω are fractions.
 - A round start and the most stretched orbit of Naoz (2016) eq. (20) lie on one level of the shape.
-- For the Moon, the perigee turns at (3/4) m^2 n at this order, with m the month over the year. It is seen to
-  turn about twice as fast (Espenak, NASA GSFC: the sidereal and anomalistic months). The program says so:
-  the Sun is not far enough for the first order to be enough (Clairaut's problem).
+- For the Moon, in `solar_system`, which holds the Moon and takes the sidereal year from `orbits`: the
+  perigee turns at (3/4) m^2 n at this order, with m the month over the year. It is seen to turn about twice
+  as fast (Espenak, NASA GSFC: the anomalistic month). The program says so: the Sun is not far enough for the
+  first order to be enough (Clairaut's problem). It is not in `three_body_secular`, as `orbits` would add
+  about 11 s to every check of it.
 - The energies of motion and of a pair against their scaling, for every case, and the pair's energy against
   the virial of two bodies on a circle.
 
@@ -132,5 +137,5 @@ Kozai, AJ 67, 591 (1962). Lidov, Planet. Space Sci. 9, 719 (1962). Harrington, A
 Murray and Dermott, *Solar System Dynamics* (1999), §6.3. Holman, Touma and Tremaine, Nature 386, 254 (1997).
 Katz, Dong and Malhotra, PRL 107, 181101 (2011). Naoz, ARA&A 54, 441 (2016). Tremaine and Yavetz, Am. J.
 Phys. 82, 769 (2014). NIST DLMF, chapter 18.
-Espenak, *Eclipses and the Moon's Orbit*, NASA GSFC, registered in `foundations/sources` for the months it
-gives.
+Espenak, *Eclipses and the Moon's Orbit*, NASA GSFC, registered in `foundations/sources` for the anomalistic
+month.

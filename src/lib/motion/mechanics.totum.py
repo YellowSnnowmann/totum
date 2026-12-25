@@ -91,6 +91,21 @@ def _not_a_number(value):
     return isinstance(value, Unknown)
 
 
+def _most(value):
+    """The most a number may be: its upper bound if it carries one, or itself. It may carry a
+    unit: the bound is then a plain number in that unit's base."""
+    return value.most if hasattr(value, "most") else value
+
+
+def surely_negative(value):
+    """Whether a number is surely below zero: all of its bounds, if it has them, are.
+
+    An unknown is not: it is taken as it is. The energies here and in `interacting_bodies` refuse
+    a mass for which this holds, and take one of zero.
+    """
+    return not _not_a_number(value) and _most(value) < 0
+
+
 def pair_energy(strength, mass_a, mass_b, inverse_distance):
     """The energy that gravity stores between two bodies: -G m m' / d, for G of `strength`.
 
@@ -103,10 +118,10 @@ def pair_energy(strength, mass_a, mass_b, inverse_distance):
     body without mass stores nothing.
     """
     for name, value in (("strength", strength), ("inverse distance", inverse_distance)):
-        if not _not_a_number(value) and not value > 0 * value:
+        if not _not_a_number(value) and not _most(value) > 0:
             raise ChemError(f"the {name} of a pair is above zero, not {value}")
     for value in (mass_a, mass_b):
-        if not _not_a_number(value) and value < 0 * value:
+        if surely_negative(value):
             raise ChemError(f"the mass of a body is not below zero, not {value}")
     return -strength * mass_a * mass_b * inverse_distance
 
@@ -122,7 +137,7 @@ def motion_energy(mass_, velocity):
     as the mass and as the square of the velocity, as `energies_scale_with_mass_speed_and_nearness`
     shows. A mass given as a number must not be below zero: a body without mass has none.
     """
-    if not _not_a_number(mass_) and mass_ < 0 * mass_:
+    if surely_negative(mass_):
         raise ChemError(f"the mass of a body is not below zero, not {mass_}")
     return mass_ * sum(v**2 for v in velocity) / 2
 

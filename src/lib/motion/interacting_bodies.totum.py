@@ -173,8 +173,12 @@ def energy_of_gravity(bodies, strength):
     """The energy that gravity stores among all the bodies: `mechanics.pair_energy` of each pair.
 
     The distance of each pair is the root of the sum of the squares of the differences of their
-    places, so no two bodies may be at the same place.
+    places, so no two bodies may be at the same place. A mass that is surely below zero is refused,
+    even for a body with no other to pair with, as `mechanics.motion_energy` refuses it.
     """
+    for one in bodies:
+        if _mechanics.surely_negative(one.mass):
+            raise ChemError(f"the mass of a body is not below zero, not {one.mass}")
     return sum(
         _mechanics.pair_energy(
             strength,

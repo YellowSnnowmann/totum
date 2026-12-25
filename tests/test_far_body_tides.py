@@ -4,7 +4,7 @@ from fractions import Fraction
 
 import pytest
 
-from totum import ChemError, exact, show, unknown, use
+from totum import ChemError, agrees, exact, quantity, show, sqrt, unknown, use
 from totum.checking.checker import check
 
 
@@ -46,14 +46,14 @@ def test_a_reduction_off_its_range_says_how_far_it_is_off() -> None:
     tides = use("far_body_tides")
     case = (exact("1/10"), exact(1), exact(1), exact(2))
     assert not tides.potential_to_fourth_order.applies(*case)
-    with pytest.raises(ChemError):
+    with pytest.raises(ChemError, match="reduction 'potential_to_fourth_order' does not cover"):
         tides.potential_to_fourth_order(*case)
     assert tides.potential_to_fourth_order.gap(*case) > exact("1/2000")
 
 
 def test_the_averaged_quadrupole_refuses_what_no_closed_orbit_has() -> None:
     secular = use("three_body_secular")
-    with pytest.raises(ChemError):
+    with pytest.raises(ChemError, match="reduction 'averaged_energy' does not cover this case"):
         secular.averaged_energy(exact(1), exact(0), exact(0))
     assert secular.quadrupole_shape(0, 1, 0) == -2
     for wrong, words in (
@@ -192,3 +192,57 @@ def test_the_mean_of_the_quadrupole_over_a_circle_is_minus_half_of_it_about_the_
     assert check(CIRCLE.replace("MEAN", "-1 / 2"), "circle.totum.py").ok
     wrong = check(CIRCLE.replace("MEAN", "1 / 2"), "circle.totum.py")
     assert not wrong.ok
+    assert "does not hold in every case" in wrong.problems[0].message
+
+
+def test_a_rounded_number_at_the_edge_of_a_range_is_taken_and_one_surely_outside_is_refused() -> (
+    None
+):
+    """A root that the library makes carries bounds; at the edge of a range they straddle it, and
+    the number is then taken, as a number is refused only when all of its bounds are outside."""
+    tides, secular = use("far_body_tides"), use("three_body_secular")
+    half = exact("1/2")
+    # q along the line to the far body: the part along N is all of |q| = sqrt(2)
+    assert agrees(tides.tide_term(2, half, sqrt(2), exact(2), exact(8)), exact("1/1024"))
+    with pytest.raises(ChemError, match="the part of q along N is at most"):
+        tides.tide_term(2, half, sqrt(3), exact(2), exact(8))
+    reduction = tides.potential_to_fourth_order
+    assert reduction.applies(half, sqrt(2), exact(2), exact(8))
+    assert reduction.applies(half, sqrt(2), exact(2), 4 * sqrt(2))
+    assert not reduction.applies(half, sqrt(2), exact(2), exact(5))
+    # h^2 equal to eta^2 = 1 - k^2 - l^2 near a round orbit: tilted all the way
+    assert secular.quadrupole_shape_near_round(half, half, half) == exact("-7/2")
+    across, along = secular.round_slopes(half, half, half)
+    assert across == along == exact("-27/2")
+    with pytest.raises(ChemError, match="h\\^2 is from 0 to 1/2, not 3/4"):
+        secular.quadrupole_shape_near_round(half, half, exact("3/4"))
+    # a tilt cosine of 1, as a product of two roots
+    assert secular.averaged_energy.applies(half, sqrt(half) * sqrt(exact(2)), exact(0))
+
+
+def test_the_shape_refuses_squares_that_no_orbit_has_together() -> None:
+    """With j^2 = (1 - e^2) cos^2 i and e_N^2 = e^2 sin^2 i sin^2 omega, an orbit has
+    (1 - e^2) e_N^2 <= e^2 (1 - e^2 - j^2): each square may be in its own range and the three
+    still not be an orbit's."""
+    secular = use("three_body_secular")
+    half = exact("1/2")
+    assert secular.quadrupole_shape(half, half, 0) == exact("-7/2")
+    with pytest.raises(ChemError, match="no orbit has e\\^2 = 1/2, j\\^2 = 1/2 and e_N\\^2 = 1/2"):
+        secular.quadrupole_shape(half, half, half)
+
+
+def test_a_pace_may_carry_a_unit_and_the_rates_keep_it() -> None:
+    secular = use("three_body_secular")
+    rates = secular.fixed_far_body_motion(exact("1/2"), 0, 0, 1, quantity("1 s^-1"))
+    assert rates[1][1] == quantity("-6 s^-1")
+    near = secular.fixed_far_body_motion_near_round(exact(0), exact(0), 0, quantity("2 s^-1"))
+    assert near[0][1] == quantity("0 s^-1")
+    with pytest.raises(ChemError, match="the pace of an averaged motion is above zero"):
+        secular.orbiting_far_body_motion(exact("1/2"), 0, 0, 1, quantity("-1 s^-1"))
+
+
+def test_a_lone_body_of_negative_mass_is_refused_even_with_no_pair_to_weigh() -> None:
+    bodies = use("interacting_bodies")
+    lone = [bodies.body(exact(-1), [exact(0)], [exact(0)])]
+    with pytest.raises(ChemError, match="the mass of a body is not below zero, not -1"):
+        bodies.energy_of_gravity(lone, exact(1))
