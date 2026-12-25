@@ -73,6 +73,7 @@ programs each proposal will need. Library tests do not require planned programs 
 | --- | --- | --- | --- | --- | --- |
 | `contact_mechanics` | wet, lubricated, and rolling contacts | measured friction and nonlinear drag | named materials and surface conditions | `mechanics` | planned |
 | `turbulent_fluids` | three-dimensional flows and buoyant matter | turbulence and effects of floating bodies | bounded domains and stated fluid properties | `flowing_fluid` | planned |
+| `far_body_tides` | a close pair and a far third body, in Jacobi's vectors | Newton's potential of the far body on the pair, term by term in Legendre's polynomials, its exact tide and slopes, and the potential through the fourth term held against the exact one | point masses, slow and in weak gravity; the series converges while the far body is further from the pair's centre than either member is, and the sum that stops is held where the far body is at least four times as far as the pair is wide | `interacting_bodies` | planned |
 | `driven_oscillators` | driven pendulums, the Lorenz system, and a finite number of coupled oscillators | nonlinear response, period doubling, and synchronization beyond the onset in `coupled_oscillators` | stated forces, damping, and coupling, with checks in the small-swing limit | `oscillations`, `chaos` | planned |
 
 ### `astronomy`
