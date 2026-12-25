@@ -2,7 +2,8 @@
 
 Nothing here knows about orbits, springs, or any other pattern. Each body feels a force from
 every other one, and Newton's second law says how its speed changes. Patterns come out of that,
-and the formulas of other programs are held against them.
+and the formulas of other programs are held against them. The energy gravity stores between two
+bodies, -G m m' / d, is here too, so that the energy of a group can be added up.
 
 Time is cut into steps, so a path is an estimate. Its bounds cover only the arithmetic, and not
 the size of the steps. Halving the steps makes the path about four times better.
@@ -168,6 +169,37 @@ def energy_of_motion(bodies):
     return sum(one.mass * v**2 / 2 for one in bodies for v in one.velocity)
 
 
+def pair_energy(strength, mass_a, mass_b, inverse_distance):
+    """The energy that gravity stores between two bodies: -G m m' / d, for G of `strength`.
+
+    It is given the inverse distance 1 / d between their centres, so that nothing is divided: a
+    caller that has the distance as a root passes one over it, or a named inverse. The energy is
+    zero when they are infinitely far apart and falls as they come together, so a pair whose energy
+    of motion is below minus this cannot part. Exact, for numbers and for unknowns, and linear in
+    the strength, in each mass and in the inverse distance. Newton's, for bodies much slower than
+    light and far from a black hole.
+    """
+    return -strength * mass_a * mass_b * inverse_distance
+
+
+def energy_of_gravity(bodies, strength):
+    """The energy that gravity stores among all the bodies: `pair_energy` for each pair, added up.
+
+    The distance of each pair is the root of the sum of the squares of the differences of their
+    places, so no two bodies may be at the same place.
+    """
+    return sum(
+        pair_energy(
+            strength,
+            a.mass,
+            b.mass,
+            1 / sqrt(sum((x - y) ** 2 for x, y in zip(a.place, b.place, strict=True))),
+        )
+        for i, a in enumerate(bodies)
+        for b in bodies[i + 1 :]
+    )
+
+
 def _state(bodies, push, step, steps):
     """The bodies after a number of steps."""
     path = follow(bodies, push, step)
@@ -228,18 +260,8 @@ def smaller_steps_are_four_times_better_when_halved():
     push = gravity(_G)
 
     def energy(bodies):
-        """All the energy: of motion, less G m m / r for each pair, which
-        gravity stores.
-        """
-        stored = sum(
-            _G
-            * a.mass
-            * b.mass
-            / sqrt(sum((x - y) ** 2 for x, y in zip(a.place, b.place, strict=True)))
-            for i, a in enumerate(bodies)
-            for b in bodies[i + 1 :]
-        )
-        return energy_of_motion(bodies) - stored
+        """All the energy: of motion, and what gravity stores, -G m m / r for each pair."""
+        return energy_of_motion(bodies) + energy_of_gravity(bodies, _G)
 
     start = energy(_three)
 
@@ -249,6 +271,25 @@ def smaller_steps_are_four_times_better_when_halved():
         abs(energy(_state(_three, push, quantity("1 s") / n, n)) - start) for n in (50, 100)
     )
     return 3 < coarse / fine < 5
+
+
+@theorem
+def two_bodies_on_a_circle_store_twice_their_energy_of_motion():
+    """Two equal bodies that circle their centre store -2 times their energy of motion (the virial).
+
+    For a pull that falls as the distance squared, a circular orbit has 2 K + U = 0. Here two bodies
+    of 1 kg, 1 m apart, each go round at the speed that their pull alone keeps on the circle, with
+    G of 1 m^3 kg^-1 s^-2: each needs m v^2 / (d / 2) = G m^2 / d^2, so v^2 = G m / (2 d).
+    """
+    mass_, speed = quantity("1 kg"), sqrt(_G * quantity("1 kg") / (2 * _metre))
+    pair = [
+        body(mass_, [0 * _metre, -_metre / 2], [speed, 0 * speed]),
+        body(mass_, [0 * _metre, _metre / 2], [-speed, 0 * speed]),
+    ]
+    motion_, stored = energy_of_motion(pair), energy_of_gravity(pair, _G)
+    return agrees(2 * motion_ + stored, 0 * stored) and agrees(
+        stored, pair_energy(_G, mass_, mass_, 1 / _metre)
+    )
 
 
 @theorem

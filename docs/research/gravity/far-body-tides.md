@@ -45,7 +45,9 @@ caller passes one in.
 | `potential_to_fourth_order(...)` | 1/R and the terms n = 2, 3, 4: a `@reduction` |
 
 Here p = (d · r) / |r|^3 for each of the three vectors r = Y + β q, Y - α q and Y. Every function takes
-formulas as well as numbers. The tide is per G m3 (m1 + m2), the unit in which it is a number.
+formulas as well as numbers. The tide is per G m3 (m1 + m2), the unit in which it is a number. The exact
+tide and its slopes take inverse distances and are linear in them, so a claim that has the distances as
+roots clears them without a division, and a claim about complex points takes them part by part.
 
 The weights are given as data as well as through `multipole`, because a claim that works out a mean over
 an orbit has to build its own polynomial to find an antiderivative. It builds that polynomial from the
@@ -58,12 +60,14 @@ in the vector form of Katz, Dong and Malhotra (2011) and the elements of Kozai (
 
 in units of G m3 a^2 / (8 a3^3 (1 - e3^2)^(3/2)). Here e^2 is the eccentricity squared, j_z = sqrt(1 - e^2)
 cos i, and e_z = e sin i sin ω. In the elements η = sqrt(1 - e^2), h = j_z and S = sin ω this is
--5 + 6 η^2 - 3 h^2 + 15 (1 - η^2)(1 - h^2 / η^2) S^2. Its slopes in η, ω and h, written out, and the motion
-they give by Hamilton's equations in Delaunay's elements: η' = -k Φ_ω, ω' = k Φ_η, Ω' = k Φ_h, with
+-5 + 6 η^2 - 3 h^2 + 15 (1 - η^2)(1 - h^2 / η^2) S^2. The energy takes the squares e^2, j_z^2 and
+e_z^2, so no root is needed. Its slopes in η, ω and h are written out, with the motion they give by
+Hamilton's equations in Delaunay's elements: η' = -k Φ_ω, ω' = k Φ_η, Ω' = k Φ_h, with
 k = G m3 a^2 / (8 a3^3 (1 - e3^2)^(3/2) sqrt(G (m1 + m2) a)).
 
-`motion/interacting_bodies` (extended). `pair_energy(strength, mass_a, mass_b, distance)`, the energy
-gravity stores in one pair, -G m m' / d, and `energy_of_gravity(bodies, strength)`, its sum over pairs.
+`motion/interacting_bodies` (extended). `pair_energy(strength, mass_a, mass_b, inverse_distance)`, the
+energy gravity stores in one pair, -G m m' / d, from 1 / d as the tide is, and
+`energy_of_gravity(bodies, strength)`, its sum over pairs.
 
 ## Where each holds
 
@@ -83,16 +87,17 @@ gravity stores in one pair, -G m m' / d, and `energy_of_gravity(bodies, strength
 - c_2 = 1, c_3 = α - β, c_4 = 1 - 3 ν for every share, as Harrington (1968) and Naoz (2016) have them.
 - On the line through the pair, where P_n = 1, the exact tide less its terms through n = 4 is the sum of two
   geometric tails, shown for every case.
-- The slopes are the tide's own derivatives, shown for every case with `change`.
+- The slopes are the tide's own derivatives, shown for every case with `change` (in the tests, as it
+  takes seconds), and on the line through the pair the slope is Newton's pull, `mechanics.gravity`.
 - The reduction: the potential through n = 4 against the exact potential with roots, at five cases.
 - The averaged energy against the mean of the pointwise quadrupole term of `far_body_tides` over sample
   points of both orbits (a `@reduction`; the sums are exact for trigonometric polynomials of this degree,
   so only the rounding of sines and cosines is left). This ties the two programs together.
-- Its slope in η against the published rate of ω (Holman, Touma and Tremaine 1997; Innanen et al. 1997),
+- Its slope in η against the published rate of ω (Holman, Touma and Tremaine 1997),
   and its slope in ω against the published rate of e, for every case.
 - A round start and the most stretched orbit at ω = 90° have one energy, so Naoz (2016) eq. (20) follows.
 - For the Moon, the perigee turns at (3/4) m^2 n at this order, with m the Sun's month over the year. It
-  is seen to turn about twice as fast (NASA Moon fact sheet). The program says so: the Sun is not far
+  is seen to turn about twice as fast (Espenak, NASA GSFC: the sidereal and anomalistic months). The program says so: the Sun is not far
   enough for the first order to be enough (Clairaut's problem).
 
 ## What it does not do
@@ -105,5 +110,6 @@ octupole and the inner orbit's share of the angular momentum (Naoz 2016) are not
 
 Kozai, AJ 67, 591 (1962). Lidov, Planet. Space Sci. 9, 719 (1962). Harrington, AJ 73, 190 (1968).
 Murray and Dermott, *Solar System Dynamics* (1999), §6.2. Holman, Touma and Tremaine, Nature 386, 254 (1997).
-Innanen, Zheng, Mikkola and Valtonen, AJ 113, 1915 (1997). Katz, Dong and Malhotra, PRL 107, 181101 (2011).
-Naoz, ARA&A 54, 441 (2016). NIST DLMF, chapter 18.
+Katz, Dong and Malhotra, PRL 107, 181101 (2011).
+Naoz, ARA&A 54, 441 (2016). NIST DLMF, chapter 18. Espenak, *Eclipses and the Moon's Orbit*, NASA GSFC.
+Each is registered in `foundations/sources`.
