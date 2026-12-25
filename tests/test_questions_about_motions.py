@@ -744,6 +744,17 @@ def it():
     assert found == message or found.endswith(message)
 
 
+def test_the_other_side_copies_no_assumption_of_moments_one_after_another() -> None:
+    """What is assumed is copied into the other side as written, and no assumption has moments one
+    after another: `other_side` refuses one at once, in the checker's words."""
+    later = "says(once=[x >= 1], always=[x >= 0], then=[moment(once=[x >= 2])])"
+    program = (
+        PUCK[: PUCK.index("@theorem")]
+        + f"crossed_later = other_side([behind], failing, clock=c, assuming=[{later}])\n"
+    )
+    assert problem(program) == "an assumption has no moments one after another, so far"
+
+
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
 
 

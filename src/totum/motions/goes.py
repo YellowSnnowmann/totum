@@ -528,10 +528,15 @@ def _ask_unbounded(numbers: Sequence[int]) -> None:
 
 def _assumption(one: object) -> Ending:
     """What is assumed, as an ending without a name. It has no `by` and no `first`, yet: `_assume`
-    would need an argument of its own for a moment that it waits for by a deadline, or the first."""
+    would need an argument of its own for a moment that it waits for by a deadline, or the first.
+    Nor moments one after another (ADR 130), whose `always` is so from the last of them on: a link
+    that takes an assumption knows only its `once` and its `always`, so it would take that `always`
+    from the start on. The second checker refuses each, in this order (`endings._read_assumed`)."""
     parts = one.parts if isinstance(one, Ending) else (one,) if isinstance(one, Says) else ()
     if any(part.by is not None or part.first is not None for part in parts):
         raise ChemError("an assumption has no `by` and no `first`, so far")
+    if any(part.moments for part in parts):
+        raise ChemError("an assumption has no moments one after another, so far")
     if any(part.so for part in parts):
         raise ChemError(
             "an assumption says nothing only at the moments of `when`, so far: what a way takes "

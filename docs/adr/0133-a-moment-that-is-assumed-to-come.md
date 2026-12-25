@@ -26,7 +26,7 @@ ends first, so it meets the assumption, and L - 5 w = -4.
   with `some`. For each number of `for_each`, it speaks only of motions that get to a moment, at the start or later,
   at which all of `once` is so, and from which all of `always` is so for as long as the motion goes on. A motion that
   ends, or is cut by `throughout`, before such a moment is not spoken of.
-- **It needs `once`**, and has no `by` and no `first`, as no assumption has.
+- **It needs `once`**, and has no `by`, no `first`, and no moments one after another, as no assumption has.
 - **It is refused in a way of `goes` and in an ending of `tells`.** There it would claim that the moment comes, and
   nothing shows that yet.
 - **The words** are one line in place of today's: "the motion gets to a moment, at the start or later, at which:
@@ -87,7 +87,9 @@ Such a claim is no easier to show than before, as its proof is that of G0.
   makes each motion end soon; `throughout=[C - t >= 0]`; a start that gives a moving unknown the value C; `w == C` in
   `given`, with w in the `once`; an `always=[t >= C]` in the same part; or another assumption that names C. The words
   print each of those lines. The proof is still that of G0, so nothing false is shown.
-- **No `sure` in a way or an ending**, and no `by` or `first` in an assumption.
+- **No `sure` in a way or an ending**, and no `by`, `first`, or moments one after another in an assumption. A
+  link that takes an assumption knows its `once` and its `always`, and the `always` of moments one after another
+  is so only from the last of them on.
 - What `either` makes for its sides keeps its meaning: a moment that comes unless the motion ends first.
 
 ## For who states such a claim
@@ -119,7 +121,7 @@ Such a claim is no easier to show than before, as its proof is that of G0.
 [`tests/test_moments_that_are_assumed.py`](../../tests/test_moments_that_are_assumed.py): the words of each form, the
 same proof with the flag and without it, the flag in a way, in an ending, beside no `once`, beside `by` and `first`,
 written false or as any value but true, missing on a side or here, on what `either` makes, a moment waited for after
-another one, and a chosen number in the moment.
+another one, a chosen number in the moment, and moments one after another in an assumption, in each form.
 
 [`tests/test_questions_about_moments.py`](../../tests/test_questions_about_moments.py): the side no of a question that
 assumes a moment comes, with a deadline, with none and so for ever, with a deadline past the horizon, a true question

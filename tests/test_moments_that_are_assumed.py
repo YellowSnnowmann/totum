@@ -317,6 +317,42 @@ def test_what_a_part_with_it_has_to_be(part: str, words: str) -> None:
     assert words in problem(stated(part))
 
 
+# x rises from 0, so the way "x > 0 from the start on" is false of it at the start.
+RISES = """
+x, t = unknown("x"), unknown("t")
+above = ending("it is above zero", says(always=[x > 0]))
+later = says(ASSUMED)
+
+
+@theorem
+def it():
+    return goes([(x, 1), (t, 1)], [x == 0, t == 0], [above], assuming=[later],
+                by=answers(above, [later]))
+"""
+IN_TURN = "an assumption has no moments one after another, so far"
+
+
+@pytest.mark.parametrize(
+    "assumed",
+    [
+        "once=[x >= 1], always=[x > 0], then=[moment(once=[x >= 2])]",
+        "first=x >= 1, once=[x >= 1], always=[x > 0]",
+        "first=x >= 1, after=True, once=[x >= 1], always=[x > 0]",
+        "first=x >= 1, once=[x >= 1], up_to=[x >= 0], always=[x > 0]",
+        "first=x >= 1, once=[x >= 1], comes=True, always=[x > 0]",
+        "once=[x >= 1], by=(t, 2), always=[x > 0], then=[moment(once=[x >= 2])]",
+    ],
+    ids=["then", "first_and_always", "after", "up_to", "comes", "by_and_then"],
+)
+def test_an_assumption_has_no_moments_one_after_another(assumed: str) -> None:
+    """Each is a part with moments one after another, whose `always` is so from the last of them
+    on. A link that takes an assumption knows only its `once` and its `always`, so it would take
+    x > 0 from the start on, and show a false way. It is refused, in the checker's words, before
+    anything is shown, and so are `by` and `first` that are said in its first moment."""
+    assert problem(RISES.replace("ASSUMED", assumed)) == IN_TURN
+    assert problem(stated(f"says({assumed})")) == IN_TURN
+
+
 @pytest.mark.parametrize("split", [SPLIT, EITHER], ids=["either_fixed", "either"])
 @pytest.mark.parametrize("missing", ["side", "here"])
 def test_a_side_assumes_the_same_moment_in_the_same_way(split: str, missing: str) -> None:
