@@ -131,9 +131,10 @@ def tide(share, inverse_first, inverse_second, inverse_centre):
 
     alpha / |Y + beta q| + beta / |Y - alpha q| - 1 / |Y|: Newton's potential of the far body with
     each member, less that with the pair's mass at its centre. Its potential energy is -G m3
-    (m1 + m2) times this. Exact for point masses, slow and in weak gravity. It is linear in the
-    three inverse distances, so it holds for complex ones too, part by part. An inverse distance
-    given as a number must be above zero.
+    (m1 + m2) times this. Exact for point masses, slow and in weak gravity. A number given as an
+    inverse distance is a real one, and must be above zero. The tide is linear in the three, as
+    `the_tide_and_its_slopes_are_linear` shows, so the tide of complex inverse distances is this
+    formula taken on their real and imaginary parts, which a claim passes as unknowns.
     """
     _a_share(share)
     _above_zero(
@@ -326,18 +327,25 @@ def on_the_line_the_slopes_are_the_tides_own():
 def the_tide_and_its_slopes_are_linear():
     """The tide is linear in its three inverse distances, and each slope in its pulls.
 
-    So for every number m, the tide of m u1, m u2 and m u0 is m times the tide of u1, u2 and u0,
-    and the same for the pulls of each slope, for every share between 0 and 1.
+    For every number m and every two sets of arguments: the tide of m u1, m u2 and m u0 is m times
+    the tide of u1, u2 and u0, and the tide of u1 + v1, u2 + v2 and u0 + v0 is the tide of the u
+    plus the tide of the v. The same holds for the pulls of each slope, for every share between 0
+    and 1. So a claim may carry a positive factor into them, or take them on the real and the
+    imaginary parts of complex arguments.
     """
-    m, a, b, c = (unknown(name) for name in "mabc")
+    m = unknown("m")
+    u = [unknown(f"u{i}") for i in "120"]
+    v = [unknown(f"v{i}") for i in "120"]
+    both = [a + b for a, b in zip(u, v, strict=True)]
+    scaled = [m * a for a in u]
+    claims = []
     with given(1 - _alpha > 0):
-        return (
-            show(tide(_alpha, m * a, m * b, m * c) == m * tide(_alpha, a, b, c))
-            and show(
-                tide_slope_far(_alpha, m * a, m * b, m * c) == m * tide_slope_far(_alpha, a, b, c)
+        for law, count in ((tide, 3), (tide_slope_far, 3), (tide_slope_pair, 2)):
+            claims.append(law(_alpha, *scaled[:count]) == m * law(_alpha, *u[:count]))
+            claims.append(
+                law(_alpha, *both[:count]) == law(_alpha, *u[:count]) + law(_alpha, *v[:count])
             )
-            and show(tide_slope_pair(_alpha, m * a, m * b) == m * tide_slope_pair(_alpha, a, b))
-        )
+        return all(show(claim) for claim in claims)
 
 
 @theorem

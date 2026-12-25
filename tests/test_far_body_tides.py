@@ -89,10 +89,12 @@ def test_the_energy_of_a_pair_is_minus_the_strength_times_the_masses_over_the_di
     mechanics, bodies = use("mechanics"), use("interacting_bodies")
     assert mechanics.pair_energy(exact(2), exact(3), exact(5), exact("1/10")) == -3
     assert mechanics.motion_energy(exact(2), [exact(3), exact(4)]) == 25
-    with pytest.raises(ChemError, match="the mass of a pair is above zero, not -3"):
+    with pytest.raises(ChemError, match="the mass of a body is not below zero, not -3"):
         mechanics.pair_energy(exact(2), exact(-3), exact(5), exact("1/10"))
-    with pytest.raises(ChemError, match="a body has a mass above zero, not 0"):
-        mechanics.motion_energy(exact(0), [exact(1)])
+    with pytest.raises(ChemError, match="the mass of a body is not below zero, not -1"):
+        mechanics.motion_energy(exact(-1), [exact(1)])
+    with pytest.raises(ChemError, match="the inverse distance of a pair is above zero, not 0"):
+        mechanics.pair_energy(exact(2), exact(3), exact(5), exact(0))
     pair = [
         bodies.body(exact(1), [exact(0), exact(0)], [exact(0), exact(0)]),
         bodies.body(exact(2), [exact(3), exact(4)], [exact(0), exact(0)]),
@@ -140,3 +142,53 @@ def test_the_two_slopes_are_the_tides_own_derivatives_for_every_place() -> None:
     result = check(wrong, "slopes.totum.py")
     assert not result.ok
     assert "does not hold in every case" in result.problems[0].message
+
+
+def test_a_group_with_a_massless_body_has_the_energy_it_had_before() -> None:
+    """body() takes a mass of zero, and so do the energies: a massless body has neither.
+
+    The energy of motion of the group is the sum of m v^2 / 2 over every body and every component,
+    as interacting_bodies added it up before the energies moved to mechanics."""
+    bodies = use("interacting_bodies")
+    group = [
+        bodies.body(exact(0), [exact(0), exact(0)], [exact(5), exact(-2)]),
+        bodies.body(exact(2), [exact(3), exact(4)], [exact(1), exact(3)]),
+        bodies.body(exact(3), [exact(6), exact(8)], [exact(0), exact(-1)]),
+    ]
+    before = sum(one.mass * v**2 / 2 for one in group for v in one.velocity)
+    assert bodies.energy_of_motion(group) == before == exact("23/2")
+    assert bodies.energy_of_gravity(group, exact(1)) == exact("-6/5")
+
+
+CIRCLE = """
+tides = use("far_body_tides")
+x, y, z, v = unknown("x"), unknown("y"), unknown("z"), angle("v")
+
+
+@theorem
+def a_far_body_on_a_circle_pulls_minus_half_as_one_held_still():
+    square = x**2 + y**2 + z**2
+    term = tides.multipole(2, x * cos(v) + y * sin(v), square, 1)
+    half_turns = v / 2 + sin(v) * cos(v) / 2
+    antiderivative = 3 * (x**2 * half_turns + x * y * sin(v) ** 2) / 2
+    antiderivative = antiderivative + 3 * y**2 * (v - half_turns) / 2 - square * v / 2
+    turn = whole_turn(1)
+    whole = integral(antiderivative, [(v, 1)], by=v, start=0, end=turn)
+    return show(change(antiderivative, [(v, 1)]) == term) and show(
+        whole == MEAN * turn * tides.multipole(2, z, square, 1)
+    )
+"""
+
+
+@pytest.mark.library_program("astronomy/three_body_secular")
+def test_the_mean_of_the_quadrupole_over_a_circle_is_minus_half_of_it_about_the_axis() -> None:
+    """For every separation (x, y, z), the quadrupole term of far_body_tides towards a far body at
+    (cos v, sin v, 0) is the rate of the exhibited antiderivative, and its integral over a
+    whole turn is -1/2 of the turn times the term about the axis. That is why a far body on a
+    circle of radius a3 gives +G m3 a^2 Phi / (8 a3^3), where one held still along the axis
+    gives -G m3 a^2 Phi / (4 a3^3). It is shown here and not in three_body_secular, where it
+    would add a fifth of a second to every check that uses the program. With +1/2 in place of
+    -1/2 it is refused."""
+    assert check(CIRCLE.replace("MEAN", "-1 / 2"), "circle.totum.py").ok
+    wrong = check(CIRCLE.replace("MEAN", "1 / 2"), "circle.totum.py")
+    assert not wrong.ok

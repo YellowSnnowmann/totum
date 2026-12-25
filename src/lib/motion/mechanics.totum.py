@@ -98,30 +98,32 @@ def pair_energy(strength, mass_a, mass_b, inverse_distance):
     energy is zero when they are infinitely far apart and falls as they come together, so a pair
     whose energy of motion is below minus this cannot part. It is linear in the strength, in each
     mass and in the inverse distance, as `energies_scale_with_mass_speed_and_nearness` shows.
-    Newton's, for bodies much slower than light and far from a black hole. A strength, mass or
-    inverse distance given as a number must be above zero.
+    Newton's, for bodies much slower than light and far from a black hole. Given as numbers, the
+    strength and the inverse distance must be above zero and a mass must not be below zero: a
+    body without mass stores nothing.
     """
-    for name, value in (
-        ("strength", strength),
-        ("mass", mass_a),
-        ("mass", mass_b),
-        ("inverse distance", inverse_distance),
-    ):
+    for name, value in (("strength", strength), ("inverse distance", inverse_distance)):
         if not _not_a_number(value) and not value > 0 * value:
             raise ChemError(f"the {name} of a pair is above zero, not {value}")
+    for value in (mass_a, mass_b):
+        if not _not_a_number(value) and value < 0 * value:
+            raise ChemError(f"the mass of a body is not below zero, not {value}")
     return -strength * mass_a * mass_b * inverse_distance
 
 
 def motion_energy(mass_, velocity):
     """The energy of motion of a slow body from its velocity's components: m (v_1^2 + ...) / 2.
 
-    It is Newton's, for a body much slower than light; `kinetic_energy` checks that for a speed,
-    and here the components may be of any unit or unknown, so it is not checked. It grows as the
-    mass and as the square of the velocity, as `energies_scale_with_mass_speed_and_nearness`
-    shows. A mass given as a number must be above zero.
+    Newton's, for a body much slower than light. It is here beside `kinetic_energy` because that
+    one takes a speed with its unit and refuses one above a tenth of light's, while the
+    components here may be of any unit, or unknown, so the speed is not checked: a caller with a
+    fast body uses `relativity`. `energy_of_motion` is the law that holds a given energy to
+    `kinetic_energy`, and `interacting_bodies.energy_of_motion` adds this up for a group. It grows
+    as the mass and as the square of the velocity, as `energies_scale_with_mass_speed_and_nearness`
+    shows. A mass given as a number must not be below zero: a body without mass has none.
     """
-    if not _not_a_number(mass_) and not mass_ > 0 * mass_:
-        raise ChemError(f"a body has a mass above zero, not {mass_}")
+    if not _not_a_number(mass_) and mass_ < 0 * mass_:
+        raise ChemError(f"the mass of a body is not below zero, not {mass_}")
     return mass_ * sum(v**2 for v in velocity) / 2
 
 

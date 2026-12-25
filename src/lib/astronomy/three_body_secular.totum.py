@@ -15,23 +15,26 @@ here. The tilt is given throughout as its cosine, which is what the averaged mot
 in, and the claims are made about squares, because the conserved quantity itself carries a square
 root and would not be exact.
 
-The averaged quadrupole is here too, in a form that holds for two settings. Its shape is Phi = 1 - 6
-e^2 - 3 j^2 + 15 e_N^2, for an inner orbit of eccentricity e, with j = sqrt(1 - e^2) cos i and e_N =
-e sin i sin omega, where the tilt i and the turn omega are measured from an axis N. The mean of (r /
-a)^2 P_2 of the angle between the inner separation and N, over one inner orbit, is Phi / 4. So a far
-body held still along N, at distance R, gives the pair an averaged energy of -G m3 a^2 Phi / (4 R^3)
-per unit of its reduced mass; and a far body on a circle of radius a3 about the axis N, averaged
-over its orbit too, gives +G m3 a^2 Phi / (8 a3^3), as Kozai (1962) and Lidov (1962) found, because
-the mean of P_2 over a circle is -1/2 of P_2 about its axis. The shape is written in Kozai's
-elements too: eta = sqrt(1 - e^2), the inner orbit's spin over that of a round orbit of the same
-size; h = eta cos i; and sin omega. Near a round orbit, where omega has no meaning, it is written in
-k = e cos omega and l = e sin omega. Its slopes are written out, and so are the motions they give by
-Hamilton's equations in Delaunay's elements, with signs that differ between the two settings: eta' =
-eps Phi_omega and omega' = -eps Phi_eta for the body held still, eta' = -k Phi_omega and omega' = k
-Phi_eta for the body on a circle.
+The averaged quadrupole is here too, in a form that holds for two settings. Its shape is
+Phi = 1 - 6 e^2 - 3 j^2 + 15 e_N^2, for an inner orbit of eccentricity e, with
+j = sqrt(1 - e^2) cos i and e_N = e sin i sin omega, where the tilt i and the turn omega are
+measured from an axis N. A quarter of it is the mean, over one inner orbit, of (r / a)^2 P_2 of the
+angle between the inner separation and N. So a far body held still along N, at distance R, gives
+the pair an averaged energy of -G m3 a^2 Phi / (4 R^3) per unit of its reduced mass; and a far body
+on a circle of radius a3 about the axis N, averaged over its orbit too, gives
++G m3 a^2 Phi / (8 a3^3), because the mean of P_2 over a circle is -1/2 of P_2 about its axis
+(Tremaine and Yavetz 2014, eqs. 17 and 18; the second is Kozai's and Lidov's of 1962). The shape is
+written in Kozai's elements too: eta = sqrt(1 - e^2), the inner orbit's spin over that of a round
+orbit of the same size; h = eta cos i; and sin omega. Near a round orbit, where omega has no
+meaning, it is written in k = e cos omega and l = e sin omega. Its slopes are written out, and so
+are the motions they give by Hamilton's equations in Delaunay's elements, with signs that differ
+between the two settings: eta' = eps Phi_omega and omega' = -eps Phi_eta for the body held still,
+with the pace eps; eta' = -kappa Phi_omega and omega' = kappa Phi_eta for the body on a circle,
+with the pace kappa.
 
 What this does not do: it is checked against the closed forms of its sources and against the mean
-of the pointwise quadrupole of `far_body_tides` over one orbit and over two, and not against an
+of the pointwise quadrupole of `far_body_tides` over one orbit and over two (a test shows the -1/2
+of the circle for every separation, with an exact integral), and not against an
 observed triple or against the unaveraged three bodies of `interacting_bodies`. One cycle runs over
 thousands of inner orbits, which is far too long to follow step by step here, so no `@reduction`
 holds an averaged motion against the motion it replaces. The outer orbit is a circle: an
@@ -281,7 +284,8 @@ def quadrupole_shape(stretch_squared, axis_spin_squared, axis_stretch_squared):
     `axis_spin_squared` is j^2, with j = sqrt(1 - e^2) cos i; and `axis_stretch_squared` is
     e_N^2 = e^2 sin^2 i sin^2 omega, where the tilt i and the turn omega of the closest point from
     the line of nodes are measured from N. Phi / 4 is the mean over one orbit, weighted by time, of
-    (r / a)^2 P_2 of the angle between the separation and N (Kozai 1962): `one_orbit_mean` holds
+    (r / a)^2 P_2 of the angle between the separation and N (Tremaine and Yavetz 2014, eqs. 16 and
+    17): `one_orbit_mean` holds
     it against the pointwise term of `far_body_tides`. It is -8 times phi_Quad of Katz, Dong and
     Malhotra (2011), eq. 2. Only squares enter, so no root is needed. Exact for every closed orbit
     and every axis; numbers outside those squares are refused.
@@ -399,12 +403,12 @@ def fixed_far_body_motion_near_round(round_k, round_l, axis_spin_squared, pace):
 def orbiting_far_body_motion(spin, axis_spin_squared, turn_sine, turn_cosine, pace):
     """How eta, sin omega and cos omega change when the far body goes round a circle about N.
 
-    Averaged over both orbits the energy is H = +G m3 a^2 Phi / (8 a3^3), so eta' = -k Phi_omega and
-    omega' = k Phi_eta (Holman, Touma and Tremaine 1997), carried as in `fixed_far_body_motion`.
-    `pace` is k = G m3 a^2 / (8 a3^3 sqrt(G (m1 + m2) a)), above zero. The node turns at
-    Omega' = k Phi_h, which no rate here needs. It holds at quadrupole order, for an inner body too
-    light to count, an outer orbit that is a circle, and an inner orbit that changes slowly against
-    one outer orbit. Rates for `lasts` or `goes`: pass unknowns.
+    Averaged over both orbits the energy is H = +G m3 a^2 Phi / (8 a3^3), so eta' = -kappa Phi_omega
+    and omega' = kappa Phi_eta (Holman, Touma and Tremaine 1997), carried as in
+    `fixed_far_body_motion`. `pace` is kappa = G m3 a^2 / (8 a3^3 sqrt(G (m1 + m2) a)), above zero.
+    The node turns at Omega' = kappa Phi_h, which no rate here needs. It holds at quadrupole order,
+    for an inner body too light to count, an outer orbit that is a circle, and an inner orbit that
+    changes slowly against one outer orbit. Rates for `lasts` or `goes`: pass unknowns.
     """
     _a_pace(pace)
     turn_rate = pace * spin_slope(spin, axis_spin_squared, turn_sine)
@@ -515,32 +519,6 @@ def averaged_energy(eccentricity, tilt, turn):
     return _shape_of(eccentricity, tilt, turn)
 
 
-_x, _y, _z, _v = unknown("x"), unknown("y"), unknown("z"), angle("v")
-
-
-@theorem
-def a_far_body_on_a_circle_pulls_minus_half_as_one_held_still():
-    """The mean of P_2 over a circle about an axis n is -1/2 of P_2 about n.
-
-    For a separation (x, y, z) and the direction (cos v, sin v, 0) of a far body on a circle about
-    the z axis, the quadrupole term of `far_body_tides` is the rate of the exhibited antiderivative,
-    and its integral over a whole turn is -pi times the term about the axis: the mean is -1/2 of it.
-    So the energy of a far body on a circle of radius a3 is -1/2 of that of one held still along
-    its axis at distance a3, which is how +G m3 a^2 Phi / (8 a3^3) follows from
-    -G m3 a^2 Phi / (4 R^3). Shown for every separation.
-    """
-    square = _x**2 + _y**2 + _z**2
-    term = _tides.multipole(2, _x * cos(_v) + _y * sin(_v), square, 1)
-    half_turns = _v / 2 + sin(_v) * cos(_v) / 2
-    antiderivative = 3 * (_x**2 * half_turns + _x * _y * sin(_v) ** 2) / 2
-    antiderivative = antiderivative + 3 * _y**2 * (_v - half_turns) / 2 - square * _v / 2
-    turn = whole_turn(1)
-    whole = integral(antiderivative, [(_v, 1)], by=_v, start=0, end=turn)
-    return show(change(antiderivative, [(_v, 1)]) == term) and show(
-        whole == -turn / 2 * _tides.multipole(2, _z, square, 1)
-    )
-
-
 _eta, _h = unknown("eta", above=0), unknown("h")
 _s, _c = unknown("S"), unknown("C")
 _k, _l = unknown("k"), unknown("l")
@@ -567,16 +545,49 @@ def the_slopes_are_the_shapes_own():
 
 
 @theorem
+def near_a_round_orbit_the_motion_is_the_one_in_elements():
+    """With k = e cos omega and l = e sin omega, the near-round motion is the motion in elements.
+
+    The chain rule sends the elements' rates to k' = e' C + e C' and l' = e' S + e S', with
+    e e' = -eta eta'; `fixed_far_body_motion_near_round` must give the same. Checked exactly at
+    points where e, eta, sin omega and cos omega are all fractions, from Pythagorean triples, in
+    each quarter of omega, for several h^2 below eta^2 and several paces. A sign slipped in either
+    motion, or a slope written wrong, fails there.
+    """
+    points = [
+        (exact("4/5"), exact("3/5"), exact("3/5"), exact("4/5"), exact("1/4"), exact(1)),
+        (exact("12/13"), exact("5/13"), exact("-12/13"), exact("5/13"), exact("1/9"), exact("1/2")),
+        (exact("3/5"), exact("4/5"), exact("8/17"), exact("-15/17"), exact("1/3"), exact(3)),
+        (exact("15/17"), exact("8/17"), exact("-3/5"), exact("-4/5"), exact("1/2"), exact("2/7")),
+    ]
+    for spin, stretch, sine, cosine, axis_spin_squared, pace in points:
+        rates = fixed_far_body_motion(spin, axis_spin_squared, sine, cosine, pace)
+        [spin_rate, sine_rate, cosine_rate] = [rate for _, rate in rates]
+        stretch_rate = -spin * spin_rate / stretch
+        near = fixed_far_body_motion_near_round(
+            stretch * cosine, stretch * sine, axis_spin_squared, pace
+        )
+        [across_rate, along_rate] = [rate for _, rate in near]
+        if not (
+            agrees(across_rate, stretch_rate * cosine + stretch * cosine_rate)
+            and agrees(along_rate, stretch_rate * sine + stretch * sine_rate)
+        ):
+            return False
+    return True
+
+
+@theorem
 def the_orbiting_motion_has_the_published_rates():
     """For a far body on a circle, the rates of omega and e are Holman, Touma and Tremaine's (1997).
 
-    In the unit 8 k: omega' = 6 [2 (1 - e^2) + 5 sin^2 omega (e^2 - sin^2 i)] / sqrt(1 - e^2), and
+    In the unit 8 kappa, omega' = 6 [2 (1 - e^2) + 5 sin^2 omega (e^2 - sin^2 i)] / sqrt(1 - e^2);
     e e' = -eta eta' = 30 e^2 eta sin^2 i sin omega cos omega, which is e times their
     (15/8) e sqrt(1 - e^2) sin 2 omega sin^2 i. Here e^2 = 1 - eta^2 and sin^2 i = 1 - h^2 / eta^2.
-    S and C change as the sine and cosine of omega do. The motion of a body held still has the
-    opposite signs and twice the pace: each rate is -2 times the orbiting one at the same pace.
+    S and C change as the sine and cosine of omega do. A far body held still at the distance a3 of
+    the circle has the pace eps = 2 kappa, and with it each rate of the held-still motion is -2
+    times the orbiting one: the opposite sign, and twice the size.
     """
-    pace = unknown("k", above=0)
+    pace = unknown("kappa", above=0)
     stretch_squared, tilt_sine_squared = 1 - _eta**2, 1 - _h**2 / _eta**2
     [(_, spin_rate), (_, sine_rate), (_, cosine_rate)] = orbiting_far_body_motion(
         _eta, _h**2, _s, _c, pace
@@ -637,11 +648,11 @@ def at_first_order_the_moons_perigee_turns_half_as_fast_as_it_does():
     """The averaged tide of the Sun turns the Moon's perigee half as fast as it is seen to turn.
 
     For a round orbit in the outer plane, eta = h = 1, the closest point turns at omega' + Omega' =
-    k (Phi_eta + Phi_h) = 6 k. With the Sun far heavier than the Earth and the Moon, 8 k / n is
-    (n_sun / n)^2 to a part in 300,000, so the turn per month is (3/4) m^2 with m the month over the
-    year: 0.0042 of a turn. The perigee is seen to turn 1 - (sidereal / anomalistic month) = 0.0084
-    of a turn each month, once in 8.85 years. The outer orbit is taken as round; the Earth's
-    eccentricity would add 0.04 per cent. Nature disagrees with the first order by a factor
+    kappa (Phi_eta + Phi_h) = 6 kappa. With the Sun far heavier than the Earth and the Moon,
+    8 kappa / n is (n_sun / n)^2 to a part in 300,000, so the turn per month is (3/4) m^2 with m the
+    month over the year: 0.0042 of a turn. The perigee is seen to turn 1 - (sidereal / anomalistic
+    month) = 0.0084 of a turn each month, once in 8.85 years. The outer orbit is taken as round; the
+    Earth's eccentricity would add 0.04 per cent. Nature disagrees with the first order by a factor
     of two, as Newton found and Clairaut explained in 1749: the Sun is not far enough for it. The
     next orders of m, which this program does not have, make up the rest.
     """

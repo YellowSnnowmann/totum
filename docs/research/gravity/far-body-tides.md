@@ -54,18 +54,20 @@ Its shape is
     Φ = 1 - 6 e^2 - 3 j^2 + 15 e_N^2,
 
 for an inner orbit of eccentricity e, with j = sqrt(1 - e^2) cos i and e_N = e sin i sin ω, the tilt i and
-the turn ω measured from an axis N (Kozai 1962; it is -8 times φ_Quad of Katz, Dong and Malhotra 2011,
-eq. 2). The mean of (r / a)^2 P_2 of the angle between the separation and N over one inner orbit is Φ / 4.
+the turn ω measured from an axis N. It is -8 times φ_Quad of Katz, Dong and Malhotra (2011), eq. 2. The mean
+of (r / a)^2 P_2 of the angle between the separation and N over one inner orbit is Φ / 4 (Tremaine and Yavetz
+2014, eqs. 16 and 17).
 
 - A far body held still along N, at distance R, gives H = -G m3 a^2 Φ / (4 R^3) per unit of the pair's
   reduced mass, and Hamilton's equations in Delaunay's elements give η' = ε Φ_ω and ω' = -ε Φ_η, with
   ε = G m3 a^2 / (4 R^3 sqrt(G (m1 + m2) a)).
 - A far body on a circle of radius a3 about N, averaged over its orbit too, gives H = +G m3 a^2 Φ / (8 a3^3),
-  because the mean of P_2 over a circle is -1/2 of P_2 about its axis. Then η' = -k Φ_ω and ω' = k Φ_η, with
-  k = G m3 a^2 / (8 a3^3 sqrt(G (m1 + m2) a)) (Holman, Touma and Tremaine 1997).
+  because the mean of P_2 over a circle is -1/2 of P_2 about its axis (Tremaine and Yavetz 2014, eq. 18; Kozai
+  1962; Lidov 1962). Then η' = -κ Φ_ω and ω' = κ Φ_η, with κ = G m3 a^2 / (8 a3^3 sqrt(G (m1 + m2) a))
+  (Holman, Touma and Tremaine 1997).
 
 The shape is written in Kozai's elements η = sqrt(1 - e^2), h = η cos i and S = sin ω, and near a round orbit
-in k = e cos ω and l = e sin ω, which a round orbit does not leave without meaning. Only squares enter, so
+in k = e cos ω and l = e sin ω, which keep their meaning at e = 0, where ω has none. Only squares enter, so
 no root is needed. Its slopes in η, ω and h, and in k and l, are written out, with both motions.
 
 `motion/mechanics` (extended). `pair_energy(strength, mass_a, mass_b, inverse_distance)`, the energy gravity
@@ -95,6 +97,7 @@ for a group.
 - c_2 = 1, c_3 = α - β, c_4 = 1 - 3 ν for every share, as Harrington (1968) and Naoz (2016) have them.
 - On the line through the pair, where P_n = 1, the exact tide less its terms through n = 4 is the sum of two
   geometric tails, shown for every case.
+- The tide and its slopes are linear, scaling and adding, for every case.
 - On the line, the slopes are the tide's own derivatives, shown for every case with `change`; off the line,
   in three directions, a test shows the same. On the line the slope is also Newton's pull, `mechanics.gravity`.
 - The reduction: the potential through n = 4 against the exact potential with roots, at six cases, one of
@@ -102,10 +105,14 @@ for a group.
 - The one-orbit mean against the mean of the pointwise quadrupole term of `far_body_tides` at 6 points of the
   orbit, and the energy on a circle against its mean at 6 by 4 points of both orbits: two `@reduction`s. The
   sums are exact for trigonometric polynomials of these degrees, so only the rounding of sines and cosines is
-  left. The mean of P_2 over a circle, -1/2 of P_2 about its axis, is shown with an exact integral.
+  left. The mean of P_2 over a circle, -1/2 of P_2 about its axis, is shown for every separation with an
+  exact integral, in the tests, as it would add a fifth of a second to every check that uses the program.
 - The slopes against the shape's own derivatives, for every case, with `change`.
 - The orbiting motion against the published rates of ω and e (Holman, Touma and Tremaine 1997), for every
-  case; the motion of a body held still is -2 times it at the same pace.
+  case. A body held still at the distance a3 of the circle has the pace ε = 2 κ, and each of its rates is -2
+  times the orbiting one.
+- The near-round motion against the motion in elements sent through the chain rule, exactly at points where
+  e, η, sin ω and cos ω are fractions.
 - A round start and the most stretched orbit of Naoz (2016) eq. (20) lie on one level of the shape.
 - For the Moon, the perigee turns at (3/4) m^2 n at this order, with m the month over the year. It is seen to
   turn about twice as fast (Espenak, NASA GSFC: the sidereal and anomalistic months). The program says so:
@@ -123,6 +130,7 @@ unaveraged three bodies, and no bound on the rest of the series beyond the fourt
 
 Kozai, AJ 67, 591 (1962). Lidov, Planet. Space Sci. 9, 719 (1962). Harrington, AJ 73, 190 (1968).
 Murray and Dermott, *Solar System Dynamics* (1999), §6.3. Holman, Touma and Tremaine, Nature 386, 254 (1997).
-Katz, Dong and Malhotra, PRL 107, 181101 (2011). Naoz, ARA&A 54, 441 (2016). NIST DLMF, chapter 18.
+Katz, Dong and Malhotra, PRL 107, 181101 (2011). Naoz, ARA&A 54, 441 (2016). Tremaine and Yavetz, Am. J.
+Phys. 82, 769 (2014). NIST DLMF, chapter 18.
 Espenak, *Eclipses and the Moon's Orbit*, NASA GSFC, registered in `foundations/sources` for the months it
 gives.
