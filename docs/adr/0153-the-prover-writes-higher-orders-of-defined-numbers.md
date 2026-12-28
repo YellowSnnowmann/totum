@@ -1,0 +1,109 @@
+# 153. The prover writes stated claims of higher derivatives of numbers that a motion defines
+
+- **Status:** Accepted
+- **Date:** 2026-12-28
+
+## Context
+
+The second checker reads a stated `show` of a bound on partial derivatives of order b of a number of a motion of
+order K, b <= K ([ADR 147](0147-a-bound-on-every-partial-at-once.md),
+[ADR 149](0149-derivatives-of-any-order-of-numbers-a-motion-defines.md),
+[ADR 151](0151-orders-of-definitions-that-hold-fields-or-others-numbers.md)), and of a jet of such a number of order
+2 or more. The prover could write neither. Before an unproved theorem is taken, the prover asks it for a checked
+instance, unless no theorem of `meets` can serve it ([ADR 152](0152-examples-that-name-a-fields-value.md),
+Decision 3). To see that, it took each bound apart into its partials, with its chain rule, which stops at order 1:
+
+```text
+top.y(y1_slot, v1_slot) [jet v1=1]: the change of a derivative of a number that a motion defines is a derivative of one order more, which no step gives a value yet, so far
+```
+
+A jet of order 2 of a plain definition, one that holds no field and no other's numbers, was refused too: it needs an
+instance, an example meets it only through a theorem of `meets`, and none can be: no step gives such a jet a value,
+and one stated at exact numbers asks for an instance of its own. So such goals were files written by hand, and a
+program could not state them.
+
+## Decision
+
+No new word, rule, step, atom kind or file field, and nothing in `src/totum/certificates/` changes.
+
+1. **A claim that no theorem of `meets` can serve** (`prover/core/given._beyond_meets`). It holds a number that a
+   motion defines with a derivative of order 2 or more, written with `by=[...]`; or it is a bound whose template
+   holds such a number at arguments that hold a slot of `of`, at any depth, as written, of order b >= 2 for a number
+   of the motion itself, or b >= 1 for a tangent's number (`bounds._partials_no_step_gives`). Each partial of such a
+   bound in range then holds a derivative that no step gives a value. The numbers that a bound differentiates are
+   found as the second checker finds them (`bounded_partials._ask_template`). A bound that holds a least or greatest
+   over a window is never one: it is taken apart as before and refused in the words of
+   [ADR 148](0148-the-least-or-greatest-over-a-window.md).
+2. **Such a claim joins ADR 152's Decision 3.** A stated `show` of one needs no checked instance, unless it takes
+   premises at every point ([ADR 150](0150-premises-around-a-claim-about-numbers.md)), as before. Every other bound
+   is still taken apart first, so whatever refused it there refuses it still, in the same words. Such a bound is not
+   taken apart. An example that is given is checked all the same, and is refused:
+
+   ```text
+   theorem 'bounded' fails at its example: the example a = 1, b = 1, C = 1, as no theorem of `meets` shows it there
+   ```
+
+3. **The prover asks of a template what the checker asks**, in the checker's words, imported: of each number that a
+   motion defines at arguments that hold a slot of `of`. Of a definition of order 1, the number itself through order
+   1 (`_ONE_ORDER`). Of order K >= 2, never a derivative (`_ITSELF`); a tangent's number of a definition that holds a
+   field or another's numbers through K - 1 (`_tangent_past`); any other through K (`_base_past`); and a plain
+   definition's tangent's number through order 1 (`_OF_THE_MOTION`). These were asked only of definitions that hold
+   a field or another's numbers, and the rest fell to the chain rule's refusal, which a bound of Decision 1 no longer
+   meets.
+
+A spring let go from rest at a1 with the stiffness k1, of order 3, and the time of a quarter swing:
+
+```python
+@theorem
+def bounded():
+    with given(b > 0):
+        with stated("the quarter swing and its slopes in the stiffness are at most C"):
+            return show(partials_at_most(quarter.end(s)(a, b), of=[b], orders=(0, 2), bound=C))
+```
+
+```text
+so: quarter.s(a, b) and each of its partial derivatives in b through order 2 has a value, not above C and not below -C
+```
+
+## Why it cannot let a false claim be checked
+
+The second checker is unchanged, and it reads these files as it read them by hand: each is open, printed as open, and
+each statement that rests on one says so ([ADR 74](0074-state-a-piece-so-a-plan-is-checked.md)). It asks the order
+rules of each template again, and gives no step a value of a derivative of order 2 or more, so no proof closes such a
+goal: a forged `all_partials` of one is refused where it needs the change of a first derivative. The instance is a
+guard of the prover, which the checker never reads (ADR 152). Dropped for these claims, it drops a catch that could
+never be met. What is given is still met: `given` refuses a block in which it finds no exact case. The new refusals
+of Decision 3 only refuse, in the checker's words.
+
+## What it costs
+
+As ADR 152 says of its Decision 3: a false stated claim of this kind is stated, printed, and stays open. The catch
+hangs on the claims as written: a statement with one such claim beside others asks no instance of any of them.
+
+## Work
+
+No charge of the second checker changes, so every program spends what it spent: the 212 programs of the wave-7 compare
+give the same words and the same units. The prover walks each claim's names once more where it asks for an instance.
+
+## What is not done
+
+- **The instance under premises at every point** of such a claim, or of a number of a definition that holds a field
+  or another's numbers: still asked (ADR 150), so such a goal under premises is not stated yet.
+- **A chain rule of order 2 or more**, in the prover or the checker, and any value or fact of such a derivative
+  (ADR 149). An example of such a bound is refused, and not worked out.
+- An example of a bound is still checked by its partials only up to 10,000 of them.
+
+## Decided against
+
+- **A chain rule of order 2 in the prover alone, to take such a bound apart.** It would only work out formulas that
+  no theorem of `meets` can meet, and it cannot reach a tangent's number, whose derivative has no atom. Reading the
+  template, as the checker does, needs neither, and no cap on the count of partials.
+- **No instance for every stated claim of a defined number**: ADR 152 keeps it where a theorem of `meets` can be
+  shown, as of order 1 of a plain definition.
+
+## Consequences
+
+- `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
+  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_orders_of_definitions`).
+- `tests/test_stated_orders_of_defined_numbers.py` holds the programs, from the prover through
+  `python -m totum.certificates`, the refusals in both checkers, and the forged files.

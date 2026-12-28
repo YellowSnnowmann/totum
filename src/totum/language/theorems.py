@@ -346,9 +346,10 @@ def theorem(
         # one check a stated claim about numbers that speaks of a number that a motion defines
         # where no theorem of `meets` can serve: of a definition that holds a field or another
         # definition's number, whose `ends` the second checker refuses (ADR 145, 146), or beside a
-        # derivative of a field, which the prover puts no numbers into. So it needs none, unless
-        # it takes premises at every point; an example that is given is checked all the same
-        # (ADR 152).
+        # derivative of a field, which the prover puts no numbers into; nor of a derivative of
+        # order 2 or more of any such number, also in a bound, which no step gives a value (ADR
+        # 153). So it needs none, unless it takes premises at every point; an example that is
+        # given is checked all the same (ADR 152).
         only_methods = bool(shown) and all(
             isinstance(one, Shown)
             and (

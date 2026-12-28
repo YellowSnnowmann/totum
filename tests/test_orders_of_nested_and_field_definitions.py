@@ -10,10 +10,10 @@ refused one below, by the prover through the checker's own `_check_definition`, 
 checker in a file changed by hand. A bound on partial derivatives of such a number is of order K
 at most, and of a tangent's number of order K - 1 at most.
 
-The prover writes a stated `show` of a bound of such a number of order 1 only, with no example
-(ADR 152), as it takes a bound apart one order at a time; so the bounds of higher orders here are
-files written by hand, or the prover's file of order 1 changed to each count, checked by the
-second checker alone.
+Most bounds of higher orders here are files written by hand, or the prover's file of order 1
+changed to each count, checked by the second checker alone, as they were written before the
+prover wrote such a bound. It writes a stated one of every order now, with no example (ADR 152,
+153): `test_stated_orders_of_defined_numbers.py` holds those programs.
 """
 
 import copy
@@ -755,12 +755,13 @@ def test_the_prover_refuses_a_bound_past_the_order(number: str, most: int, words
 
 
 def test_the_prover_takes_a_bound_within_the_order_to_its_example() -> None:
-    """Within the order the template is taken, and the prover checks the example it is given: it
-    has no value of the number there, as it takes no partial of order 2 of it (review F2)."""
+    """Within the order the template is taken, and the prover checks the example it is given: no
+    theorem of `meets` can show the partials of a tangent's number there, which no step gives a
+    value (review F2, ADR 153)."""
     program = nested(3, 3, along=True) + BOUNDED.format(number="drift.end(dz)(a, b)", most=2)
     assert problem(program) == (
-        "drift.dz(a_slot, b_slot): a number of a derivative of a motion that defines numbers "
-        "changes by a derivative of one order more, which no step gives a value yet, so far"
+        "theorem 'bounded' fails at its example: the example a = 1, b = 1, C = 1, as no theorem "
+        "of `meets` shows it there"
     )
 
 
@@ -771,8 +772,8 @@ def test_the_prover_keeps_its_words_for_a_definition_of_order_one() -> None:
 
 # --- The prover's twins of the bound tests above, now that a stated claim of such a number needs
 # no instance (ADR 152): the prover writes a bound of order 1, and the file it wrote is changed to
-# each count at its boundary and checked by the second checker. A bound of order 2 or more it does
-# not write, as it takes a bound apart into its partials one order at a time. ---
+# each count at its boundary and checked by the second checker. It writes one of order 2 or more
+# too (ADR 153), in `test_stated_orders_of_defined_numbers.py`. ---
 
 STATED_BOUND = BOUNDED.replace("@theorem(example=[a == 1, b == 1, C == 1])", "@theorem")
 

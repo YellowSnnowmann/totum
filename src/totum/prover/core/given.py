@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from totum.checking.evidence import assume, mark_fixed_unknown
 from totum.errors import ChemError
-from totum.prover.core.bounds import _each_partial, _holds_a_bound
+from totum.prover.core.bounds import _each_partial, _holds_a_bound, _partials_no_step_gives
 from totum.prover.core.cases import (
     _a_case,
     _Case,
@@ -410,12 +410,28 @@ def _case_for_example(
 
 
 def _with_each_partial(claims: Sequence[Claim]) -> list[Claim]:
-    """The claims, with each bound on partial derivatives taken apart into its partials."""
+    """The claims, with each bound on partial derivatives taken apart into its partials, but one
+    whose partials hold a derivative that no step gives a value, which is kept whole: no case
+    and no theorem of `meets` can meet such a partial (ADR 153)."""
     return [
         one
         for claim in claims
-        for one in (_each_partial(claim) if _holds_a_bound(claim) else [claim])
+        for one in (
+            _each_partial(claim)
+            if _holds_a_bound(claim) and not _partials_no_step_gives(claim)
+            else [claim]
+        )
     ]
+
+
+def _beyond_meets(claim: Claim) -> bool:
+    """Whether a claim speaks of a derivative of a number that a motion defines that no step gives
+    a value, so that no theorem of `meets` can be shown of it (ADR 149, 153): one of order 2 or
+    more, written with `by=[...]`, or among the partials of a bound (`_partials_no_step_gives`)."""
+    names = _all_names_in(claim.of.top, *(key.base for key in claim.of.below))
+    return any(name.follow is not None and isinstance(name.follow.by, tuple) for name in names) or (
+        _holds_a_bound(claim) and _partials_no_step_gives(claim)
+    )
 
 
 def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
@@ -427,9 +443,15 @@ def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
     is shown with `ends`. That cannot be for a claim of a number of a definition that holds a
     field or a number of another definition, as the second checker refuses `ends` of it (ADR 145,
     146). Nor for a claim that also holds a derivative of a field, as the prover puts no numbers
-    into a formula built with a partial derivative.
+    into a formula built with a partial derivative. Nor for a claim of a derivative of order 2 or
+    more of any such number, also among the partials of a bound (`_beyond_meets`, ADR 153): no
+    step gives one a value (ADR 149), so no theorem of `meets` can be shown of it.
+
+    Every other bound is taken apart first, so that what refuses it there refuses it still.
     """
     for one in _with_each_partial(claims):
+        if _beyond_meets(one):
+            return True
         names = _all_names_in(one.of.top, *(key.base for key in one.of.below))
         defined = [name.follow.definition for name in names if name.follow is not None]
         if not defined:
@@ -474,6 +496,10 @@ def _instance_counterexample(
     if case is None:
         return False, None
     goals = _with_each_partial(goals)
+    # A bound kept whole holds a partial that no step gives a value, which no theorem of `meets`
+    # can show there (ADR 153).
+    if any(_holds_a_bound(claim) for claim in goals):
+        return True, f"the example {_spoken(case)}, as no theorem of `meets` shows it there"
     # A goal with a number that a motion defines holds at the example only as a theorem of
     # `meets` says (ADR 126): no case can work such a number out.
     defined = [claim for claim in goals if _defines(claim)]

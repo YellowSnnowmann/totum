@@ -117,10 +117,11 @@ nothing open.
   field: the second checker reads one only with a residual, for a shown claim
   ([ADR 152](../adr/0152-examples-that-name-a-fields-value.md)).
 - A stated `show` whose claim speaks of a number that a motion defines needs no checked instance where no theorem of
-  `meets` can serve: of a definition that holds a field or another definition's number, or beside a derivative of a
-  field. A false claim of that kind is then not caught at an example. Of a plain definition it needs one, with
-  `meets`, as before, and so does every such claim under a premise at every point (`everywhere`). An example, if one
-  is given, is checked as `meets` says.
+  `meets` can serve: of a definition that holds a field or another definition's number, beside a derivative of a
+  field, or of a derivative of order 2 or more of any such number, also among the partials of a bound
+  ([ADR 153](../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)). A false claim of that kind is then
+  not caught at an example. Else of a plain definition it needs one, with `meets`, as before, and so does every such
+  claim under a premise at every point (`everywhere`). An example, if one is given, is checked as `meets` says.
 
 ## The command
 

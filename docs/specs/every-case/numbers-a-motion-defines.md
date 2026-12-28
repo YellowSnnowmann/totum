@@ -128,7 +128,10 @@ used has a line of its own. A motion of order K that passes its checks is C^K wh
 (C^infinity if it holds no field and no other's numbers), so these are the ordinary partial derivatives there ([ADR
 149](../../adr/0149-derivatives-of-any-order-of-numbers-a-motion-defines.md)).
 
-They are said, not shown: no step gives one a value yet, so a claim about one is open, as a stated goal. They need no
+They are said, not shown: no step gives one a value yet, so a claim about one is open, as a stated goal. So no
+theorem of `meets` can show one at an example, and a stated `show` of one, or of a bound through order 2 or more of
+such a number, needs no checked instance; under a premise at every point it is asked all the same ([ADR
+153](../../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)). They need no
 tangents, are in no rate, in nothing given, and have no change where their arguments move; the step `jet` gives first
 derivatives alone, which still need their tangents. A motion of order 2 or more is made of sums, products, roots, one
 over, waves, e, logs, atan and erf, and of what it holds of others: a derivative F^(i) of a field of order r with
