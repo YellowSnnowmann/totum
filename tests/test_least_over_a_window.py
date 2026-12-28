@@ -1527,10 +1527,8 @@ def its_least_has_small_slopes():
         return show(partials_at_most(low.bound("m")(u, t), of=[u], orders=(0, 1), bound=C))
 """
     )
-    assert problem(program) == (
-        "low.m(u_slot, t_slot): a least or greatest over a window has no rate as its arguments "
-        "move: it need not be differentiable, nor continuous"
-    )
+    # In the checker's words, up front (ADR 153), as `bounded_partials._ask_template` asks it.
+    assert problem(program) == bounded_partials._NO_EXTREME
 
 
 @pytest.mark.parametrize("order", [2, 3])

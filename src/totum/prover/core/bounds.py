@@ -22,6 +22,7 @@ from totum.certificates.bounded_partials import (
     _ITS_SLOTS,
     _ITSELF,
     _KINDS_IN,
+    _NO_EXTREME,
     _NOT_ITS_KIND,
     _OF_THE_MOTION,
     _ONE_ORDER,
@@ -167,14 +168,17 @@ def partials_at_most(
 def _ask_kinds(formulas: Sequence[Unknown]) -> None:
     """What a template is made of, as `certificates/bounded_partials._ask_template` asks first, in
     its words: no whole number, as its unknowns are its slots alone, and each atom, at any depth,
-    of a kind that a bound in a claim of `show` takes (ADR 147). Taking the bound apart refused
-    most others in other words; a bound whose partials no step gives is not taken apart
-    (ADR 153), so it is asked here of every bound."""
+    of a kind that a bound in a claim of `show` takes (ADR 147), and no least or greatest over a
+    window, at any order and whether or not it moves with an unknown of `of` (ADR 148). Taking the
+    bound apart refused most others in other words, and a least only from order 1; a bound whose
+    partials no step gives is not taken apart (ADR 153), so it is asked here of every bound."""
     names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
     if any(name.whole for name in names):
         raise ChemError(_ITS_SLOTS)
     if any(_kind_written(name) not in _KINDS_IN for name in names):
         raise ChemError(_NOT_ITS_KIND)
+    if any(name.follow is not None and name.follow.extreme is not None for name in names):
+        raise ChemError(_NO_EXTREME)
 
 
 def _kind_written(name: _Name) -> str:

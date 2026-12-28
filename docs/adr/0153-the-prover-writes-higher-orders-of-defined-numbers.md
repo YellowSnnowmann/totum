@@ -32,8 +32,9 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    of the motion itself, or b >= 1 for a tangent's number (`bounds._partials_no_step_gives`). Each partial of such a
    bound in range then holds a derivative that no step gives a value. The numbers that a bound differentiates are
    found as the second checker finds them (`bounded_partials._ask_template`). A bound that holds a least or greatest
-   over a window is never one: it is taken apart as before and refused in the words of
-   [ADR 148](0148-the-least-or-greatest-over-a-window.md).
+   over a window is never one: it is refused up front, at every order, in the checker's words
+   ([ADR 148](0148-the-least-or-greatest-over-a-window.md)): "a bound on partial derivatives is of no least or
+   greatest over a window: it need not be differentiable, nor continuous" (Decision 3).
 2. **Such a claim joins ADR 152's Decision 3.** A stated `show` of one needs no checked instance, unless it takes
    premises at every point ([ADR 150](0150-premises-around-a-claim-about-numbers.md)), as before. Every other bound
    is still taken apart first, so whatever refused it there refuses it still, in the same words. Such a bound is not
@@ -55,8 +56,8 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    Decision 1 was taken until the prover checked its own file again. So, first of all, is what the template is made
    of: no whole number ("the formulas of a bound on partial derivatives are made of its slots alone"), and each atom
    of a kind that the checker takes ("a bound on partial derivatives is of sums, products, roots, one over, waves,
-   e, logs, atan, erf, fields and numbers that a motion defines, of its slots"), as the writer would write it
-   (`bounds._ask_kinds`).
+   e, logs, atan, erf, fields and numbers that a motion defines, of its slots"), as the writer would write it, and
+   no least or greatest over a window, at any order (`bounds._ask_kinds`).
 
 4. **A definition's own names are in no other part of the statement**, as the second checker asks of every
    statement (`follows._check_definitions`, its rule 5): "an unknown or an argument of a motion that defines numbers

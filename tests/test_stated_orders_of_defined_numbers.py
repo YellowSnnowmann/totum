@@ -232,18 +232,23 @@ def test_a_bound_of_order_one_of_a_plain_number_still_asks_its_instance() -> Non
 
 
 @pytest.mark.parametrize(
-    ("program", "number"),
+    ("program", "number", "most"),
     [
-        (BALL, 'low.bound("m")(u, t)'),
-        (BALL_OF_ORDER_TWO, 'low.bound("m")(u, t)'),
-        (BALL_OF_ORDER_TWO, 'low.bound("m")(u, t) + low.end(z)(u, t)'),
+        (BALL, 'low.bound("m")(u, t)', 2),
+        (BALL_OF_ORDER_TWO, 'low.bound("m")(u, t)', 2),
+        (BALL_OF_ORDER_TWO, 'low.bound("m")(u, t) + low.end(z)(u, t)', 2),
+        (BALL, 'low.bound("m")(u, t)', 0),
+        (BALL, 'low.end(z)(u, 2) + low.bound("m")(1, t)', 0),
     ],
-    ids=["order-one", "order-two", "beside-a-number"],
+    ids=["order-one", "order-two", "beside-a-number", "of-order-zero", "with-no-slot-of-of"],
 )
-def test_a_bound_of_a_least_over_a_window_is_refused_as_before(program: str, number: str) -> None:
-    """A template that holds a least is taken apart as before, and refused in the words of ADR
-    148 at order 2 too: a least is not counted among the numbers no step gives a value, nor is a
-    template that holds one beside such a number."""
+def test_a_bound_of_a_least_over_a_window_is_refused_up_front(
+    program: str, number: str, most: int
+) -> None:
+    """A template that holds a least is refused in the words of the checker (ADR 148), at every
+    order, 0 too, and whether or not the least moves with an unknown of `of`, as
+    `bounded_partials._ask_template` asks it of every atom: a least is not counted among the
+    numbers no step gives a value, nor is a template that holds one beside such a number."""
     program += f"""
 C = unknown("C")
 
@@ -251,12 +256,9 @@ C = unknown("C")
 @theorem
 def its_least_has_small_slopes():
     with stated("the least has small slopes"):
-        return show(partials_at_most({number}, of=[u], orders=(0, 2), bound=C))
+        return show(partials_at_most({number}, of=[u], orders=(0, {most}), bound=C))
 """
-    assert problem(program) == (
-        "low.m(u_slot, t_slot): a least or greatest over a window has no rate as its arguments "
-        "move: it need not be differentiable, nor continuous"
-    )
+    assert problem(program) == bounded_partials._NO_EXTREME
 
 
 # --- The prover asks a template what the checker asks, in its words (ADR 153, 2(d)). ---
