@@ -51,6 +51,14 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    a field or another's numbers, and the rest fell to the chain rule's refusal, which a bound of Decision 1 no longer
    meets.
 
+4. **A definition's own names are in no other part of the statement**, as the second checker asks of every
+   statement (`follows._check_definitions`, its rule 5): "an unknown or an argument of a motion that defines numbers
+   is in another part of the statement". The prover asked it only of the motions of the numbers a claim names, in its
+   own words ("... are its own: speak of its numbers at other formulas"), which it keeps. Now it asks it too of the
+   motion of a number inside a bound, and of each motion whose numbers another's rates hold, in the checker's words
+   (`motion._ask_fresh`). Before, such a statement was refused only when the prover checked its own file again
+   ("the proof of ...: ..."), and a program that wrote no file took it.
+
 A spring let go from rest at a1 with the stiffness k1, of order 3, and the time of a quarter swing:
 
 ```python
@@ -103,7 +111,7 @@ give the same words and the same units. The prover walks each claim's names once
 
 ## Consequences
 
-- `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
+- `prover/motion.py` (`_ask_fresh`), `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
   and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_orders_of_definitions`).
 - `tests/test_stated_orders_of_defined_numbers.py` holds the programs, from the prover through
   `python -m totum.certificates`, the refusals in both checkers, and the forged files.

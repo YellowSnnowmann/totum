@@ -6,7 +6,7 @@ independent proof data; this module only defines their shape.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -332,6 +332,7 @@ class Shown:
         names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
         if not defined:
+            _ask_fresh(names, [*rates, *said, *moments])
             return
         if self.rule not in DEFINED_IN:
             raise ChemError(
@@ -390,6 +391,7 @@ class Shown:
                 "the unknowns and arguments of a motion that defines numbers are its own: speak of "
                 "its numbers at other formulas"
             )
+        _ask_fresh(names, [*rates, *said, *moments])
 
     def _ask_premises(self) -> None:
         """Refuse a premise at every point that this rule cannot write, or that is not fresh."""
@@ -455,6 +457,29 @@ class Shown:
         if self.witness_case is not None:
             return [f"{_names[n].text} = {value}" for n, value in self.witness_case.items()]
         return [f"{_names[n].text} = {term}" for n, term in self.witness_terms.items()]
+
+
+def _ask_fresh(names: Sequence[_Name], said: Sequence[object]) -> None:
+    """Refuse an unknown or an argument of any motion that defines numbers of the statement among
+    the names of what it says, as `certificates.follows._check_definitions` asks of every
+    statement (its rule 5), in its words. The motions are those of each number said, also inside
+    a bound on partial derivatives, and of each number that their rates, start or end hold, all
+    the way down (`premises._Held`), as the file holds each of them. The check above asks it of
+    the motions of the numbers said alone, in its own words, and this asks the rest."""
+    from totum.prover.core.claims import Claim
+    from totum.prover.core.premises import _HELD_ELSEWHERE, _Held
+    from totum.prover.core.unknowns import Unknown
+
+    if not any(name.follow is not None or name.bound is not None for name in names):
+        return
+    formulas: list[Unknown] = []
+    for one in said:
+        formula = one.of if isinstance(one, Claim) else one
+        assert isinstance(formula, Unknown)
+        formulas.append(formula)
+    held = _Held.of((), formulas)
+    if {name.number for name in names} & (held.own | held.held):
+        raise ChemError(_HELD_ELSEWHERE)
 
 
 _POINT_IN_THE_MOTION = (

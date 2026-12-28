@@ -435,3 +435,51 @@ def it_cancels():
         "unproved theorem 'it_cancels' speaks of unknowns but has no checked instance; give one "
         "with `@theorem(example=[x == 2, ...])`"
     ]
+
+
+# --- A definition's own unknowns and arguments are in no other part of the statement. ---
+
+ELSEWHERE = (
+    "an unknown or an argument of a motion that defines numbers is in another part of the statement"
+)
+
+OWN_NAMES = """
+
+@theorem
+def own_names():
+    with given({given}):
+        with stated("it is at most C"):
+            return show({claim})
+"""
+
+
+@pytest.mark.parametrize(
+    ("program", "given", "claim"),
+    [
+        (
+            quarter(),
+            "k1 > 0",
+            "partials_at_most(quarter.end(s)(a, k1), of=[k1], orders=(0, 2), bound=C)",
+        ),
+        (
+            quarter(),
+            "b > 0",
+            "partials_at_most(quarter.end(s)(a1, b), of=[b], orders=(0, 2), bound=C)",
+        ),
+        (PUSH, "x1 > 0", "partials_at_most(push.end(x)(x1), of=[x1], orders=(0, 3), bound=C)"),
+        (TURNS, "b > 0, h1 > 0", "C - turns.end(th, by=[h2, h2])(b, a) >= 0"),
+        (
+            TURNS,
+            "b > 0",
+            "partials_at_most(turns.end(th)(b, a) + h1, of=[b], orders=(0, 2), bound=C)",
+        ),
+    ],
+    ids=["plain-given", "plain-member", "field", "inner-given", "inner-in-a-bound"],
+)
+def test_the_prover_refuses_a_definitions_own_name_elsewhere(
+    program: str, given: str, claim: str
+) -> None:
+    """As the second checker asks of every statement (`follows._check_definitions`, rule 5):
+    also of a number inside a bound, and of the unknowns of a definition that another's rates hold,
+    in the checker's words, before any file is written."""
+    assert problem(program + OWN_NAMES.format(given=given, claim=claim) + LEMMA) == ELSEWHERE
