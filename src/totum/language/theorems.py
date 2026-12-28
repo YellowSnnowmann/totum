@@ -260,6 +260,18 @@ def theorem(
                 else [said.inner if isinstance(said, Shown) and said.inner else said]
             )
         ]
+        # Each statement inside, by what it is inside of, is stated, or shown: under premises an
+        # example of a stated one is not asked to meet a goal that no case works out (ADR 153).
+        stated_ones = {
+            id(inside)
+            for said in shown
+            if isinstance(said, Shown) and said.open
+            for inside in (
+                [part.inner for part in said.under_one_choice]
+                if said.under_one_choice
+                else [said.inner if said.inner else said]
+            )
+        }
         if examples:
             for statement in insides:
                 if isinstance(statement, Shown) and statement.rule in {"happens", "settles"}:
@@ -317,7 +329,9 @@ def theorem(
                     # Under premises at every point, a jet is worked out from the examples of
                     # its fields (ADR 150), and one that an example names is held to them (ADR 152).
                     everywhere = getattr(statement, "everywhere", ())
-                    matches, failure = _instance_counterexample(examples, givens, goals, everywhere)
+                    matches, failure = _instance_counterexample(
+                        examples, givens, goals, everywhere, stated=id(statement) in stated_ones
+                    )
                 if not matches:
                     continue
                 checked = True

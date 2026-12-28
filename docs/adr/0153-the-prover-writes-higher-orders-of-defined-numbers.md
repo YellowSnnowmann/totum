@@ -1,6 +1,6 @@
 # 153. The prover writes stated claims of higher derivatives of numbers that a motion defines
 
-- **Status:** Accepted
+- **Status:** Accepted, but part 2 ("Under premises ..."), which is proposed: it needs the maintainer's yes
 - **Date:** 2026-12-28
 
 ## Context
@@ -108,8 +108,8 @@ give the same words and the same units. The prover walks each claim's names once
 
 ## What is not done
 
-- **The instance under premises at every point** of such a claim, or of a number of a definition that holds a field
-  or another's numbers: still asked (ADR 150), so such a goal under premises is not stated yet.
+- **The instance under premises at every point** with no example: still asked (ADR 150). Part 2, below, takes an
+  example there and does not work such goals out at it.
 - **A chain rule of order 2 or more**, in the prover or the checker, and any value or fact of such a derivative
   (ADR 149). An example of such a bound is refused, and not worked out.
 - An example of a bound is still checked by its partials only up to 10,000 of them.
@@ -122,10 +122,58 @@ give the same words and the same units. The prover walks each claim's names once
 - **No instance for every stated claim of a defined number**: ADR 152 keeps it where a theorem of `meets` can be
   shown, as of order 1 of a plain definition.
 
+## Part 2 (proposed): under premises, the example is checked, and such goals are not worked out there
+
+**This part reverses half of a decision of ADR 150** ("Decided against: skipping the instance", which review M1 of
+its design asked for), and **needs the maintainer's yes**. It is apart from the rest, so that it can be dropped alone.
+
+**What it does.** Under premises at every point a stated `show` still needs an example, and the example still has to
+meet each given exactly, with each field value it names held to the premises' examples (ADR 152). A goal that no
+theorem of `meets` can serve (`_no_example_can_meet` of that goal alone: a number of a definition that holds a field
+or another's numbers, one beside a field's derivative, or a claim of Decision 1) is not worked out there. Every other
+goal is worked out as before, with each jet from the example fields (ADR 150). This is of a stated claim alone: a
+shown one under premises has its example asked as before (`_instance_counterexample(..., stated=...)`, from
+`theorems.py`). So ADR 150's "What is not done" is
+done as it said it could be: "the example could still meet each given exactly while only those goals are not worked
+out at the instance".
+
+```python
+SMALL = everywhere(
+    [partials_at_most(G(qq), of=[qq], orders=(0, 5), bound=eps)], at=[qq], example=[(G, 0)]
+)
+
+
+@theorem(example=[b == 1, C == 1, eps == 1])
+def pushed():
+    with given(b > 0, eps > 0):
+        with SMALL:
+            with stated("the pushed spring and its slopes in the start are at most C"):
+                return show(partials_at_most(push.end(x)(b), of=[b], orders=(0, 3), bound=C))
+```
+
+```text
+so: push.x(b) and each of its partial derivatives in b through order 3 has a value, not above C and not below -C
+```
+
+**Why it is sound.** The second checker is unchanged, and the statement is open. ADR 150 kept the instance as "the
+only check that what is given can be met". That check is kept: the example meets each given exactly, and `given`
+itself refuses a block in which it finds no exact case. The premises can be met too, and the checker shows it on the
+open path: it checks the premises of an open statement with its example (`driver._checked`), by a proof that the
+example field meets each premise from what is given (`premises._check_examples`). So "for every value that meets what
+is given, and every field that meets the premises, the claim holds" is about values and fields that exist. What is
+dropped is only the check of such a goal at the example, which no case could ever make: it refused each such goal,
+true or false. A file changed by hand is refused as before: closed with no step ("a proof has no steps"), closed by
+taking the claim for true ("a proof assumes what it may not"), with no proof that the example meets the premise, or
+with another example ("a proof shows something else"). `use` of such a claim is refused (ADR 150).
+
+**What it costs.** A false stated claim of this kind under premises is stated, printed and open, as Decision 2's are
+without premises. A goal that a case can work out is still checked at the example.
+
 ## Consequences
 
-- `prover/motion.py` (`_ask_fresh`), `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
-  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_kinds`, `_ask_orders_of_definitions`,
+- `prover/motion.py` (`_ask_fresh`); `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`,
+  `_no_example_can_meet`, and `_instance_counterexample`, which part 2 alone changes under premises); and
+  `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_kinds`, `_ask_orders_of_definitions`,
   `_ask_orders_of_fields`).
 - `tests/test_stated_orders_of_defined_numbers.py` holds the programs, from the prover through
   `python -m totum.certificates`, the refusals in both checkers, and the forged files.

@@ -134,6 +134,10 @@ that the claim names gives "a point of a premise is in no other part of the stat
 - `use` of a claim that takes a premise: "a claim that takes a premise at every point is used by no other statement,
   so far". A refutation of one, and a side of a question with one, are refused too.
 - A field that `same_for_all` chooses around a claim about numbers.
-- A stated claim whose goal holds a number of a motion that defines numbers and holds a field: its instance needs a
-  theorem of `meets`, as before.
+- A stated claim with no example. Under a premise it needs one, which has to meet what is given exactly. A goal that
+  no theorem of `meets` can serve (a number of a motion that defines numbers and holds a field or another's numbers,
+  one beside a field's derivative, or a derivative of order 2 or more of any such number) is not worked out there;
+  every other goal is (part 2 of
+  [ADR 153](../../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md), proposed: it needs the
+  maintainer's yes).
 - What is given names no field beside a premise, and the prover searches for no `at_point` inside a proof of a bound.

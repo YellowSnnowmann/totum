@@ -855,9 +855,10 @@ def test_a_bound_at_every_point_holds_no_such_number() -> None:
 
 
 @pytest.mark.parametrize("example", ["", "(example=[a == 1, b == 1, C == 1, eps == 1])"])
-def test_a_stated_bound_of_such_a_number_under_a_premise_asks_its_instance(example: str) -> None:
+def test_a_stated_bound_of_such_a_number_under_a_premise_needs_an_example(example: str) -> None:
     """Under a premise at every point the prover asks its instance all the same (ADR 150, 152):
-    with no example it has none, and an example meets the claim only by a theorem of `meets`."""
+    with no example it has none. An example meets what is given, and the bound of the nested
+    number, which no theorem of `meets` can serve, is not worked out there (ADR 153, part 2)."""
     premise = """
 qq, eps = unknown("qq"), unknown("eps")
 G = field("G", "1", of=[qq], order=1)
@@ -871,14 +872,16 @@ def bounded():
             with stated("the gathered time and its slopes in the speed are at most C"):
                 return show(partials_at_most(drift.end(z)(a, b), of=[b], orders=(0, 1), bound=C))
 """
-    found = problem(nested(3, 3, along=True) + premise.format(example=example))
-    assert found == (
-        "theorem 'bounded' fails at its example: the example a = 1, b = 1, C = 1, eps = 1, as no "
-        "theorem of `meets` shows it there"
-        if example
-        else "unproved theorem 'bounded' speaks of unknowns but has no checked instance; give one "
-        "with `@theorem(example=[x == 2, ...])`"
-    )
+    program = nested(3, 3, along=True) + premise.format(example=example)
+    if example:
+        assert bounded_words(written(program)).startswith(
+            "so: drift.z(a, b) and each of its partial derivatives in b through order 1"
+        )
+    else:
+        assert problem(program) == (
+            "unproved theorem 'bounded' speaks of unknowns but has no checked instance; give one "
+            "with `@theorem(example=[x == 2, ...])`"
+        )
 
 
 # --- Where its statement is used: a held field stands for itself (A24, review F3). ---

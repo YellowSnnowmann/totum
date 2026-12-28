@@ -484,8 +484,13 @@ def _instance_counterexample(
     given: Sequence[Claim],
     goals: Sequence[Claim],
     premises: Sequence[Premise] = (),
+    *,
+    stated: bool = False,
 ) -> tuple[bool, str | None]:
     """Whether an exact example meets these givens, and its counterexample if a goal fails.
+
+    Of a `stated` claim under premises, a goal that no theorem of `meets` can serve is not worked
+    out (ADR 153, part 2); of a shown one, it is asked as before.
 
     An example that names a field's jet is read as `_case_for` reads one, with the `premises` at
     every point of the statement (ADR 152). Under premises at every point, each jet of a goal is
@@ -505,6 +510,12 @@ def _instance_counterexample(
     if case is None:
         return False, None
     goals = _with_each_partial(goals)
+    if premises and stated:
+        # Under premises at every point the example still has to meet each given, exactly, with
+        # its field values held to the premises' examples (above): that is what shows that what
+        # is given can be met. A goal that no theorem of `meets` can serve, and no case work out,
+        # is not worked out there; every other goal is (ADR 153, part 2).
+        goals = [claim for claim in goals if not _no_example_can_meet([claim])]
     # A bound kept whole holds a partial that no step gives a value, which no theorem of `meets`
     # can show there (ADR 153).
     if any(_holds_a_bound(claim) for claim in goals):

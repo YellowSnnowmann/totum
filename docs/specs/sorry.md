@@ -120,8 +120,10 @@ nothing open.
   `meets` can serve: of a definition that holds a field or another definition's number, beside a derivative of a
   field, or of a derivative of order 2 or more of any such number, also among the partials of a bound
   ([ADR 153](../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)). A false claim of that kind is then
-  not caught at an example. Else of a plain definition it needs one, with `meets`, as before, and so does every such
-  claim under a premise at every point (`everywhere`). An example, if one is given, is checked as `meets` says.
+  not caught at an example. Else of a plain definition it needs one, with `meets`, as before. Under a premise at
+  every point (`everywhere`) every such claim needs an example, which has to meet what is given; one that no theorem
+  of `meets` can serve is not worked out there (part 2 of ADR 153). An example, if one is given, is checked as
+  `meets` says.
 
 ## The command
 

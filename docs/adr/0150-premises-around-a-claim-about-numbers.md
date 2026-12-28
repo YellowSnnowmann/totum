@@ -104,6 +104,8 @@ so: eps**2 * v**2 - v**2 * F(x)**2 >= 0
   given exactly, as before. It is the only check that what is given can be met, as the second checker never
   witnesses the given of an open statement. A goal with a number of a motion that defines numbers and holds a field
   keeps the refusal of [ADR 126](0126-numbers-a-motion-defines-in-claims.md): no case works such a number out.
+  Part 2 of [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md), proposed, changes this: the example
+  still meets what is given exactly, and such a goal is not worked out there.
 - **The prover asks what the checker asks.** `prover.core.premises._ask_steady` asks (a) to (e), in the checker's
   words, which it imports, for a claim about numbers, and `_ask_one_number_inside` the list members of
   `same_for_all`. One table of cases in the tests runs each through both and asks for one refusal in one text.
@@ -164,9 +166,10 @@ merges: until then it is refused, so nothing is missed in silence.
 
 ## What is not done
 
-- **The instance of a goal with a number of a motion that defines numbers and holds a field.** It stays refused by
-  `meets`. With order K for such definitions, the example could still meet each given exactly while only those goals
-  are not worked out at the instance; never by skipping the instance under a premise.
+- **The instance of a goal with a number of a motion that defines numbers and holds a field.** Here it stays refused
+  by `meets`. With order K for such definitions, the example could still meet each given exactly while only those
+  goals are not worked out at the instance; never by skipping the instance under a premise. Part 2 of
+  [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md) proposes that, and needs the maintainer's yes.
 - **Using such a claim elsewhere**, even with the same premises: that needs premises matched word for word, as
   `_ask_inherited` does, and `Placed` held to the same jet for every field the premises name.
 - **A field chosen around a `show`**: ADR 121's argument with a witness premise in a claim about numbers, later.
@@ -178,7 +181,9 @@ merges: until then it is refused, so nothing is missed in silence.
 
 - **Skipping the instance** of a stated claim under a premise that the prover cannot check: it removes the only check
   that what is given can be met, so a posted claim could rest on a given that nothing meets. A numeric instance would
-  trust a numeric method that the prover does not have.
+  trust a numeric method that the prover does not have. Part 2 of
+  [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md) reverses half of this: the example is still
+  asked and checked against what is given, and only the goals that no case can work out are not worked out.
 - **A `fixed` list for `show` in the file.** `_check_numbers` refuses one, and the words would say "x never changes".
 - **Every unknown steady.** A coordinate would make the example ambiguous; a definition's own unknown or a slot would
   be read as a free number.

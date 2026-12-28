@@ -92,7 +92,8 @@ takes neither step in its search yet: a claim that needs one is stated, or prove
   instance is asked all the same. It writes a stated goal of order 2 or more of such a number of any definition, or
   of order 1 or more of a tangent's number, with no example, as no theorem of `meets` can show such a partial at one
   ([ADR 153](../../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)); an example of one is refused,
-  "... as no theorem of `meets` shows it there", and under a premise at every point so is the goal without one. Of
+  "... as no theorem of `meets` shows it there". Under a premise at every point it asks an example all the same, which
+  has to meet what is given, and it does not work such a goal out there (part 2 of ADR 153). Of
   order 1 of a plain definition's number it checks each partial at the example, by a theorem of `meets`.
 - With orders `(0, 0)` it is the formula alone, printed so: "f has a value, not above B and not below -B".
 - `use` of a claim about numbers that holds a bound puts each jet of a field that the bound is of in for the same

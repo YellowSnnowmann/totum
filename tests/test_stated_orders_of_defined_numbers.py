@@ -209,18 +209,21 @@ def bounded():
 """
 
 
-@pytest.mark.parametrize("example", ["", "(example=[a == 1, b == 1, C == 1, eps == 1])"])
-def test_under_a_premise_the_instance_is_still_asked(example: str) -> None:
-    """ADR 150 keeps the instance under a premise at every point: with no example there is none,
-    and an example is not met by any theorem of `meets`."""
-    found = problem(quarter() + PREMISE.format(example=example) + LEMMA)
-    assert found == (
-        "theorem 'bounded' fails at its example: the example a = 1, b = 1, C = 1, eps = 1, as no "
-        "theorem of `meets` shows it there"
-        if example
-        else "unproved theorem 'bounded' speaks of unknowns but has no checked instance; give one "
-        "with `@theorem(example=[x == 2, ...])`"
+def test_under_a_premise_the_instance_is_still_asked() -> None:
+    """ADR 150 keeps the instance under a premise at every point: with no example there is none."""
+    assert problem(quarter() + PREMISE.format(example="") + LEMMA) == (
+        "unproved theorem 'bounded' speaks of unknowns but has no checked instance; give one with "
+        "`@theorem(example=[x == 2, ...])`"
     )
+
+
+def test_under_a_premise_an_example_meets_what_is_given_and_the_bound_is_not_worked_out() -> None:
+    """Part 2 of ADR 153: the example meets what is given, exactly, and the bound of order 2 of the
+    quarter swing, which no theorem of `meets` can show there, is not worked out."""
+    program = quarter() + PREMISE.format(example="(example=[a == 1, b == 1, C == 1, eps == 1])")
+    lines = resting_words(written(program + LEMMA), "bounded")
+    assert "at every point qq: eps**2 - G(qq)**2 >= 0" in lines
+    assert lines[-1].startswith("so: quarter.s(a, b) + G(b) and each of its partial derivatives")
 
 
 def test_a_bound_of_order_one_of_a_plain_number_still_asks_its_instance() -> None:
@@ -521,6 +524,137 @@ def test_the_prover_asks_a_fields_order_of_a_bound_up_front(claim: str) -> None:
     )
 
 
+# --- Part 2 of ADR 153: under premises at every point, the example meets what is given, and only
+# the goals that no theorem of `meets` can serve are not worked out there. ---
+
+PUSHED = """
+eps = unknown("eps")
+SMALL = everywhere(
+    [partials_at_most(G(qq), of=[qq], orders=(0, 5), bound=eps)], at=[qq], example=[(G, 0)]
+)
+
+
+@theorem{example}
+def pushed():
+    with given({given}):
+        with SMALL:
+            with stated("the pushed spring and its slopes in the start are at most C"):
+                return show({claim})
+"""
+
+PUSHED_BOUND = "partials_at_most(push.end(x)(b), of=[b], orders=(0, 3), bound=C)"
+AN_EXAMPLE = "(example=[b == 1, C == 1, eps == 1])"
+
+
+def pushed(
+    example: str = AN_EXAMPLE, given: str = "b > 0, eps > 0", claim: str = PUSHED_BOUND
+) -> str:
+    return PUSH + PUSHED.format(example=example, given=given, claim=claim) + LEMMA
+
+
+def test_a_bound_of_a_field_holding_number_under_a_premise_states() -> None:
+    """A spring pushed by a small force G: its place after a second, and its slopes in the start
+    through order 3, under the premise that G and its slopes through order 5 are at most eps."""
+    lines = resting_words(written(pushed()), "pushed")
+    assert "field G of (qq) through order 6, defined at every point" in lines
+    assert (
+        "at every point qq: G(qq) and each of its partial derivatives in qq through order 5 has a "
+        "value, not above eps and not below -eps"
+    ) in lines
+    assert lines[-1] == (
+        "so: push.x(b) and each of its partial derivatives in b through order 3 has a value, not "
+        "above C and not below -C"
+    )
+
+
+@pytest.mark.parametrize(
+    ("example", "given", "claim", "words"),
+    [
+        (
+            "",
+            "b > 0, eps > 0",
+            PUSHED_BOUND,
+            "unproved theorem 'pushed' speaks of unknowns but has no checked instance; give one "
+            "with `@theorem(example=[x == 2, ...])`",
+        ),
+        (
+            "(example=[b == -1, C == 1, eps == 1])",
+            "b > 0, eps > 0",
+            PUSHED_BOUND,
+            "theorem example [1 + b == 0, - 1 + C == 0, - 1 + eps == 0] does not meet any path's "
+            "givens in 'pushed'",
+        ),
+        (
+            AN_EXAMPLE,
+            "b > 0, b < 0, eps > 0",
+            PUSHED_BOUND,
+            "no case was found in which 'b > 0' and '- b > 0' and 'eps > 0'. If there is one, name "
+            "it with example=[x == 2, ...], with a number for each unknown",
+        ),
+        (
+            "(example=[b == 1, C == 1, eps == 1, G(b) == 1])",
+            "b > 0, eps > 0",
+            PUSHED_BOUND,
+            "the example names G(b), which no given mentions",
+        ),
+        (
+            AN_EXAMPLE,
+            "b > 0, eps > 0",
+            "eps**2 - G(b)**2 >= 2",
+            "theorem 'pushed' fails at its example: the example b = 1, C = 1, eps = 1",
+        ),
+    ],
+    ids=["no-example", "a-false-example", "no-case", "a-named-field", "a-goal-worked-out"],
+)
+def test_under_a_premise_what_can_be_checked_is_checked(
+    example: str, given: str, claim: str, words: str
+) -> None:
+    """The instance is still asked; an example that meets no given is refused; a block with no
+    exact case is refused by `given`; an example names no field value that nothing speaks of;
+    and a goal that a case works out is worked out, from the example field."""
+    assert problem(pushed(example, given, claim)) == words
+
+
+def test_under_a_premise_order_one_of_a_plain_number_still_needs_meets() -> None:
+    """A theorem of `meets` can be shown of it, so it is asked, as before."""
+    program = quarter() + PREMISE.replace("orders=(0, 2)", "orders=(0, 1)").replace(
+        "quarter.end(s)(a, b) + G(b)", "quarter.end(s)(a, b)"
+    ).format(example="(example=[a == 1, b == 1, C == 1, eps == 1])")
+    assert problem(program + LEMMA) == (
+        "theorem 'bounded' fails at its example: the example a = 1, b = 1, C = 1, eps = 1, as no "
+        "theorem of `meets` shows it there"
+    )
+
+
+def test_the_checker_refuses_the_file_changed_by_hand() -> None:
+    """The open statement with its premise, as the prover writes it: closed with no step, or with
+    the claim taken for true, it is refused; with no proof that the example meets the premise, or
+    with another example, the premise is not met, as the checker asks each again on the open path
+    (`driver._checked`)."""
+    data = written(pushed())
+
+    def changed(change: Any) -> str:
+        forged = copy.deepcopy(data)
+        change(statement_of(forged, "pushed"))
+        return refusal(forged)
+
+    def closed(st: Data) -> None:
+        st.pop("open")
+        st["proofs"] = [[]]
+
+    def taken(st: Data) -> None:
+        st.pop("open")
+        st["proofs"] = [[["given", ">=", st["always"][0][1], True]]]
+
+    assert changed(closed) == "a proof has no steps"
+    assert changed(taken) == "a proof assumes what it may not"
+    no_proofs = changed(lambda st: st.update(examples_shown=[]))
+    assert no_proofs == "each premise needs proofs that the example meets it"
+    assert changed(lambda st: st.update(examples=[["G", [["2", []]]]])) == (
+        "a proof shows something else"
+    )
+
+
 def test_a_field_not_at_a_slot_of_the_bound_is_not_asked_its_order() -> None:
     """G(2) does not move with b, so a bound through order 2 asks nothing of G's order, as the
     checker asks it only of what a slot of `of` reaches: the claim then asks its instance."""
@@ -570,3 +704,28 @@ def test_a_field_in_the_arguments_of_a_defined_number_is_asked_its_order() -> No
     [jet] = [one for one in statement["atoms"] if "jet" in one]
     jet["jet"]["order"] = 1
     assert refusal(data) == words
+
+
+def test_under_a_premise_a_shown_claims_example_is_asked_as_before() -> None:
+    """Part 2 is of stated claims alone: a shown `show` under a premise, with a goal that no case
+    works out at its example, is asked it there as before (review N1)."""
+    from test_defined_numbers_in_claims import TOP
+
+    program = (
+        TOP
+        + """
+qq, eps, vv = unknown("qq"), unknown("eps"), unknown("vv")
+G = field("G", "1", of=[qq], order=2)
+
+
+@theorem(example=[eps == 1, vv == 2])
+def the_top_under_a_push():
+    with given(eps > 0):
+        with everywhere([G(qq)**2 <= eps**2], at=[qq], example=[(G, 0)]):
+            return show(
+                1 - top.end(y)(0, 1) + partial(G(vv), vv)**2 >= 0,
+                using=[ends(top, at=[0, 1], first=where_it_turns, goes=it_turns_in_time)],
+            )
+"""
+    )
+    assert problem(program) == "cannot substitute into a partial derivative in this proof"
