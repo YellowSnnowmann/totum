@@ -57,7 +57,12 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    of: no whole number ("the formulas of a bound on partial derivatives are made of its slots alone"), and each atom
    of a kind that the checker takes ("a bound on partial derivatives is of sums, products, roots, one over, waves,
    e, logs, atan, erf, fields and numbers that a motion defines, of its slots"), as the writer would write it, and
-   no least or greatest over a window, at any order (`bounds._ask_kinds`).
+   no least or greatest over a window, at any order (`bounds._ask_kinds`). A field may stand inside the arguments
+   of such a number, as the stiffness `1 + K(b)**2` of a spring's quarter swing: the template holds the jet in the
+   number's members, which the checker reads and asks the field's order of, as of any jet that a slot reaches. The
+   prover put the slots into such arguments without the field's jets and refused ("cannot substitute into field
+   applications"); it puts them in as it puts them into the rest of the template now
+   (`substitution._one_put_in`).
 
 4. **A definition's own names are in no other part of the statement**, as the second checker asks of every
    statement (`follows._check_definitions`, its rule 5): "an unknown or an argument of a motion that defines numbers

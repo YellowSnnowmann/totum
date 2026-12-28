@@ -238,7 +238,10 @@ def _one_put_in(
     if name.follow is not None:
         applied = name.follow
         arguments = tuple(
-            _replaced(arg, by, with_e, formal=formal, squares=squares) for arg in applied.arguments
+            _replaced(
+                arg, by, with_e, specialize_jets=specialize_jets, formal=formal, squares=squares
+            )
+            for arg in applied.arguments
         )
         if applied.extreme is not None:
             # A least or greatest over a window, at the arguments put in (ADR 148).

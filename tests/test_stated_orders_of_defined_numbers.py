@@ -536,3 +536,37 @@ def test_a_field_not_at_a_slot_of_the_bound_is_not_asked_its_order() -> None:
         "unproved theorem 'fielded' speaks of unknowns but has no checked instance; give one with "
         "`@theorem(example=[x == 2, ...])`"
     )
+
+
+# --- A field in the arguments of a number that a motion defines, inside a bound. ---
+
+STIFFNESS = 'q = unknown("q")\nK = field("K", "1", of=[q], order={order})\n'
+
+
+def stiffened(order: int, most: int = 2) -> str:
+    """The quarter swing of a spring whose stiffness 1 + K(b)**2 is set by a field K of the place
+    b, bounded with its slopes in b through order `most`."""
+    return stated_bound(
+        quarter() + STIFFNESS.format(order=order), "quarter.end(s)(a, 1 + K(b) ** 2)", most
+    )
+
+
+def test_a_field_in_the_arguments_of_a_defined_number_is_bounded() -> None:
+    """The template holds K(b_slot) inside the number's arguments: the checker takes it, and asks
+    K's order of it as of any jet that a slot reaches (`bounded_partials._ask_template`)."""
+    data = written(stiffened(4))
+    assert resting_words(data, "bounded")[-1] == bounded_line("quarter.s(a, K(b)**2 + 1)", "b", 2)
+
+
+def test_a_field_in_the_arguments_of_a_defined_number_is_asked_its_order() -> None:
+    """K of order 1 bounded through order 2: refused by the prover in the checker's words, and by
+    the second checker in the prover's file of order 4 changed to declare K of order 1."""
+    words = (
+        "a bound on partial derivatives of order 2 of field K needs it of order 2: declare it so"
+    )
+    assert problem(stiffened(1)) == words
+    data = written(stiffened(4))
+    statement = statement_of(data, "bounded")
+    [jet] = [one for one in statement["atoms"] if "jet" in one]
+    jet["jet"]["order"] = 1
+    assert refusal(data) == words
