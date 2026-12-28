@@ -6,22 +6,23 @@ the order of terms, and with the work that the second checker spends (ADR 129).
 """
 
 import random
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from fractions import Fraction
-from functools import lru_cache
 from typing import Any
 
 import pytest
 
 from totum.certificates.atoms import Atom
 from totum.certificates.formulas import _Budget, _change
-from totum.certificates.polynomials import _powers_of
+from totum.certificates.polynomials import _by_power_unspent
 from totum.certificates.work import _opened
+from totum.checking.checker import check
 from totum.prover import polynomials
 from totum.prover.core import arithmetic
-from totum.prover.core.arithmetic import _multiply, _power, _written_out
+from totum.prover.core.arithmetic import _Kept, _multiply, _power, _Terms, _written_out
+from totum.prover.core.given import set_aside
 from totum.prover.core.state import _PLAIN, _names
-from totum.prover.core.unknowns import _expanded, _expanded_terms, _named
+from totum.prover.core.unknowns import _EXPANDED, _expanded, _named
 from totum.prover.polynomials import Monomial, Polynomial, add, constant, solve_nonnegative
 from totum.prover.proofs import _Fact
 
@@ -200,9 +201,10 @@ def test_a_sum_and_a_product_are_the_numbers_of_the_sums_and_products_written_ou
 # --- Products of the parts of a search, and squares of roots written out. ---
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def roots() -> Iterator[list[int]]:
-    """Four plain names, and four roots of polynomials in them and in the roots before."""
+    """Four plain names, and four roots of polynomials in them and in the roots before. They are
+    made once for the module, as names are never taken out of the table of names."""
     plain = [_named(f"p{i}", _PLAIN).number for i in range(4)]
     made = list(plain)
     choose = random.Random(7500)
@@ -271,14 +273,73 @@ def test_a_product_of_parts_is_kept_with_the_order_of_its_terms(roots: list[int]
         assert list(_expanded((number, turned, squares)).items()) == want
 
 
-def test_what_is_kept_is_a_function_of_its_arguments_alone() -> None:
-    """The kept products and terms take their arguments by place only, without defaults, as a
-    cache needs (AGENTS.md)."""
-    for kept in (_expanded_terms, arithmetic._written_out_one):
-        assert isinstance(kept, type(lru_cache()(lambda: None)))
-        code = kept.__wrapped__.__code__
-        assert code.co_posonlyargcount == code.co_argcount
-        assert kept.__wrapped__.__defaults__ is None
+def test_what_is_kept_never_holds_more_terms_than_it_may() -> None:
+    """A store of kept polynomials counts the terms of each key and polynomial, lets the least
+    recently used go first once it holds more than it may, keeps nothing larger than all it may
+    hold, and works out nothing that it holds."""
+    kept = _Kept(10)
+    try:
+        made: list[str] = []
+
+        def terms(name: str, size: int) -> Callable[[], _Terms]:
+            def make() -> _Terms:
+                made.append(name)
+                return tuple((((i, 1),), Fraction(i + 1)) for i in range(size))
+
+            return make
+
+        assert kept.get("a", 1, terms("a", 3)) == terms("a", 3)()
+        assert kept.get("b", 2, terms("b", 2)) and kept.held == 8 and len(kept) == 2
+        made.clear()
+        assert kept.get("a", 1, terms("a", 3)) and not made  # Held, and now the last used.
+        kept.get("c", 0, terms("c", 4))  # 12 terms: "b", the least recently used, goes.
+        assert kept.held == 8 and len(kept) == 2
+        made.clear()
+        kept.get("a", 1, terms("a", 3))
+        kept.get("b", 2, terms("b", 2))
+        assert made == ["b"] and kept.held <= 10
+        assert kept.get("big", 5, terms("big", 6)) and "big" in made
+        assert len(kept) == 2 and kept.held == 8  # What is too large for it pushes nothing out.
+        made.clear()
+        kept.get("big", 5, terms("big", 6))
+        assert made == ["big"] and kept.held <= 10
+        kept.forget()
+        assert kept.held == 0 and len(kept) == 0
+    finally:
+        arithmetic._ALL_KEPT.remove(kept)
+
+
+def test_a_program_that_has_run_leaves_nothing_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What a search kept while a program ran is let go once it has run, though a program that
+    it runs (as `use` runs one) lets nothing go."""
+    seen: list[int] = []
+    forget = _Kept.forget
+
+    def noted(self: _Kept) -> None:
+        seen.append(len(self))
+        forget(self)
+
+    monkeypatch.setattr(_Kept, "forget", noted)
+    source = """
+from totum import *
+x, y = unknown("x"), unknown("y")
+
+
+@theorem
+def a_product_of_two_numbers_below_zero_is_above_it():
+    with given(x < 0, y < 0):
+        return show(x * y > 0)
+"""
+    result = check(source, "products.totum.py")
+    assert result.ok, result.problems
+    assert any(seen), "the search kept nothing, so this test shows nothing"
+    assert len(_EXPANDED) == 0 and len(arithmetic._ONE_WRITTEN_OUT) == 0
+    with set_aside():
+        _EXPANDED.get("inner", 0, lambda: ((((0, 1),), Fraction(1)),))
+        with set_aside():
+            pass
+        assert len(_EXPANDED) == 1
+    assert len(_EXPANDED) == 0
 
 
 # --- The second checker's change of a formula. ---
@@ -313,7 +374,7 @@ def test_the_powers_of_an_atom_are_found_as_before_in_order(seed: int) -> None:
             a[tuple(pairs)] = Fraction(choose.randint(-9, 9), choose.randint(1, 4))
         atoms = {atom for monomial in a for atom, _ in monomial}
         for atom in (*sorted(atoms), 99):
-            got, want = _powers_of(a, atom), by_power_then(a, atom)
+            got, want = _by_power_unspent(a, atom), by_power_then(a, atom)
             assert [(p, list(part.items())) for p, part in got.items()] == [
                 (p, list(part.items())) for p, part in want.items()
             ]

@@ -399,7 +399,8 @@ def test_shares_stay_exact_where_rows_outgrow_the_slots_they_are_packed_in(size:
 def test_a_packed_row_keeps_each_entry_up_to_the_edge_of_its_slot(bits: int) -> None:
     code = polynomials._CODES[[16, 32, 64].index(bits)]
     edge = 2 ** (bits - 1) - 1
-    numbers = [edge, -edge, 0, 1, -1, 2**7, -(2**7) - 1, edge - 1, -edge + 1]
+    inner = 2 ** (bits // 2 - 1)  # Across the slot's own halves: 2^31 in a slot of 64 bits.
+    numbers = [edge, -edge, 0, 1, -1, inner, -inner - 1, edge - 1, -edge + 1]
     packing = polynomials._packing(code, len(numbers))
     assert packing.slot == bits and packing.half == edge + 1
     row = polynomials._row(numbers, packing)

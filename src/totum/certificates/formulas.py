@@ -42,9 +42,9 @@ from .polynomials import (
     _add,
     _atom,
     _by_power,
+    _by_power_unspent,
     _number,
     _power,
-    _powers_of,
     _put_atoms,
     _square_root,
     _times,
@@ -590,7 +590,7 @@ def _formula_change(run: _Changes, a: Polynomial, budget: _Budget | None) -> _St
                 pass_work = _pass_work(a)
             _spend(pass_work)
             slope: Polynomial = {}
-            for power, part in _powers_of(a, atom).items():
+            for power, part in _by_power_unspent(a, atom).items():
                 if power:
                     rest = _times_within(part, _power(_atom(atom), power - 1), budget)
                     slope = _add_within(slope, rest, budget, power)

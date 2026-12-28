@@ -476,11 +476,12 @@ def _multiplied(
 def _by_power(a: Polynomial, atom: int) -> dict[int, Polynomial]:
     """What each power of an atom is multiplied by."""
     _spend(_pass_work(a))
-    return _powers_of(a, atom)
+    return _by_power_unspent(a, atom)
 
 
-def _powers_of(a: Polynomial, atom: int) -> dict[int, Polynomial]:
-    """`_by_power` with its pass not spent: whoever calls it spends `_pass_work(a)` first.
+def _by_power_unspent(a: Polynomial, atom: int) -> dict[int, Polynomial]:
+    """`_by_power` WITHOUT its work spent: its one caller, `formulas._formula_change`, spends
+    `_pass_work(a)` just before it, as `_by_power` would. Any other caller calls `_by_power`.
 
     A term without the atom is its own rest, so only a term with it is written again.
     """

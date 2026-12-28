@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from totum.checking.evidence import assume, mark_fixed_unknown
 from totum.errors import ChemError
+from totum.prover.core.arithmetic import forget_kept
 from totum.prover.core.bounds import _each_partial, _holds_a_bound, _partials_no_step_gives
 from totum.prover.core.cases import (
     _a_case,
@@ -188,7 +189,8 @@ def set_aside() -> Iterator[list[_Choice]]:
     """Run another program, for which nothing that is assumed or chosen here is given.
 
     It gives the choices that the program makes. Once it has run, those of its claims are gone,
-    and what is left are those that made the formulas that it defines.
+    and what is left are those that made the formulas that it defines. Once a program that no
+    other runs has run, what the search kept of its products is let go (`forget_kept`).
     """
     given_here, moving, cases, path = _now.given[:], _now.moving, _now.cases, _now.path
     chosen, watch, used, refused = _now.choices, _now.watch, _now.used, _now.refused
@@ -204,6 +206,8 @@ def set_aside() -> Iterator[list[_Choice]]:
         _now.refused = refused
         _now.given_case = given_case
         _now.pi_bounds = pi_bounds
+        if chosen is None:
+            forget_kept()
 
 
 def take_choices(chosen: Sequence[_Choice]) -> None:
