@@ -28,8 +28,9 @@ The second checker is not changed. The prover:
    every moment that the cited theorem speaks of, so c is the number that c as written is there.
 2. Shows a goal `>= 0` that is written as q * q by one square, q^2, where the search finds nothing else. It reads the
    square as the checker does (`polynomials._square_root`), and the checker checks the sum as any other. It is not
-   asked where the search finds a proof, so each goal that was shown keeps its proof, and a goal `> 0` is never shown
-   so (q may be 0).
+   asked where the search finds a proof, so each goal that the search showed keeps its proof, and a goal `> 0` is
+   never shown so (q may be 0). Strategies that run after a failed search (a split form where a given divides,
+   `term_by_term`) now meet the square first for a goal written as a square; no program here was proved by them so.
 3. Puts an example's numbers into a claim (`given._met_by_theorems`) with nothing asked of a root of what is written as
    a square (`_replaced`, `squares`), where the asking would stop for a number that a motion defines with no value:
    with the numbers in, it is the square of q with them in, which is not below 0 wherever that has a value. Where the
@@ -67,8 +68,10 @@ gap = (n + f - abs(n - f)) / 2  # n, f: roll.bound("near")(...), roll.bound("far
 - The prover asked the fixed numbers of what `over_window`, `in_window`, `ends`, `goes` and `at_end` cite only to be
   among the arguments, and the checker asks them to be every argument that is in the cited theorem. So a `lasts` or
   `joined` that speaks of an argument and does not hold it fixed (one that nothing given or followed speaks of, which
-  may be any number at each moment) was written and then refused by the checker. The prover now asks what the
-  checker asks, in its words: "what `ends` cites holds other numbers fixed than the arguments of the motion"
+  may be any number at each moment) was written and then refused by the checker. The prover now asks, in the
+  checker's words, that the arguments in the formulas it reads (rates, given, always, start, throughout, goal, a
+  `lasts_for`'s time, a `joined`'s first moment) be held fixed; that is part of what the checker asks, so the prover
+  refuses only what the checker refuses, in those words: "what `ends` cites holds other numbers fixed than the arguments of the motion"
   (`follows._ask_held_fixed`).
 - A `lasts_for` holds fixed every unknown in its time and its rates (`stretch.py` follows both), so its time never
   holds an argument that it does not hold fixed, and no program shows the time's part of that check alone. Nor the
