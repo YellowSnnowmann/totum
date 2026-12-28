@@ -44,6 +44,7 @@ from .polynomials import (
     _by_power,
     _number,
     _power,
+    _powers_of,
     _put_atoms,
     _square_root,
     _times,
@@ -564,6 +565,9 @@ def _formula_change(run: _Changes, a: Polynomial, budget: _Budget | None) -> _St
     total: Polynomial = {}
     present = _atoms_in(a)
     _spend(_TERM * len(present))
+    # Each atom that moves spends a pass over the formula, as `_by_power` does; its work is the same
+    # for each, so it is worked out once.
+    pass_work: int | None = None
     for atom in present:
         rate = run.known.get(atom)
         if rate is None:
@@ -582,8 +586,11 @@ def _formula_change(run: _Changes, a: Polynomial, budget: _Budget | None) -> _St
         if rate:
             if budget is not None:
                 budget.spend(len(a))
+            if pass_work is None:
+                pass_work = _pass_work(a)
+            _spend(pass_work)
             slope: Polynomial = {}
-            for power, part in _by_power(a, atom).items():
+            for power, part in _powers_of(a, atom).items():
                 if power:
                     rest = _times_within(part, _power(_atom(atom), power - 1), budget)
                     slope = _add_within(slope, rest, budget, power)

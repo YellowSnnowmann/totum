@@ -51,7 +51,7 @@ from totum.prover.core.state import (
     _new_names,
     _roots,
 )
-from totum.prover.polynomials import ONE, Polynomial, add, constant, divided, take_out
+from totum.prover.polynomials import ONE, Monomial, Polynomial, add, constant, divided, take_out
 from totum.prover.proofs import FromName, _Fact, _Part
 
 if TYPE_CHECKING:
@@ -1036,13 +1036,41 @@ def _factors(a: Polynomial) -> tuple[Fraction, list[tuple[Polynomial, int]]]:
 
 
 def _expanded(part: _Part) -> Polynomial:
+    """A part multiplied out: its number, times its facts, times its squares, written out.
+
+    A search offers the same part again and again, for each term that it starts from and in
+    each round, so what it comes to is kept (`_expanded_terms`).
+    """
     number, facts, squares = part
+    key = (
+        number,
+        tuple(tuple(fact.of.items()) for fact in facts),
+        tuple(tuple(one.items()) for one in squares),
+    )
+    return dict(_expanded_terms(*key))
+
+
+_Terms = tuple[tuple[Monomial, Fraction], ...]
+"""A polynomial as its terms, in the order in which it holds them."""
+
+
+@lru_cache(maxsize=1 << 14)
+def _expanded_terms(
+    number: Fraction, facts: tuple[_Terms, ...], squares: tuple[_Terms, ...], /
+) -> _Terms:
+    """The terms of `_expanded`, from the terms of the number, facts and squares, in order.
+
+    It depends on nothing else: a name's square, which `_written_out` reads, is fixed when the
+    name is made, and names are only added. The order of the terms in is part of the key, as
+    the order of the terms out follows it.
+    """
     total = constant(number)
     for fact in facts:
-        total = _multiply(total, fact.of)
+        total = _multiply(total, dict(fact))
     for one in squares:
-        total = _multiply(total, _multiply(one, one))
-    return _written_out(total)
+        square = dict(one)
+        total = _multiply(total, _multiply(square, square))
+    return tuple(_written_out(total).items())
 
 
 def _adds_up(

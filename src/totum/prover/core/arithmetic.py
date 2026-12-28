@@ -8,9 +8,10 @@ dictionaries of `polynomials.py`, with the names of `state.py`.
 """
 
 import itertools
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 from math import comb
 
 from totum.checking.evidence import note
@@ -22,24 +23,60 @@ from totum.prover.polynomials import Monomial, Polynomial, add, constant, times
 def _multiply(a: Polynomial, b: Polynomial) -> Polynomial:
     """The product. Squares of roots stay as they are, as written out they are long."""
     total: dict[Monomial, Fraction] = {}
+    get = total.get
     for (one, p), (two, q) in itertools.product(a.items(), b.items()):
         monomial = times(one, two)
-        total[monomial] = total.get(monomial, Fraction(0)) + p * q
+        # `total.get(monomial, Fraction(0)) + p * q`, without a zero made for each term.
+        value = p * q
+        have = get(monomial)
+        if have is not None:
+            total[monomial] = have + value
+        else:
+            total[monomial] = value if type(value) is Fraction else Fraction(0) + value
     return {monomial: number for monomial, number in total.items() if number}
 
 
 def _written_out(a: Polynomial) -> Polynomial:
-    """The same, with the square of each root replaced by what it is the root of."""
-    result: Polynomial = {}
+    """The same, with the square of each root replaced by what it is the root of.
+
+    Each term is written out on its own and added in, in order, as `add` adds. A term in which
+    each root is to the power 1, and each other name to a power of at least 1, is itself. Any
+    other is its number times what the same term with the number 1 is written out as, which is
+    kept (`_written_out_one`).
+    """
+    result: dict[Monomial, Fraction] = {}
+    get = result.get
     for monomial, number in a.items():
-        kept = [(x, n % 2 if _names[x].square is not None else n) for x, n in monomial]
-        part: Polynomial = {tuple((x, n) for x, n in kept if n): number}
-        for x, n in monomial:
-            square = _names[x].square
-            if square is not None and n > 1:
-                part = _written_out(_multiply(part, _power(square, n // 2)))
-        result = add(result, part)
+        if all(n == 1 or (n > 1 and _names[x].square is None) for x, n in monomial):
+            parts: Iterable[tuple[Monomial, Fraction]] = ((monomial, number),)
+        else:
+            parts = ((m, number * share) for m, share in _written_out_one(monomial))
+        for m, share in parts:
+            # What `add(result, {m: share})` makes, without a copy of the sum for each term.
+            found = get(m, Fraction(0)) + share
+            if found:
+                result[m] = found
+            else:
+                result.pop(m, None)
     return result
+
+
+@lru_cache(maxsize=1 << 14)
+def _written_out_one(monomial: Monomial, /) -> tuple[tuple[Monomial, Fraction], ...]:
+    """The terms of a term with the number 1 written out, in order: a root to a power n is the
+    square that it is the root of to the power n // 2, times the root if n is odd.
+
+    It depends on nothing but the term: a name's square is fixed when the name is made, and names
+    are only added. A term with another number is that number times these, in the same order: a
+    number above or below zero changes no term into zero, nor zero into another.
+    """
+    kept = [(x, n % 2 if _names[x].square is not None else n) for x, n in monomial]
+    part: Polynomial = {tuple((x, n) for x, n in kept if n): Fraction(1)}
+    for x, n in monomial:
+        square = _names[x].square
+        if square is not None and n > 1:
+            part = _written_out(_multiply(part, _power(square, n // 2)))
+    return tuple(part.items())
 
 
 def _power(a: Polynomial, power: int) -> Polynomial:

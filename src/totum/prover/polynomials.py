@@ -53,10 +53,22 @@ def take_out(a: Monomial, part: Monomial) -> Monomial:
 
 
 def add(a: Polynomial, b: Polynomial, scale: Fraction | int = 1) -> Polynomial:
-    """`a + scale * b`."""
+    """`a + scale * b`.
+
+    Each term is `total.get(monomial, Fraction(0)) + scale * number`, worked out without a zero
+    made for each term, or a product by the whole number 1: a new term is the fraction that it
+    is, and anything else is made a fraction, as 0 + it.
+    """
     total = dict(a)
+    get = total.get
+    one = type(scale) is int and scale == 1
     for monomial, number in b.items():
-        found = total.get(monomial, Fraction(0)) + scale * number
+        value = number if one else scale * number
+        have = get(monomial)
+        if have is not None:
+            found = have + value
+        else:
+            found = value if type(value) is Fraction else Fraction(0) + value
         if found:
             total[monomial] = found
         else:
@@ -108,31 +120,46 @@ def solve_nonnegative(
     if set(target) - set().union(*columns):
         return None
     width = len(columns)
-    offset = _offset(width + 1)
-    table: list[_Row] = []
+    packings = [_packing(code, width + 1) for code in _CODES]
+    lines: list[list[int]] = []
     total = [Fraction(0)] * (width + 1)
-    for row in rows:
-        goal = target.get(row, Fraction(0))
-        sign = -1 if goal < 0 else 1
-        exact = [sign * column.get(row, Fraction(0)) for column in columns] + [sign * goal]
-        total = [sum_ + number for sum_, number in zip(total, exact, strict=True)]
-        table.append(_row(_whole(exact), offset))
+    for entries in _by_row(columns, rows, target):
+        sign = -1 if entries.get(width, 0) < 0 else 1
+        line = _whole_sparse(entries, width + 1, sign)
+        for j, number in entries.items():
+            total[j] += sign * number
+        lines.append(line)
+    first = _whole(total)
+    packing = _narrowest(packings, max(_largest(line) for line in (*lines, first)))
+    table = [_row(line, packing) for line in lines]
     # Each row starts with a column of its own, which is not written down. Those have to go.
     basis = [width + i for i in range(len(rows))]
-    gains = _row(_whole(total), offset)
+    gains = _row(first, packing)
+
+    def widen() -> None:
+        """Pack every row in wider slots, once a row no longer fits in a narrow one."""
+        nonlocal gains, packing
+        packing = _narrowest(packings, max(_largest(line.numbers) for line in (*table, gains)))
+        table[:] = [_row(line.numbers, packing) for line in table]
+        gains = _row(gains.numbers, packing)
 
     def pivot(at: int, entering: int) -> None:
         nonlocal gains
         # The row is taken out of many lines, so its bound is made as small as it can be first.
         row = table[at] = replace(table[at], bound=_largest(table[at].numbers))
         share = row.numbers[entering]
+        spilled = False
         for i, line in enumerate(table):
             by = line.numbers[entering]
             if i != at and by:
-                table[i] = _without(line, row, share, by, offset)
+                table[i] = made = _without(line, row, share, by, packing)
+                spilled |= made.packed is None
         if gains.numbers[entering]:
-            gains = _without(gains, row, share, gains.numbers[entering], offset)
+            gains = _without(gains, row, share, gains.numbers[entering], packing)
+            spilled |= gains.packed is None
         basis[at] = entering
+        if spilled and packing is not packings[-1]:
+            widen()
 
     def improve() -> None:
         """Raise the total gain as far as it goes."""
@@ -160,7 +187,7 @@ def solve_nonnegative(
     improve()
     if any(b >= width and left.numbers[-1] for b, left in zip(basis, table, strict=True)):
         return None
-    gains = _row([0] * (width + 1), offset)
+    gains = _row([0] * (width + 1), packing)
     for i in range(len(basis)):
         if basis[i] >= width:
             line = table[i].numbers
@@ -172,12 +199,9 @@ def solve_nonnegative(
     kept = [i for i, b in enumerate(basis) if b < width]  # The rest say that nothing is nothing.
     table[:], basis[:] = [table[i] for i in kept], [basis[i] for i in kept]
     if any(preferred):
-        wanted = [Fraction(int(p)) for p in preferred] + [Fraction(0)]
-        for b, kept_row in zip(basis, table, strict=True):
-            if preferred[b]:
-                line = kept_row.numbers
-                wanted = [w - Fraction(x, line[b]) for w, x in zip(wanted, line, strict=True)]
-        gains = _row(_whole(wanted), offset)
+        gains = _row(_preferred_gains(preferred, basis, [row.numbers for row in table]), packing)
+        if gains.packed is None and packing is not packings[-1]:
+            widen()
         improve()
     found = [Fraction(0)] * width
     for b, kept_row in zip(basis, table, strict=True):
@@ -195,6 +219,51 @@ def _whole(line: list[Fraction]) -> list[int]:
     return _lowest([number.numerator * (by // number.denominator) for number in line])
 
 
+def _preferred_gains(preferred: list[bool], basis: list[int], lines: list[list[int]]) -> list[int]:
+    """How much the total gains by each column, for the second round: the row of `_whole` of the
+    preferred columns, less each row of a preferred column over its own entry there.
+
+    It is worked out times the least number that each of those entries divides, so in whole
+    numbers from the start. The row of whole numbers with no common factor is the same either way.
+    """
+    chosen = [(b, line) for b, line in zip(basis, lines, strict=True) if preferred[b]]
+    scale = lcm(*(abs(line[b]) for b, line in chosen))
+    wanted = [scale * int(p) for p in preferred] + [0]
+    for b, line in chosen:
+        by = scale // line[b]
+        wanted = [w - by * x for w, x in zip(wanted, line, strict=True)]
+    return _lowest(wanted)
+
+
+def _by_row(
+    columns: list[Polynomial], rows: list[Monomial], target: Polynomial
+) -> list[dict[int, Fraction]]:
+    """For each row, the entry of each column that has one there, and the target's after them.
+
+    The table is mostly empty, so it is read column by column, and not entry by entry.
+    """
+    index = {row: i for i, row in enumerate(rows)}
+    entries: list[dict[int, Fraction]] = [{} for _ in rows]
+    for j, column in enumerate(columns):
+        for monomial, number in column.items():
+            if number:
+                entries[index[monomial]][j] = number
+    width = len(columns)
+    for monomial, number in target.items():
+        if number:
+            entries[index[monomial]][width] = number
+    return entries
+
+
+def _whole_sparse(entries: Mapping[int, Fraction], size: int, sign: int) -> list[int]:
+    """`_whole` of the row of `size` entries that is `sign` times `entries`, and 0 elsewhere."""
+    by = lcm(*(number.denominator for number in entries.values()))
+    line = [0] * size
+    for j, number in entries.items():
+        line[j] = sign * number.numerator * (by // number.denominator)
+    return _lowest(line)
+
+
 def _lowest(line: list[int]) -> list[int]:
     """The same row with no common factor, so the one row of whole numbers that it stands for."""
     shared = gcd(*line)
@@ -202,13 +271,46 @@ def _lowest(line: list[int]) -> list[int]:
 
 
 # Most of the time goes into taking one row of the table out of another, entry by entry. So a row
-# is also kept as one long whole number, in which each entry has a slot of `_SLOT` bits: the row is
+# is also kept as one long whole number, in which each entry has a slot of some bits: the row is
 # the sum of each entry times its own power of two. Taking one row out of another is then two
 # products and a difference of whole numbers, which Python works out in C, and not a step of Python
 # for each entry. The entries are read back all at once, through an `array`. This is exact while no
-# entry is `_HALF` or further from zero, so each row carries a bound to show that it is not.
-_SLOT = 8 * array("q").itemsize
-_HALF = 1 << (_SLOT - 1)
+# entry is half of what a slot holds or further from zero, so each row carries a bound to show
+# that it is not.
+#
+# A slot is as narrow as the table allows: 16 bits while every entry is less than 2^15 from zero,
+# then 32, then 64 (`_CODES`). The work of a product and of the way back grows with the slots, and
+# most tables keep small entries. Once a row would not fit, every row is packed again in the next
+# width (`widen` in `solve_nonnegative`). The entries are the same in any width, so the answer is.
+
+
+@dataclass(frozen=True, slots=True)
+class _Packing:
+    """How a table packs its rows: `code` is the code of `array` for a slot of `slot` bits, no
+    entry is `half` or further from zero, and `offset` is `half` in each of `size` slots."""
+
+    code: str
+    slot: int
+    half: int
+    offset: int
+    size: int
+
+
+def _packing(code: str, size: int) -> _Packing:
+    """The packing of rows of `size` entries in slots of the array code `code`."""
+    slot = 8 * array(code).itemsize
+    half = 1 << (slot - 1)
+    offset = int.from_bytes(half.to_bytes(slot // 8, sys.byteorder) * size, sys.byteorder)
+    return _Packing(code, slot, half, offset, size)
+
+
+_CODES = tuple(next(code for code in "hilq" if array(code).itemsize == size) for size in (2, 4, 8))
+"""The codes of `array` for slots of 16, 32 and 64 bits, narrowest first."""
+
+
+def _narrowest(packings: list[_Packing], largest: int) -> _Packing:
+    """The narrowest packing in which an entry this far from zero fits, or else the widest."""
+    return next((one for one in packings if largest < one.half), packings[-1])
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,26 +331,24 @@ def _largest(numbers: list[int]) -> int:
     return max(max(numbers), -min(numbers))
 
 
-def _offset(size: int) -> int:
-    """`_HALF` in each of `size` slots."""
-    return int.from_bytes(_HALF.to_bytes(_SLOT // 8, sys.byteorder) * size, sys.byteorder)
-
-
-def _row(numbers: list[int], offset: int) -> _Row:
+def _row(numbers: list[int], packing: _Packing) -> _Row:
     """A row of whole numbers with no common factor, packed if every entry fits in a slot."""
     bound = _largest(numbers)
-    if bound >= _HALF:
+    if bound >= packing.half:
         return _Row(numbers, None, bound)
     # Each slot holds its entry in two's complement. With the top bit turned over, it holds the
-    # entry plus `_HALF` instead, which is between 0 and `2 * _HALF`, so slots do not overlap.
-    raised = int.from_bytes(array("q", numbers).tobytes(), sys.byteorder) ^ offset
+    # entry plus `half` instead, which is between 0 and `2 * half`, so slots do not overlap.
+    offset = packing.offset
+    raised = int.from_bytes(array(packing.code, numbers).tobytes(), sys.byteorder) ^ offset
     return _Row(numbers, raised - offset, bound)
 
 
-def _unpacked(packed: int, offset: int, size: int) -> list[int]:
-    """The entries of a packed row, each of which is less than `_HALF` from zero."""
+def _unpacked(packed: int, packing: _Packing) -> list[int]:
+    """The entries of a packed row, each of which is less than `half` from zero."""
+    offset = packing.offset
     raised = (packed + offset) ^ offset  # The way back from `_row`.
-    return array("q", raised.to_bytes(size * _SLOT // 8, sys.byteorder)).tolist()
+    size = packing.size * packing.slot // 8
+    return array(packing.code, raised.to_bytes(size, sys.byteorder)).tolist()
 
 
 def _negated(row: _Row) -> _Row:
@@ -257,32 +357,33 @@ def _negated(row: _Row) -> _Row:
     return _Row([-number for number in row.numbers], packed, row.bound)
 
 
-def _without(line: _Row, row: _Row, share: int, by: int, offset: int) -> _Row:
+def _without(line: _Row, row: _Row, share: int, by: int, packing: _Packing) -> _Row:
     """The line with as much of the row taken out as leaves nothing of it in one column.
 
     `share` is the entry of the row in that column, which is above zero, and `by` is that of the
     line. The answer is `share * line - by * row`, which still stands for the same line, with no
     common factor. What `share` and `by` have in common divides every entry, so it is taken out of
     them first. No entry is further from zero than `share * line.bound + |by| * row.bound`, so if
-    that is below `_HALF`, the packed rows give the answer. A bound grows looser as rows are taken
-    out of each other, so when it is too large, the true one is worked out before giving up.
+    that is below the packing's `half`, the packed rows give the answer. A bound grows looser as
+    rows are taken out of each other, so when it is too large, the true one is worked out before
+    giving up.
     """
     shared = gcd(share, by)
     if shared > 1:
         share, by = share // shared, by // shared
+    half = packing.half
     bound = share * line.bound + abs(by) * row.bound
-    if bound >= _HALF:
+    if bound >= half:
         bound = share * _largest(line.numbers) + abs(by) * row.bound
-    if bound >= _HALF or line.packed is None or row.packed is None:
+    if bound >= half or line.packed is None or row.packed is None:
         numbers = [share * x - by * y for x, y in zip(line.numbers, row.numbers, strict=True)]
-        return _row(_lowest(numbers), offset)
+        return _row(_lowest(numbers), packing)
     packed = (line.packed if share == 1 else share * line.packed) - by * row.packed
-    size = len(line.numbers)
-    numbers = _unpacked(packed, offset, size)
+    numbers = _unpacked(packed, packing)
     common = gcd(*numbers)
     if common > 1:
         # Each entry is a multiple of `common`, so the packed row is too, slot by slot.
         packed //= common
-        numbers = _unpacked(packed, offset, size)
+        numbers = _unpacked(packed, packing)
         bound //= common
     return _Row(numbers, packed, bound)

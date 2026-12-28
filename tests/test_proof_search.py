@@ -395,15 +395,19 @@ def test_shares_stay_exact_where_rows_outgrow_the_slots_they_are_packed_in(size:
         assert adds_up(columns, target, shares)
 
 
-def test_a_packed_row_keeps_each_entry_up_to_the_edge_of_its_slot() -> None:
-    edge = 2**63 - 1
-    numbers = [edge, -edge, 0, 1, -1, 2**31, -(2**31) - 1, edge - 1, -edge + 1]
-    offset = polynomials._offset(len(numbers))
-    row = polynomials._row(numbers, offset)
+@pytest.mark.parametrize("bits", [16, 32, 64])
+def test_a_packed_row_keeps_each_entry_up_to_the_edge_of_its_slot(bits: int) -> None:
+    code = polynomials._CODES[[16, 32, 64].index(bits)]
+    edge = 2 ** (bits - 1) - 1
+    numbers = [edge, -edge, 0, 1, -1, 2**7, -(2**7) - 1, edge - 1, -edge + 1]
+    packing = polynomials._packing(code, len(numbers))
+    assert packing.slot == bits and packing.half == edge + 1
+    row = polynomials._row(numbers, packing)
     assert row.packed is not None and row.bound == edge
-    assert polynomials._unpacked(row.packed, offset, len(numbers)) == numbers
-    assert polynomials._row([*numbers, 2**63], polynomials._offset(10)).packed is None
-    assert polynomials._row([-(2**63)], polynomials._offset(1)).packed is None
+    assert polynomials._unpacked(row.packed, packing) == numbers
+    wider = polynomials._packing(code, 10)
+    assert polynomials._row([*numbers, edge + 1], wider).packed is None
+    assert polynomials._row([-(edge + 1)], polynomials._packing(code, 1)).packed is None
 
 
 # --- The second checker, which has no new rule for any of this. ---
