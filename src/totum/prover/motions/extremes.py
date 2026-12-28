@@ -23,6 +23,7 @@ from totum.prover.motion import Shown
 from totum.prover.motions.follows import (
     Follow,
     _arguments,
+    _ask_held_fixed,
     _ended_facts,
     _given_here,
     _itself,
@@ -131,29 +132,7 @@ def _ask_about(d: Follow, shown: Shown, word: str, window: bool) -> None:
             "`in_window` cites a lasts_for of a motion without events, as the motion of a "
             "definition has none"
         )
-    args = {one.number for one in d.arguments}
-    # As the checker asks (`follow_steps._cited`): its fixed numbers are the arguments that are
-    # in it. One that it speaks of and does not hold fixed may be any number at each moment.
-    said = [*rates.values(), *(one.of for one in _claims_of(shown))]
-    there = {
-        one.number
-        for formula in said
-        for one in _all_names_in(formula.top, *(key.base for key in formula.below))
-    }
-    if not shown.fixed <= args or not (there & args) <= shown.fixed:
-        raise ChemError(
-            f"what `{word}` cites holds other numbers fixed than the arguments of the motion"
-        )
-
-
-def _claims_of(shown: Shown) -> list[Claim]:
-    """What a cited `lasts` or `lasts_for` says, as the checker reads its unknowns: what it is
-    given, its claims at every moment, at its start, throughout and at its end, and the time of
-    a `lasts_for` as a claim of it."""
-    found = [*shown.given, *shown.always, *shown.start, *shown.throughout, *shown.goal]
-    if shown.stretch is not None:
-        found.append(Claim(shown.stretch.until, ">="))
-    return found
+    _ask_held_fixed(d, shown, word)
 
 
 def _other_side(d: Follow, f: Unknown, claims: Sequence[Claim], sign: int, word: str) -> int:

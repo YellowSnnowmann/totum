@@ -797,11 +797,37 @@ def _ask_about(definition: Follow, shown: Shown, word: str) -> None:
             )
     if shown.throughout or shown.everywhere or shown.limits or shown.at_once:
         raise ChemError(f"what `{word}` cites takes something for true at every moment")
+    _ask_held_fixed(definition, shown, word)
+
+
+def _ask_held_fixed(definition: Follow, shown: Shown, word: str) -> None:
+    """As the checker asks of what a step cites (`follow_steps._cited`): its fixed numbers are the
+    arguments of the motion that are in it, no other and no fewer. One that it speaks of and does
+    not hold fixed may be any number at each moment."""
     args = {one.number for one in definition.arguments}
-    if not shown.fixed <= args:
+    said = [*(shown.rates or {}).values(), *(one.of for one in _claims_of(shown))]
+    there = {
+        one.number
+        for formula in said
+        for one in _all_names_in(formula.top, *(key.base for key in formula.below))
+    }
+    if not shown.fixed <= args or not (there & args) <= shown.fixed:
         raise ChemError(
             f"what `{word}` cites holds other numbers fixed than the arguments of the motion"
         )
+
+
+def _claims_of(shown: Shown) -> list[Claim]:
+    """What a cited theorem about a motion says, as the checker reads its unknowns: what it is
+    given, its claims at every moment, at its start, throughout and at its end, what the first
+    moment of a `joined` is of, and the time of a `lasts_for` as a claim of it. These are written
+    for the checker (`Book`), which names the unknowns that it asks of in them."""
+    found = [*shown.given, *shown.always, *shown.start, *shown.throughout, *shown.goal]
+    if shown.first is not None:
+        found.append(shown.first[0])
+    if shown.stretch is not None:
+        found.append(Claim(shown.stretch.until, ">="))
+    return found
 
 
 def _ask_first(definition: Follow, shown: Shown, crossing: bool) -> None:

@@ -64,12 +64,15 @@ gap = (n + f - abs(n - f)) / 2  # n, f: roll.bound("near")(...), roll.bound("far
 
 ## Also changed
 
-- The prover asked the fixed numbers of what `over_window` and `in_window` cite only to be among the arguments, and
-  the checker asks them to be every argument that is in the cited theorem. So a `lasts` that speaks of an argument
-  and does not hold it fixed (one that nothing given or followed speaks of, which may be any number at each moment)
-  was written and then refused by the checker. The prover now asks what the checker asks, in its words: "what
-  `over_window` cites holds other numbers fixed than the arguments of the motion". `ends` has the same gap in the
-  prover (`follows._ask_about`), and is not changed here.
+- The prover asked the fixed numbers of what `over_window`, `in_window`, `ends`, `goes` and `at_end` cite only to be
+  among the arguments, and the checker asks them to be every argument that is in the cited theorem. So a `lasts` or
+  `joined` that speaks of an argument and does not hold it fixed (one that nothing given or followed speaks of, which
+  may be any number at each moment) was written and then refused by the checker. The prover now asks what the
+  checker asks, in its words: "what `ends` cites holds other numbers fixed than the arguments of the motion"
+  (`follows._ask_held_fixed`).
+- A `lasts_for` holds fixed every unknown in its time and its rates (`stretch.py` follows both), so its time never
+  holds an argument that it does not hold fixed, and no program shows the time's part of that check alone. Nor the
+  first moment's of a `joined`: it has to be ahead at the start by what is given, which holds what it speaks of.
 
 ## Consequences
 

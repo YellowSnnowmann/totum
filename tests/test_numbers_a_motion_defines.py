@@ -306,6 +306,56 @@ def the_height_at_a_time_grows_with_the_throw():
 """
 
 
+# A theorem that `ends` cites holds fixed exactly the arguments that are in it, as the checker asks.
+NOT_HELD = """
+z, c, u2, t2, u, t = (unknown(n) for n in ("z", "c", "u2", "t2", "u", "t"))
+rest = follow(
+    "rest", [(z, 0), (c, 1)], of=[u2, t2], start=[(z, u2), (c, 0)], clock=c, at_time=t2
+)
+
+
+@theorem
+def the_clock_runs():
+    return lasts(rest.motion, always=[], never_falls=[c >= 0])
+
+
+@theorem
+def the_clock_gets_there():
+    \"\"\"Its start speaks of u2 at one moment, and nothing holds u2 fixed.\"\"\"
+    with given(t2 > 0):
+        return joined(
+            [the_clock_runs], rest.motion, once=[c - t2 == 0], start=rest.starts(),
+            first=c - t2 >= 0,
+        )
+
+
+@theorem
+def it_goes_on_until_then():
+    with given(t2 > 0):
+        return lasts_for(
+            t2, rest.motion, clock=c, box=[(z, u2 - 1, u2 + 1)], always=[],
+            never_falls=[z - u2 >= 0, u2 - z >= 0, c >= 0], at_end=[c - t2 >= 0],
+        )
+
+
+@theorem
+def the_clock_is_there_at_the_end():
+    with given(t > 0):
+        return show(
+            rest.end(c)(u, t) - t == 0,
+            using=[ends(rest, at=[u, t], first=the_clock_gets_there, goes=it_goes_on_until_then)],
+        )
+"""
+
+
+def test_a_cited_theorem_that_does_not_hold_an_argument_fixed_is_refused_by_the_prover() -> None:
+    """The checker asks the fixed numbers of what `ends` cites to be the arguments that are in it
+    (`follow_steps._cited`); the prover asks the same, in its words, before it writes the file."""
+    assert problem(NOT_HELD) == (
+        "what `ends` cites holds other numbers fixed than the arguments of the motion"
+    )
+
+
 # Decision 5: such a number in the rates of another motion, with facts at each moment from `ends`.
 ADDS_UP = """
 w, z = unknown("w"), unknown("z")
