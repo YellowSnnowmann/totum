@@ -49,7 +49,10 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    field or another's numbers through K - 1 (`_tangent_past`); any other through K (`_base_past`); and a plain
    definition's tangent's number through order 1 (`_OF_THE_MOTION`). These were asked only of definitions that hold
    a field or another's numbers, and the rest fell to the chain rule's refusal, which a bound of Decision 1 no longer
-   meets.
+   meets. For the same reason the order of each field's derivative there is asked up front, as the checker asks
+   it: "a bound on partial derivatives of order 2 of field G needs it of order 2: declare it so". Taking the bound
+   apart refused it in other words ("field G has declared order 1; need order 2"), and one held beside a number of
+   Decision 1 was taken until the prover checked its own file again.
 
 4. **A definition's own names are in no other part of the statement**, as the second checker asks of every
    statement (`follows._check_definitions`, its rule 5): "an unknown or an argument of a motion that defines numbers
@@ -112,6 +115,6 @@ give the same words and the same units. The prover walks each claim's names once
 ## Consequences
 
 - `prover/motion.py` (`_ask_fresh`), `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
-  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_orders_of_definitions`).
+  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_orders_of_definitions`, `_ask_orders_of_fields`).
 - `tests/test_stated_orders_of_defined_numbers.py` holds the programs, from the prover through
   `python -m totum.certificates`, the refusals in both checkers, and the forged files.

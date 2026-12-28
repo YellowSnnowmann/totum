@@ -195,7 +195,7 @@ def test_an_example_of_such_a_bound_is_refused_as_meets_shows_none() -> None:
 
 PREMISE = """
 qq, eps = unknown("qq"), unknown("eps")
-G = field("G", "1", of=[qq], order=1)
+G = field("G", "1", of=[qq], order=2)
 
 
 @theorem{example}
@@ -483,3 +483,43 @@ def test_the_prover_refuses_a_definitions_own_name_elsewhere(
     also of a number inside a bound, and of the unknowns of a definition that another's rates hold,
     in the checker's words, before any file is written."""
     assert problem(program + OWN_NAMES.format(given=given, claim=claim) + LEMMA) == ELSEWHERE
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "partials_at_most(G(b), of=[b], orders=(0, 2), bound=C)",
+        "partials_at_most(quarter.end(s)(a, b) + G(b), of=[b], orders=(0, 2), bound=C)",
+    ],
+    ids=["alone", "beside-a-number-no-step-gives"],
+)
+def test_the_prover_asks_a_fields_order_of_a_bound_up_front(claim: str) -> None:
+    """A field of order 1 bounded through order 2, in the checker's words
+    (`bounded_partials._ask_template`): also where the bound is not taken apart, as it holds a
+    number whose partials no step gives (ADR 153)."""
+    program = (
+        quarter()
+        + 'q = unknown("q")\nG = field("G", "1", of=[q], order=1)\n'
+        + OWN_NAMES.format(given="b > 0", claim=claim).replace("def own_names", "def fielded")
+        + LEMMA
+    )
+    assert problem(program) == (
+        "a bound on partial derivatives of order 2 of field G needs it of order 2: declare it so"
+    )
+
+
+def test_a_field_not_at_a_slot_of_the_bound_is_not_asked_its_order() -> None:
+    """G(2) does not move with b, so a bound through order 2 asks nothing of G's order, as the
+    checker asks it only of what a slot of `of` reaches: the claim then asks its instance."""
+    program = (
+        quarter()
+        + 'q = unknown("q")\nG = field("G", "1", of=[q], order=1)\n'
+        + OWN_NAMES.format(
+            given="b > 0", claim="partials_at_most(G(2) * b, of=[b], orders=(0, 2), bound=C)"
+        ).replace("def own_names", "def fielded")
+        + LEMMA
+    )
+    assert problem(program) == (
+        "unproved theorem 'fielded' speaks of unknowns but has no checked instance; give one with "
+        "`@theorem(example=[x == 2, ...])`"
+    )

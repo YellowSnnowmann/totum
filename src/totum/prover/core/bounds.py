@@ -114,6 +114,7 @@ def partials_at_most(
     if not axes:
         raise ChemError("say in which unknowns, as of=[y]")
     _ask_orders_of_definitions(tops, axes, orders[1])
+    _ask_orders_of_fields(tops, axes, orders[1])
     most = _formula(bound)
     if most is None or most.dimension != unit:
         raise ChemError("the bound of partial derivatives is a formula in their unit")
@@ -232,6 +233,27 @@ def _ask_orders_of_definitions(
             raise ChemError(_base_past(most, definition.name))
         if tangent and most > 1:
             raise ChemError(_OF_THE_MOTION)
+
+
+def _ask_orders_of_fields(formulas: Sequence[Unknown], axes: Sequence[_Name], most: int) -> None:
+    """Of each derivative of a field at arguments that hold an unknown of `of`, that the field has
+    the order of the derivative and `most` more, as `certificates/bounded_partials._ask_template`
+    asks, in its words. Taking a bound apart refused it too, in other words; a bound whose
+    partials no step gives is not taken apart (ADR 153), so it is asked here of every bound."""
+    differentiated = {name.number for name in axes}
+    for name in _all_names_in(*(part for one in formulas for part in _parts_of(one))):
+        jet = name.jet
+        if jet is None:
+            continue
+        inside = _all_names_in(*(part for one in jet.arguments for part in _parts_of(one)))
+        if not {one.number for one in inside} & differentiated:
+            continue
+        needed = sum(jet.index) + most
+        if needed > jet.field._order:
+            raise ChemError(
+                f"a bound on partial derivatives of order {most} of field {jet.field._name} "
+                f"needs it of order {needed}: declare it so"
+            )
 
 
 def _split(claim: Claim) -> tuple[_Name, Unknown] | None:
