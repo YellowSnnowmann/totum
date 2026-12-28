@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from fractions import Fraction
 from math import isqrt, lcm
 
+from totum.certificates.polynomials import _square_root
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _has_waves, _Key, _multiply, _reduce_waves, _written_out
 from totum.prover.core.cases import _HIGH_DEGREE, _a_case, _Case, _cases, _value
@@ -761,7 +762,21 @@ def _shown(
             second = _found(by, strict, hints) if first else None
             if first and second:
                 return ByRoot(goal, strict, first, second)
-    return None
+    return None if strict else _as_a_square(goal)
+
+
+def _as_a_square(goal: Polynomial) -> Sum | None:
+    """That a goal written as q * q is not below zero, as what `abs` takes the root of is: one part,
+    q squared, if it is one (`polynomials._square_root`, as the second checker reads a square).
+
+    It is asked only where the search above finds nothing, so that each goal it shows keeps the
+    proof it had. The search finds none for some squares of many terms, such as of g1 - g2 with g1
+    and g2 sums of two squares or more, which is under the root of the less of two squared
+    distances in the plane, (g1 + g2 - |g1 - g2|) / 2. The second checker takes the sum as any
+    other: q times q, less the goal, is 0.
+    """
+    root = _square_root(dict(goal))
+    return None if root is None else Sum(goal, False, [(Fraction(1), (), (root,))])
 
 
 def _plainly(goal: Polynomial, strict: bool) -> Sum | None:

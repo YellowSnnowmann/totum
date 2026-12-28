@@ -140,14 +140,20 @@ def _ask_about(d: Follow, shown: Shown, word: str, window: bool) -> None:
 
 def _other_side(d: Follow, f: Unknown, claims: Sequence[Claim], sign: int, word: str) -> int:
     """The first claim P with which f + sign P is made of the arguments alone, as the checker asks
-    of the claim that the step names."""
+    of the claim that the step names.
+
+    It is asked of c as written, its top and what it is divided by, as the checker reads c
+    (`extremes._other_side`, `_unknowns`): not of a root that c was made of and that cancelled,
+    such as |g1 - g2| in f = (g1 + g2 - |g1 - g2|) / 2 when P is f >= 0. f has a value at every
+    moment of the motion (`follows._check_extremes`), and P at every moment that the cited
+    theorem speaks of, so c, which is f + sign P, is the number that c as written is there."""
     args = {one.number for one in d.arguments}
     for k, claim in enumerate(claims):
         if claim.kind not in (">=", ">", "=="):
             continue
         c = f + claim.of * sign
         if not c.below and all(
-            not _is_ordinary_name(one) or one.number in args for one in _all_names_in(*_parts_of(c))
+            not _is_ordinary_name(one) or one.number in args for one in _all_names_in(c.top)
         ):
             return k
     raise ChemError(

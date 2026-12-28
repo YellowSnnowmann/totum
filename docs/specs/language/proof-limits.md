@@ -283,6 +283,9 @@ numbers is a number of its arguments ([ADR 148](../../adr/0148-the-least-or-grea
 - Nothing says that a statement's own motion, from the definition's start, is on one side of it at each moment.
 - `over_window` cites a `lasts` alone (not a `joined`), with no events and no `when`, and `in_window` a `lasts_for`
   with no event: one with an event follows the motion with its jumps.
+- A least of several formulas is the leasts of groups of one or two, with the less of them in the claim
+  ([ADR 154](../../adr/0154-the-least-of-several-formulas.md)): min of three in one formula is refused, as `abs` writes
+  out the inner root's square, and so is an example of a claim with the less of three leasts or more.
 
 ## Bounds on pi
 

@@ -294,13 +294,18 @@ def _met_by_theorems(claims: Sequence[Claim], case: _Case) -> bool:
     meets a claim with one only if a shown claim about numbers says exactly that claim at the
     example's exact numbers (`meets=[...]`, ADR 126). It is a guard against a theorem about no
     motion, as `_has_a_case` is, and not a check that the theorem is true.
+
+    The numbers are put in with nothing asked of a root of what is written as a square, as `abs`
+    writes |A - B| (`_replaced`, `squares`): it is not below zero wherever what it is made of has a
+    value, and a number that a motion defines has none here to ask with. Every other root, and
+    each divisor, is asked of as before. What comes out is only compared with what is shown.
     """
     put = {
         number: Unknown({ONE: value}, {}, _names[number].dimension)
         for number, value in case.items()
     }
     for claim in claims:
-        here = _replaced(claim.of, put, True)
+        here = _replaced(claim.of, put, True, squares=True)
         if not any(
             known.kind == claim.kind
             and dict(known.of.top) == dict(here.top)

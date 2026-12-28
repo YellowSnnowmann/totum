@@ -215,7 +215,8 @@ programs of the wave-6 compare, the words and the work are those of the base, by
   formula of `same_for_all`, or differentiated.
 - The own-motion fact: that a statement whose rates and start are the definition's at fixed A is on the right side of
   m(A) at each of its moments (the design's W5-Q1b).
-- `over` citing a `joined`; f with fields, whole numbers, floors, a least of several, integrals or tangents; the
+- `over` citing a `joined`; f with fields, whole numbers, floors, integrals or tangents (a least of several is the
+  leasts of groups, [ADR 154](0154-the-least-of-several-formulas.md)); the
   moment at which it is reached, as a number; a refusal of a let name like an extreme's (review B42): names of
   ADR 136 are not asked against extremes, so far.
 - The prover does not look for `over_window` or `in_window` itself; they are given in `using`. It picks the first

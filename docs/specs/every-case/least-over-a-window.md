@@ -104,6 +104,31 @@ greatest). A strict P still gives `>=`: the least of numbers above c may be c.
 end of which f + Q (f - Q for a greatest) is a formula c of the arguments, and its time not past T(A). It gives
 c(A) - m >= 0 for a least and m - c(A) >= 0 for a greatest, or > 0 if Q is strict.
 
+## The least of several formulas
+
+The less of two formulas is one formula: min(a, b) = (a + b - |a - b|)/2, and `abs` writes |a - b| as the root of
+(a - b)^2, which has a value whatever is true. The least of more is the less of the leasts of groups of one or two,
+as the least of a min is the min of the leasts ([ADR 154](../../adr/0154-the-least-of-several-formulas.md)). For
+three balls on a table, with g1, g2 and g3 the squared distances 1-2, 1-3 and 2-3:
+
+```python
+near = (g1 + g2 - abs(g1 - g2)) / 2
+roll = follow(
+    "roll", rates, of=args, start=start, clock=s, at_time=T, least={"near": near, "far": g3}
+)
+
+
+def gap(at):
+    n, f = roll.bound("near")(*at), roll.bound("far")(*at)
+    return (n + f - abs(n - f)) / 2
+```
+
+`over_window(roll, "near", ...)` cites a `lasts` with `so=[near >= 0]`, and `show(gap(A) >= 0, using=[...])` follows
+from the two. A stated claim with |n - f| meets its example by a theorem of `meets`, as for one number. min of three in
+one formula is refused: `abs` writes the inner root's square out, so the outer root is of no square as written. So is
+the example of a claim with the less of three leasts or more. `tests/test_least_of_several.py` holds the whole
+programs.
+
 ## Not done
 
 - A window up to the first moment of an `until`, from a moment that is waited for, or between events; a window of
