@@ -220,11 +220,11 @@ programs of the wave-6 compare, the words and the work are those of the base, by
   moment at which it is reached, as a number; a refusal of a let name like an extreme's (review B42): names of
   ADR 136 are not asked against extremes, so far.
 - The prover does not look for `over_window` or `in_window` itself; they are given in `using`. It picks the first
-  claim of the cited theorem that has a formula of the arguments on its other side. In two places it is stricter
-  than the second checker: it asks the cited theorem's fixed numbers to be among the arguments where the checker
-  asks them to be exactly those that are there, and it takes no other side that divides (`1/(1 + w^2)` less
-  itself), which the checker would take. Neither gives a false claim; a file that the checker would take may not
-  be written.
+  claim of the cited theorem that has a formula of the arguments on its other side. It takes no other side that
+  divides (`1/(1 + w^2)` less itself), which the checker would take: that gives no false claim, but a file that the
+  checker would take may not be written. (It asked the cited theorem's fixed numbers only to be among the
+  arguments, where the checker asks them to be exactly the arguments that are in it; since
+  [ADR 154](0154-the-least-of-several-formulas.md) it asks the same.)
 - The site's reader of the five-part atom, `extremes` and the new line.
 
 ## Consequences

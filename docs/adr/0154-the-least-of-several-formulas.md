@@ -61,9 +61,15 @@ gap = (n + f - abs(n - f)) / 2  # n, f: roll.bound("near")(...), roll.bound("far
 - min of three or more in one formula of a least: still refused, as the inner root's square is written out.
 - A claim with the less of three leasts or more, as nested `abs` of numbers that a motion defines: its example is
   asked a value of the outer root, which is of no square as written, and the prover shows little of nested mins.
-- The prover asks the fixed numbers of what `over_window` cites to be among the arguments, and the checker asks them
-  to be the arguments that it names: a `lasts` that does not hold an argument fixed is written, and then refused by
-  the checker. Unchanged here.
+
+## Also changed
+
+- The prover asked the fixed numbers of what `over_window` and `in_window` cite only to be among the arguments, and
+  the checker asks them to be every argument that is in the cited theorem. So a `lasts` that speaks of an argument
+  and does not hold it fixed (one that nothing given or followed speaks of, which may be any number at each moment)
+  was written and then refused by the checker. The prover now asks what the checker asks, in its words: "what
+  `over_window` cites holds other numbers fixed than the arguments of the motion". `ends` has the same gap in the
+  prover (`follows._ask_about`), and is not changed here.
 
 ## Consequences
 

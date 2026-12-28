@@ -971,6 +971,77 @@ def test_the_page_shows_what_the_checker_prints() -> None:
     assert said(written(program))["its_lowest_point"] == printed.splitlines()
 
 
+NOT_HELD = """
+z, w, c, u2, t2, u, t = (unknown(n) for n in ("z", "w", "c", "u2", "t2", "u", "t"))
+low = follow(
+    "low",
+    [(z, w), (w, -1), (c, 1)],
+    of=[u2, t2],
+    start=[(z, 0), (w, u2), (c, 0)],
+    clock=c,
+    at_time=t2,
+    least={"m": z**2},
+)
+
+
+@theorem
+def it_is_never_below_0():
+    \"\"\"The window speaks of t2, but nothing holds it fixed: it is of any t2 at each moment.\"\"\"
+    return lasts(
+        low.motion, throughout=[t2 - c >= 0], always=[], never_falls=[c >= 0], so=[z**2 >= 0]
+    )
+
+
+@theorem
+def its_least_is_not_below_0():
+    with given(t >= 0):
+        return show(
+            low.bound("m")(u, t) >= 0,
+            using=[over_window(low, "m", at=[u, t], by=it_is_never_below_0)],
+        )
+"""
+
+
+NOT_HELD_IN_THE_RATES = """
+z, c, u2, t2, u, t = (unknown(n) for n in ("z", "c", "u2", "t2", "u", "t"))
+drift = follow(
+    "drift", [(z, u2), (c, 1)], of=[u2, t2], start=[(z, 0), (c, 0)], clock=c, at_time=t2,
+    least={"m": z**2},
+)
+
+
+@theorem
+def it_is_never_below_0():
+    \"\"\"The rate speaks of u2, but nothing holds it fixed.\"\"\"
+    with given(t2 >= 0):
+        return lasts(
+            drift.motion, throughout=[t2 - c >= 0], always=[], never_falls=[c >= 0],
+            so=[z**2 >= 0],
+        )
+
+
+@theorem
+def its_least_is_not_below_0():
+    with given(t >= 0):
+        return show(
+            drift.bound("m")(u, t) >= 0,
+            using=[over_window(drift, "m", at=[u, t], by=it_is_never_below_0)],
+        )
+"""
+
+
+@pytest.mark.parametrize("program", [NOT_HELD, NOT_HELD_IN_THE_RATES])
+def test_a_cited_theorem_that_does_not_hold_an_argument_fixed_is_refused_by_the_prover(
+    program: str,
+) -> None:
+    """The checker asks the fixed numbers of what `over` cites to be the arguments that are in it
+    (`follow_steps._cited`); the prover asks the same, in its words, before it writes the file:
+    of an argument in the window, and of one in the rates."""
+    assert problem(program) == (
+        "what `over_window` cites holds other numbers fixed than the arguments of the motion"
+    )
+
+
 def test_a_claim_with_no_side_is_refused() -> None:
     """B38: a claim with != at the moment says nothing on one side of the number."""
 
@@ -1167,8 +1238,9 @@ def false_claim():
 
 
 def written_with_events(program: str, monkeypatch: pytest.MonkeyPatch) -> Data:
-    """A file that the prover refuses, written with its refusal of events taken away: so that the
-    second checker is shown to refuse it on its own."""
+    """A file that the prover refuses, written with its refusal of events taken away, and of a
+    cited theorem that does not hold each argument in it fixed: so that the second checker is shown
+    to refuse it on its own."""
     import dataclasses
 
     from totum.prover.motions import extremes as prover
@@ -1176,7 +1248,8 @@ def written_with_events(program: str, monkeypatch: pytest.MonkeyPatch) -> Data:
     asked = prover._ask_about
 
     def lax(d: Any, shown: Any, word: str, window: bool) -> None:
-        asked(d, dataclasses.replace(shown, events=()), word, window)
+        held = shown.fixed | {one.number for one in d.arguments}
+        asked(d, dataclasses.replace(shown, events=(), fixed=held), word, window)
 
     monkeypatch.setattr(prover, "_ask_about", lax)
     return written_now(program)
