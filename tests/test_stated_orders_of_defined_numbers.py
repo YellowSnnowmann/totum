@@ -261,6 +261,10 @@ def its_least_has_small_slopes():
 
 # --- The prover asks a template what the checker asks, in its words (ADR 153, 2(d)). ---
 
+WHOLE = quarter() + 'n = unknown("n", whole=True)\n'
+ITS_SLOTS = bounded_partials._ITS_SLOTS
+NOT_ITS_KIND = bounded_partials._NOT_ITS_KIND
+
 
 @pytest.mark.parametrize(
     ("program", "number", "most", "words"),
@@ -270,8 +274,15 @@ def its_least_has_small_slopes():
         (quarter(1), "quarter.end(s, by=k1)(a, b)", 0, bounded_partials._ONE_ORDER),
         (quarter(), "quarter.end(s, by=k1)(a, b)", 1, bounded_partials._ITSELF),
         (quarter(), "quarter.end(dx)(a, b)", 2, bounded_partials._OF_THE_MOTION),
+        (WHOLE, "quarter.end(s)(a, b) + n * b", 2, ITS_SLOTS),
+        (quarter(), "quarter.end(s)(a, b) + sin(whole_turn(1) * b)", 2, NOT_ITS_KIND),
+        (quarter(), "quarter.end(s)(a, b) + least(b, a)", 2, NOT_ITS_KIND),
+        (TURNS + 'n = unknown("n", whole=True)\n', "turns.end(th)(b, a) + n * b", 1, ITS_SLOTS),
     ],
-    ids=["past-the-order", "of-order-one", "a-derivative-of-order-one", "a-derivative", "tangent"],
+    ids=[
+        *("past-the-order", "of-order-one", "a-derivative-of-order-one", "a-derivative"),
+        *("tangent", "a-whole-number", "a-whole-turn", "a-least", "a-whole-number-of-order-one"),
+    ],
 )
 def test_the_prover_refuses_what_the_checker_refuses(
     program: str, number: str, most: int, words: str

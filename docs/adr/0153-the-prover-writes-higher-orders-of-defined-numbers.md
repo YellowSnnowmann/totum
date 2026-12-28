@@ -52,7 +52,11 @@ No new word, rule, step, atom kind or file field, and nothing in `src/totum/cert
    meets. For the same reason the order of each field's derivative there is asked up front, as the checker asks
    it: "a bound on partial derivatives of order 2 of field G needs it of order 2: declare it so". Taking the bound
    apart refused it in other words ("field G has declared order 1; need order 2"), and one held beside a number of
-   Decision 1 was taken until the prover checked its own file again.
+   Decision 1 was taken until the prover checked its own file again. So, first of all, is what the template is made
+   of: no whole number ("the formulas of a bound on partial derivatives are made of its slots alone"), and each atom
+   of a kind that the checker takes ("a bound on partial derivatives is of sums, products, roots, one over, waves,
+   e, logs, atan, erf, fields and numbers that a motion defines, of its slots"), as the writer would write it
+   (`bounds._ask_kinds`).
 
 4. **A definition's own names are in no other part of the statement**, as the second checker asks of every
    statement (`follows._check_definitions`, its rule 5): "an unknown or an argument of a motion that defines numbers
@@ -115,6 +119,7 @@ give the same words and the same units. The prover walks each claim's names once
 ## Consequences
 
 - `prover/motion.py` (`_ask_fresh`), `prover/core/given.py` (`_beyond_meets`, `_with_each_partial`, `_no_example_can_meet`, `_instance_counterexample`)
-  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_orders_of_definitions`, `_ask_orders_of_fields`).
+  and `prover/core/bounds.py` (`_partials_no_step_gives`, `_ask_kinds`, `_ask_orders_of_definitions`,
+  `_ask_orders_of_fields`).
 - `tests/test_stated_orders_of_defined_numbers.py` holds the programs, from the prover through
   `python -m totum.certificates`, the refusals in both checkers, and the forged files.

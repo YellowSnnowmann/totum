@@ -19,7 +19,10 @@ from math import comb
 from typing import TYPE_CHECKING
 
 from totum.certificates.bounded_partials import (
+    _ITS_SLOTS,
     _ITSELF,
+    _KINDS_IN,
+    _NOT_ITS_KIND,
     _OF_THE_MOTION,
     _ONE_ORDER,
     _base_past,
@@ -88,6 +91,7 @@ def partials_at_most(
         for one in read
         if one is not None
     ]
+    _ask_kinds(tops)
     _ask_plain_definitions(tops)
     unit = tops[0].dimension
     if any(one.dimension != unit for one in tops):
@@ -158,6 +162,59 @@ def partials_at_most(
         _bounds[key] = found
     whole = Unknown({((found.number, 1),): Fraction(1)}, {}, unit)
     return Claim(most - whole, ">=")
+
+
+def _ask_kinds(formulas: Sequence[Unknown]) -> None:
+    """What a template is made of, as `certificates/bounded_partials._ask_template` asks first, in
+    its words: no whole number, as its unknowns are its slots alone, and each atom, at any depth,
+    of a kind that a bound in a claim of `show` takes (ADR 147). Taking the bound apart refused
+    most others in other words; a bound whose partials no step gives is not taken apart
+    (ADR 153), so it is asked here of every bound."""
+    names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+    if any(name.whole for name in names):
+        raise ChemError(_ITS_SLOTS)
+    if any(_kind_written(name) not in _KINDS_IN for name in names):
+        raise ChemError(_NOT_ITS_KIND)
+
+
+def _kind_written(name: _Name) -> str:
+    """The kind of the atom that the writer gives a name (`witness/table._Table.name`), asked in
+    its order."""
+    if name.follow is not None:
+        return "follow"
+    if name.bound is not None:
+        return "partials"
+    if name.jet is not None:
+        return "jet"
+    if name.box_root is not None:
+        return "box_root"
+    if name.integral is not None:
+        return "integral"
+    if name.opened is not None:
+        return "open"
+    if name.least is not None:
+        return "least"
+    if name.inverse is not None:
+        return "inverse"
+    if name.exp is not None:
+        return "exp"
+    if name.log is not None:
+        return "log"
+    if name.complex_rule is not None:
+        return str(name.complex_rule.kind)
+    if name.analytic is not None:
+        return str(name.analytic)
+    if name.trig is not None:
+        return str(name.trig)
+    if name.pi_symbol:
+        return "pi"
+    if name.whole:
+        return "whole"
+    if name.whole_turn:
+        return "whole_turn"
+    if name.square is not None:
+        return "root"
+    return "unknown"
 
 
 def _ask_plain_definitions(formulas: Sequence[Unknown]) -> None:
