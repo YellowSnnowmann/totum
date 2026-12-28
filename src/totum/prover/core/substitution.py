@@ -98,11 +98,12 @@ def _replaced(
     With `formal`, nothing is asked of what is put in: see `_Formal`.
 
     With `squares`, nothing is asked of a root of what is written as a square, q * q, as `abs`
-    writes |q|: with what is put in, it is the square of q with that put in, which is not below
-    zero wherever that has a value. All else is asked as without it. The check of an example
-    (`given._met_by_theorems`) puts its numbers in so: a number that a motion defines has no value
-    there to ask with, and the check only compares what comes out with what a theorem of `meets`
-    shows (ADR 126).
+    writes |q|, where asking would stop for a number that a motion defines with no value: with
+    what is put in, it is the square of q with that put in, which is not below zero wherever that
+    has a value. What the asking notes before it stops is noted. All else is asked as without it.
+    The check of an example (`given._met_by_theorems`) puts its numbers in so: a number that a
+    motion defines has no value there to ask with, and the check only compares what comes out with
+    what a theorem of `meets` shows (ADR 126).
     """
     formula._without_partial("substitute into")
     if not _mentions(formula, by):
@@ -341,7 +342,16 @@ def _one_put_in(
     )
     if formal is not None:
         return formal.root(inside)
-    if squares and _square_root(dict(name.square)) is not None:
-        # name.square is q * q as written, so what is put in is (q put in) * (q put in).
-        return inside._root()
+    if squares and not inside.never_negative and _square_root(dict(name.square)) is not None:
+        # Imported here: both import this module.
+        from totum.prover.core.claims import Claim
+        from totum.prover.core.domains import _is_defined
+
+        # `square_root` asks this, and stops only where a number that a motion defines in it has
+        # no value. There alone nothing is asked, as name.square is q * q as written, so what is
+        # put in is (q put in)^2. What the asked way notes before it stops is noted all the same.
+        asked: Claim = inside >= inside * 0
+        if not _is_defined(asked.of) and asked._waits_for_an_end():
+            asked._note_what_it_speaks_of()
+            return inside._root()
     return inside.square_root()

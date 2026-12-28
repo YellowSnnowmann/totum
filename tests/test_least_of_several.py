@@ -379,6 +379,114 @@ def test_the_example_check_still_asks_a_root_of_what_is_no_square() -> None:
     ]
 
 
+PI_INSIDE = (
+    SHELF.split("\ndef less")[0]
+    + """
+
+@theorem
+def pi_at_the_example():
+    return show(
+        shelf.bound("ball")(0, 1, 2) + abs(pi_angle - 4) + 3 > 0,
+        using=[lowest("ball", [0, 1, 2])],
+    )
+
+
+@theorem(example=[p == 1])
+def a_claim_that_states_another_inside():
+    @theorem(example=[p == 0, h == 1, t == 2], meets=[pi_at_the_example])
+    def the_ball_and_pi():
+        with stated("the ball's least, and the exact pi"):
+            with given(p >= 0, h >= 0, t > 0):
+                return show(shelf.bound("ball")(p, h, t) + abs(pi_angle * h - 4) + 3 > 0)
+
+    return show(p**2 >= 0)
+"""
+)
+
+
+def _evidence_of(program: str, name: str) -> str:
+    result = ran(program)
+    assert result.ok, result.problems
+    [found] = [str(one.evidence) for one in result.theorems if one.name == name]
+    return found
+
+
+def test_the_example_check_notes_what_the_asked_way_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The root of (pi h - 4)^2 at the example has a value, so it is asked as without `squares`,
+    and the claim that the example is checked in rests on the trig circle, as the exact pi is in
+    it. A claim made inside another passes what it notes on to that one."""
+    with_squares = _evidence_of(PI_INSIDE, "a_claim_that_states_another_inside")
+
+    def asked(*args: Any, **words: Any) -> Any:
+        return _replaced(*args, **{**words, "squares": False})
+
+    monkeypatch.setattr("totum.prover.core.given._replaced", asked)
+    assert with_squares == _evidence_of(PI_INSIDE, "a_claim_that_states_another_inside")
+    assert with_squares.startswith(
+        "theorem 'a_claim_that_states_another_inside': rests on the trig circle, sorry and "
+        "assumptions"
+    )
+
+
+def inside_another(at_the_example: str, claim: str) -> str:
+    """A program whose theorem states one inside it, with the claim `claim` at (p, h, t) and its
+    example (0, 1, 2) met by a theorem that shows `at_the_example`."""
+    return SHELF.split("\ndef less")[0] + dedent(
+        f"""
+
+        @theorem
+        def at_the_example():
+            return show({at_the_example}, using=[lowest("ball", [0, 1, 2])])
+
+
+        @theorem(example=[p == 1])
+        def a_claim_that_states_another_inside():
+            @theorem(example=[p == 0, h == 1, t == 2], meets=[at_the_example])
+            def stated_inside():
+                with stated("a claim of the ball's least"):
+                    with given(p >= 0, h >= 0, t > 0):
+                        return show({claim})
+
+            return show(p**2 >= 0)
+        """
+    )
+
+
+def test_where_nothing_is_asked_what_the_asking_notes_first_is_noted() -> None:
+    """The root of (pi h - b)^2, with b the ball's least: at the example b has no value, so the
+    root is made with nothing asked, and the exact pi in it is noted as the asking would note it
+    before it stops."""
+    program = inside_another(
+        'abs(pi_angle - shelf.bound("ball")(0, 1, 2)) + 1 > 0',
+        'abs(pi_angle * h - shelf.bound("ball")(p, h, t)) + 1 > 0',
+    )
+    assert _evidence_of(program, "a_claim_that_states_another_inside").startswith(
+        "theorem 'a_claim_that_states_another_inside': rests on the trig circle, sorry and "
+        "assumptions"
+    )
+
+
+def test_a_root_of_what_is_not_below_zero_as_built_is_not_asked_either_way(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """(pi h b)^2 is put in as a product of squares, which `square_root` takes with nothing asked
+    and nothing noted: so it is taken so with `squares` too."""
+    program = inside_another(
+        'abs(pi_angle * shelf.bound("ball")(0, 1, 2)) + 1 > 0',
+        'abs(pi_angle * h * shelf.bound("ball")(p, h, t)) + 1 > 0',
+    )
+    with_squares = _evidence_of(program, "a_claim_that_states_another_inside")
+
+    def asked(*args: Any, **words: Any) -> Any:
+        return _replaced(*args, **{**words, "squares": False})
+
+    monkeypatch.setattr("totum.prover.core.given._replaced", asked)
+    assert with_squares == _evidence_of(program, "a_claim_that_states_another_inside")
+    assert with_squares.startswith(
+        "theorem 'a_claim_that_states_another_inside': rests on sorry and assumptions"
+    )
+
+
 def test_the_search_shows_a_square_of_many_terms_as_one_square() -> None:
     q1, q2, z1, z2 = (unknown(n) for n in ("q1", "q2", "z1", "z2"))
     g1, g2 = q1**2 + q2**2, z1**2 + z2**2

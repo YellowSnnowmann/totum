@@ -24,7 +24,7 @@ from totum.prover.core.arithmetic import _multiply, _written_out
 from totum.prover.core.cases import _HIGH_DEGREE, _a_case, _spoken
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.search import _degree, _not_zero, _shown
-from totum.prover.core.state import _Choice, _now
+from totum.prover.core.state import _Choice, _Name, _now
 from totum.prover.core.unknowns import (
     Unknown,
     _all_names_in,
@@ -124,19 +124,29 @@ class Claim:
         finally:
             _now.given[:] = [one for one in _now.given if not any(one is a for a in added)]
 
-    def _proof_here(self, hints: Sequence[Polynomial], quickly: bool) -> Proof | None:
+    def _note_what_it_speaks_of(self) -> None:
+        """Note what each proof of this claim notes first, before it asks anything: the
+        measurements that it speaks of, and the trig circle for a wave or the exact pi in it."""
         names = _all_names_in(self.of.top, *(key.base for key in self.of.below))
         _note_measurements(names)
         if any(name.trig is not None or name.pi_symbol or name.whole_turn for name in names):
             note(trig=True)
-        if not _is_defined(self.of):
-            from totum.prover.core.domains import _ended  # It imports this module.
 
-            waiting = [
-                one
-                for one in _all_names_in(*_parts_of(self.of))
-                if one.follow is not None and not _ended(one)
-            ]
+    def _waits_for_an_end(self) -> list[_Name]:
+        """Each number that a motion defines, in what this claim is made of, that has no value
+        yet. A proof of a claim that has no value stops at the first of them (`_proof_here`)."""
+        from totum.prover.core.domains import _ended  # It imports this module.
+
+        return [
+            one
+            for one in _all_names_in(*_parts_of(self.of))
+            if one.follow is not None and not _ended(one)
+        ]
+
+    def _proof_here(self, hints: Sequence[Polynomial], quickly: bool) -> Proof | None:
+        self._note_what_it_speaks_of()
+        if not _is_defined(self.of):
+            waiting = self._waits_for_an_end()
             if waiting:
                 raise ChemError(
                     f"'{self}' speaks of {waiting[0].text}, a number that a motion defines, which "

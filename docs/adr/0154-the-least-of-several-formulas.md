@@ -31,9 +31,11 @@ The second checker is not changed. The prover:
    asked where the search finds a proof, so each goal that was shown keeps its proof, and a goal `> 0` is never shown
    so (q may be 0).
 3. Puts an example's numbers into a claim (`given._met_by_theorems`) with nothing asked of a root of what is written as
-   a square (`_replaced`, `squares`): with the numbers in, it is the square of q with them in, which is not below 0
-   wherever that has a value. Every other root, divisor and log is asked as before. The check only compares what
-   comes out with what a theorem of `meets` shows, which shows that the root has a value there.
+   a square (`_replaced`, `squares`), where the asking would stop for a number that a motion defines with no value:
+   with the numbers in, it is the square of q with them in, which is not below 0 wherever that has a value. Where the
+   asking can go on, it is asked as before, and it notes what it speaks of (the trig circle, measurements) first in
+   both ways, so a claim rests on the same things. Every other root, divisor and log is asked as before. The check
+   only compares what comes out with what a theorem of `meets` shows, which shows that the root has a value there.
 
 So the least of several formulas is written as the least of groups of one or two, each named with `least=`, and the
 claim takes the less of them: an inf of a min is the min of the infs.
