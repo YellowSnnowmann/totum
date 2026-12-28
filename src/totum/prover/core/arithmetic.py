@@ -68,11 +68,14 @@ _Terms = tuple[tuple[Monomial, Fraction], ...]
 
 class _Kept:
     """Polynomials worked out before, by a key: the least recently used goes first, so that the
-    keys and polynomials held never have more than `most` terms in all (`size` counts a key's).
+    keys and polynomials held never have more than `most` terms in all (`size` counts a key's), each
+    entry counting one more, so that one with no terms counts too.
 
     What it holds is only what a pure function gave, so to drop any of it changes nothing but
     the time. It is emptied when a program has run (`forget_kept`), as the same parts seldom
-    come back in another, and a long session (the tests, the site) should not hold them.
+    come back in another, and a long session (the tests, the site) should not hold them. What
+    runs after that (writing the proofs) may fill it again, never past `most`, until the next
+    program has run.
     """
 
     def __init__(self, most: int) -> None:
@@ -95,7 +98,7 @@ class _Kept:
                 self._found.move_to_end(key)
                 return found[0]
         terms = made()
-        weight = size + len(terms)
+        weight = 1 + size + len(terms)
         if weight > self.most:
             return terms
         with self._lock:

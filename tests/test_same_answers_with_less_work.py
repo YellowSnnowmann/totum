@@ -273,10 +273,22 @@ def test_a_product_of_parts_is_kept_with_the_order_of_its_terms(roots: list[int]
         assert list(_expanded((number, turned, squares)).items()) == want
 
 
+def test_what_is_kept_counts_each_entry_even_with_no_terms() -> None:
+    """An entry whose key and polynomial have no terms still counts against what a store may hold,
+    so a store never holds more entries than it may hold terms."""
+    kept = _Kept(10)
+    try:
+        for i in range(50):
+            kept.get(("none", i), 0, lambda: ())
+        assert len(kept) <= 10 and kept.held <= 10
+    finally:
+        arithmetic._ALL_KEPT.remove(kept)
+
+
 def test_what_is_kept_never_holds_more_terms_than_it_may() -> None:
-    """A store of kept polynomials counts the terms of each key and polynomial, lets the least
-    recently used go first once it holds more than it may, keeps nothing larger than all it may
-    hold, and works out nothing that it holds."""
+    """A store of kept polynomials counts the terms of each key and polynomial and one for each
+    entry, lets the least recently used go first once it holds more than it may, keeps nothing
+    larger than all it may hold, and works out nothing that it holds."""
     kept = _Kept(10)
     try:
         made: list[str] = []
@@ -289,17 +301,17 @@ def test_what_is_kept_never_holds_more_terms_than_it_may() -> None:
             return make
 
         assert kept.get("a", 1, terms("a", 3)) == terms("a", 3)()
-        assert kept.get("b", 2, terms("b", 2)) and kept.held == 8 and len(kept) == 2
+        assert kept.get("b", 2, terms("b", 2)) and kept.held == 10 and len(kept) == 2
         made.clear()
         assert kept.get("a", 1, terms("a", 3)) and not made  # Held, and now the last used.
-        kept.get("c", 0, terms("c", 4))  # 12 terms: "b", the least recently used, goes.
-        assert kept.held == 8 and len(kept) == 2
+        kept.get("c", 0, terms("c", 4))  # 15 in all: "b", the least recently used, goes.
+        assert kept.held == 10 and len(kept) == 2
         made.clear()
         kept.get("a", 1, terms("a", 3))
         kept.get("b", 2, terms("b", 2))
         assert made == ["b"] and kept.held <= 10
         assert kept.get("big", 5, terms("big", 6)) and "big" in made
-        assert len(kept) == 2 and kept.held == 8  # What is too large for it pushes nothing out.
+        assert len(kept) == 2 and kept.held == 10  # What is too large for it pushes nothing out.
         made.clear()
         kept.get("big", 5, terms("big", 6))
         assert made == ["big"] and kept.held <= 10
