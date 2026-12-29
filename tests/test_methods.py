@@ -100,6 +100,12 @@ def counts() -> dict[str, Any]:
     return written(ran(COUNTS))
 
 
+def test_refuses_a_tells_that_is_neither_open_nor_shown_by_name(puck: dict[str, Any]) -> None:
+    data, told, _ = copied(puck)
+    del told["method"]
+    assert why(data) == "there is no method"
+
+
 def copied(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """A copy of the file, with the statement that tells, and its method."""
     data = copy.deepcopy(data)

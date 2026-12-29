@@ -759,7 +759,8 @@ def _check_tells(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     A proof about the numbers is made without a motion. The method has to stop also for a start at
     which a rate has no value, and where nothing moves then.
     """
-    method, n = data["method"], len(s.atoms)
+    # A "tells" that is not open has no other field to show it by, and is refused by name.
+    method, n = data.get("method"), len(s.atoms)
     fields = ("starts", "value", "keeps", "first", "count", "sure", "tree")
     _ask(isinstance(method, dict), "there is no method")
     _only(
