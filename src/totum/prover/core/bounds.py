@@ -18,6 +18,7 @@ from fractions import Fraction
 from math import comb
 from typing import TYPE_CHECKING
 
+from totum.certificates.atoms import _at_least
 from totum.certificates.bounded_partials import (
     _ITS_SLOTS,
     _ITSELF,
@@ -311,7 +312,7 @@ def _ask_orders_of_fields(formulas: Sequence[Unknown], axes: Sequence[_Name], mo
         if not {one.number for one in inside} & differentiated:
             continue
         needed = sum(jet.index) + most
-        if needed > jet.field._order:
+        if not _at_least(jet.field._order, needed):
             raise ChemError(
                 f"a bound on partial derivatives of order {most} of field {jet.field._name} "
                 f"needs it of order {needed}: declare it so"

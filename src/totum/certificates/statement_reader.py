@@ -12,7 +12,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from .atom_reader import _read_atoms
-from .atoms import Atom
+from .atoms import Atom, _at_least
 from .bounded_partials import _ask_bounds_in_rule, _check_bounds
 from .constructions import _read_construction
 from .core import (
@@ -366,7 +366,7 @@ def _ask_rates_have_one_motion(atoms: Sequence[Atom], rates: dict[int, Polynomia
     for atom in _reachable(atoms, *rates.values()):
         jet = atoms[atom].jet
         _ask(
-            jet is None or sum(jet.index) + 1 <= jet.order,
+            jet is None or _at_least(jet.order, sum(jet.index) + 1),
             "a field in a rate needs one order more than the derivatives of it there",
         )
 

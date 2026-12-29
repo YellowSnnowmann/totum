@@ -10,7 +10,8 @@ from collections.abc import Mapping
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
+from totum.certificates.atom_reader import _HIGHEST_ORDER
+from totum.certificates.atoms import _COMPLEX_GAMMA, _at_least, _atoms_in
 from totum.certificates.formulas import _change, _has_a_value, _reachable, _window_parts
 from totum.certificates.polynomials import _times
 from totum.motions.joins import _deadline_of, _method_initial_claims
@@ -159,7 +160,8 @@ def _next_jets(table: _Table, atom: int, rates: dict[int, Polynomial]) -> None:
         if not _reachable(table.atoms, argument) & rates.keys():
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
-        if sum(index) <= jet.field._order:
+        # Of a field of every order, up to the index that the second checker reads (ADR 160).
+        if _at_least(jet.field._order, sum(index)) and sum(index) <= _HIGHEST_ORDER:
             higher = _alone_in(jet.field._entry(jet.arguments, index))
             assert higher is not None
             table.name(higher)

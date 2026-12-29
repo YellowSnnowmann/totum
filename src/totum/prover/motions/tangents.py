@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+from totum.certificates.atoms import _at_least
 from totum.certificates.tangents import _MOST_ORDER, _SAID_NOT_SMOOTH, _TOO_LARGE
 from totum.checking.evidence import note_derivatives
 from totum.errors import ChemError
@@ -284,12 +285,12 @@ def _ask_fields_of_order(
         own = sum(jet.index)
         if held & tracked:
             needed = own + order + 1
-            if needed > jet.field._order:
+            if not _at_least(jet.field._order, needed):
                 raise ChemError(
                     f"derivatives of order {order} in the start need field {jet.field._name} of "
                     f"order {needed}, one more than its derivatives in their rates: declare it so"
                 )
-        elif own + order > jet.field._order:
+        elif not _at_least(jet.field._order, own + order):
             raise ChemError(
                 f"field {jet.field._name} is at what the start does not move; derivatives of order "
                 f"{order} in the start still need it of order {own + order}: declare it so"

@@ -48,8 +48,8 @@ def _chosen_in_where(name: str) -> str:
     )
 
 
-def _jet_of(atoms: Sequence[Atom], name: str) -> tuple[tuple[int, ...], int]:
-    """The coordinates of a field, as atoms, and its order."""
+def _jet_of(atoms: Sequence[Atom], name: str) -> tuple[tuple[int, ...], int | None]:
+    """The coordinates of a field, as atoms, and its order (None: every order, ADR 160)."""
     jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
     return tuple(axis for axis, _ in jet.coordinates), jet.order
 

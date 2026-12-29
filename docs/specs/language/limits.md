@@ -341,9 +341,10 @@ the prover refuses first what it would write past one, in the checker's words
 ([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md),
 [the sizes of a file](../certificates/format.md#the-sizes-that-a-file-may-have)). A name has at most
 1,000 characters: of an unknown, a field, a whole number, a family, a motion of `follow`, a theorem
-or a law. A field has an order of at most 32. A proof is not written for a formula with a power above
-1,000 or a number with more than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for
-a Hamiltonian of more than 32 rows.
+or a law. A field has an order of at most 32, or every order (`order=None`), and a jet an index of
+at most 32. A proof is not written for a formula with a power above 1,000 or a number with more
+than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for a Hamiltonian of more
+than 32 rows.
 How long a statement's words may be, and its numbers, is in [ADR 129](../../adr/0129-bounded-work-for-every-check.md#printing).
 
 ## Names in the printed words

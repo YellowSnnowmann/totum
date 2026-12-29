@@ -12,7 +12,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Callable, Container, Iterable, Sequence, Set
 from dataclasses import replace
 
-from .atoms import Atom
+from .atoms import Atom, _through
 from .core import Claim, Polynomial, Refused, _ask
 from .frees import _atoms_in_all, _fields_named, _free, _Frees
 from .lets import _MOST_WORDS, _WORDS_TOO_LONG, _bound_name, _mixed_name, _moved_name
@@ -794,7 +794,7 @@ def _claims_under_one_choice_words(
             else ""
         )
         lines.append(
-            f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}{everywhere}"
         )
     for number, claim in enumerate(rests, start=1):
         lines.append(f"claim {number} of {len(views)}:")
@@ -824,7 +824,7 @@ def _field_in_words(
         else f"made of ({coordinates}) alone"
     )
     return (
-        f"a field {_shown_name(name)} of ({coordinates}) through order {jet.order}, {made}, "
+        f"a field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}, {made}, "
         "defined at every point"
     )
 
@@ -1175,7 +1175,7 @@ def _words(
             else ""
         )
         lines.append(
-            f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}{everywhere}"
         )
     if not definitions_said:
         lines += _definitions_in_words(s, naming)

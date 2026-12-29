@@ -119,4 +119,6 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 
 [ADR 159](0159-a-bound-claimed-of-a-chosen-field.md) lets `claimed_everywhere` claim a bound on partial derivatives of a chosen field: stated it is said, and shown it is shown from the witness, by each partial of it in the range at every point of `where`, from what is given of the lists alone.
 
+[ADR 160](0160-fields-of-every-order.md) lets a field be of every order, `order=None`, a smooth field, printed "through every order": every rule asks a field's order only as "at least so much", by one helper, and the index of each jet stays at most 32. A bound of every order (its part A2) is not done yet.
+
 [ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) asks that the `where` of what is claimed at every point name no chosen number or field, only its points and what the lists hold, as a choice could else leave it no point and the claim say nothing.

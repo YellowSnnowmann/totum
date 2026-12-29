@@ -184,6 +184,8 @@ def every_traveling_profile_solves_the_wave_equation():
 ```
 
 This proves the unit-speed wave equation for a traveling profile with two continuous derivatives.
+With `order=None` a field is smooth, of every order, and prints "through every order"; each of its
+derivatives still has an index of at most 32 ([ADR 160](../adr/0160-fields-of-every-order.md)).
 At a point, the field's value and its derivatives form a *jet*. Each derivative has one count per
 coordinate. Reversing the order of mixed partials gives the same counts and the same jet entry.
 Each differentiation divides the unit by the unit of the axis. A counterexample can assign an

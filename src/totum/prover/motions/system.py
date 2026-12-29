@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from types import NotImplementedType
 
+from totum.certificates.atoms import _at_least
 from totum.errors import ChemError
 from totum.prover.core.cases import _a_case, _spoken
 from totum.prover.core.claims import Claim
@@ -293,7 +294,7 @@ def _ask_one_motion(rate: Unknown) -> None:
     """
     for name in _all_names_in(*_parts_of(rate)):
         jet = name.jet
-        if jet is not None and sum(jet.index) + 1 > jet.field._order:
+        if jet is not None and not _at_least(jet.field._order, sum(jet.index) + 1):
             raise ChemError(
                 f"field {jet.field._name} is in a rate with derivatives of order {sum(jet.index)}, "
                 f"so it needs order {sum(jet.index) + 1} for the motion from a start to be one: "

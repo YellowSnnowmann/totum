@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
+from .atoms import _FUNCTION_WORDS, Atom, _at_least, _atoms_in
 from .core import Json, Polynomial, _ask, _only
 from .follow_keys import _OWN, _key, _places, _written
 from .formulas import (
@@ -419,7 +419,7 @@ def _ask_smooth(atoms: Sequence[Atom], d: Definition, held: frozenset[int]) -> N
                     atoms, *(d.rate(x) for x in motion), d.until, *(d.begins(x) for x in motion)
                 )
             needed = sum(jet.index) + d.order - (0 if atom in base else 1)
-            _ask(needed <= jet.order, _field_past(d.order, one.name, needed))
+            _ask(_at_least(jet.order, needed), _field_past(d.order, one.name, needed))
             if atom not in held:
                 own = {*d.unknowns, *d.arguments}
                 _ask(not {axis for axis, _ in jet.coordinates} & own, _COORDINATE)
@@ -892,7 +892,7 @@ def _fields_held(atoms: Sequence[Atom], d: Definition, held: set[int]) -> set[in
     for atom in found:
         jet = atoms[atom].jet
         assert jet is not None
-        _ask(sum(jet.index) + 1 <= jet.order, _ORDER)
+        _ask(_at_least(jet.order, sum(jet.index) + 1), _ORDER)
         _ask(not {axis for axis, _ in jet.coordinates} & own, _COORDINATE)
     return found
 
