@@ -1018,3 +1018,49 @@ def test_a_chosen_field_of_every_order_holds_such_a_number_as_one_of_order_three
             "have a value, and -Z(q) + drift.x(Z(q), q) == 0 and -Z(q) [jet q=2]**2 + 1 >= 0 and "
             "-drift.x(Z(q), q) [jet x1=1]**2 + 1 > 0, and all that follows is so"
         )
+
+
+SIZED = "partials_at_most(Z(q), of=[q], orders=(0, 1), bound=NUMBER ** 2 + 1)"
+"""A bound of Z claimed with a motion's number at Z for its size (review F3)."""
+
+
+@pytest.mark.parametrize(
+    ("number", "tangents", "printed"),
+    [
+        ("drift.end(x)(Z(q), q)", True, "drift.x(Z(q), q)"),
+        ("drift.end(x, by=x1)(Z(q), q)", False, "drift.x(Z(q), q) [jet x1=1]"),
+    ],
+    ids=["the number", "its first derivative with no tangents"],
+)
+def test_a_motions_number_may_be_the_size_of_a_claimed_bound(
+    claimed_bound: Data, number: str, tangents: bool, printed: str
+) -> None:
+    """W8-D with J3 (review F3): the size of a bound is outside its template, so it is a part of
+    what is claimed, which may hold such a number (ADR 156), with W8-T's derivative too. The clause
+    says that it has a value at each point, and the bound is not above it. The prover writes it,
+    the second checker takes the file changed by hand in the same words, and a shown one is
+    refused as any such number is: by item 4, or by its tangents first."""
+    program = chosen(SIZED.replace("NUMBER", number))
+    if not tangents:
+        program = program.replace(", along=[(x1, [(x, dx), (w, dw)])]", "")
+    said = (
+        f"{THE_LINE}, with which at every point q: {printed} has a value, and Z(q) and each of its "
+        f"partial derivatives in q through order 1 has a value, not above {printed}**2 + 1 and not "
+        f"below -{printed}**2 - 1, and all that follows is so"
+    )
+    assert line_of(resting_words(written(program), "it"), "there is") == said
+    data = copy.deepcopy(claimed_bound if tangents else without_tangents(claimed_bound))
+    statement, inner = inner_of(data)
+    [bound] = [one for one in statement["atoms"] if "partials" in one]
+    field = copy.deepcopy(statement["atoms"][jet_of(statement, "Z", bound["partials"]["slots"][0])])
+    field["jet"]["arguments"][0][1] = at_q(statement)
+    at = [one(added(statement, field))]
+    size = number_of(statement, "drift", at, at_q(statement), by=None if tangents else 0)
+    [[kind, claim]] = inner["everywhere"][0]["claims"]
+    inner["everywhere"][0]["claims"] = [[kind, [*claim, one(size, 2)]]]
+    assert line_of(resting_words(data, "it"), "there is") == said
+    assert certificates.check(shown(data)).problems == [
+        f"it: {_SAID_NOT_SHOWN}"
+        if tangents
+        else "it: a derivative in an argument needs the derivatives of the motion in it: give them"
+    ]

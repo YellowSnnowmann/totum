@@ -112,7 +112,9 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
   below 0. When the orders go past the witness's degree, the partials past it are 0, and the bound itself, B >= 0,
   is one more goal.
 - The bound B may be a number of the lists, or a chosen number, whose formula is put in at the top. A chosen number is
-  not in the template or in the bound's members.
+  not in the template or in the bound's members. Inside `stated`, B may hold a motion's number at the field's value,
+  `bound=drift.end(x)(Z(q), q)**2 + 1`, which the words then say has a value
+  ([below](#a-number-that-a-motion-defines-at-what-is-chosen)).
 - The template is a polynomial in its slots and in jets of chosen fields at polynomials of them, as at every point.
 - The prover shows at most 10,000 goals. A witness with `2 ** -N` is not taken in a claimed bound yet.
 - Inside `stated` the bound is said, as all that is claimed there.

@@ -141,6 +141,7 @@ changed by hand, checked by the second checker alone, with its words:
 | a first derivative without tangents, in a shown `same_for_all` | ADR 155, as the motion is read: before item 4 |
 | a second derivative of a motion of order 1 | as before |
 | in a bound's template claimed of what is chosen (ADR 159), at Z, Z at it, a first derivative with or without tangents | ADR 147's class P at every point, as the atom is read |
+| as the size of a bound claimed of what is chosen (ADR 159), and its first derivative with no tangents | taken: the size is outside the template, a part of what is claimed; shown, item 4 or the tangents |
 
 D2: a claim and a bound at a field with no instance; the orders of a bound's atoms at the boundary (F and the motion
 of order 3 taken through order 3, each of order 2 refused, also in a file changed by hand); under a premise (part 2);
@@ -154,6 +155,14 @@ tangents; only the lines of the tangents are gone. A name over a formula of x1 i
 `same_for_all` the statement inside is not open, so the checker refuses the missing tangents as it reads the
 motion, before item 4; the prover asks them first in what is claimed (`_ask_tangents_when_shown`), in its words for
 them ("... give them in `along`, ...").
+
+**With ADR 159.** The size of a bound claimed of a chosen field is outside its template: it is a part of what is
+claimed, so a stated `same_for_all` may hold such a number there, as `bound=drift.end(x)(Z(q), q)**2 + 1`, or its
+first derivative with no tangents. The clause says that it has a value at each point, and the bound's sentence that
+the partials are not above it: "drift.x(Z(q), q) has a value, and Z(q) and each of its partial derivatives in q
+through order 1 has a value, not above drift.x(Z(q), q)**2 + 1 and not below -drift.x(Z(q), q)**2 - 1". Shown, item
+4 refuses it, or the tangents first. In the template it is refused, as every template at every point is a polynomial
+in its slots and in jets at polynomials of them.
 
 ## What is not done
 
