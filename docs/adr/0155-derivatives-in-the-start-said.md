@@ -54,7 +54,9 @@ with the moves and the blocks, and **no rate and no start of any block**; a bloc
      that S's first derivative in P asks for in the claims at first or with a value whatever is true.
 - **The words.** The line of ADR 125 less its parenthesis: "a1, b1, a2, b2 change at the rates that make them the
   derivatives that the line after the start says". "At first" prints no block start, as there is none. The meaning
-  line is ADR 125's, word for word. No marker is added (review answer 1): the open status already says "not shown",
+  line is ADR 125's, word for word. In the said form that line, "so, at each moment, these are derivatives at h = 0
+  of ...", is what defines the blocks, their start included: nothing above it gives them a start or a rate. In a
+  shown form it follows from the lines above it; here it is the definition. No marker is added (review answer 1): the open status already says "not shown",
   and a future proof that prints the same lines over a checked file can answer the goal by its words.
 - **No comparison.** `rules_methods._moves_alike` refuses a said statement by name ("a motion whose derivatives in
   the start are said is matched with no other, so far"). Its callers are the sides of a split (`rules_goes._side`)
@@ -67,9 +69,12 @@ with the moves and the blocks, and **no rate and no start of any block**; a bloc
 In an open statement, `N [jet a=1]` of a number that a motion defines asks for no tangents in a. The one check of
 `follows._check_definitions` that asked for them is asked only of a statement that is shown; its words are kept
 ("a derivative in an argument needs the derivatives of the motion in it: give them"). The prover takes
-`flight.end(y, by=u1)` with no `along` anywhere, and refuses it where a proof is asked to give it a value, in its old
-words ("a derivative in u1 needs the derivatives of the motion in it: give them in `along`, ..."): only `jet` gives a
-first derivative a value, from the tangents. A goal may so build its derivatives before its `stated` block.
+`flight.end(y, by=u1)` with no `along` anywhere. It refuses it in every claim that a proof is asked to show, with
+`ends` in `using` or without, in its old words ("a derivative in u1 needs the derivatives of the motion in it: give
+them in `along`, ..."): only `jet` gives a first derivative a value, from the tangents. `ends` gives facts only of the
+first derivatives whose argument has tangents (`follows._jets`), and the writer of a jet's fact refuses one with none,
+in the checker's words. A goal may so build its derivatives before its `stated` block, and a shown lemma that uses
+`ends` at the same arguments is shown as before.
 
 The argument of each such derivative is kept on `Definition.said_along`, beside `holds` and `fields`, set when the
 definition is checked, and no part of the key. The words read it (`words._Owners`): the jet line moves that argument
@@ -163,5 +168,5 @@ programs of the wave-7 compare give the same words and the same units as before.
 
 - `InStart.said`, `Definition.said_along`; `tangents._check_said_in_start`, `_ask_shape`, `_ask_said_placed`,
   `_ask_said_fields`; the said line in `words`; the refusal in `rules_methods._moves_alike`.
-- `tangent(..., said=True)` in the prover; `Follow.end(x, by=a)` with no `along`, refused where a proof needs it.
+- `tangent(..., said=True)` in the prover; `Follow.end(x, by=a)` with no `along`, refused in each claim a proof shows.
 - `tests/test_derivatives_in_the_start_said.py` holds the programs, the closure walk, and every refusal.

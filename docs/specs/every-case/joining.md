@@ -387,7 +387,8 @@ With a moved number L, a field is held as all else is, so nothing taken for true
 Inside `stated`, `tangent(..., said=True)` says the derivatives and works out none: the file has the moves and the
 blocks, and no rate or start of any of them, so order 12 costs about what order 2 does, where working them out stops
 past 500,000 products of terms. The words print the same lines, less "(the checker works them out from the rates
-above)". The second checker asks only what makes them exist: the shape, rates made of sums, products, roots, one
+above)" and less the block starts in "at first": the line "so, at each moment, these are derivatives ..." is then
+what defines the blocks, their start included, and not a consequence of the lines above it. The second checker asks only what makes them exist: the shape, rates made of sums, products, roots, one
 over, waves, e, logs, atan, erf, whole numbers and fields (no Gamma), what their first derivatives need in the rates,
 and ADR 138's orders of each field as written. Only a stated `goes` or `tells` takes it, and only the `goal`,
 `always` or `so` of a way or an ending may speak of a derivative: not a `by`, `first`, `when` or moments, nor what is

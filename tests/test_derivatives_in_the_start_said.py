@@ -22,6 +22,7 @@ from totum.certificates.formulas import _Budget, _has_a_value
 from totum.certificates.polynomials import _atom
 from totum.certificates.work import recording
 from totum.checking.checker import check
+from totum.errors import ChemError
 from totum.prover.witness.book import Book
 
 # The programs are proved once, in one process, for all the tests that change their files.
@@ -927,10 +928,12 @@ shown form, whose file holds every jet that six orders ask for: the said form as
 @pytest.mark.parametrize("program", [CLOSED, FIELDS], ids=["smooth kinds", "fields"])
 def test_the_said_kinds_ask_for_nothing_new_at_any_order(program: str) -> None:
     """ADR 149's closure, for the kinds of `tangents._SAID_KINDS` and fields (review answer 6):
-    each atom that a derivative of order 2 to 6 of the rates of the motion, along every unknown
+    each atom that a derivative of order 1 to 6 of the rates of the motion, along every unknown
     that moves, asks for is in the rates, or is one that order 1 asks for, or has a value whatever
     is true, and is of those kinds. So the walk of one order in `_check_said_in_start` is all that
-    any order asks. It fails if a kind is let in whose derivatives do not close."""
+    any order asks. The motion of every said kind holds each of `_SAID_KINDS`, so a kind added
+    there needs a motion here first, and it fails if one is let in whose derivatives do not
+    close."""
     from totum.certificates.formulas import _change, _reachable
     from totum.certificates.polynomials import _number
     from totum.certificates.statement_reader import _read_statement
@@ -949,8 +952,12 @@ def test_the_said_kinds_ask_for_nothing_new_at_any_order(program: str) -> None:
             for y in moving:
                 _change(atoms, one, {y: _number(1)}, first)
         allowed = _reachable(atoms, *formulas, *(_atom(k) for k in first))
+        if program is CLOSED:
+            assert set(tangents._SAID_KINDS) <= {one.kind for one in atoms}
         frontier: dict[object, Any] = {tuple(sorted(one.items())): one for one in formulas}
-        for _ in range(2, 7):
+        # The frontier holds the derivatives of the rates of order k - 1, from the rates
+        # themselves; each pass makes those of order k, for k from 1 to 6.
+        for _ in range(1, 7):
             needed: set[int] = set()
             after: dict[object, Any] = {}
             for one in frontier.values():
@@ -1264,3 +1271,28 @@ def test_a_field_whose_arguments_hold_a_root_is_refused_in_both_forms() -> None:
         if "jet" in one:
             one["jet"]["arguments"][0][1] = p((1, {root: 1}))
     assert why(data) == tangents._MOTION_ITSELF
+
+
+def test_the_prover_writes_no_fact_of_a_derivative_with_no_tangents() -> None:
+    """The writer of a jet's fact, which only `ends` asks for through a jet step it makes for a
+    derivative with tangents (review W8-T F1), refuses one with none in the checker's words, so
+    that no later path can write a fact of a said derivative."""
+    from totum import follow, unknown
+    from totum.prover.core.unknowns import _alone
+    from totum.prover.witness.at_the_end import _jet_as_made
+    from totum.prover.witness.table import _Table
+
+    y, v, s, y1, v1, a, b = (unknown(n) for n in ("y", "v", "s", "y1", "v1", "a", "b"))
+    top = follow(
+        "top",
+        [(y, v), (v, -1), (s, 1)],
+        of=[y1, v1],
+        start=[(y, y1), (v, v1), (s, 0)],
+        clock=s,
+        until=-v >= 0,
+    )
+    name = _alone(top.end(y, by=v1)(a, b))
+    assert name is not None
+    with pytest.raises(ChemError) as refused_here:
+        _jet_as_made(name, _Table())
+    assert str(refused_here.value) == NEEDS_TANGENTS

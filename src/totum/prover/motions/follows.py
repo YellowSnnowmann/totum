@@ -1091,14 +1091,19 @@ def _jets(
     what `ends` gives before them."""
     ended = shown_there[0]
     found: list[Claim] = []
-    # First derivatives alone: one of a higher order has no fact, so far (ADR 149).
+    # First derivatives alone: one of a higher order has no fact, so far (ADR 149). And only in an
+    # argument with tangents: one said with none (ADR 155) has no fact from them, and a proof that
+    # needs its value is refused (`Claim._proof_here`).
+    with_tangents = {i for _, i, _ in d.tangents}
     for i in {name.follow.by for name in d.entries(at) if name.follow is not None}:
-        if isinstance(i, int):
+        if isinstance(i, int) and i in with_tangents:
             _moment(d, at, i)  # The derivative of the moment comes first, and the others use it.
     names = [
         name
         for name in d.entries(at)
-        if name.follow is not None and isinstance(name.follow.by, int)
+        if name.follow is not None
+        and isinstance(name.follow.by, int)
+        and name.follow.by in with_tangents
     ]
     clock = list(d.rates).index(d.clock.number)
     names.sort(key=lambda name: name.follow.unknown != clock)  # type: ignore[union-attr]
