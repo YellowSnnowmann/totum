@@ -29,6 +29,7 @@ These laws are about stars and their remains, and about where a planet's field h
 | `drag_carries_the_cloud` | `solar_wind` | The wind, the drag and the start are above zero, the time is not below zero, and the ejection left faster than the wind, so the wind holds it back rather than pushing it. |
 | `the_wind_shifts_the_cosmic_ray_spectrum` | `solar_wind` | The energy and the rest energy are above zero and the potential is not below zero. |
 | `line_driven_wind` | `star_winds` | The star's radius and pull are above zero, the Eddington factor is from 0 to below 1, alpha is between 0 and 1, and the distance is from the star's radius out to 100 radii. |
+| `activity_follows_the_rossby_number` | `star_activity` | B - V is from 0.4 to 1.4, R'_HK is from 10^-5.2 to 10^-4.2, the span of the stars the fit was made from, and the period is above zero. A value whose bound reaches an end of a span is in it. |
 | `roche_lobe` | `tides` | The mass ratio is a number above zero, the radius and the distance are lengths, the radius is not below zero, and the stars are a distance above zero apart: two points of mass on a circular orbit, each turning with it. |
 | `isothermal_air_thins_by_e_each_scale_height` | `planet_air` | The pressures, the temperature, the molecule's mass, and the pull are above zero. |
 | `a_cycle_trades_tilt_for_stretch` | `three_body_secular` | Both eccentricities are those of a closed orbit, from 0 below 1, and both tilts are cosines, from -1 to 1. |

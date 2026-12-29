@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from totum import ChemError, H, Quantity, exact, exp, quantity, sqrt, use
+from totum import ChemError, H, Quantity, exact, exp, log, quantity, sqrt, use
 from totum.checking.checker import check
 from totum.numbers.units import middle
 
@@ -1347,6 +1347,24 @@ def test_the_mass_function_takes_a_period_and_a_speed_and_refuses_none() -> None
     assert not law.applies(function, period, quantity("100 km"))
     with pytest.raises(ChemError, match="the speed must be above zero"):
         pairs.mass_function(period, 0 * speed)
+
+
+def test_a_more_active_star_of_one_colour_turns_faster_and_the_fit_refuses_a_blue_star() -> None:
+    activity = use("star_activity")
+    quiet, loud = exp(-5 * log(10)), exp(-Fraction(9, 2) * log(10))
+    colour = Fraction(3, 4)
+    assert activity.period_from_activity(loud, colour) < activity.period_from_activity(
+        quiet, colour
+    )
+    period = activity.period_from_activity(loud, colour)
+    assert activity.activity_follows_the_rossby_number(loud, period, colour)
+    assert not activity.activity_follows_the_rossby_number(quiet, period, colour)
+    with pytest.raises(ChemError):
+        activity.period_from_activity(quiet, Fraction(1, 5))
+    for end in (Fraction(-26, 5), Fraction(-21, 5)):
+        assert activity.period_from_activity(exp(end * log(10)), Fraction(33, 50)) > 0 * period
+    with pytest.raises(ChemError):
+        activity.rossby_number(quantity("1 m"), colour)
 
 
 def test_the_roche_lobe_grows_with_the_mass_ratio_and_refuses_a_ratio_of_zero() -> None:
