@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from fractions import Fraction
 
-from totum.certificates.fields_chosen import _NOT_A_POLYNOMIAL, _chosen_in_where
+from totum.certificates.fields_chosen import _CLAIMED_POWER, _NOT_A_POLYNOMIAL, _chosen_in_where
 from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
 from totum.certificates.statement_reader import _MOST_CLAIMS, _ONE_KIND, _TOO_MANY_CLAIMS
 from totum.checking.evidence import (
@@ -32,6 +32,7 @@ from totum.prover import (
     Unknown,
     _mentions,
 )
+from totum.prover.core.bounds import _Bounded, _holds_a_bound, _split
 from totum.prover.core.cases import _a_case
 from totum.prover.core.claimed_values import _ask_claimed_values, _left_to_the_shape
 from totum.prover.core.domains import _is_defined
@@ -305,9 +306,19 @@ def _claimed_premise(
         )
     formulas = [claim.of for claim in (*inside, *said)]
     names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+    # A bound's template names fields too, as `certificates/` sees inside it (ADR 147, 159): its
+    # jets are of chosen fields, and its slots are its own.
+    templates = [
+        one
+        for name in names
+        if isinstance(name.bound, _Bounded)
+        for formula in name.bound.formulas
+        for one in _all_names_in(*_parts_of(formula))
+        if one.jet is not None
+    ]
     lists = _now.chosen_lists
     named_fields: list[tuple[Field, Unknown | None, frozenset[int]]] = []
-    for name in names:
+    for name in [*names, *templates]:
         if name.jet is None:
             continue
         found = chosen.get(id(name.jet.field))
@@ -337,6 +348,7 @@ def _claimed_premise(
             name.jet is None
             and name.exp is None
             and name.log is None
+            and name.bound is None
             and name.number not in allowed
         ):
             raise ChemError(
@@ -352,9 +364,16 @@ def _claimed_premise(
             raise ChemError(_chosen_in_where(text))
     # A number is put in for by its formula as a plain factor, as in what is claimed of numbers
     # (ADR 110): so none is inside e to a power or a log there (ADR 123).
+    # Nor inside a bound's members, which `certificates/` reaches through it (ADR 159).
     for name in names:
         power = name.exp if name.exp is not None else name.log
-        if power is not None and any(part.number in lists for part in _all_names_in(power)):
+        if isinstance(name.bound, _Bounded):
+            reached = _all_names_in(*name.bound.members)
+        elif power is not None:
+            reached = _all_names_in(power)
+        else:
+            continue
+        if any(part.number in lists for part in reached):
             raise ChemError(
                 f"what is claimed at every point has a number that `same_for_all` chooses inside "
                 f"{name.text}, so far: write each as a plain factor"
@@ -929,9 +948,12 @@ def _ask_named_somewhere(
 
 def _claimed_premises(
     shown: Shown, formulas: Mapping[int, Unknown], witnesses: Mapping[int, Unknown]
-) -> tuple[tuple[tuple[Claim, ...], tuple[Proof, ...]], ...]:
+) -> tuple[tuple[tuple[Claim, ...], tuple[Proof | tuple[Proof, ...], ...]], ...]:
     """Show each claim of each premise that is claimed of what is chosen, with the witnesses and
-    formulas put in, where its `where` holds, from what is given of the lists alone (ADR 121)."""
+    formulas put in, where its `where` holds, from what is given of the lists alone (ADR 121). A
+    bound on partial derivatives is shown by each partial of the witness in its range, in the second
+    checker's order, and refused past 10,000 such goals or with a witness that has a power of a
+    number (ADR 159)."""
     inner = shown.inner
     assert inner is not None
     about, _, _ = _numbers_givens(shown)
@@ -954,20 +976,60 @@ def _claimed_premises(
         for premise in inner.everywhere:
             if not premise.claimed:
                 continue
-            where, met = _met(premise, dict(witnesses))
-            claims = [claim for claim in met if not isinstance(claim, list)]
-            if len(claims) != len(met):
-                raise ChemError(
-                    "a bound on partial derivatives is not claimed of what same_for_all chooses, "
-                    "so far"
-                )
+            for claim in premise.claims:
+                if _holds_a_bound(claim):
+                    _ask_witnesses_without_powers(claim, witnesses)
+            where, met = _met(premise, dict(witnesses), most_goals=_MOST_GOALS)
             where = [_put_into(claim, formulas) for claim in where]
             _now.given[:] = [*about, *where]
-            proofs = tuple(_need(_put_into(claim, formulas), why) for claim in claims)
+            # A bound is shown by each partial of the witness in its range, in the second
+            # checker's order (`_instances_of`), each from the same givens (ADR 159).
+            proofs = tuple(
+                tuple(_proofs_needed([_put_into(one, formulas) for one in claim], why))
+                if isinstance(claim, list)
+                else _need(_put_into(claim, formulas), why)
+                for claim in met
+            )
             found.append((tuple(where), proofs))
     finally:
         _now.given[:] = around
     return tuple(found)
+
+
+_MOST_GOALS = 10_000
+"""The most goals of the partials of a witness that a bound claimed of a chosen field may need,
+after the degree cut (ADR 159). The second checker has no cap: its count is spent first."""
+
+
+def _ask_witnesses_without_powers(claim: Claim, witnesses: Mapping[int, Unknown]) -> None:
+    """A bound claimed of a chosen field is of fields whose witnesses are polynomials, with no
+    whole power of a number, as `certificates/` asks, in its words (ADR 159)."""
+    split = _split(claim)
+    if split is None:
+        return
+    bounded = split[0].bound
+    assert isinstance(bounded, _Bounded)
+    for name in _all_names_in(*(part for one in bounded.formulas for part in _parts_of(one))):
+        if name.jet is None or id(name.jet.field) not in witnesses:
+            continue
+        witness = witnesses[id(name.jet.field)]
+        if any(
+            one.exp is not None or one.log is not None for one in _all_names_in(*_parts_of(witness))
+        ):
+            raise ChemError(_CLAIMED_POWER)
+
+
+def _proofs_needed(claims: Sequence[Claim], why: str) -> list[Proof]:
+    """A proof of each claim, with what is given now, one search for each claim that differs, as
+    the partials of a witness are often one claim many times; each refused as `_need` refuses."""
+    found: dict[tuple[object, ...], Proof] = {}
+    proofs = []
+    for claim in claims:
+        key = (claim.kind, frozenset(claim.of.top.items()), frozenset(claim.of.below.items()))
+        if key not in found:
+            found[key] = _need(claim, why)
+        proofs.append(found[key])
+    return proofs
 
 
 def _claimed(

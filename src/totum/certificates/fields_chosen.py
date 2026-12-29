@@ -4,7 +4,8 @@
 which the statement inside is so (ADR 121). Its proof gives the field a witness: a polynomial in
 its coordinates and its list. The statement inside takes the witness for true as a premise at
 every point, `F(y) == W(y)`, and what is claimed of the field is a premise too, which is shown here
-with the witness put in. `_check_field_choice` checks the witness and its premise,
+with the witness put in: a bound on partial derivatives by each partial of the witness in its range
+(ADR 159). `_check_field_choice` checks the witness and its premise,
 `_ask_premises_claimed` what may be claimed, and `_check_claimed_premises` the proofs of it.
 Each look through the atoms for the field of a witness is charged before it is made (ADR 129).
 
@@ -14,6 +15,8 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Callable, Mapping, Sequence
 
 from .atoms import Atom, _atoms_in
+from .bounded_partials import _example_goals
+from .bounds_shape import _bound_split, _holds_a_bound
 from .claimed_values import _SAID_NOT_SHOWN, _field_through
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _change, _reachable, _unknowns, _unknowns_and_wholes
@@ -207,15 +210,10 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
     for index in claimed:
         premise = inner.everywhere[index]
         formulas = [of for _, of in (*premise.where, *premise.claims)]
-        # A bound on partial derivatives claimed of what is chosen would be shown from the
-        # witness by each of its partials: not done (ADR 147). One whose template holds a chosen
-        # field is claimed, as `_premises_split` sees inside the template. Asked only where the
-        # statement has a bound, so a program without one spends what it did before.
-        _ask(
-            not bounded
-            or all(atoms[atom].kind != "partials" for of in formulas for atom in _atoms_in(of)),
-            "a bound on partial derivatives is not claimed of what same_for_all chooses, so far",
-        )
+        # A bound on partial derivatives may be claimed (ADR 159): one whose template holds a
+        # chosen field is claimed, as `_premises_split` sees inside the template, and the rules
+        # below ask its template's jets, its members and B as every part of the premise. It is
+        # shown from the witness by each of its partials (`_check_claimed_premises`).
         fields = _fields_named(atoms, *formulas, fields=frees.fields)
         named = _free(atoms, *formulas, frees=frees)
         numbers = named & s.chosen.keys()
@@ -298,7 +296,8 @@ def _check_claimed_premises(
 ) -> None:
     """Each claim of each claimed premise, with the witnesses and the formulas put in, is shown at
     its points, which may be any numbers, from its `where` (with them put in too) and what is given
-    of the lists alone: `field_claimed` has a proof of each, premise by premise, in order.
+    of the lists alone: `field_claimed` has a proof of each, premise by premise, in order. A bound
+    on partial derivatives has a proof of each of its goals (`_bound_goals`, ADR 159).
 
     `prove` runs a proof that may take for true what is given of the lists, their bounds, and the
     claims that it is handed, and nothing else: no other premise, nor what is taken for true of
@@ -329,5 +328,75 @@ def _check_claimed_premises(
             )
             where = [(kind, put(of)) for kind, of in premise.where]
             for (kind, of), steps in zip(premise.claims, shown, strict=True):
-                _ask(isinstance(steps, list), "a proof is a list of steps")
-                _shows(prove(steps, where), kind, put(of))
+                if _holds_a_bound(inner.atoms, of):
+                    met = _bound_goals(inner.atoms, of, steps, witnesses, values, formulas)
+                else:
+                    met = [(kind, put(of), steps)]
+                for goal_kind, goal, one in met:
+                    _ask(isinstance(one, list), "a proof is a list of steps")
+                    _shows(prove(one, where), goal_kind, goal)
+
+
+_CLAIMED_SHAPE = (
+    "a bound that is claimed of a chosen field needs a proof for each partial derivative of its "
+    "witness in its range"
+)
+
+_CLAIMED_COUNT = (
+    "each partial derivative of the witness in the range of a bound that is claimed needs its "
+    "proof, and B one more past the witness's degree"
+)
+
+_CLAIMED_POWER = (
+    "a bound claimed of a chosen field whose witness has a power of a number is not shown yet"
+)
+"""A witness with `2 ** -N` (ADR 123) in the template of a claimed bound: its powers would be
+constants of the goals, which `_example_goals` takes only of examples, which have none (ADR 159).
+The prover refuses it in these words too."""
+
+
+def _bound_goals(
+    atoms: Sequence[Atom],
+    of: Polynomial,
+    steps: Json,
+    witnesses: Mapping[str, Polynomial],
+    values: Mapping[int, Polynomial],
+    formulas: Mapping[int, Polynomial],
+) -> list[tuple[str, Polynomial, Json]]:
+    """What a claim `B - P >= 0` of a claimed premise is shown by (ADR 159), each goal with its
+    proof: the goals that an example of a premise has to meet of it (`_example_goals`), with the
+    witnesses in the place of the examples, then the formulas of the numbers put in at the top.
+
+    A witness is a polynomial in its coordinates and its list, so each formula of the template,
+    with the witnesses put in, is one in the slots: its partials past its degree are 0, and the
+    goals up to it, and `B >= 0` past it, are the claim at the point, as for an example. The proof
+    of each is `{"partials": [...]}`, one for each goal in order, asked before the goals are listed;
+    the count of the goals is spent by `_example_goals` before any is."""
+    _ask(
+        isinstance(steps, dict)
+        and set(steps) == {"partials"}
+        and isinstance(steps["partials"], list),
+        _CLAIMED_SHAPE,
+    )
+    split = _bound_split(atoms, of)
+    assert split is not None
+    bound = atoms[split[0]].bound
+    assert bound is not None
+    powered = {
+        name
+        for name, witness in witnesses.items()
+        if any(atoms[atom].kind == "exp" for atom in _atoms_in(witness))
+    }
+    _ask(
+        not any(
+            atoms[atom].jet is not None and atoms[atom].name in powered
+            for atom in _reachable(atoms, *bound.formulas)
+        ),
+        _CLAIMED_POWER,
+    )
+    goals = [
+        _put_atoms(goal, dict(formulas), keep=True)
+        for goal in _example_goals(atoms, of, dict(values))
+    ]
+    _ask(len(steps["partials"]) == len(goals), _CLAIMED_COUNT)
+    return [(">=", goal, one) for goal, one in zip(goals, steps["partials"], strict=True)]

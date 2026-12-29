@@ -1060,10 +1060,10 @@ def test_all_partials_asks_each_partial_and_each_member_to_have_a_value() -> Non
             _all_partials(run, ["all_partials", 4, number(5)])
 
 
-def test_a_bound_is_not_claimed_of_a_chosen_field() -> None:
-    """In `same_for_all`, a bound of a chosen field claimed at every point is not done (M36). The
-    prover refuses it first, so a claimed premise of a file is changed by hand: |U(y)| <= 1 for
-    the chosen U, by the template U(ys)."""
+def bound_claimed_of_a_chosen_field() -> Data:
+    """A file of `same_for_all` whose claimed premise is changed by hand into |U(y)| <= 1 for the
+    chosen U, by the template U(ys). It is false: the witness is k q^2/2 + q^4 and the band
+    |y| < 1, with only k > 0 given, so at k = 10, y = 0.9 U is above 1 (M36, review J-S1)."""
     from test_maps_known_to_exist import SHOWN
 
     result = check("from totum import *\n" + SHOWN, "band.totum.py")
@@ -1080,9 +1080,27 @@ def test_a_bound_is_not_claimed_of_a_chosen_field() -> None:
     atoms += [{"name": "ys"}, jet, bound_template(len(atoms), len(atoms) + 1, at_y)]
     [claimed] = [one for one in statement["inner"]["everywhere"] if one["at"] == [at_y]]
     claimed["claims"] = [[">=", [term(1), term(-1, (len(atoms) - 1, 1))]]]
-    assert why(data).endswith(
-        "a bound on partial derivatives is not claimed of what same_for_all chooses, so far"
+    return data
+
+
+def test_a_bound_claimed_of_a_chosen_field_needs_a_proof_for_each_partial() -> None:
+    """M36, (a) of review J-S1: changed since ADR 159, which shows a bound claimed of a chosen
+    field from its witness. The file's proof of the claim is still a list of steps, which a bound
+    no longer takes: it needs a proof for each partial derivative of the witness."""
+    assert why(bound_claimed_of_a_chosen_field()).endswith(
+        "a bound that is claimed of a chosen field needs a proof for each partial derivative of "
+        "its witness in its range"
     )
+
+
+def test_a_false_bound_claimed_of_a_chosen_field_is_refused() -> None:
+    """M36, (b) of review J-S1: with a proof for each of the two goals, 1 - W(y) >= 0 and
+    1 + W(y) >= 0, the first is not shown, as it is false at k = 10, y = 0.9."""
+    data = bound_claimed_of_a_chosen_field()
+    [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
+    [[steps]] = statement["field_claimed"]
+    statement["field_claimed"] = [[{"partials": [steps, steps]}]]
+    assert why(data).endswith("a proof shows something else")
 
 
 def bound_template(slot: int, formula: int, member: int) -> Data:

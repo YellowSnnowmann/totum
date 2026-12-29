@@ -441,15 +441,16 @@ def _examples_of(premises: Iterable[Premise]) -> dict[int, Unknown]:
 
 
 def _met(
-    premise: Premise, examples: dict[int, Unknown]
+    premise: Premise, examples: dict[int, Unknown], most_goals: int | None = None
 ) -> tuple[list[Claim], list[Claim | list[Claim]]]:
     """The claims of a premise for the example fields, and where it holds for them. A bound on
     partial derivatives is what the example has to meet of each partial in its range, a list, in
-    the second checker's order (ADR 147)."""
+    the second checker's order (ADR 147). With `most_goals`, the examples are the witnesses of
+    chosen fields, and a bound with more goals than that is refused (ADR 159)."""
     known: dict[int, Unknown] = {}
     where = [Claim(_with_examples(c.of, examples, known), c.kind) for c in premise.where]
     claims: list[Claim | list[Claim]] = [
-        _instances_of(c, _with_examples, examples, known)
+        _instances_of(c, _with_examples, examples, known, most_goals)
         if _holds_a_bound(c)
         else Claim(_with_examples(c.of, examples, known), c.kind)
         for c in premise.claims

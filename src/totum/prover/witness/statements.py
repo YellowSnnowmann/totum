@@ -323,7 +323,15 @@ def _one_claim(
             ],
             "field_claimed": [
                 [
-                    _Writer(book, table, _one_of([*about, *where])).end(proof, formulas)
+                    # A bound has a proof for each partial of the witness in its range (ADR 159).
+                    {
+                        "partials": [
+                            _Writer(book, table, _one_of([*about, *where])).end(one, formulas)
+                            for one in proof
+                        ]
+                    }
+                    if isinstance(proof, tuple)
+                    else _Writer(book, table, _one_of([*about, *where])).end(proof, formulas)
                     for proof in proofs
                 ]
                 for where, proofs in shown.field_proofs

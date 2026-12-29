@@ -471,7 +471,7 @@ of whole numbers of the list ([ADR 123](../../adr/0123-whole-numbers-in-premises
 the example of the field is the witness; that each premise that names a chosen field or number names nothing else
 but its points and their lists, has each chosen number as a plain factor, has a value from its `where` and what is
 given of the lists, and nothing else, and is shown in `field_claimed` from the same, with the witnesses and
-formulas put in, in its `where` too; that the premises of `inner` are met by their examples, as for any statement with
+formulas put in, in its `where` too (a bound by each partial of the witness in its range, ADR 159); that the premises of `inner` are met by their examples, as for any statement with
 `everywhere`; and that what `inner` takes for true of the motion, if it names a chosen field, names what moves.
 
 With numbers alone, `inner` may have `everywhere` too ([ADR 122](../../adr/0122-premises-around-numbers-and-in-goes.md)),

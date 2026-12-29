@@ -229,10 +229,11 @@ class Shown:
     field_choice: tuple[tuple[Unknown, Premise], ...] = ()
     """For `same_for_all` that is shown: the witness of each field, in the order of
     `fields_chosen`, with the premise `F(y) == W(y)` at every point that `inner` takes for true."""
-    field_proofs: tuple[tuple[tuple[Claim, ...], tuple[Proof, ...]], ...] = ()
+    field_proofs: tuple[tuple[tuple[Claim, ...], tuple[Proof | tuple[Proof, ...], ...]], ...] = ()
     """For `same_for_all` that is shown: for each premise of `inner` that is claimed of what is
     chosen, in order, where it holds with the witnesses put in, and a proof of each of its claims
-    so, from what is given of the lists alone and that."""
+    so, from what is given of the lists alone and that. A bound has a proof of each partial of the
+    witness in its range, in the second checker's order (ADR 159)."""
     everywhere: tuple[Premise, ...] = field(default_factory=_everywhere_now, kw_only=True)
     """What is taken for true at every point, of the fields of a motion (ADR 113)."""
     side: str = ""

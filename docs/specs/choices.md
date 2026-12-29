@@ -1,13 +1,13 @@
 ---
-description: How to say more of what same_for_all chooses: a field that is a polynomial, several claims under one choice, and a number that a motion defines at what is chosen.
+description: How to say more of what same_for_all chooses: a field that is a polynomial, a bound on its partial derivatives, several claims under one choice, and a number that a motion defines at what is chosen.
 ---
 
 # What is chosen, said more exactly
 
 `same_for_all` says that there are numbers and fields, each made of its own list alone, with which a claim is so
 ([the claims page](language/claims.md#numbers-the-same-for-all)). This page shows how to say more of what is chosen:
-that a field is a polynomial, that one choice serves several claims, and that a motion's number at a chosen field is
-so.
+that a field is a polynomial, that its partial derivatives are bounded, that one choice serves several claims, and that
+a motion's number at a chosen field is so.
 
 ## A field that is a polynomial
 
@@ -66,6 +66,57 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
   polynomial for it.
 
 See [ADR 139](../adr/0139-a-chosen-field-said-to-be-a-polynomial.md).
+
+## A bound claimed of a chosen field
+
+`claimed_everywhere` may claim `partials_at_most(...)` of a chosen field ([bounds](language/bounds.md)): here a
+spring's energy shape U, with U and its first two slopes at most 1 in size on the band |y| < 1, for 0 < k < 1.
+
+```python totum
+x, v, E, k, q, y = (unknown(n) for n in ("x", "v", "E", "k", "q", "y"))
+U = field("U", "1", of=[q], order=3)
+
+
+@theorem
+def an_energy_shape_bounded_on_the_band():
+    with given(k > 0, 1 - k > 0):
+        return same_for_all(
+            [(U, k * q**2 / 2)],
+            of=[k],
+            show=lambda: claimed_everywhere(
+                [partials_at_most(U(y), of=[y], orders=(0, 2), bound=1)],
+                at=[y],
+                where=[1 - y**2 > 0],
+                show=lambda: lasts(
+                    [(x, v), (v, -k * x)], [], never_falls=[E - v**2 / 2 - U(x) >= 0]
+                ),
+            ),
+        )
+```
+
+With `--proofs`, the second checker prints:
+
+```text
+k never changes
+given: k > 0 and -k + 1 > 0
+there is a field U of (q) through order 3, made of k alone besides (q), defined at every point, with which at every point y with -y**2 + 1 > 0: U(y) and each of its partial derivatives in y through order 2 has a value, not above 1 and not below -1, and all that follows is so
+x changes at the rate v
+v changes at the rate -x * k
+E never changes
+at first: -(1/2) * v**2 + E - U(x) >= 0
+so, from then on: -(1/2) * v**2 + E - U(x) >= 0
+```
+
+- It is shown from the witness: each partial of k q^2/2 in the range, at every point of `where`, from what is given
+  of the lists alone. Here that is six goals: 1 - k y^2/2, 1 + k y^2/2, 1 - k y, 1 + k y, 1 - k and 1 + k are not
+  below 0. Past the witness's degree a partial is 0, so the bound itself, B >= 0, is a goal too.
+- The bound B may be a number of the lists, or a chosen number, whose formula is put in at the top. A chosen number is
+  not in the template or in the bound's members.
+- The template is a polynomial in its slots and in jets of chosen fields at polynomials of them, as at every point.
+- The prover shows at most 10,000 goals. A witness with `2 ** -N` is not taken in a claimed bound yet.
+- Inside `stated` the bound is said, as all that is claimed there.
+
+See [ADR 159](../adr/0159-a-bound-claimed-of-a-chosen-field.md).
 
 ## Several claims under one choice
 

@@ -77,8 +77,9 @@ def partials_at_most(
     `formula` is a formula, or a list of them, all in one unit. `of` are distinct unknowns without
     a unit. With a = 0 the formula itself is among them. It is one claim, `bound - P >= 0`, that
     `show` may make and `everywhere` may take for true, with an example that meets each partial
-    derivative in the range (ADR 147). At every point, the formula is a polynomial in its unknowns
-    and in fields at them. Nothing proves such a claim yet but a written proof.
+    derivative in the range (ADR 147), and that `claimed_everywhere` may claim of a chosen field,
+    shown by each partial of its witness (ADR 159). At every point, the formula is a polynomial in
+    its unknowns and in fields at them. Nothing else proves such a claim yet but a written proof.
     """
     formulas = list(formula) if isinstance(formula, (list, tuple)) else [formula]
     if not formulas:
@@ -376,12 +377,19 @@ def _partials_no_step_gives(claim: Claim) -> bool:
 
 
 def _instances_of(
-    claim: Claim, with_examples: object, examples: object, known: object
+    claim: Claim,
+    with_examples: object,
+    examples: object,
+    known: object,
+    most_goals: int | None = None,
 ) -> list[Claim]:
     """What an example has to meet of a claim `B - P >= 0` at every point, in the order in which
     the second checker lists it (`bounded_partials._example_goals`): for each formula, each
     multi-index up to its degree in the slots, `B - D >= 0` and `B + D >= 0`, D at the members;
-    and `B >= 0` once more if some multi-index in range is past some degree."""
+    and `B >= 0` once more if some multi-index in range is past some degree.
+
+    With `most_goals`, the examples are the witnesses of chosen fields, and a claim with more
+    goals than that is refused before any is listed (ADR 159)."""
     assert callable(with_examples)
     split = _split(claim)
     if split is None:
@@ -397,6 +405,7 @@ def _instances_of(
     axes = [bounded.slots[place] for place in bounded.of]
     found: list[Claim] = []
     past = False
+    put_in: list[tuple[Unknown, int]] = []
     for formula in bounded.formulas:
         example = with_examples(formula, examples, known)
         if example.below:
@@ -408,6 +417,10 @@ def _instances_of(
             ),
             default=0,
         )
+        put_in.append((example, degree))
+    if most_goals is not None:
+        _ask_few_goals(len(axes), bounded.least, bounded.most, put_in, most_goals)
+    for example, degree in put_in:
         top_order = min(bounded.most, degree)
         past = past or bounded.most > degree
         if top_order < bounded.least:
@@ -424,6 +437,27 @@ def _instances_of(
     if past:
         found.append(Claim(most, ">="))
     return found
+
+
+def _ask_few_goals(
+    n: int, least: int, most: int, put_in: Sequence[tuple[Unknown, int]], cap: int
+) -> None:
+    """Refuse a bound claimed of a chosen field whose witness has more goals than `cap` to show,
+    counted as `_instances_of` lists them, before any is (ADR 159)."""
+    count = 0
+    past = False
+    for _, degree in put_in:
+        top = min(most, degree)
+        past = past or most > degree
+        if top >= least:
+            count += 2 * (comb(n + top, n) - (comb(n + least - 1, n) if least else 0))
+    count += 1 if past else 0
+    if count > cap:
+        raise ChemError(
+            f"a bound that is claimed of a chosen field has {count:,} goals to show of the partial "
+            f"derivatives of its witness, more than {cap:,} here: lower its orders or its "
+            "witness's degree"
+        )
 
 
 def _each_partial(claim: Claim) -> list[Claim]:
