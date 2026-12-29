@@ -111,7 +111,8 @@ with a first derivative in E and no tangents.
 **Nothing reads either as shown.** A said statement is open, so every rule that cites one asks `not other.open`, or
 reads only rates, fixed numbers and the start. Splits and `goes_by` refuse it by name. A link that cites a `tells`
 takes only claims whose unknowns move or are fixed (`rules_joined._common_starting_claims`), and places only those: a
-block is in neither (pinned by a test). Questions, `over`, the past and events refuse any `in_start`; `same_for_all`
+block is in neither. A file whose `joined` links a `tells` made said by hand is refused, "the endings share no claim
+from the start", and a `lasts` whose step uses one, "only a claim about every number ... can be used at one moment". Questions, `over`, the past and events refuse any `in_start`; `same_for_all`
 chooses only fixed numbers. A shown statement never holds a first derivative without tangents, and a key with
 tangents never matches one without (`follow_keys._key`), which is a safe refusal of `use` across the two.
 
@@ -151,6 +152,9 @@ programs of the wave-7 compare give the same words and the same units as before.
   file; for A, a definition whose tangents are checked and not printed, nor in its key.
 - Said blocks in `throughout`, what `goes` assumes, a premise, `joined`, `lasts` or a question; Gamma in said rates; a
   field in a moved start (ADR 138); moments that move with the start; a said form of ADR 116's `tangent` field.
+- A field whose arguments hold a root, as `V(sqrt(1 + x**2))`: the walk of one order asks the next jet to have a value
+  whatever is true, and it has one only where the root does, so it is refused ("the rates may have no derivative where
+  the motion goes: ..."), as the shown form of ADR 125 refuses it. Sound, and more than the meaning needs.
 - The prover writes no definition whose start is a root of what may be 0, as `sqrt(2 * E)`: it asks the root's
   argument above 0 for every case. The lemma above covers it; only the prover's own rule stops it.
 - A future shown half of A keeps tangents in its key, so `use` across the two forms is refused, while the words match.

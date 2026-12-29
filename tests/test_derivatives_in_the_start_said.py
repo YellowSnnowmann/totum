@@ -964,3 +964,303 @@ def test_the_said_kinds_ask_for_nothing_new_at_any_order(program: str) -> None:
                 for k in _reachable(atoms, *(_atom(k) for k in needed))
             )
             frontier = after
+
+
+# --- More files changed by hand: questions, numbers the same for all, links and lasts. ---
+
+
+def said_form(statement: Data, why: str = "it is said") -> None:
+    """Make the derivatives in the start of a written statement said: no rate, no start and no
+    fixed place for any block, `"said": true`, and the statement open, with no proof."""
+    found = statement["in_start"]
+    blocks = {w for _, pairs in found["blocks"] for _, w in pairs}
+    statement["rates"] = [[n, of] for n, of in statement["rates"] if n not in blocks]
+    keep = [
+        n
+        for n, (_, of) in enumerate(statement["start"])
+        if not any(a in blocks for _, monomial in of for a, _ in monomial)
+    ]
+    renumber = {old: new for new, old in enumerate(keep)}
+    statement["start"] = [statement["start"][n] for n in keep]
+    statement["construction"] = [
+        [part, renumber[n] if part == "start" else n, ops]
+        for part, n, ops in statement["construction"]
+        if part != "start" or n in renumber
+    ]
+    statement["fixed"] = [n for n in statement["fixed"] if n not in blocks]
+    found["said"] = True
+    for word in ("method", "by"):
+        statement.pop(word, None)
+    statement["open"] = why
+
+
+LINKED = """
+x, v, c = unknown("x"), unknown("v"), unknown("c")
+a1, b1 = unknown("a1"), unknown("b1")
+bent = tangent([(x, v), (v, -x)], along=[(x, a1), (v, b1)], direction=[1, 0])
+round_ = ending("it goes round", says(always=[a1**2 + b1**2 - 1 == 0]))
+
+
+@theorem
+def stays_round():
+    return lasts(bent, always=[], never_falls=[a1**2 + b1**2 - 1 <= 0, a1**2 + b1**2 - 1 >= 0])
+
+
+@theorem
+def a_method():
+    return tells(bent, [x == c, v == 0], [round_], answers(round_, [stays_round]))
+
+
+@theorem
+def linked():
+    return joined([a_method.where([(c, 1)])], bent, start=[x == 1, v == 0],
+                  always=[a1**2 + b1**2 - 1 == 0])
+"""
+"""A method that tells how the derivatives in the start of a spring go round, worked out, and a
+joined that takes its ending as a fact, with c put in: a file to make said by hand."""
+
+
+@pytest.fixture(scope="module")
+def linked() -> Data:
+    return written(LINKED)
+
+
+def test_a_joined_takes_no_ending_of_a_said_tells_as_a_fact(linked: Data) -> None:
+    """T-F20, as a file. With the tells made said (open, its blocks with no rate and no start), the
+    link would carry a1^2 + b1^2 = 1 of the numbers it puts in, which a said block is not. The
+    link carries only claims of what moves or is fixed, so it carries none, and that is what
+    refuses first."""
+    data = copy.deepcopy(linked)
+    said_form(data["statements"][1])
+    assert certificates.check(data).problems == [
+        "linked: the endings share no claim from the start"
+    ]
+
+
+def test_a_lasts_cites_no_said_statement_and_takes_no_said_form(linked: Data) -> None:
+    """A step of a lasts may use only a claim about every number: a said tells is refused by that
+    rule first. A lasts with said derivatives in the start of its own is refused as it is read,
+    as its rule reads no `in_start`."""
+    told = copy.deepcopy(linked["statements"][1])
+    said_form(told)
+    lasted = copy.deepcopy(linked["statements"][0])
+    lasted["proofs"][0].insert(0, ["use", 0, 0, [None] * len(lasted["atoms"]), [], []])
+    data = {
+        "format": linked["format"],
+        "statements": [told, lasted],
+        "theorems": [
+            {"name": "a_method", "file": "", "shows": [0]},
+            {"name": "stays_round", "file": "", "shows": [1]},
+        ],
+    }
+    assert certificates.check(data).problems == [
+        "stays_round: only a claim about every number or a checked row or start can be used at "
+        "one moment"
+    ]
+    own = copy.deepcopy(linked["statements"][0])
+    own["in_start"] = told["in_start"]
+    alone = {
+        "format": linked["format"],
+        "statements": [own],
+        "theorems": [{"name": "stays_round", "file": "", "shows": [0]}],
+    }
+    assert certificates.check(alone).problems == [
+        "stays_round: a statement has a field that its rule does not read"
+    ]
+
+
+def test_a_split_whose_way_chooses_what_a_said_side_derives_is_refused() -> None:
+    """T-F13. Where the shown way chooses a1 and b1 as `some` numbers, the said side is refused
+    by `_moves_alike` first; with no said side, the ways differ."""
+    data = written(FIXED_SIDES)
+    control = copy.deepcopy(data)
+    said_side(data, "when_up")
+    for changed in (data, control):
+        [number] = next(one["shows"] for one in changed["theorems"] if one["name"] == "either_way")
+        statement = changed["statements"][number]
+        a1, b1 = atom(statement, "a1"), atom(statement, "b1")
+        statement["ways"][0]["some"] = [a1, b1]
+        statement["fixed"] = [n for n in statement["fixed"] if n not in (a1, b1)]
+    assert why(data) == MATCHED
+    assert why(control) == "a side goes a way that is not one here"
+
+
+QUESTION = """
+x, x0 = unknown("x"), unknown("x0")
+within = ending("it stays within 1", says(always=[1 - x**2 >= 0]))
+
+
+@theorem
+def it_keeps_within_one():
+    return lasts([(x, -x**3)], always=[], never_falls=[1 - x**2 >= 0])
+
+
+@theorem
+def it_stays_within_one():
+    with given(1 - x0**2 >= 0):
+        return goes([(x, -x**3)], [x == x0], [within], by=answers(within, [it_keeps_within_one]))
+
+
+@theorem
+def is_it_within_one():
+    with given(1 - x0**2 >= 0):
+        return whether(
+            lambda by: goes([(x, -x**3)], [x == x0], [within], by=by), yes=it_stays_within_one
+        )
+
+
+@theorem
+def asked_of_each():
+    with given(1 - x0**2 >= 0), stated("asked of each start within 1"):
+        return whether(lambda by: goes([(x, -x**3)], [x == x0], [within], by=by))
+"""
+"""A motion that stays within 1, a question answered yes by it, and one that is open."""
+
+
+def with_said_block(statement: Data, holder: Data) -> None:
+    """Give a statement (or what it asks) derivatives in the start of x, said, by a new a1."""
+    statement["atoms"].append({"name": "a1"})
+    a1, x = len(statement["atoms"]) - 1, atom(statement, "x")
+    holder["in_start"] = {
+        "moves": [{"along": [[x, p((1, {}))]]}],
+        "blocks": [[[1], [[x, a1]]]],
+        "said": True,
+    }
+
+
+@pytest.fixture(scope="module")
+def question() -> Data:
+    return written(QUESTION)
+
+
+@pytest.mark.parametrize("name", ["is_it_within_one", "asked_of_each"])
+def test_a_question_asks_nothing_with_said_derivatives(question: Data, name: str) -> None:
+    """T-F14. What a question asks is not open, answered or not, so the reader of its `goes`
+    refuses a said form first, before the question's own refusal of any derivative in the start."""
+    data = copy.deepcopy(question)
+    [number] = next(one["shows"] for one in data["theorems"] if one["name"] == name)
+    statement = data["statements"][number]
+    with_said_block(statement, statement["asked"])
+    assert why(data) == ONLY_OPEN
+
+
+def test_a_said_goes_answers_no_question(question: Data) -> None:
+    """T-F14. An open goes with said derivatives in the start is read, and the question that takes
+    it for its side yes refuses it: it takes derivatives in the start."""
+    data = copy.deepcopy(question)
+    [number] = next(
+        one["shows"] for one in data["theorems"] if one["name"] == "it_stays_within_one"
+    )
+    statement = data["statements"][number]
+    with_said_block(statement, statement)
+    del statement["by"]
+    statement["open"] = "said"
+    assert certificates.check(data).problems == [
+        "is_it_within_one: a side yes says another thing: it takes a premise or derivatives in "
+        "the start"
+    ]
+
+
+SAME_FOR_ALL = """
+x, v, c, M = unknown("x"), unknown("v"), unknown("c"), unknown("M")
+a1, b1 = unknown("a1"), unknown("b1")
+bent = tangent([(x, v), (v, -x)], along=[(x, a1), (v, b1)], direction=[1, 0], said=True)
+
+
+@theorem
+def one_bound():
+    with stated("one bound for the derivative in the start"):
+        return same_for_all(
+            [M], of=[(M, [c])],
+            show=lambda: goes(bent, [x == c, v == 0],
+                              [ending("it is near", says(always=[M - a1**2 >= 0]))]),
+        )
+
+
+@theorem
+def two_claims():
+    with stated("one bound for the derivatives in the start"):
+        return same_for_all(
+            [M], of=[(M, [c])],
+            show=lambda: [
+                tells(bent, [x == c, v == 0], [ending("near", says(always=[M - a1**2 >= 0]))]),
+                tells(bent, [x == c, v == 0], [ending("slow", says(always=[M - b1**2 >= 0]))]),
+            ],
+        )
+"""
+"""A number M the same for every c, around a said goes, and around two said tells under one
+choice (ADR 140)."""
+
+
+@pytest.fixture(scope="module")
+def same_for_all() -> Data:
+    return written(SAME_FOR_ALL)
+
+
+def test_a_number_the_same_for_all_is_made_of_no_said_block(same_for_all: Data) -> None:
+    """T-F15. A chosen number made of a1, or a1 chosen, would read a derivative as a number that
+    never changes: refused, as a block is not fixed."""
+    for chosen in ("made of", "chosen"):
+        data = copy.deepcopy(same_for_all)
+        statement = data["statements"][0]
+        big, c, a1 = atom(statement, "M"), atom(statement, "c"), atom(statement, "a1")
+        statement["chosen"] = [[big, [a1]]] if chosen == "made of" else [[a1, [c]]]
+        assert why(data) == "a number, and what it is made of, never change in the motion"
+    data = copy.deepcopy(same_for_all)
+    del data["statements"][0]["open"]
+    del data["statements"][0]["inner"]["open"]
+    assert why(data) == ONLY_OPEN
+
+
+def test_said_derivatives_under_one_choice_are_open_in_each_claim(same_for_all: Data) -> None:
+    """T-F19. Each claim under one choice is open with the one around it; one that is not is
+    refused, and with none open, the said form is."""
+    [lines] = opened(
+        {
+            **same_for_all,
+            "statements": same_for_all["statements"][1:],
+            "theorems": [{"name": "two_claims", "file": "", "shows": [0]}],
+        }
+    )
+    assert lines.count("claim 1 of 2:") == 1
+    data = copy.deepcopy(same_for_all)
+    del data["statements"][1]["inner"][1]["inner"]["open"]
+    assert data["statements"][1]["inner"][1]["inner"]["in_start"]["said"] is True
+    assert why(data) == "the statement inside is open if the one around it is, and only then"
+    data = copy.deepcopy(same_for_all)
+    del data["statements"][1]["open"]
+    for one in data["statements"][1]["inner"]:
+        del one["inner"]["open"]
+    assert why(data) == ONLY_OPEN
+
+
+ROOTED = """
+x, v, y, a1, b1 = (unknown(n) for n in ("x", "v", "y", "a1", "b1"))
+V = field("V", "1", of=[y], order=4)
+bent = tangent([(x, v * (1 + x**2) / sqrt(1 + x**2)), (v, -V(ARGUMENT))], along=[(x, a1), (v, b1)],
+               direction=[1, 0], said=SAID)
+
+
+@theorem
+def it_is_a_number():
+    with stated("it is a number"):
+        return goes(bent, [x == 1, v == 0], [ending("it is", says(always=[a1**2 >= 0]))])
+"""
+"""A spring pushed by a field whose argument may be a root: the root's one over is in the rates."""
+
+
+def test_a_field_whose_arguments_hold_a_root_is_refused_in_both_forms() -> None:
+    """An over-refusal that ADR 155 keeps from ADR 125 (its "What is not done"): the next jet of a
+    field at a root's argument has a value only where the root has one, which the walk does not
+    know whatever is true, so the rates are said to have no derivative. The shown form refuses it
+    in the same words; at a plain argument it is taken."""
+    for said in ("True", "False"):
+        program = ROOTED.replace("ARGUMENT", "sqrt(1 + x**2)").replace("SAID", said)
+        assert refused(program) == tangents._MOTION_ITSELF
+    data = written(ROOTED.replace("ARGUMENT", "x").replace("SAID", "True"))
+    statement = stated(data)
+    root = next(n for n, one in enumerate(statement["atoms"]) if "root" in one)
+    for one in statement["atoms"]:
+        if "jet" in one:
+            one["jet"]["arguments"][0][1] = p((1, {root: 1}))
+    assert why(data) == tangents._MOTION_ITSELF
