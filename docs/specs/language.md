@@ -61,10 +61,9 @@ It may choose a field too, with a witness that is a polynomial in the field's co
 field U, made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". Inside `show`,
 `claimed_everywhere(claims, at=[...], show=...)` says what is claimed of it at every point, which is shown with the
 witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
-[ADR 121](../adr/0121-fields-known-to-exist.md). Inside `stated` it may hold a number that a motion defines at the
-field's value ([what is chosen](choices.md#a-number-that-a-motion-defines-at-what-is-chosen)). `polynomial=[U]`
-says that U is a polynomial with fractions for its coefficients, in the words too
-([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
+[ADR 121](../adr/0121-fields-known-to-exist.md); inside `stated`, a motion's number at the field's value too
+([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)). `polynomial=[U]` says that U is a polynomial
+with fractions for its coefficients ([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
 list of claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A
 `with everywhere` block may stand around numbers alone too, as in "there is C, made of k alone, such that for
 every push F with |F| <= eps ...", if no premise names a number
@@ -184,8 +183,7 @@ def every_traveling_profile_solves_the_wave_equation():
 ```
 
 This proves the unit-speed wave equation for a traveling profile with two continuous derivatives.
-With `order=None` a field is smooth, of every order, and prints "through every order"; each of its
-derivatives still has an index of at most 32 ([ADR 160](../adr/0160-fields-of-every-order.md)).
+`order=None` is "through every order", with each index at most 32 ([ADR 160](../adr/0160-fields-of-every-order.md)).
 At a point, the field's value and its derivatives form a *jet*. Each derivative has one count per
 coordinate. Reversing the order of mixed partials gives the same counts and the same jet entry.
 Each differentiation divides the unit by the unit of the axis. A counterexample can assign an

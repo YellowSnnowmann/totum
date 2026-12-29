@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import NamedTuple
 
-from .atoms import Atom
+from .atoms import Atom, _at_least
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import (
     _Budget,
@@ -835,13 +835,13 @@ def _ask_said_fields(
         own = sum(jet.index)
         if held & moved:
             _ask(
-                own + order + 1 <= jet.order,
+                _at_least(jet.order, own + order + 1),
                 f"derivatives of order {order} in the start need field {one.name} of order "
                 f"{own + order + 1}, one more than its derivatives in their rates: declare it so",
             )
         elif held & moving:
             _ask(
-                own + order <= jet.order,
+                _at_least(jet.order, own + order),
                 f"field {one.name} is at what the start does not move; derivatives of order "
                 f"{order} in the start still need it of order {own + order}: declare it so",
             )
