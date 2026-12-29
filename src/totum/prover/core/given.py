@@ -14,6 +14,7 @@ from fractions import Fraction
 from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from typing import TYPE_CHECKING
 
+from totum.certificates.bounded_partials import _NOT_HERE
 from totum.checking.evidence import assume, mark_fixed_unknown
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import forget_kept
@@ -57,13 +58,20 @@ def _listed(values: object, word: str, what: str) -> list[object]:
     return list(values)
 
 
-def _as_claims(claims: Iterable[object], word: str, *, partials: bool = False) -> list[Claim]:
+def _as_claims(
+    claims: Iterable[object], word: str, *, partials: bool = False, bounds: bool = False
+) -> list[Claim]:
+    """The claims of a word, read. A bound on partial derivatives is refused by name, in the
+    second checker's words, but where `bounds` says that the word takes one: what holds at every
+    point. `show` reads its claim itself (ADR 147, 159)."""
     claims = _listed(claims, word, "claims")
     for claim in claims:
         if claim is False or not isinstance(claim, Claim | bool):
             raise ChemError(f"{word} takes comparisons of unknowns, such as x > 0, not {claim!r}")
         if not partials and isinstance(claim, Claim) and claim.of._has_partial:
             raise ChemError("use show(...) for comparisons of partial derivatives")
+        if not bounds and isinstance(claim, Claim) and _holds_a_bound(claim):
+            raise ChemError(_NOT_HERE)
     return [claim for claim in claims if isinstance(claim, Claim)]
 
 

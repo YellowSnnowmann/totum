@@ -157,10 +157,14 @@ def _read_premise(
         points.append(name)
     if not points:
         raise ChemError("say at which points it holds, as in everywhere([...], at=[y])")
-    said = tuple(_plain(claim) for claim in _as_claims(claims, "everywhere", partials=True))
+    said = tuple(
+        _plain(claim) for claim in _as_claims(claims, "everywhere", partials=True, bounds=True)
+    )
     if not said:
         raise ChemError("say what holds at every point, as in everywhere([F(y) >= 0], at=[y])")
-    inside = tuple(_plain(claim) for claim in _as_claims(where, "where", partials=True))
+    inside = tuple(
+        _plain(claim) for claim in _as_claims(where, "where", partials=True, bounds=True)
+    )
     return tuple(points), inside, said
 
 

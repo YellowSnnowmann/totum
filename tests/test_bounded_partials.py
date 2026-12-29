@@ -197,6 +197,7 @@ def test_a_bound_is_refused_in_what_is_given() -> None:
 
 
 def test_a_bound_is_refused_in_what_a_motion_says() -> None:
+    """By name, in the second checker's words (review R1), before its rate is asked."""
     assert refused(
         """
         SMALL = everywhere([F(y) ** 2 <= 1], at=[y], example=[(F, 0)])
@@ -210,7 +211,7 @@ def test_a_bound_is_refused_in_what_a_motion_says() -> None:
                     never_falls=[partials_at_most(x**2 + v**2, of=[x], orders=(0, 1), bound=9)],
                 )
         """
-    ).startswith("a bound on partial derivatives has no rate")
+    ) == _NOWHERE_BUT
 
 
 def test_a_template_with_e_of_a_slot_is_refused_at_every_point() -> None:
@@ -1696,3 +1697,46 @@ def test_the_formulas_of_a_bound_share_the_cap_of_its_statement(monkeypatch: Any
         "the words of this statement would be longer than 16,000,000 characters"
     )
     assert len([size for size in made if size > 10**6]) <= 3
+
+
+# Review R1: a bound is refused by name where no claim may hold one, in the checker's words.
+
+_NOWHERE_BUT = (
+    "a bound on partial derivatives is only in a claim of show, or in a claim of what holds at "
+    "every point, so far"
+)
+_PLACES = """
+q, a, b, u, uu, cu, u1, qq = (unknown(n) for n in ("q", "a", "b", "u", "uu", "cu", "u1", "qq"))
+D = field("D", "1", of=[qq], order=3)
+push = follow(
+    "push", [(u, uu), (uu, -u + D(u)), (cu, 1)], of=[u1], start=[(u, u1), (uu, 0), (cu, 0)],
+    clock=cu, at_time=1,
+)
+"""
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["sqrt(1 + q ** 2)", "sqrt(1 + push.end(u)(q) ** 2)"],
+    ids=["a plain template", "a template whose motion holds a field"],
+)
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    with given(BOUND):\n        return show(q ** 2 >= 0)\n",
+        '    with stated("x"):\n        return goes([(a, 0), (b, 0)], [b > 0], [ending("e", '
+        "says(always=[BOUND]))], example=[a == 1, b == 1])\n",
+        '    with stated("x"):\n        return tells([(a, 0), (b, 0)], [a == 0, b == 1], '
+        '[ending("e", says(always=[BOUND]))])\n',
+    ],
+    ids=["given", "a way of goes", "an ending of tells"],
+)
+def test_a_bound_is_refused_by_name_where_no_claim_holds_one(body: str, template: str) -> None:
+    """docs/specs/language/bounds.md: not in `given`, a motion's claims, a way of `goes` or an
+    ending of `tells`, each refused by name, as the second checker refuses it. The prover took
+    them and then could not write them; with a template that is not of class P it had refused
+    them in other words as it made the bound (b46071e65)."""
+    bound = f"partials_at_most({template}, of=[q], orders=(0, 1), bound=2)"
+    program = _PLACES + "\n\n@theorem\ndef it():\n" + body.replace("BOUND", bound)
+    result = ran(program)
+    assert [one.message for one in result.problems][:1] == [_NOWHERE_BUT]
