@@ -611,6 +611,17 @@ def _premises_of_the_lists(s: Statement, frees: _Frees | None = None) -> list[in
     return found
 
 
+def _defined_everywhere(s: Statement, name: str) -> str:
+    """ ", defined at every point" where a field's line says so, else nothing.
+
+    In a motion it is at every point that the motion goes through, and so it says so. So it is
+    where a motion that defines numbers reads it (ADR 146), and where a claim about numbers takes a
+    premise at every point, which is about one function (ADR 150)."""
+    if s.rates or _held_by(s, name) or (s.rule == "numbers" and bool(s.everywhere)):
+        return ", defined at every point"
+    return ""
+
+
 def _listed_field_lines(s: Statement, inner: Statement) -> list[str]:
     """The line of each field that a list holds (ADR 157), by name, as `_words` says a field's:
     above the line of what is chosen, which is made of it."""
@@ -622,9 +633,11 @@ def _listed_field_lines(s: Statement, inner: Statement) -> list[str]:
         jet = declared[name]
         assert jet is not None
         coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
+        # As `_words` says it, by the statement inside: a field is chosen only for a motion, so
+        # under one choice the first claim's rates are those of every claim.
         lines.append(
-            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}, defined at every "
-            "point"
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}"
+            f"{_defined_everywhere(inner, name)}"
         )
     return lines
 
@@ -1238,14 +1251,7 @@ def _words(
         if name in fields:
             continue
         coordinates = ", ".join(s.atoms[axis].name for axis, _ in jet.coordinates)
-        # In a motion it is at every point that the motion goes through, and so it says so.
-        # So it is where a motion that defines numbers reads it (ADR 146), and where a claim about
-        # numbers takes a premise at every point, which is about one function (ADR 150).
-        everywhere = (
-            ", defined at every point"
-            if s.rates or _held_by(s, name) or (s.rule == "numbers" and bool(s.everywhere))
-            else ""
-        )
+        everywhere = _defined_everywhere(s, name)
         lines.append(
             f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}{everywhere}"
         )

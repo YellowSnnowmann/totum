@@ -249,7 +249,8 @@ from the start on: Z(a)**2 >= 0
   there is Z made of D". Fields of the list come first in "made of", by name, as "the field D", then the unknowns.
 - A premise taken for true that names a field of a list is a premise of the lists. It names nothing but the fields
   and members of the lists and its own points ("... names what no list holds, so far: put it in the list"), and its
-  example meets it from what is given of the lists alone, as it prints above what is chosen.
+  example, made of the field's coordinates and the lists, meets it from what is given of the lists alone, as it
+  prints above what is chosen.
 - What is claimed of Z may name D, as it may name Z's unknowns, and so may a motion in it that holds D
   ([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)); a field in no list of a chosen field that
   it names is refused, as before.

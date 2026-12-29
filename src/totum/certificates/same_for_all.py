@@ -261,6 +261,13 @@ _OUTSIDE_THE_LISTS = (
 """Why a premise of the lists names nothing outside them (ADR 157): it prints before the line of
 what is chosen, so what it names has to be bound there."""
 
+_EXAMPLE_OUTSIDE = (
+    "the example of a field that a chosen field is made of is a polynomial in its coordinates and "
+    "what the lists hold, so far"
+)
+"""Why such an example names nothing else (ADR 157, review S1): it shows that for every value of
+the lists some field meets the premises of the lists, which print before what is chosen."""
+
 _GIVEN_OF_A_FIELD = "a given names no field where a list holds one, so far: say it in a premise"
 """Why a given names no field when a list holds one (ADR 157): a given prints by the unknowns it
 names, above or below the line of what is chosen, and a field it names could be bound after it."""
@@ -275,6 +282,8 @@ def _ask_lists_of_fields(s: Statement, frees: _Frees) -> None:
       after that line, and say what is chosen of every field, met or not: it is refused. Its places
       are noted in `s.of_the_lists`, whose examples and values are shown from what is given of the
       lists alone (`_check_open_claim`).
+    - The example of each field of the lists is a polynomial in its coordinates and what the lists
+      hold: so its proofs show such a field for every value of the lists (review S1).
     - No given names a field: a given prints by its unknowns, and the field could be bound after it.
     """
     inner = s.inner
@@ -292,6 +301,15 @@ def _ask_lists_of_fields(s: Statement, frees: _Frees) -> None:
             _OUTSIDE_THE_LISTS,
         )
     s.of_the_lists = tuple(found)
+    for name in sorted(fields & inner.examples.keys()):
+        jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
+        allowed = {axis for axis, _ in jet.coordinates} | listed
+        named = _reachable(atoms, inner.examples[name])
+        _spend(_TERM * len(named))
+        _ask(
+            all(atoms[n].kind not in ("unknown", "whole") or n in allowed for n in named),
+            _EXAMPLE_OUTSIDE,
+        )
     given = [of for n, (_, of) in enumerate(inner.given) if n not in s.witnessed]
     _spend(_TERM * len(given))
     _ask(not _fields_named(atoms, *given, fields=frees.fields), _GIVEN_OF_A_FIELD)

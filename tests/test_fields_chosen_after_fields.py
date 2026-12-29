@@ -19,7 +19,11 @@ from test_jets_of_defined_numbers import Data, named, problem, resting_words, st
 
 from totum import certificates
 from totum.certificates import report
-from totum.certificates.same_for_all import _GIVEN_OF_A_FIELD, _OUTSIDE_THE_LISTS
+from totum.certificates.same_for_all import (
+    _EXAMPLE_OUTSIDE,
+    _GIVEN_OF_A_FIELD,
+    _OUTSIDE_THE_LISTS,
+)
 from totum.certificates.statement_reader import _LISTS_A_CHOSEN_FIELD, _SAID_NOT_SHOWN
 
 pytestmark = pytest.mark.xdist_group("fields_chosen_after_fields")
@@ -593,8 +597,34 @@ def test_a_fixed_point_of_a_map_that_reads_d_is_made_of_d(claim: str) -> None:
             ).replace("k * Z(q) - D(Z(q)) == 0", "k * Z(q) - C * D(Z(q)) == 0"),
             "a number's list holds no field, so far",
         ),
+        (
+            lambda p: (
+                p.replace(
+                    'x0, C = (unknown(n) for n in "k eps q y s a b p x0 C".split())',
+                    'C = (unknown(n) for n in "k eps q y s a b p C".split())\n'
+                    'x0 = unknown("x0", above=0)',
+                )
+                .replace("[k, eps, D]", "[k, D]")
+                .replace(
+                    "given(k > 0, eps > 0), SMALL",
+                    "given(k > 0), everywhere([D(y) > 0], at=[y], example=[(D, x0)])",
+                )
+                .replace("Z(a) ** 2 >= 0", "Z(a) ** 2 + x0 ** 2 >= 0")
+                .replace("eps == 1])", "x0 == 1])")
+            ),
+            _EXAMPLE_OUTSIDE,
+        ),
     ],
-    ids=["shown", "a chosen field", "twice", "polynomial", "outside", "unlisted", "a number"],
+    ids=[
+        "shown",
+        "a chosen field",
+        "twice",
+        "polynomial",
+        "outside",
+        "unlisted",
+        "a number",
+        "an example outside",
+    ],
 )
 def test_the_prover_refuses_what_the_checker_refuses(
     change: Callable[[str], str], why: str
@@ -660,3 +690,27 @@ def test_the_program_on_the_page_of_choices_prints_what_the_page_shows() -> None
     [printed] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
     lines = resting_words(written(source), "a_rest_place_for_every_small_push")
     assert lines == printed.splitlines()
+
+
+def test_the_example_of_a_field_of_the_lists_is_made_of_the_lists() -> None:
+    """Its example is a polynomial in its coordinates and what the lists hold (review S1): then
+    there is such a field for every value of the lists, as the words say."""
+    program = pushed(given="k > 0, eps > 0, x0 > 0", way="Z(a) ** 2 + x0 ** 2 >= 0")
+    data = written(program.replace("eps == 1])", "eps == 1, x0 == 1])"))
+
+    def change(statement: Data) -> None:
+        examples = statement["inner"]["examples"]
+        examples[[name for name, _ in examples].index("D")][1] = [
+            ["1", [[named(statement, "x0"), 1]]]
+        ]
+
+    assert checker(data, change) == _EXAMPLE_OUTSIDE
+
+
+def test_the_example_of_a_field_of_the_lists_may_be_made_of_its_coordinates() -> None:
+    program = pushed(
+        around=", everywhere([D(y) ** 2 <= eps**2 * (1 + y**2)], at=[y], example=[(D, eps * y)])"
+    )
+    assert resting_words(written(program), "it")[3] == (
+        "at every point y: eps**2 + eps**2 * y**2 - D(y)**2 >= 0"
+    )

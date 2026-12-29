@@ -813,6 +813,8 @@ ALLOWED_PROVER_INNER = {
     # that each claim takes the same, which reads the `inner` of each claim's own part.
     "prover/core/placement.py:_premises_of_the_lists",
     "language/choices.py:_ask_same_premises_of_the_lists",
+    # The examples of the fields of the lists of one claim: `same_for_all` calls it on each.
+    "language/choices.py:_ask_lists_of_fields",
     # The atoms that a statement says: several claims are walked first, each in turn.
     "prover/witness/book.py:_say",
     # The writer of one claim, which the writer of several calls on each.

@@ -18,6 +18,7 @@ from fractions import Fraction
 
 from totum.certificates.fields_chosen import _CLAIMED_POWER, _NOT_A_POLYNOMIAL, _chosen_in_where
 from totum.certificates.same_for_all import (
+    _EXAMPLE_OUTSIDE,
     _GIVEN_OF_A_FIELD,
     _OUTSIDE_THE_LISTS,
     _choosing_a_moment,
@@ -66,6 +67,7 @@ from totum.prover.core.premises import (
     _ask_met,
     _ask_one_number_inside,
     _ask_polynomial,
+    _examples_of,
     _met,
     _read_premise,
 )
@@ -445,7 +447,8 @@ def _claimed_premise(
 def _ask_lists_of_fields(shown: Shown, premises: Sequence[Premise], given: Sequence[Claim]) -> None:
     """What `certificates.same_for_all._ask_lists_of_fields` asks, in its words (ADR 157): each
     premise of the lists names no field but those of the lists, and no unknown but what the lists
-    hold and its own points; and no given names a field."""
+    hold and its own points; the example of each field of the lists is made of its coordinates and
+    the lists; and no given names a field."""
     fields = {id(one) for _, held in shown.fields_listed for one in held}
     listed = {member for _, members in shown.chosen for member in members}
     listed |= {member for _, members in shown.fields_chosen for member in members}
@@ -458,6 +461,18 @@ def _ask_lists_of_fields(shown: Shown, premises: Sequence[Premise], given: Seque
             *listed,
         }:
             raise ChemError(_OUTSIDE_THE_LISTS)
+    # The example of each field of the lists is made of its coordinates and the lists (review S1).
+    inner = shown.inner
+    assert inner is not None
+    examples = _examples_of([p for p in inner.everywhere if not p.claimed])
+    for _, held in shown.fields_listed:
+        for one in held:
+            if id(one) not in examples:
+                continue
+            allowed = {axis.number for axis in one._coordinates} | listed
+            names = _all_names_in(*_parts_of(examples[id(one)]))
+            if any(_is_unknown(name) and name.number not in allowed for name in names):
+                raise ChemError(_EXAMPLE_OUTSIDE)
     if any(_fields_named_by([claim.of]) for claim in given):
         raise ChemError(_GIVEN_OF_A_FIELD)
 

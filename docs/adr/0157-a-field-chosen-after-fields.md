@@ -52,6 +52,12 @@ Only where some list holds a field (the gate):
 
 3. **Its example and value** are shown from what is given of the lists alone, their bounds and its `where`, by the
    proof of a claimed premise (`_about_the_lists`), and not from what is claimed of the numbers or from the rest.
+   The example of each field of the lists is a polynomial in its coordinates and what the lists hold, so the proofs
+   show such a field for every value of the lists:
+
+   ```text
+   the example of a field that a chosen field is made of is a polynomial in its coordinates and what the lists hold, so far
+   ```
 4. **No given names a field:**
 
    ```text
@@ -129,6 +135,7 @@ checked by the second checker alone, with its words:
 | a claim names D, D in no list; names G, only D listed; names D through W made of k | 1 |
 | a premise of D names an unknown or a field in no list | 2 |
 | D's example misses its premise | the example check, as before |
+| D's example names an unknown in no list (a bounded one, in the prover) | 3 |
 | a prover that writes D's example or value from a claimed given, or from the rest | 3 |
 | a given names D, with and without premises | 4 |
 | claim 2 without D's premise, or with it at another point | 5 |
