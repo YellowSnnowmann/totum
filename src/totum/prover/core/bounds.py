@@ -31,7 +31,7 @@ from totum.certificates.bounded_partials import (
     _tangent_past,
 )
 from totum.errors import ChemError
-from totum.prover.core.claims import Claim
+from totum.prover.core.claims import Claim, _ask_its_tangents
 from totum.prover.core.fields import _differentiate
 from totum.prover.core.state import _PLAIN, _Name, _names
 from totum.prover.core.substitution import _Formal, _replaced
@@ -63,6 +63,11 @@ class _Bounded:
     most: int
     formulas: tuple[Unknown, ...]
     members: tuple[Polynomial, ...]
+    pending: str | None = None
+    """Of a template that is not a polynomial in its slots and jets at polynomials of them: the
+    first refusal of what it holds, past its kinds, which is asked where the bound is used. At
+    every point the checker refuses such a template whole first (`_AT_EVERY_POINT`), and in a
+    claim of `show` it asks this; so `show` raises it, and a premise its own words."""
 
 
 _bounds: dict[tuple[object, ...], _Name] = {}
@@ -95,7 +100,6 @@ def partials_at_most(
         if one is not None
     ]
     _ask_kinds(tops)
-    _ask_plain_definitions(tops)
     unit = tops[0].dimension
     if any(one.dimension != unit for one in tops):
         raise ChemError("the formulas of a bound on partial derivatives have one unit")
@@ -120,8 +124,6 @@ def partials_at_most(
         axes.append(name)
     if not axes:
         raise ChemError("say in which unknowns, as of=[y]")
-    _ask_orders_of_definitions(tops, axes, orders[1])
-    _ask_orders_of_fields(tops, axes, orders[1])
     most = _formula(bound)
     if most is None or most.dimension != unit:
         raise ChemError("the bound of partial derivatives is a formula in their unit")
@@ -133,6 +135,7 @@ def partials_at_most(
     for name in axes:
         if name not in unknowns:
             unknowns.append(name)
+    pending = _what_it_holds(tops, axes, orders[1], {name.number for name in unknowns})
     places = tuple(unknowns.index(name) for name in axes)
     key = (
         tuple((frozenset(one.top.items()), frozenset(one.below.items())) for one in tops),
@@ -161,10 +164,61 @@ def partials_at_most(
         )
         text = f"partials({', '.join(name.text for name in unknowns)})"
         found = _named(text, unit)
-        found.bound = _Bounded(slots, places, orders[0], orders[1], template, members)
+        found.bound = _Bounded(slots, places, orders[0], orders[1], template, members, pending)
         _bounds[key] = found
     whole = Unknown({((found.number, 1),): Fraction(1)}, {}, unit)
     return Claim(most - whole, ">=")
+
+
+def _what_it_holds(
+    tops: Sequence[Unknown], axes: Sequence[_Name], most: int, slots: set[int]
+) -> str | None:
+    """Ask what a template holds past its kinds, as `certificates/bounded_partials._ask_template`
+    does: no motion that holds a field or another's numbers (`_HELD`), and the orders of the
+    motions' numbers and the fields in it. A template that is a polynomial in its slots and in
+    jets at polynomials of them is refused here; one that is not is refused where the bound is
+    used, as the checker asks it there first: whole at every point (`_AT_EVERY_POINT`), and this
+    in a claim of `show`. So its refusal is kept, and given back."""
+    try:
+        _ask_plain_definitions(tops)
+        _ask_orders_of_definitions(tops, axes, most)
+        _ask_orders_of_fields(tops, axes, most)
+    except ChemError as refusal:
+        if _is_total(tops, slots):
+            raise
+        return str(refusal)
+    return None
+
+
+def _is_total(formulas: Sequence[Unknown], slots: set[int]) -> bool:
+    """Whether formulas are polynomials in `slots` and in jets of fields at polynomials of them,
+    as `certificates.atom_reader` works out `Bound.total`."""
+
+    def plain(formula: Unknown) -> bool:
+        names = _all_names_in(*_parts_of(formula))
+        return not formula.below and all(name.number in slots for name in names)
+
+    return all(
+        not formula.below
+        and all(
+            name.number in slots or (name.jet is not None and all(map(plain, name.jet.arguments)))
+            for name in _all_names_in(formula.top)
+        )
+        for formula in formulas
+    )
+
+
+def _total(bound: _Bounded) -> bool:
+    """Whether a bound's template is of class P (`Bound.total`)."""
+    return _is_total(bound.formulas, {slot.number for slot in bound.slots})
+
+
+def _ask_template_tangents(bound: _Bounded) -> None:
+    """In a statement that is shown, refuse a first derivative with no tangents of a motion's
+    number in a template, as the checker refuses it as it reads the motion, before the bound."""
+    for name in _all_names_in(*(part for one in bound.formulas for part in _parts_of(one))):
+        if name.follow is not None:
+            _ask_its_tangents(name)
 
 
 def _ask_kinds(formulas: Sequence[Unknown]) -> None:

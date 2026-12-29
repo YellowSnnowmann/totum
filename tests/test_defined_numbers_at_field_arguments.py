@@ -24,7 +24,7 @@ from test_jets_of_defined_numbers import Data, named, problem, ran, resting_word
 
 from totum import certificates
 from totum.certificates import report
-from totum.certificates.bounded_partials import _AT_EVERY_POINT
+from totum.certificates.bounded_partials import _AT_EVERY_POINT, _ONE_ORDER
 from totum.certificates.claimed_values import _NOT_AT_POLYNOMIALS, _SAID_NOT_SHOWN
 from totum.certificates.core import Refused
 from totum.certificates.premises import _check_premises
@@ -1064,3 +1064,158 @@ def test_a_motions_number_may_be_the_size_of_a_claimed_bound(
         if tangents
         else "it: a derivative in an argument needs the derivatives of the motion in it: give them"
     ]
+
+
+# Review F4: a first derivative in a bound's template, refused first as the checker refuses it.
+
+FIRST_JET_BOUND = "partials_at_most(drift.end(x, by=x1)(Z(q), q), of=[q], orders=(0, 0), bound=1)"
+NO_ALONG = ", along=[(x1, [(x, dx), (w, dw)])]"
+TANGENT_WORDS = (
+    "a derivative in x1 needs the derivatives of the motion in it: give them in `along`, as "
+    "along=[(x1, [(x, dx), ...])]"
+)
+
+
+def as_shown(program: str) -> str:
+    """A stated same_for_all of Z made shown, with the witness 0 * q."""
+    made = program.replace(
+        'with stated("there is such a place"):\n        return same_for_all([Z]',
+        "if True:\n        return same_for_all([(Z, 0 * q)]",
+    )
+    assert made != program
+    return made
+
+
+@pytest.mark.parametrize(
+    ("stated", "tangents", "words"),
+    [
+        (True, True, _AT_EVERY_POINT),
+        (True, False, _AT_EVERY_POINT),
+        (False, True, _AT_EVERY_POINT),
+        (False, False, TANGENT_WORDS),
+    ],
+    ids=["stated", "stated with no tangents", "shown", "shown with no tangents"],
+)
+def test_a_first_derivative_in_a_claimed_template_is_refused_as_the_checker_refuses_it(
+    claimed_bound: Data, stated: bool, tangents: bool, words: str
+) -> None:
+    """The checker asks a template at every point to be a polynomial before it asks the order of
+    a motion's number in it, and a shown statement's tangents as it reads the motion, before
+    either: so does the prover. It said `_ONE_ORDER` as it made the bound, and in a shown one with
+    no tangents that changed with W8-T from the tangent words of b46071e65."""
+    program = chosen(FIRST_JET_BOUND)
+    program = program if stated else as_shown(program)
+    program = program if tangents else program.replace(NO_ALONG, "")
+    assert problem(program) == words
+    data = claimed_bound if tangents else without_tangents(claimed_bound)
+    data = copy.deepcopy(data)
+    statement, inner = inner_of(data)
+    bound = a_bound_of(statement, lambda s, slot, z: drift_at(s, z, slot, by=0), 0)
+    inner["everywhere"][0]["claims"] = [[">=", [["1", []], one(bound, times="-1")]]]
+    if not stated:
+        [old] = [one for one in statement["atoms"] if "partials" in one][:1]
+        field = copy.deepcopy(
+            statement["atoms"][jet_of(statement, "Z", old["partials"]["slots"][0])]
+        )
+        field["jet"]["arguments"][0][1] = at_q(statement)
+        added(statement, field)
+        data = shown(data)
+    checker = (
+        _AT_EVERY_POINT
+        if words == _AT_EVERY_POINT
+        else ("a derivative in an argument needs the derivatives of the motion in it: give them")
+    )
+    assert certificates.check(data).problems == [f"it: {checker}"]
+
+
+def test_the_tangents_of_a_template_are_asked_before_the_rest_of_what_is_claimed() -> None:
+    """Shown, with no tangents, the checker refuses them as it reads the motion, before it asks
+    what is claimed of the lists: so the prover asks them before it names b, which is not in the
+    list of what is claimed."""
+    program = as_shown(chosen(f"{FIRST_JET_BOUND}, b ** 2 >= 0")).replace(NO_ALONG, "")
+    assert problem(program) == TANGENT_WORDS
+
+
+EVERYWHERE_JET = SPRINGS + (
+    "\n\n@theorem\ndef it():\n"
+    '    with stated("a bound at every point"):\n'
+    "        with everywhere([partials_at_most(drift.end(x, by=x1)(q, q), of=[q], orders=(0, 0), "
+    "bound=1)], at=[q]):\n"
+    '            return goes([(a, 0), (b, 0)], [b > 0], [ending("e", says(always=[a ** 2 '
+    ">= 0]))])\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("stated", "tangents", "words"),
+    [
+        (True, True, _AT_EVERY_POINT),
+        (True, False, _AT_EVERY_POINT),
+        (False, True, _AT_EVERY_POINT),
+        (False, False, TANGENT_WORDS),
+    ],
+    ids=["stated", "stated with no tangents", "shown", "shown with no tangents"],
+)
+def test_a_first_derivative_in_a_template_at_every_point_is_refused_as_a_template(
+    stated: bool, tangents: bool, words: str
+) -> None:
+    """In a plain premise at every point too, the template is asked first (ADR 147), after the
+    tangents of a statement that is shown."""
+    program = (
+        EVERYWHERE_JET
+        if stated
+        else EVERYWHERE_JET.replace('with stated("a bound at every point"):', "if True:")
+    )
+    program = program if tangents else program.replace(NO_ALONG, "")
+    assert problem(program) == words
+
+
+SHOWN_JET = SPRINGS + (
+    '\nF = field("F", "1", of=[p], order=3)\n\n\n@theorem\ndef it():\n'
+    '    with stated("a bound"):\n'
+    "        return show(partials_at_most(drift.end(x, by=BY)(F(a), b), of=[a], orders=(0, 0), "
+    "bound=1))\n"
+)
+"""A bound in a claim of `show` of a motion's number at a field's value, which needs no instance
+(ADR 156, D2): the prover writes it with `by=None`, and a file changed by hand makes it a first
+derivative."""
+
+
+@pytest.mark.parametrize(
+    ("stated", "tangents", "words"),
+    [
+        (True, True, _ONE_ORDER),
+        (True, False, _ONE_ORDER),
+        (False, True, _ONE_ORDER),
+        (False, False, TANGENT_WORDS),
+    ],
+    ids=["stated", "stated with no tangents", "shown", "shown with no tangents"],
+)
+def test_a_first_derivative_in_a_template_of_show_is_refused_by_its_order(
+    stated: bool, tangents: bool, words: str
+) -> None:
+    """In a claim of `show` a template may hold a motion's number (class C), so its order is
+    what the checker asks, after the tangents of a shown statement: the prover asks the same in
+    the same order, and the second checker the file changed by hand."""
+    program = SHOWN_JET.replace("BY", "x1")
+    program = program if stated else program.replace('with stated("a bound"):', "if True:")
+    program = program if tangents else program.replace(NO_ALONG, "")
+    assert problem(program) == words
+    data = written(SHOWN_JET.replace("BY", "None"))
+    [statement] = [one for one in data["statements"] if "open" in one]
+    for atom in statement["atoms"]:
+        if "follow" in atom:
+            atom["follow"][3] = 0
+    if not stated:
+        del statement["open"]
+    if not tangents:
+        [drift] = statement["follows"]
+        for part in ("unknowns", "rates", "start"):
+            drift[part] = drift[part][:3]
+        del drift["tangents"]
+    checker = (
+        _ONE_ORDER
+        if words == _ONE_ORDER
+        else ("a derivative in an argument needs the derivatives of the motion in it: give them")
+    )
+    assert certificates.check(data).problems == [f"it: {checker}"]

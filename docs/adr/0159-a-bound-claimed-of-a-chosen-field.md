@@ -90,6 +90,13 @@ The prover does the same, in the same words:
   the template, it had taken the program and failed to write it ("no proof was found that a part of a formula has a
   value"). So a number that a stated `same_for_all` may claim ([ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md))
   is in no template of a claimed bound, also as a first derivative said with no tangents (ADR 155).
+- It asks that before what such a template holds, as the checker does: a motion that holds a field, and the orders of
+  the motions' numbers and fields in it ("... a bound on its partial derivatives is of order 1 at most"). It works
+  those out as the bound is made and keeps the first refusal on the bound, which `show` raises and a premise at
+  every point does not reach. A template of polynomials in its slots and jets is still refused as it is made. In a
+  statement that is shown, a first derivative with no tangents in a template is refused first, in the words for
+  the tangents, as the checker reads the motion before the bound. Kinds that no template takes (a least over a
+  window, Gamma) are still refused as the bound is made, before the template's shape.
 - It lists the goals by `_met`, in the second checker's order, and shows each from the lists' givens and `where`,
   one search for each goal that differs. A goal it cannot show is refused as any claimed premise is: "cannot show
   '1/2 - k y >= 0' here, and it is claimed at every point of what is chosen, from what is given of k alone".

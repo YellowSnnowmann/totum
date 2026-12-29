@@ -20,6 +20,7 @@ from totum.certificates.claimed_values import (
     _read_through,
 )
 from totum.errors import ChemError
+from totum.prover.core.bounds import _ask_template_tangents, _Bounded
 from totum.prover.core.claims import Claim, _ask_its_tangents
 from totum.prover.core.state import _Name
 from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _parts_of
@@ -134,9 +135,14 @@ def _ask_tangents_when_shown(formulas: Iterable[Unknown]) -> None:
     """In a shown `same_for_all`, refuse a first derivative with no tangents of a number that a
     motion defines in what is claimed, before anything else is asked of the premise. The statement
     inside is not open, so the checker refuses it as it reads the motion, before it reads what is
-    claimed (`follows._check_definitions`, ADR 155); in a stated one it is said, and taken."""
+    claimed (`follows._check_definitions`, ADR 155); in a stated one it is said, and taken. So
+    also in a bound's template, which is refused after this (review F4)."""
+    formulas = list(formulas)
     for name in _defined_names(formulas):
         _ask_its_tangents(name)
+    for name in _every_name(formulas):
+        if isinstance(name.bound, _Bounded):
+            _ask_template_tangents(name.bound)
 
 
 def _ask_claimed_values(

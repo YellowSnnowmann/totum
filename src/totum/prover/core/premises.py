@@ -14,9 +14,15 @@ from dataclasses import dataclass
 from types import TracebackType
 
 from totum.certificates.bounded_partials import _AT_EVERY_POINT
-from totum.checking.evidence import assume
+from totum.checking.evidence import assume, stating
 from totum.errors import ChemError
-from totum.prover.core.bounds import _Bounded, _holds_a_bound, _instances_of
+from totum.prover.core.bounds import (
+    _ask_template_tangents,
+    _Bounded,
+    _holds_a_bound,
+    _instances_of,
+    _total,
+)
 from totum.prover.core.claims import Claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.fields import Field, _differentiate
@@ -349,6 +355,9 @@ def _ask_polynomial(
     for one, _ in parts:
         for name in _all_names_in(*_parts_of(one)):
             if isinstance(name.bound, _Bounded) and not _total(name.bound):
+                # A statement that is shown reads its motions first, and their tangents.
+                if not stating():
+                    _ask_template_tangents(name.bound)
                 raise ChemError(_AT_EVERY_POINT)
     for one, claimed in parts:
         names = _all_names_in(*_parts_of(one))
@@ -403,25 +412,6 @@ def _ask_polynomial(
                     f"give field {name.jet.field._name} an example for which this holds at every "
                     f"point, as everywhere(..., example=[({name.jet.field._name}, 0)])"
                 )
-
-
-def _total(bound: _Bounded) -> bool:
-    """Whether a bound's template is a polynomial in its slots and in jets of fields at
-    polynomials of them, as `certificates.atom_reader` works out `Bound.total`."""
-    slots = {slot.number for slot in bound.slots}
-
-    def plain(formula: Unknown) -> bool:
-        names = _all_names_in(*_parts_of(formula))
-        return not formula.below and all(name.number in slots for name in names)
-
-    return all(
-        not formula.below
-        and all(
-            name.number in slots or (name.jet is not None and all(map(plain, name.jet.arguments)))
-            for name in _all_names_in(formula.top)
-        )
-        for formula in bound.formulas
-    )
 
 
 def _example_value(name: _Name, examples: dict[int, Unknown], known: dict[int, Unknown]) -> Unknown:
