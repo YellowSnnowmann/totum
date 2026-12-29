@@ -344,6 +344,36 @@ def test_a_field_one_order_short_where_the_start_moves_is_refused(ball_2: Data) 
     assert why(data) == words
 
 
+def test_a_field_of_every_order_meets_the_order_of_any_said_derivative() -> None:
+    """ADR 160 with ADR 155: a field of every order has no number for its order, and is of each
+    order that the rule asks (`atoms._at_least`), where the start moves it and at the clock alone.
+    The same file with a finite order one short is refused in ADR 138's words, by the prover and
+    by the second checker alone."""
+    data = written(ball(2, None))
+    [lines] = opened(data)
+    assert lines[0] == "field V of (y1, y2, y3) through every order, defined at every point"
+    assert lines[-1] == "from the start on: a2**2 >= 0"
+    assert {one["jet"]["order"] for one in stated(data)["atoms"] if "jet" in one} == {None}
+    for one in stated(data)["atoms"]:
+        if "jet" in one:
+            one["jet"]["order"] = 3
+    short = (
+        "derivatives of order 2 in the start need field V of order 4, one more than its "
+        "derivatives in their rates: declare it so"
+    )
+    assert why(data) == short
+    assert refused(ball(2, 3)) == short
+    clock = written(CLOCK.replace("ORDER", "None"))
+    assert opened(clock)[0][-1] == "from the start on: a2**2 >= 0"
+    for one in stated(clock)["atoms"]:
+        if "jet" in one:
+            one["jet"]["order"] = 1
+    assert why(clock) == (
+        "field F is at what the start does not move; derivatives of order 2 in the start still "
+        "need it of order 2: declare it so"
+    )
+
+
 @pytest.mark.parametrize(("order", "taken"), [(2, True), (1, False)])
 def test_a_field_at_the_clock_needs_its_order_and_no_more(order: int, taken: bool) -> None:
     """Where the start moves only what the clock is, the field needs j + K: the boundary pair."""
