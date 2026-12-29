@@ -45,7 +45,14 @@ It is shown and stated, as a field of any order is:
    r = infinity: a jet of index j of a smooth field is smooth.
 2. **The one comparison** is `atoms._at_least(order, needed)`: `order is None or needed <= order`. Both checkers use
    it at every site. The reader's cap on a declared order is `atom_reader._declarable`. A test walks the source of
-   both and finds no other comparison of a jet's or a field's order.
+   both, module-level code too, and finds no other use of a jet's or a field's order: no ordered comparison with
+   one in it; no `==` or `!=` with one as a side; none taken as true or false (in `and`, `or`, `not`, `if`,
+   `while`, an `if` expression, `assert`), where None and 0 would both be false; none kept under another name; and
+   no jet's order in an f-string. It knows an order as `.order` of a jet (read as `jet`, `one.jet`, `mine`,
+   `there`) or a prover field's `_order`. Left to review, as no walk finds them by name: an order passed on to a
+   function, returned (`fields_chosen._jet_of`, whose caller drops it), or held in a tuple that is compared whole,
+   as a declaration is (`placed`, `atom_reader`), or used as a key (`shapes`, `follow_keys`); and a receiver of
+   another name. `is None` is the one ask of an order outside the helpers.
 3. **The types are the guard.** `Jet.order` and the prover's `Field._order` are `int | None`, and `mypy --strict`
    (as CI runs it) refuses each comparison of them that does not first ask for None: it found 14 sites in the
    source and 2 in the tests. The reader, which reads the order as JSON, was changed by hand. mypy
@@ -55,7 +62,11 @@ It is shown and stated, as a field of any order is:
    before the index is held to the order: "a jet of a field of every order has an index of at most 32, so far". The
    prover refuses a 33rd derivative in the same words. At index 32 in a rate, the chain rule asks the next jet, which
    no file may write, and refuses as for any missing jet: "a field derivative needs the next jet at the same
-   arguments".
+   arguments". The cap is on the index, not on the order of a derivative that a statement speaks of: a bound's
+   template may hold a jet of index 32 of a field of every order and bound it through order 32, which speaks of
+   derivatives of order 64. That is sound: an example or a witness is a polynomial, a step `partial` there would
+   need a jet past 32, which no file holds, and the work is held by the bound's orders (at most 32) and its count,
+   spent first. Before this record no statement spoke of a derivative past order 32.
 5. **Orders are matched word for word.** Two jets of one field with two orders are two declarations, refused as
    before. A cited statement about F of order 3 does not stand for F of every order, nor the reverse ("a field in a
    motion may stand only for the same field"): sound either way, but `Placed` matches declarations exactly, and no

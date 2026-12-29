@@ -300,42 +300,121 @@ def test_the_chain_rule_at_the_index_cap_needs_the_next_jet() -> None:
             _change(atoms, {((2, 1),): Fraction(1)}, {0: {(): Fraction(1)}}, set())
 
 
+JETS = ("jet", "mine", "there")
+"""The names that a checker's `Jet` is read from, as `.order` (`placed` names two jets `mine` and
+`there`); a prover's `Field` holds its order as `_order`. Other `.order`s are of definitions."""
+
+
 def is_an_order(node: ast.AST) -> bool:
     """Whether a node is a field's order: a jet's `order`, or a prover field's `_order`."""
     return isinstance(node, ast.Attribute) and (
-        node.attr == "_order" or (node.attr == "order" and "jet" in ast.unparse(node.value))
+        node.attr == "_order"
+        or (node.attr == "order" and any(name in ast.unparse(node.value) for name in JETS))
     )
 
 
-def test_no_order_of_a_field_is_compared_but_by_its_helpers() -> None:
+class _OrderUses(ast.NodeVisitor):
+    """Each use of a field's order that is not by its helpers (review A1-1): an ordered comparison
+    with an order anywhere in it; `==` or `!=` with an order as a side; an order taken as true or
+    false (in `and`, `or`, `not`, `if`, `while`, an `if` expression, `assert`); an order kept under
+    another name; and a jet's order in an f-string. Module-level code too. `is None` is the one ask
+    of an order that is not a helper's, and a declaration compared whole (a tuple with the order in
+    it) is an exact match, as `placed` and `atom_reader` make."""
+
+    helpers = frozenset({"_at_least", "_declarable", "_through"})
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.found: list[str] = []
+
+    def note(self, node: ast.AST) -> None:
+        self.found.append(f"{self.name}:{getattr(node, 'lineno', 0)}")
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        if node.name not in self.helpers:
+            self.generic_visit(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        if node.name not in self.helpers:
+            self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        sides = [node.left, *node.comparators]
+        ordered = any(isinstance(op, ast.Lt | ast.LtE | ast.Gt | ast.GtE) for op in node.ops)
+        equal = any(isinstance(op, ast.Eq | ast.NotEq) for op in node.ops)
+        if (ordered and any(is_an_order(one) for side in sides for one in ast.walk(side))) or (
+            equal and any(is_an_order(side) for side in sides)
+        ):
+            self.note(node)
+        self.generic_visit(node)
+
+    def visit_BoolOp(self, node: ast.BoolOp) -> None:
+        if any(is_an_order(value) for value in node.values):
+            self.note(node)
+        self.generic_visit(node)
+
+    def visit_UnaryOp(self, node: ast.UnaryOp) -> None:
+        if isinstance(node.op, ast.Not) and is_an_order(node.operand):
+            self.note(node)
+        self.generic_visit(node)
+
+    def tested(self, node: ast.If | ast.While | ast.IfExp | ast.Assert) -> None:
+        if is_an_order(node.test):
+            self.note(node)
+        self.generic_visit(node)
+
+    visit_If = visit_While = visit_IfExp = visit_Assert = tested
+
+    def kept(self, node: ast.Assign | ast.AnnAssign | ast.NamedExpr) -> None:
+        if node.value is not None and is_an_order(node.value):
+            self.note(node)
+        self.generic_visit(node)
+
+    visit_Assign = visit_AnnAssign = visit_NamedExpr = kept
+
+    def visit_FormattedValue(self, node: ast.FormattedValue) -> None:
+        # A jet's order in words; the prover's own messages print a finite `_order`.
+        value = node.value
+        if isinstance(value, ast.Attribute) and value.attr == "order" and is_an_order(value):
+            self.note(node)
+        self.generic_visit(node)
+
+
+def test_no_order_of_a_field_is_used_but_by_its_helpers() -> None:
     """Every rule asks a field's order only by `atoms._at_least`, and the reader caps it by
-    `atom_reader._declarable` (ADR 160): no other comparison of a jet's or a field's order is in
-    the checker or the prover, and no f-string prints a jet's order itself, which `_through`
-    says."""
-    helpers = {"_at_least", "_declarable", "_through"}
+    `atom_reader._declarable` (ADR 160): no other use of a jet's or a field's order is in the
+    checker or the prover, by the forms that `_OrderUses` finds, and no f-string prints a jet's
+    order itself, which `_through` says. What it does not find is in ADR 160, section 3."""
     found = []
     for path in sorted(SOURCE.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for function in ast.walk(tree):
-            if not isinstance(function, ast.FunctionDef) or function.name in helpers:
-                continue
-            for node in ast.walk(function):
-                if isinstance(node, ast.Compare) and any(
-                    isinstance(op, ast.Lt | ast.LtE | ast.Gt | ast.GtE) for op in node.ops
-                ):
-                    parts = [
-                        one for side in (node.left, *node.comparators) for one in ast.walk(side)
-                    ]
-                    found += [f"{path.name}:{node.lineno}" for one in parts if is_an_order(one)]
-                elif (
-                    isinstance(node, ast.FormattedValue)
-                    and is_an_order(node.value)
-                    and isinstance(node.value, ast.Attribute)
-                    and node.value.attr == "order"
-                ):
-                    # A jet's order in words; the prover's own messages print a finite `_order`.
-                    found.append(f"{path.name}:{node.lineno}")
+        walk = _OrderUses(path.name)
+        walk.visit(ast.parse(path.read_text(encoding="utf-8")))
+        found += walk.found
     assert found == []
+
+
+def test_the_walk_finds_each_form_it_names() -> None:
+    """The guard itself: each form it names is found, and the helpers' own and `is None` are not."""
+    cases = {
+        "def f(jet, n):\n    return n <= jet.order": 1,
+        "def f(jet):\n    return jet.order == 0": 1,
+        "def f(one):\n    return one.jet.order != 3": 1,
+        "def f(jet):\n    if not jet.order:\n        pass": 1,
+        "def f(jet):\n    return jet.order or 0": 1,
+        "def f(jet):\n    return 1 if jet.order else 0": 1,
+        "def f(field):\n    order = field._order": 1,
+        "x = 1 if jet.order else 0": 1,
+        "def f(mine):\n    return f'{mine.order}'": 1,
+        "async def f(jet, n):\n    return n > jet.order": 1,
+        "def f(jet):\n    return jet.order is None": 0,
+        "def _at_least(order, needed):\n    return order is None or needed <= order": 0,
+        "def f(mine, there):\n    return (mine.order, 1) == (there.order, 1)": 0,
+        "def f(d, n):\n    return n <= d.order": 0,
+    }
+    for source, count in cases.items():
+        walk = _OrderUses("case")
+        walk.visit(ast.parse(source))
+        assert len(walk.found) == count, source
 
 
 # --- What the prover refuses, in its words. ---
