@@ -1031,7 +1031,8 @@ STATED_ONE = NUMBERS.format(
     ("program", "units"),
     [
         (ONE, [4418, 19370]),
-        (BAND.format(witness="k * q**2 / 2 + q**4"), [23738]),
+        # 145 more than before ADR 162, which looks again through the `where` of what is claimed.
+        (BAND.format(witness="k * q**2 / 2 + q**4"), [23883]),
         (STATED_ONE, [798]),
     ],
     ids=["shown", "a field", "stated"],

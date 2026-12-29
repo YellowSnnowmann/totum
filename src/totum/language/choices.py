@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from fractions import Fraction
 
-from totum.certificates.fields_chosen import _NOT_A_POLYNOMIAL
+from totum.certificates.fields_chosen import _NOT_A_POLYNOMIAL, _chosen_in_where
 from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
 from totum.certificates.statement_reader import _MOST_CLAIMS, _ONE_KIND, _TOO_MANY_CLAIMS
 from totum.checking.evidence import (
@@ -260,9 +260,10 @@ def claimed_everywhere(
     to them, with e to a power of fixed numbers in a claim, as `everywhere` takes. A number that
     `same_for_all` chooses is a plain factor of it, and not inside such a power. It
     names a field or a number that `same_for_all` chooses, and nothing else but its points, the
-    numbers that it names, and what their lists hold. The points are distinct unknowns with no
-    bound that the rest does not speak of. Inside `stated` the claims are not shown: they are what
-    is still to be shown.
+    numbers that it names, and what their lists hold; `where` names no number or field that
+    `same_for_all` chooses, as a choice could leave it no point (ADR 162). The points are
+    distinct unknowns with no bound that the rest does not speak of. Inside `stated` the claims
+    are not shown: they are what is still to be shown.
     """
     chosen = _now.chosen_fields
     if not chosen:
@@ -335,6 +336,13 @@ def _claimed_premise(
                 f"what is claimed at every point names {name.text}, which is not in the list of "
                 "what it is claimed of, nor one of its points"
             )
+    # `where` is taken for true of the points: with a chosen number or field in it, a choice
+    # could leave no point, and the claim would say nothing (ADR 162). `certificates/` asks the
+    # same, with these words.
+    for name in _all_names_in(*(part for claim in inside for part in _parts_of(claim.of))):
+        if name.jet is not None or name.number in lists:
+            text = name.jet.field._name if name.jet is not None else name.text
+            raise ChemError(_chosen_in_where(text))
     # A number is put in for by its formula as a plain factor, as in what is claimed of numbers
     # (ADR 110): so none is inside e to a power or a log there (ADR 123).
     for name in names:

@@ -73,7 +73,9 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
   it names, and what the lists of the fields and numbers that it names hold. Each claim is shown with each jet of a
   chosen field put in as the witness differentiated as often as the jet says, at the jet's arguments, and each
   number put in as its formula, at every point where its `where` holds (with the same put in), from what is given
-  of the lists alone: not from another premise, nor from what is taken for true of the motion.
+  of the lists alone: not from another premise, nor from what is taken for true of the motion. Since
+  [ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) its `where` names no chosen number or field: a
+  choice could else leave it no point, as C = -1 does for `C - y**2 > 0`, and the claim would say nothing.
 - **Any other premise is taken for true,** as in ADR 113, around the word, with its example. It names no chosen
   field. A premise that names a chosen field and something outside its list would be a hypothesis about the field,
   and is refused. With numbers alone and no field, nothing is claimed at every point: a premise that names a chosen

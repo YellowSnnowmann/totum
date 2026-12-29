@@ -33,6 +33,17 @@ _NOT_A_POLYNOMIAL = (
 prover checks the same rule on its own names, before it writes a file, with these words."""
 
 
+def _chosen_in_where(name: str) -> str:
+    """Why the `where` of a claimed premise that names a chosen number or field is refused (ADR
+    162). The prover checks the same rule on its own names, before it writes a file, with these
+    words."""
+    return (
+        f"the `where` of what is claimed at every point names {name}, which is chosen: a choice "
+        "could leave no point there, and the claim would say nothing. Name in `where` its points "
+        "and what the lists hold alone"
+    )
+
+
 def _jet_of(atoms: Sequence[Atom], name: str) -> tuple[tuple[int, ...], int]:
     """The coordinates of a field, as atoms, and its order."""
     jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
@@ -172,9 +183,10 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
     unknown but its own points, the numbers it names, and what the lists of the fields and the
     numbers that it names hold: then it says something of them alone, and is shown with the
     witnesses and formulas put in. One that names a chosen field or number and something else
-    would be a hypothesis about them, and is not taken, so far. A chosen number is a plain factor
-    of it, as of what is claimed of the numbers (ADR 110, ADR 123): its formula is put in at the
-    top only, so one inside e to a power would be left out.
+    would be a hypothesis about them, and is not taken, so far. Its `where` names no chosen number
+    or field: it is taken for true of the points, and a choice could leave it none (ADR 162).
+    A chosen number is a plain factor of it, as of what is claimed of the numbers (ADR 110, ADR
+    123): its formula is put in at the top only, so one inside e to a power would be left out.
     """
     inner = s.inner
     assert inner is not None
@@ -211,6 +223,18 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
             "claimed of a field or a number names its list alone, and a premise about them and "
             "another thing is not taken yet",
         )
+        # Its `where` is taken for true of the points, and names its points and the lists alone:
+        # with a chosen number or field there, a choice could leave no point, as C = -1 does
+        # for `C - y**2 > 0`, and the claim would hold of anything (ADR 162). Asked only where
+        # there is a `where`, so a premise without one spends what it did before.
+        if premise.where:
+            where = [of for _, of in premise.where]
+            chosen = sorted(_free(atoms, *where, frees=frees) & s.chosen.keys())
+            chosen_fields = sorted(
+                _fields_named(atoms, *where, fields=frees.fields) & s.fields_chosen.keys()
+            )
+            names = [atoms[number].name for number in chosen] + chosen_fields
+            _ask(not names, _chosen_in_where(names[0]) if names else "")
         # A number is put in for by its formula at the top only (`_check_claimed_premises`), as
         # ADR 110 asks of what is claimed of numbers. So none is inside another atom, such as
         # `exp(2 N log(C))`; a jet of a chosen field is put in for, and what it reaches is asked.
