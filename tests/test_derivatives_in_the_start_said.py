@@ -374,6 +374,83 @@ def test_a_field_of_every_order_meets_the_order_of_any_said_derivative() -> None
     )
 
 
+CHOSEN = """
+a, b, a1, b1, q = (unknown(n) for n in ("a", "b", "a1", "b1", "q"))
+Z = field("Z", "1", of=[q], order=ORDER)
+bent = tangent([(a, b), (b, -Z(a))], along=[(a, a1), (b, b1)], direction=[1, 0], said=True)
+
+
+@theorem
+def it():
+    with stated("there is a small push with which the derivative in the start is a number"):
+        return same_for_all([Z], of=[], show=lambda: claimed_everywhere(
+            [Z(q) ** 2 <= 1], at=[q],
+            show=lambda: goes(bent, [a == 1, b == 0], [ending("e", says(always=[a1**2 >= 0]))])))
+"""
+"""A said derivative in the start whose rates hold a field that a stated same_for_all chooses."""
+
+
+def test_a_chosen_field_of_every_order_meets_the_order_of_a_said_derivative() -> None:
+    """ADR 155 with ADR 121 and 160: the rule asks a chosen field's order as any other's. Of every
+    order it is taken; a file changed by hand to order 1 is refused in ADR 138's words, as the
+    prover refuses order 1, and order 2 is the least taken."""
+    data = written(CHOSEN.replace("ORDER", "None"))
+    [lines] = opened(data)
+    assert lines[:2] == [
+        "there is a field Z of (q) through every order, made of (q) alone, defined at every point, "
+        "with which at every point q: -Z(q)**2 + 1 >= 0, and all that follows is so",
+        "a changes at the rate b",
+    ]
+    short = (
+        "derivatives of order 1 in the start need field Z of order 2, one more than its "
+        "derivatives in their rates: declare it so"
+    )
+    assert refused(CHOSEN.replace("ORDER", "1")) == short
+    for order, why_not in [(1, [f"it: {short}"]), (2, [])]:
+        changed = copy.deepcopy(data)
+        [statement] = [one for one in changed["statements"] if one["rule"] == "same_for_all"]
+        for one in statement["atoms"]:
+            if "jet" in one:
+                one["jet"]["order"] = order
+        assert certificates.check(changed).problems == why_not
+
+
+def at_the_cap(index: int) -> str:
+    """A said first derivative in the start whose rate holds V [jet y=index], V of every order."""
+    jet = "V(x)"
+    for _ in range(index):
+        jet = f"partial({jet}, x)"
+    return f"""
+x, v, y, a1, b1 = (unknown(n) for n in ("x", "v", "y", "a1", "b1"))
+V = field("V", "1", of=[y], order=None)
+bent = tangent([(x, v), (v, -{jet})], along=[(x, a1), (v, b1)], direction=[1, 0], said=True)
+
+
+@theorem
+def it_is_a_number():
+    with stated("it is a number"):
+        return goes(bent, [x == 1, v == 0], [ending("it is", says(always=[a1**2 >= 0]))])
+"""
+
+
+def test_a_said_derivative_at_the_index_cap_of_a_field_of_every_order_is_refused() -> None:
+    """ADR 155's walk of one order asks the next jet of each jet in the rates (ADR 160, review
+    A-S2): at index 31 it is jet 32, which a file may write, and at index 32 it is jet 33, which
+    none may, so a rate of jet 32 is refused in the words of the chain rule, by the prover and by
+    the second checker alone."""
+    data = written(at_the_cap(31))
+    assert opened(data)[0][2] == "v changes at the rate -V(x) [jet y=31]"
+    words = "a field derivative needs the next jet at the same arguments"
+    assert refused(at_the_cap(32)) == words
+    # The file holds jet 32 for the walk; the rate is made of it.
+    statement = stated(data)
+    [top] = [
+        n for n, one in enumerate(statement["atoms"]) if one.get("jet", {}).get("index") == [32]
+    ]
+    statement["rates"][1][1] = p(("-1", {top: 1}))
+    assert why(data) == words
+
+
 @pytest.mark.parametrize(("order", "taken"), [(2, True), (1, False)])
 def test_a_field_at_the_clock_needs_its_order_and_no_more(order: int, taken: bool) -> None:
     """Where the start moves only what the clock is, the field needs j + K: the boundary pair."""

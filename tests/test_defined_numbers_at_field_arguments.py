@@ -999,3 +999,22 @@ def test_the_prover_refuses_a_template_that_is_no_polynomial_at_every_point() ->
         ">= 0]))])\n"
     )
     assert problem(program) == _AT_EVERY_POINT
+
+
+def test_a_chosen_field_of_every_order_holds_such_a_number_as_one_of_order_three() -> None:
+    """W8-D with W8-A (ADR 160): items 1 to 5 ask no order of the chosen field, its second
+    derivative is asked by `_at_least`, and its order prints as every order. With W8-T, the
+    derivative of the number there is said with no tangents, in the same words."""
+    every = 'Z = field("Z", "1", of=[q], order=None)'
+    program = chosen(
+        "drift.end(x)(Z(q), q) - Z(q) == 0, 1 - partial(partial(Z(q), q), q) ** 2 >= 0, "
+        "1 - drift.end(x, by=x1)(Z(q), q) ** 2 > 0"
+    ).replace('Z = field("Z", "1", of=[q], order=3)', every)
+    assert every in program
+    for each in (program, program.replace(", along=[(x1, [(x, dx), (w, dw)])]", "")):
+        assert line_of(resting_words(written(each), "it"), "there is") == (
+            "there is a field Z of (q) through every order, made of (q) alone, defined at every "
+            "point, with which at every point q: drift.x(Z(q), q) and drift.x(Z(q), q) [jet x1=1] "
+            "have a value, and -Z(q) + drift.x(Z(q), q) == 0 and -Z(q) [jet q=2]**2 + 1 >= 0 and "
+            "-drift.x(Z(q), q) [jet x1=1]**2 + 1 > 0, and all that follows is so"
+        )

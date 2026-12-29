@@ -356,6 +356,30 @@ def test_a_torque_shape_is_bounded_by_a_number_of_its_list() -> None:
     assert len(partial_proofs(data, "a_torque_shape_is_bounded")) == 4
 
 
+def test_a_shape_of_every_order_is_bounded_through_order_nine() -> None:
+    """ADR 159 with ADR 160: the orders of the template's jets are asked by `_at_least`, so a
+    chosen field of every order takes a bound through order 9. Its witness has degree 2: three
+    orders of two signs, then B itself past the degree. Of order 3 the prover refuses it, and a
+    file changed by hand to order 8 is refused, in the words of ADR 147."""
+    every = SHAPE.replace("order=3", "order=None").replace("orders=(0, 2)", "orders=(0, 9)")
+    data = written(every)
+    assert said(data)[NAME][2] == (
+        "there is a field U of (q) through every order, made of k alone besides (q), defined at "
+        "every point, with which at every point y with -y**2 + 1 > 0: U(y) and each of its "
+        "partial derivatives in y through order 9 has a value, not above 1 and not below -1, and "
+        "all that follows is so"
+    )
+    assert len(partial_proofs(data)) == 7
+    words = (
+        "a bound on partial derivatives of order 9 of field U needs it of order 9: declare it so"
+    )
+    assert refused(SHAPE.replace("orders=(0, 2)", "orders=(0, 9)")) == words
+    for one in statement_of(data, NAME)["atoms"]:
+        if "jet" in one:
+            one["jet"]["order"] = 8
+    assert why(data) == f"{NAME}: {words}"
+
+
 def test_past_the_witness_degree_the_bound_itself_is_a_goal() -> None:
     """Orders 0 to 3 of a witness of degree 1: two orders of two signs, then `1 >= 0`."""
     data = written(LINE)
