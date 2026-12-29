@@ -24,11 +24,19 @@ _ATAS = (
 _NORMS = {1: exact("8/27"), 2: exact("4/81") * pi / sqrt(3), 4: exact("4/729") * pi / sqrt(3)}
 
 
+def _shown(value):
+    """The value as Python writes it, or a note that it has too many digits to write."""
+    try:
+        return repr(value)
+    except ValueError:
+        return "a number with too many digits to show"
+
+
 def _index(beta):
     """Refuse a Dyson index other than 0 (Poisson), 1, 2 or 4, and give it as a whole number,
     so that it can raise a series to its power."""
     if isinstance(beta, bool) or beta not in (0, 1, 2, 4):
-        raise ChemError(f"the Dyson index must be 0 (Poisson), 1, 2 or 4: it is {beta!r}")
+        raise ChemError(f"the Dyson index must be 0 (Poisson), 1, 2 or 4: it is {_shown(beta)}")
     return next(index for index in (0, 1, 2, 4) if beta == index)
 
 
@@ -40,9 +48,9 @@ def ratio_density(ratio, beta):
     plain = isinstance(ratio, int | type(exact(1))) and not isinstance(ratio, bool)
     plain = plain or (isinstance(ratio, Quantity) and ratio.dimension == pi.dimension)
     if not (plain or isinstance(ratio, _calculus.Series)):
-        raise ChemError(f"the ratio of two gaps must be a plain number: it is {ratio!r}")
+        raise ChemError(f"the ratio of two gaps must be a plain number: it is {_shown(ratio)}")
     if plain and ratio < 0:
-        raise ChemError(f"the ratio of two gaps must not be below zero: it is {ratio!r}")
+        raise ChemError(f"the ratio of two gaps must not be below zero: it is {_shown(ratio)}")
     if beta == 0:
         return 1 / (1 + ratio) ** 2
     spread = 1 + ratio + ratio**2
@@ -57,7 +65,7 @@ def mean_smaller_ratio(beta, pieces=8):
     `pieces` pieces."""
     beta = _index(beta)
     if isinstance(pieces, bool) or not isinstance(pieces, int) or pieces < 1:
-        raise ChemError(f"the pieces must be a whole number of 1 or more: it is {pieces!r}")
+        raise ChemError(f"the pieces must be a whole number of 1 or more: it is {_shown(pieces)}")
     return 2 * _calculus.integral(lambda r: r * ratio_density(r, beta), 0, 1, pieces)
 
 

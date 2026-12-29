@@ -29,3 +29,16 @@ def test_the_density_refuses_a_ratio_below_zero() -> None:
     for ratio, beta in ((exact(-2), 0), (exact("-1/2"), 1)):
         with pytest.raises(ChemError, match="must not be below zero"):
             levels.ratio_density(ratio, beta)
+
+
+def test_a_value_with_too_many_digits_to_write_is_still_refused_with_a_message() -> None:
+    """Python will not write an integer of more than 4300 digits, so the refusals say so
+    instead of failing to say what they refuse."""
+    levels = use("random_matrices")
+    huge = 10**4300
+    with pytest.raises(ChemError, match=r"the Dyson index must be.*too many digits"):
+        levels.ratio_density(exact(1), huge)
+    with pytest.raises(ChemError, match=r"must not be below zero.*too many digits"):
+        levels.ratio_density(exact(-huge), 0)
+    with pytest.raises(ChemError, match=r"the pieces must be.*too many digits"):
+        levels.mean_smaller_ratio(1, -huge)
