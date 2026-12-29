@@ -24,6 +24,7 @@ from test_jets_of_defined_numbers import Data, named, problem, ran, resting_word
 
 from totum import certificates
 from totum.certificates import report
+from totum.certificates.bounded_partials import _AT_EVERY_POINT
 from totum.certificates.claimed_values import _NOT_AT_POLYNOMIALS, _SAID_NOT_SHOWN
 from totum.certificates.core import Refused
 from totum.certificates.premises import _check_premises
@@ -879,3 +880,122 @@ def test_the_program_on_the_page_of_choices_prints_what_the_page_shows() -> None
     [printed] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
     lines = resting_words(written(source), "a_cycle_of_the_pushed_spring")
     assert lines == printed.splitlines()
+
+
+# With J3 (ADR 159): a bound that is claimed of what is chosen.
+
+CLAIMED_BOUND = chosen(
+    "partials_at_most(Z(q), of=[q], orders=(0, 1), bound=1)",
+    way="drift.end(x)(Z(a), a) - Z(a) == 0",
+)
+"""A bound of Z alone, claimed, around a way that reads `drift` at Z's value: the file that the
+forged ones below change."""
+
+
+@pytest.fixture(scope="module")
+def claimed_bound() -> Data:
+    return written(CLAIMED_BOUND)
+
+
+def a_bound_of(statement: Data, make: Any, most: int) -> int:
+    """A bound through order `most` of what `make(statement, slot, Z(slot))` adds, in a slot of
+    its own, as the prover writes one."""
+    [old] = [one for one in statement["atoms"] if "partials" in one]
+    [old_slot] = old["partials"]["slots"]
+    slot = added(statement, {"name": "s_slot"})
+    field = copy.deepcopy(statement["atoms"][jet_of(statement, "Z", old_slot)])
+    field["jet"]["arguments"][0][1] = [one(slot)]
+    template = make(statement, slot, added(statement, field))
+    bound = copy.deepcopy(old)
+    bound["partials"].update(slots=[slot], formulas=[[one(template)]], orders=[0, most])
+    return added(statement, bound)
+
+
+def drift_at(statement: Data, *arguments: int, by: Any = None) -> int:
+    return added(statement, {"follow": [0, 0, [[one(a)] for a in arguments], by]})
+
+
+def z_at_drift(statement: Data, slot: int, field: int) -> int:
+    jet = copy.deepcopy(statement["atoms"][field])
+    jet["jet"]["arguments"][0][1] = [one(drift_at(statement, slot, slot))]
+    return added(statement, jet)
+
+
+def claimed_bound_of(data: Data, make: Any, most: int) -> list[str]:
+    """What the second checker says of the file with its claim made the bound of `make`."""
+    data = copy.deepcopy(data)
+    statement, inner = inner_of(data)
+    bound = a_bound_of(statement, make, most)
+    inner["everywhere"][0]["claims"] = [[">=", [["1", []], one(bound, times="-1")]]]
+    problems = certificates.check(data).problems
+    return problems or [line_of(resting_words(data, "it"), "there is")]
+
+
+def test_a_bound_of_z_alone_in_a_slot_of_its_own_is_said_as_before(claimed_bound: Data) -> None:
+    """The control of the forged files below: the bound in a fresh slot prints as the prover's."""
+    assert claimed_bound_of(claimed_bound, lambda s, slot, z: z, 1) == [
+        f"{THE_LINE}, with which at every point q: Z(q) and each of its partial derivatives in q "
+        "through order 1 has a value, not above 1 and not below -1, and all that follows is so"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("make", "most", "tangents"),
+    [
+        (lambda s, slot, z: drift_at(s, z, slot), 1, True),
+        (lambda s, slot, z: drift_at(s, z, slot), 0, True),
+        (lambda s, slot, z: drift_at(s, z, slot, by=0), 0, True),
+        (lambda s, slot, z: drift_at(s, z, slot, by=0), 0, False),
+        (z_at_drift, 0, True),
+    ],
+    ids=[
+        "the number at Z",
+        "through order 0",
+        "a first derivative there",
+        "said with no tangents",
+        "Z at the number",
+    ],
+)
+def test_a_bound_claimed_of_what_is_chosen_holds_no_such_number(
+    claimed_bound: Data, make: Any, most: int, tangents: bool
+) -> None:
+    """W8-D with J3: what a stated same_for_all claims may hold such a number, and a bound, but
+    not such a number in a bound's template. A bound at every point is of a polynomial in its
+    slots and in jets of fields at polynomials of them (ADR 147), so the second checker refuses
+    the template whatever its order, as it reads the atom, before W8-D's clause: the partials of
+    such a number have a value only where it does, which is not said there (ADR 159, what is not
+    done). So also with W8-T's first derivative with no tangents."""
+    data = claimed_bound if tangents else without_tangents(claimed_bound)
+    assert claimed_bound_of(data, make, most) == [f"it: {_AT_EVERY_POINT}"]
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "drift.end(x)(Z(q), q)",
+        "Z(drift.end(x)(q, q))",
+        "drift.end(x)(q, q) + Z(q)",
+        "sqrt(1 + Z(q) ** 2)",
+    ],
+)
+def test_the_prover_refuses_such_a_template_in_what_is_claimed(template: str) -> None:
+    """The prover asks it too, in the checker's words, before it writes the file: it had taken
+    the program and failed to write it ("no proof was found that a part of a formula has a
+    value")."""
+    program = chosen(f"partials_at_most({template}, of=[q], orders=(0, 0), bound=1)")
+    assert problem(program) == _AT_EVERY_POINT
+
+
+def test_the_prover_refuses_a_template_that_is_no_polynomial_at_every_point() -> None:
+    """The root cause is older than W8-D and J3: the prover never asked a bound in a premise at
+    every point for a template of polynomials and jets (ADR 147), and a wave of a point there
+    was left to the writer too."""
+    program = SPRINGS + (
+        "\n\n@theorem\ndef it():\n"
+        '    with stated("a bound at every point"):\n'
+        "        with everywhere([partials_at_most(sin(q), of=[q], orders=(0, 0), bound=1)], "
+        "at=[q]):\n"
+        '            return goes([(a, 0), (b, 0)], [b > 0], [ending("e", says(always=[a ** 2 '
+        ">= 0]))])\n"
+    )
+    assert problem(program) == _AT_EVERY_POINT

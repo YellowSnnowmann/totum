@@ -140,6 +140,7 @@ changed by hand, checked by the second checker alone, with its words:
 | a field at it and a log | item 1 |
 | a first derivative without tangents, in a shown `same_for_all` | ADR 155, as the motion is read: before item 4 |
 | a second derivative of a motion of order 1 | as before |
+| in a bound's template claimed of what is chosen (ADR 159), at Z, Z at it, a first derivative with or without tangents | ADR 147's class P at every point, as the atom is read |
 
 D2: a claim and a bound at a field with no instance; the orders of a bound's atoms at the boundary (F and the motion
 of order 3 taken through order 3, each of order 2 refused, also in a file changed by hand); under a premise (part 2);
@@ -161,7 +162,9 @@ them ("... give them in `along`, ...").
 - In a shown `same_for_all`: it needs a value at a witness's values, and `ends` takes no field.
 - A field that a motion holds, read by what is claimed: that needs fields chosen after fields, whose line prints
   first.
-- A bound on partial derivatives claimed of what is chosen (ADR 147), so of such a composite too.
+- Such a number in the template of a bound claimed of what is chosen ([ADR 159](0159-a-bound-claimed-of-a-chosen-field.md)):
+  a bound at every point is of a polynomial in its slots and in jets at polynomials of them, so both checkers refuse
+  it as the atom is read, before item 1.
 - An argument of a definition as a point of a claimed premise, `drift.x(Z(q), q) - Z(x1) == 0` at (q, x1), binds x1
   twice in the words: "motion drift of (x1, w1)" and "at every point (q, x1)". The definition is closed, so the
   meaning is one; this is older than W8-D (ADR 150's check of it is for claims about numbers alone).

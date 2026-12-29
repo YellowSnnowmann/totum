@@ -84,6 +84,12 @@ The prover does the same, in the same words:
   field D, which `same_for_all` does not choose"), its slots are its own, and the bound is no unknown to refuse. A
   chosen number in a bound's members is refused as one inside e to a power is ("... has a number that `same_for_all`
   chooses inside partials(B), so far: write each as a plain factor").
+- It asks a bound in any premise at every point for a template of class P, as the second checker asks it when it
+  reads the atom, in its words ("a bound on partial derivatives at every point is of a polynomial in its slots and
+  in jets of fields at polynomials of its slots, so far"): with a root, a wave or a number that a motion defines in
+  the template, it had taken the program and failed to write it ("no proof was found that a part of a formula has a
+  value"). So a number that a stated `same_for_all` may claim ([ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md))
+  is in no template of a claimed bound, also as a first derivative said with no tangents (ADR 155).
 - It lists the goals by `_met`, in the second checker's order, and shows each from the lists' givens and `where`,
   one search for each goal that differs. A goal it cannot show is refused as any claimed premise is: "cannot show
   '1/2 - k y >= 0' here, and it is claimed at every point of what is chosen, from what is given of k alone".
