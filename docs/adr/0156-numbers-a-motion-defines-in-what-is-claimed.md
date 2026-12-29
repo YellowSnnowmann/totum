@@ -83,8 +83,12 @@ A claim that holds a number that a motion defines at an argument that holds a fi
 claims that no theorem of `meets` can serve (`prover/core/given._at_a_field`): no case puts numbers into a field's
 value there, and `ends` takes no field. A stated `show` of one needs no checked instance. A formula argument with no
 field keeps its instance and its `meets`. The prover asks of `claimed_everywhere` what items 1, 2 and 4 ask, in the
-checker's words and order (`prover/core/claimed_values.py`), and its proof that a claimed premise has a value leaves
-out what item 3 leaves out.
+checker's words and order (`prover/core/claimed_values.py`): one over such a number, a root or a wave of it, and a
+root or e to a power inside it all get item 1's words. Two refusals keep their older words, as the checker's come
+first there too: a plain unknown outside the lists, also inside such a number, is named ("what is claimed at every
+point names drift.x(Z(q), b), ..."), where the checker says its words of the lists; and e to a power or a log of
+one gets the words of a power in a premise. Its proof that a claimed premise has a value leaves out what item 3
+leaves out.
 
 ## Why it cannot let a false claim be checked
 
@@ -99,12 +103,13 @@ out what item 3 leaves out.
 
 ## What rests on ADR 153 part 2
 
-ADR 153 part 2 (feat/wave-7's last commit) skips, under premises at every point, a goal that no case can work out,
-and checks the rest of the example. D2 adds a kind of such goal, so it widens part 2 too. Without part 2:
+ADR 153 part 2 (b46071e65, merged with wave 7, #1058, and still proposed) skips, under premises at every point, a
+goal that no case can work out, and checks the rest of the example. D2 adds a kind of such goal, so it widens part 2
+too. If part 2 is dropped:
 
 - D1 is unchanged.
-- D2 without premises is unchanged: a stated claim at a field's value with no premise and no example needs no
-  instance, by ADR 152's path, which part 2 does not touch.
+- D2 without premises stands without part 2: a stated claim at a field's value with no premise and no example needs
+  no instance, by ADR 152's path, which part 2 does not touch.
 - Under premises, D2's goals (a claim or a bound at a field's value) are refused at the example again. The tests
   that need part 2 say so by name (`test_under_a_premise_rests_on_the_example_rule_of_b_prime`).
 
@@ -129,6 +134,7 @@ changed by hand, checked by the second checker alone, with its words:
 | in a premise that names nothing chosen | the shape of a premise, as before |
 | at a number not in the list; a chosen number inside it | ADR 121, ADR 110, as before |
 | one over it, a root of it, a wave of it, a root inside it | item 1 |
+| item 2 in the second claim under one choice; item 4 in a shown choice's claim | items 2 and 4, in each claim |
 | in `where` | as before |
 | a log beside it; a field at a log beside it | item 3 skips nothing else |
 | a field at it and a log | item 1 |
@@ -147,6 +153,12 @@ and a formula argument with no field still needs its instance, and `meets` at th
   first.
 - A bound on partial derivatives claimed of what is chosen (ADR 147), so of such a composite too.
 - A first derivative without tangents is still refused; when it is taken in open statements, it joins D2's kinds.
+- An argument of a definition as a point of a claimed premise, `drift.x(Z(q), q) - Z(x1) == 0` at (q, x1), binds x1
+  twice in the words: "motion drift of (x1, w1)" and "at every point (q, x1)". The definition is closed, so the
+  meaning is one; this is older than W8-D (ADR 150's check of it is for claims about numbers alone).
+- `Definition.fields` holds the fields of the base rates, `until` and the start, not of the tangent rates. A field in
+  a tangent rate alone is in a term that is 0 wherever it has a value, as `_check_tangents` pins each tangent rate to
+  the change of the base rates, so no number reads it, and item 2 needs it not; only the printed motion names it.
 
 ## Decided against
 

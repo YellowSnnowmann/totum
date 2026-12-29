@@ -368,6 +368,58 @@ def test_only_a_stated_one_takes_it_where_the_premises_are_checked(cycle: Data) 
     )
 
 
+TWO_AVERAGED = TWO_CLAIMS.replace(
+    "Z(a) ** 2 >= 0]", "Z(a) ** 2 >= 0, avg.end(r)(Z(a)) - Z(a) == 0]"
+)
+"""Two claims under one choice whose second way reads `avg` and `push` at Z's value."""
+
+
+def views_of(data: Data) -> tuple[Data, list[Data]]:
+    [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
+    return statement, statement["inner"]
+
+
+def test_each_claim_under_one_choice_asks_it() -> None:
+    """Review N4: a field read through a motion in the second claim's premise, and the number in
+    the first claim's premise of a shown choice, each refused in that claim (ADR 140). A shown
+    later claim is reached only once the first has its proofs, so the first one holds it."""
+    data = written(TWO_AVERAGED)
+    statement, views = views_of(data)
+    second = views[1]["inner"]
+    pushed = number_of_in(statement, views[0]["inner"], "push", at_z(statement))
+    second["everywhere"][0]["claims"] = [
+        ["==", [one(pushed), one(jet_of(statement, "Z", named(statement, "q")), 1, "-1")]]
+    ]
+    assert certificates.check(data).problems == [f"it: {THROUGH_PUSH}"]
+
+    data = written(TWO_AVERAGED)
+    statement, views = views_of(data)
+    del statement["open"]
+    point = added(statement, {"name": "q9"})
+    jet = copy.deepcopy(statement["atoms"][jet_of(statement, "Z", named(statement, "q"))])
+    jet["jet"]["arguments"][0][1] = [one(point)]
+    witness = added(statement, jet)
+    for view in views:
+        inner = view["inner"]
+        del inner["open"]
+        inner["everywhere"].append({"at": [point], "where": [], "claims": [["==", [one(witness)]]]})
+        inner["examples_shown"].append([])
+        inner["everywhere_defined"].append([])
+        view["choice"], view["field_choice"] = [], [[[], len(inner["everywhere"]) - 1]]
+        view["defined"], view["claimed"], view["field_claimed"] = [], [], []
+    first = views[0]["inner"]
+    drift = number_of_in(statement, first, "drift", at_z(statement), at_q(statement))
+    first["everywhere"][0]["claims"] = [["==", [one(drift)]]]
+    assert certificates.check(data).problems == [f"it: {_SAID_NOT_SHOWN}"]
+
+
+def number_of_in(statement: Data, inner: Data, motion: str, *arguments: list[Any]) -> int:
+    """`number_of` with the definitions of another statement inside, which claims under one
+    choice share with the first."""
+    [place] = [n for n, d in enumerate(inner["follows"]) if d["name"] == motion]
+    return added(statement, {"follow": [place, 0, list(arguments), None]})
+
+
 def test_a_hypothesis_holds_no_such_number(base: Data) -> None:
     """D-F2: a premise that names nothing chosen is taken for true, and keeps its words."""
     data = copy.deepcopy(base)
@@ -507,8 +559,20 @@ def test_a_second_derivative_needs_a_motion_of_order_two(base: Data) -> None:
         ("push.end(u)(Z(q)) - Z(q) == 0", THROUGH_PUSH),
         ("avg.end(r)(Z(q)) - Z(q) == 0", THROUGH_PUSH),
         ("1 / (drift.end(x)(Z(q), q) ** 2 + 1) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
+        ("sqrt(drift.end(x)(Z(q), q) ** 2 + 1) - 2 <= 0", _NOT_AT_POLYNOMIALS),
+        ("sin(drift.end(x)(Z(q), q)) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
+        ("drift.end(x)(Z(q), sqrt(q ** 2 + 1)) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
+        ("sqrt(push.end(u)(Z(q)) ** 2 + 1) - 2 <= 0", THROUGH_PUSH),
     ],
-    ids=["a field through a motion", "one motion down", "one over it"],
+    ids=[
+        "a field through a motion",
+        "one motion down",
+        "one over it",
+        "a root of it",
+        "a wave of it",
+        "a root inside it",
+        "through a motion under a root",
+    ],
 )
 def test_the_prover_refuses_what_the_checker_refuses(claims: str, why: str) -> None:
     assert problem(chosen(claims)) == why
@@ -520,6 +584,30 @@ def test_the_prover_names_such_a_number_at_what_is_not_in_the_list() -> None:
     assert problem(chosen("drift.end(x)(Z(q), b) - Z(q) == 0")) == (
         "what is claimed at every point names drift.x(Z(q), b), which is not in the list of what "
         "it is claimed of, nor one of its points"
+    )
+    assert problem(chosen("drift.end(x)(Z(q), exp(b)) - Z(q) == 0")) == (
+        "what is claimed at every point names drift.x(Z(q), exp(b)), which is not in the list of "
+        "what it is claimed of, nor one of its points"
+    )
+
+
+def test_the_prover_refuses_e_to_a_list_number_inside_it_in_the_checkers_words() -> None:
+    """e to the power of k, which the list holds, in an argument: the checker refuses it by the
+    shape of item 1, and so does the prover."""
+    program = chosen("drift.end(x)(Z(q), exp(k)) - Z(q) == 0").replace(
+        "same_for_all([Z], of=[]", "same_for_all([Z], of=[k]"
+    )
+    assert problem(program) == _NOT_AT_POLYNOMIALS
+
+
+def test_the_prover_refuses_a_chosen_number_under_a_function_of_it() -> None:
+    """A chosen number C under a root of such a number, as the checker refuses it of any atom."""
+    program = chosen(
+        "sqrt(drift.end(x)(Z(q), q) ** 2 + C ** 2) - 2 <= 0", way="C ** 2 + Z(a) ** 2 >= 0"
+    ).replace("same_for_all([Z]", "same_for_all([C, Z]")
+    assert problem(program) == (
+        "what is claimed of the numbers has one inside a root, a division, or another atom, so "
+        "far: write each as a plain factor"
     )
 
 

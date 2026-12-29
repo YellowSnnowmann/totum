@@ -5,10 +5,14 @@ that a motion defines, as `drift.end(x)(Z(q), q) - Z(q) == 0` (ADR 156). `_ask_c
 asks of such a premise what `certificates.fields_chosen._ask_premises_claimed` and
 `certificates.claimed_values` ask of it, in their words and their order, before the file is
 written: no chosen number inside one; no field read through its motion; not in a shown
-`same_for_all`; and a polynomial around each and in its arguments.
+`same_for_all`; and a polynomial around each and in its arguments. The rule of names of
+`claimed_everywhere` leaves such a number, a function of one, and what they are made of, to this
+(`_left_to_the_shape`),
+unless it names a plain unknown outside the lists: that is refused by its name, as before W8-D,
+where the checker says its words of the lists.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Container, Iterable, Sequence
 
 from totum.certificates.claimed_values import (
     _NOT_AT_POLYNOMIALS,
@@ -35,8 +39,9 @@ def _names_of(formulas: Iterable[Unknown]) -> list[_Name]:
 
 
 def _defined_names(formulas: Iterable[Unknown]) -> list[_Name]:
-    """The numbers that a motion defines among the names of these formulas, at any depth."""
-    return [name for name in _names_of(formulas) if name.follow is not None]
+    """The numbers that a motion defines among the names of these formulas, at any depth, also
+    under a root, a wave or another function, as the checker's walk of atoms finds them."""
+    return [name for name in _every_name(formulas) if name.follow is not None]
 
 
 def _arguments_of(name: _Name) -> tuple[Unknown, ...]:
@@ -75,6 +80,43 @@ def _every_name(formulas: Iterable[Unknown]) -> list[_Name]:
     return [found[n] for n in sorted(found)]
 
 
+def _beneath(name: _Name) -> list[_Name]:
+    """Every name that one name is made of, at any depth: its arguments, and what is under it."""
+    arguments = (
+        [part for one in _arguments_of(name) for part in _parts_of(one)]
+        if name.follow is not None or name.jet is not None
+        else []
+    )
+    found: dict[int, _Name] = {}
+    waiting = [*_inside(name), *arguments]
+    while waiting:
+        for one in _all_names_in(waiting.pop()):
+            if one.number not in found:
+                found[one.number] = one
+                waiting += _inside(one)
+    return [found[n] for n in sorted(found)]
+
+
+def _left_to_the_shape(formulas: Iterable[Unknown], allowed: Container[int]) -> set[int]:
+    """The names that `claimed_everywhere`'s rule of names leaves to `_ask_claimed_values`: each
+    number that a motion defines, or function of one, whose plain unknowns are all allowed, and
+    all that it is made of. The checker asks the lists of every atom first, and the shape of
+    these after (ADR 156); one that names a plain unknown outside the lists is named there. A
+    field that is not chosen was refused before, at any depth."""
+    everything = _every_name(formulas)
+    defined = {name.number for name in everything if name.follow is not None}
+    left: set[int] = set()
+    if not defined:
+        return left
+    for name in everything:
+        if name.follow is None and not _reaches(name, defined):
+            continue
+        beneath = _beneath(name)
+        if all(not _is_unknown(part) or part.number in allowed for part in beneath):
+            left |= {name.number, *(part.number for part in beneath)}
+    return left
+
+
 def _reaches(name: _Name, numbers: set[int]) -> bool:
     """Whether a name is made of one of `numbers`, at any depth."""
     waiting, seen = _inside(name), {name.number}
@@ -105,15 +147,20 @@ def _ask_claimed_values(
     if not defined:
         return frozenset()
     chosen = set(lists)
-    for name in defined:
-        if any(part.number in chosen for part in _names_of(name.follow.arguments)):  # type: ignore[union-attr]
+    numbers = {name.number for name in defined}
+    # A chosen number inside such a number, or inside a function of one, as the checker asks it
+    # of every atom: e to a power or a log of one was refused before, in the prover's words.
+    for name in _every_name(formulas):
+        if _is_unknown(name) or name.jet is not None:
+            continue
+        inside = name.follow is not None or _reaches(name, numbers)
+        if inside and any(_is_unknown(part) and part.number in chosen for part in _beneath(name)):
             raise ChemError(_PLAIN_FACTOR)
     why = _field_through(defined)
     if why is not None:
         raise ChemError(why)
     if shown:
         raise ChemError(_SAID_NOT_SHOWN)
-    numbers = {name.number for name in defined}
     names = _names_of(claim.of for claim in claims)
     jets = [
         name
@@ -126,12 +173,17 @@ def _ask_claimed_values(
         for part in _names_of(_arguments_of(name)):
             if not (_is_unknown(part) or part.jet is not None or part.number in numbers):
                 raise ChemError(_NOT_AT_POLYNOMIALS)
-    # One over such a number. A root, a wave or another function of one was refused above, as a
-    # name outside the lists, and e to a power or a log of one is refused after this, by
-    # `_ask_polynomial`, in the words that the checker says first.
+    # One over such a number, and a root, a wave or another function of one. E to a power or a
+    # log of one is refused after this, by `_ask_polynomial`, in the words that the checker says
+    # first.
     for claim in claims:
         below = [part for key in claim.of.below for part in _all_names_in(key.base)]
         if any(part.number in valued or _reaches(part, valued) for part in below):
+            raise ChemError(_NOT_AT_POLYNOMIALS)
+    for name in _every_name(claim.of for claim in claims):
+        if _is_unknown(name) or name.jet is not None or name.follow is not None:
+            continue
+        if name.exp is None and name.log is None and _reaches(name, valued):
             raise ChemError(_NOT_AT_POLYNOMIALS)
     return frozenset(valued)
 

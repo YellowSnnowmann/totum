@@ -33,7 +33,7 @@ from totum.prover import (
     _mentions,
 )
 from totum.prover.core.cases import _a_case
-from totum.prover.core.claimed_values import _ask_claimed_values
+from totum.prover.core.claimed_values import _ask_claimed_values, _left_to_the_shape
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
 from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
@@ -326,22 +326,13 @@ def _claimed_premise(
     allowed = {one.number for one in points} | numbers
     allowed |= {member for number in numbers for member in lists[number]}
     allowed |= {member for _, _, members in named_fields for member in members}
+    # A number that a motion defines, or a function of one, is left to `_ask_claimed_values`,
+    # which asks it in the checker's words, unless it names a plain unknown outside the lists
+    # (ADR 156): then it is named here, before what it is made of.
+    left = _left_to_the_shape(formulas, allowed)
     for name in names:
-        # A number that a motion defines is read by its arguments, which `_all_names_in` walks
-        # (ADR 156): it is named here if they name what is not allowed, before they are.
-        if name.follow is not None:
-            arguments = _all_names_in(
-                *(part for one in name.follow.arguments for part in _parts_of(one))
-            )
-            if all(
-                part.jet is not None
-                or part.follow is not None
-                or part.exp is not None
-                or part.log is not None
-                or part.number in allowed
-                for part in arguments
-            ):
-                continue
+        if name.number in left:
+            continue
         if (
             name.jet is None
             and name.exp is None
