@@ -682,6 +682,7 @@ def _check_open_claim(
             before,
             open_ones=set(claimed),
             about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+            stated=True,
         )
 
 

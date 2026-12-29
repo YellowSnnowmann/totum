@@ -64,6 +64,9 @@ _NOT_ASKED = frozenset(
         *("field_witnessed", "polynomials", "stretch", "answer", "asked", "values"),
         # Worked out from `follows`, which is compared (ADR 145, ADR 146).
         *("nested", "held"),
+        # Worked out from `everywhere` in the statement inside a stated "same_for_all" alone, which
+        # no question asks (ADR 156).
+        "valued",
         # What a proof found, or what is said of the statement and not by it: a side that is open
         # is one that the question rests on, and names print the same words in other letters.
         *("sure", "examples", "open", "lets"),

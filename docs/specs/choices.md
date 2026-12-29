@@ -1,12 +1,13 @@
 ---
-description: How to say more of what same_for_all chooses: a field that is a polynomial, and several claims under one choice.
+description: How to say more of what same_for_all chooses: a field that is a polynomial, several claims under one choice, and a number that a motion defines at what is chosen.
 ---
 
 # What is chosen, said more exactly
 
 `same_for_all` says that there are numbers and fields, each made of its own list alone, with which a claim is so
 ([the claims page](language/claims.md#numbers-the-same-for-all)). This page shows how to say more of what is chosen:
-that a field is a polynomial, and that one choice serves several claims.
+that a field is a polynomial, that one choice serves several claims, and that a motion's number at a chosen field is
+so.
 
 ## A field that is a polynomial
 
@@ -136,3 +137,73 @@ so, from then on: -v**2 + k * x0**2 * C + k * v0**2 * C >= 0
   claim.
 
 See [ADR 140](../adr/0140-several-claims-under-one-choice.md).
+
+## A number that a motion defines, at what is chosen
+
+Inside `stated`, what is claimed of a chosen field may hold a number that a motion defines at the field's value: a
+place that a pushed spring comes back to after one unit, at each phase of the push.
+
+```python totum
+x, w, c, x1, w1 = (unknown(n) for n in ("x", "w", "c", "x1", "w1"))
+drift = follow(
+    "drift",
+    [(x, -x + sin(w)), (w, 1), (c, 1)],
+    of=[x1, w1],
+    start=[(x, x1), (w, w1), (c, 0)],
+    clock=c,
+    at_time=1,
+)
+q, a, b = unknown("q"), unknown("a"), unknown("b")
+Z = field("Z", "1", of=[q], order=2)
+
+
+@theorem
+def a_square_is_never_below_zero():
+    return show(a**2 >= 0)
+
+
+@theorem
+def a_cycle_of_the_pushed_spring():
+    with stated("there is a place Z(q) that the pushed spring comes back to after one unit"):
+        return same_for_all(
+            [Z],
+            of=[],
+            show=lambda: claimed_everywhere(
+                [drift.end(x)(Z(q), q) - Z(q) == 0],
+                at=[q],
+                show=lambda: goes(
+                    [(a, 0), (b, 0)],
+                    [b > 0],
+                    [ending("back", says(always=[drift.end(x)(Z(a), a) - Z(a) == 0]))],
+                    example=[a == 1, b == 1],
+                ),
+            ),
+        )
+```
+
+With `--proofs`, the second checker prints for it:
+
+```text
+motion drift of (x1, w1): x changes at the rate -x + sin(w), w changes at the rate 1, c changes at the rate 1 (its clock); at first: x - x1 == 0 and w - w1 == 0 and c == 0; it ends at the moment c is 1
+drift.x, drift.w, drift.c of (x1, w1) are x, w, c at that moment; each has a value only where 1 is above 0, and the motion goes on until that moment
+there is a field Z of (q) through order 2, made of (q) alone, defined at every point, with which at every point q: drift.x(Z(q), q) has a value, and -Z(q) + drift.x(Z(q), q) == 0, and all that follows is so
+a changes at the rate 0
+b changes at the rate 0
+at first: b > 0
+for each motion from such a start, it goes one of these ways, which is then true of it:
+the way 'back' says that all of this is so
+from the start on: -Z(a) + drift.x(Z(a), a) == 0
+```
+
+- The claim says that the number has a value at each point: a comparison with a number that has no value is not so.
+  So a field at which the motion's number has none meets no such claim.
+- Its arguments are made of the points, the chosen fields, the numbers of the lists and other such numbers, and it is
+  in a polynomial: no root, one over, wave, e to a power or log around it or inside it. A first derivative needs the
+  motion's derivatives (`along`), as anywhere.
+- A chosen field at such a number is taken too: `W(drift.end(x)(p, q), q) - p == 0` at every (p, q).
+- It is said, not shown: a shown `same_for_all` refuses it, as no step gives the number a value at a witness. A
+  motion that holds a field, `push` with a force D, is not read there, at any depth: "what is claimed of what
+  same_for_all chooses reads field D through motion push ...". Nor is such a number in `where`, or in a premise taken
+  for true.
+
+See [ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md).

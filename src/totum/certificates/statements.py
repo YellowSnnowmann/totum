@@ -563,6 +563,11 @@ class Statement:
     not asked again by the next. It is a record of the atoms by their places alone, so a copy of
     the statement with the same atoms keeps it, and a caller that numbers the atoms again drops
     it, with `replace(s, atoms=..., values={})`, as it does `lets`."""
+    valued: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    """For the statement inside a stated "same_for_all": each premise that it claims and that holds
+    numbers that a motion defines, by its place, with those numbers and the jets of fields at them,
+    in order, as `premises._ask_shape` finds them once it is checked (ADR 156). Their value is
+    claimed, and the words say so. Nothing else holds such a number in a premise."""
 
 
 @dataclass

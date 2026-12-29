@@ -33,6 +33,7 @@ from totum.prover import (
     _mentions,
 )
 from totum.prover.core.cases import _a_case
+from totum.prover.core.claimed_values import _ask_claimed_values
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
 from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
@@ -326,6 +327,21 @@ def _claimed_premise(
     allowed |= {member for number in numbers for member in lists[number]}
     allowed |= {member for _, _, members in named_fields for member in members}
     for name in names:
+        # A number that a motion defines is read by its arguments, which `_all_names_in` walks
+        # (ADR 156): it is named here if they name what is not allowed, before they are.
+        if name.follow is not None:
+            arguments = _all_names_in(
+                *(part for one in name.follow.arguments for part in _parts_of(one))
+            )
+            if all(
+                part.jet is not None
+                or part.follow is not None
+                or part.exp is not None
+                or part.log is not None
+                or part.number in allowed
+                for part in arguments
+            ):
+                continue
         if (
             name.jet is None
             and name.exp is None
@@ -352,9 +368,11 @@ def _claimed_premise(
                 f"what is claimed at every point has a number that `same_for_all` chooses inside "
                 f"{name.text}, so far: write each as a plain factor"
             )
+    shown = any(witness is not None for _, witness, _ in chosen.values())
+    valued = _ask_claimed_values(said, inside, lists.keys(), shown)
     examples = tuple((one, witness) for one, witness, _ in named_fields if witness is not None)
     premise = Premise(points, inside, said, examples, claimed=True)
-    _ask_polynomial(premise, examples=False)
+    _ask_polynomial(premise, examples=False, valued=valued)
     return premise
 
 
@@ -528,6 +546,9 @@ def _ask_no_defined_numbers(
         for p in one.parts
         for c in p.claims()
     ]
+    # And what is claimed at every point, which may hold such numbers in a stated one (ADR 156):
+    # the checker asks it of every definition of the statement.
+    said += [c for premise in inner.everywhere if premise.claimed for c in premise.claims]
     formulas = [*(inner.rates or {}).values(), *(claim.of for claim in said)]
     parts = [part for one in formulas for part in _parts_of(one)]
     defined = [name for name in _all_names_in(*parts) if name.follow is not None]

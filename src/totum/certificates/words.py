@@ -581,12 +581,27 @@ def _premises_split(s: Statement, frees: _Frees | None = None) -> tuple[list[int
     return claimed, rest
 
 
-def _premise_in_words(atoms: Sequence[Atom], premise: Premise, naming: _Names | None = None) -> str:
-    """At every point, where it holds: what holds there."""
+def _premise_in_words(
+    atoms: Sequence[Atom],
+    premise: Premise,
+    naming: _Names | None = None,
+    valued: Sequence[int] = (),
+) -> str:
+    """At every point, where it holds: what holds there.
+
+    `valued` are the atoms whose value a premise claimed in a stated "same_for_all" claims, as the
+    check noted them (`Statement.valued`, ADR 156): the numbers that a motion defines among them
+    are said to have a value there, each once, in order, before the claims.
+    """
     at = ", ".join(atoms[point].name for point in premise.at)
     at = at if len(premise.at) == 1 else f"({at})"
     where = f" with {_claims_in_words(atoms, premise.where, naming)}" if premise.where else ""
-    return f"at every point {at}{where}: {_claims_in_words(atoms, premise.claims, naming)}"
+    said = _claims_in_words(atoms, premise.claims, naming)
+    numbers = [n for n in valued if atoms[n].follow is not None]
+    if numbers:
+        have = " and ".join(_formula_in_words(atoms, _atom(n), naming) for n in numbers)
+        said = f"{have} {'has' if len(numbers) == 1 else 'have'} a value, and {said}"
+    return f"at every point {at}{where}: {said}"
 
 
 def _same_for_all_words(
@@ -647,7 +662,10 @@ def _same_for_all_words(
     ]
     held, others = _premises_split(s, frees)
     parts = [claims(said)] if said else []
-    parts += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in held]
+    parts += [
+        _premise_in_words(atoms, inner.everywhere[index], naming, inner.valued.get(index, ()))
+        for index in held
+    ]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
     rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
@@ -744,7 +762,10 @@ def _claims_under_one_choice_words(
         _, claimed, rest = _numbers_givens(view, frees)
         held, others = _premises_split(view, frees)
         parts += [claims([one]) for one in claimed]
-        parts += [_premise_in_words(atoms, part.everywhere[index], naming) for index in held]
+        parts += [
+            _premise_in_words(atoms, part.everywhere[index], naming, part.valued.get(index, ()))
+            for index in held
+        ]
         rests.append(replace(part, given=rest, everywhere=[part.everywhere[n] for n in others]))
     # What two claims claim alike is printed once: by its words, which are what is claimed.
     once = list(dict.fromkeys(parts))

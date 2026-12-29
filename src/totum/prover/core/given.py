@@ -443,6 +443,12 @@ def _beyond_meets(claim: Claim) -> bool:
     )
 
 
+def _at_a_field(name: _Name) -> bool:
+    """Whether a name is a number that a motion defines at arguments that hold a field, as a jet
+    of it at any depth (ADR 156)."""
+    return name.follow is not None and any(one.has_field for one in name.follow.arguments)
+
+
 def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
     """Whether a claim speaks of a number that a motion defines, also inside a bound on partial
     derivatives, that no example can be shown to meet (ADR 152).
@@ -454,7 +460,10 @@ def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
     146). Nor for a claim that also holds a derivative of a field, as the prover puts no numbers
     into a formula built with a partial derivative. Nor for a claim of a derivative of order 2 or
     more of any such number, also among the partials of a bound (`_beyond_meets`, ADR 153): no
-    step gives one a value (ADR 149), so no theorem of `meets` can be shown of it.
+    step gives one a value (ADR 149), so no theorem of `meets` can be shown of it. Nor for a claim
+    of such a number at an argument that holds a field, at any depth (`_at_a_field`, ADR 156): a
+    theorem of `meets` is shown with `ends`, which takes no field, and no case puts numbers into a
+    field's value there.
 
     Every other bound is taken apart first, so that what refuses it there refuses it still.
     """
@@ -465,6 +474,8 @@ def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
         defined = [name.follow.definition for name in names if name.follow is not None]
         if not defined:
             continue
+        if any(_at_a_field(name) for name in names):
+            return True
         if one.of._has_partial and any(
             name.jet is not None and any(name.jet.index) for name in names
         ):

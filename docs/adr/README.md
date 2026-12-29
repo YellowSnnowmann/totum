@@ -114,4 +114,7 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 154](0154-the-least-of-several-formulas.md) writes the least of several formulas over a window as the leasts of groups of one or two, with the less of them in the claim: the prover reads f - P of `over_window` as written, shows a goal written as a square by that square, and puts an example into a root of a square with nothing asked.
 
 [ADR 155](0155-derivatives-in-the-start-said.md) lets a stated `goes` or `tells` say derivatives in the start of any order with `tangent(..., said=True)`, with no rate or start of a block written or worked out, and lets an open statement say a first derivative of a number that a motion defines with no tangents; no step compares or cites either as shown.
+
+[ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md), proposed, lets what a stated `same_for_all` claims of a chosen field hold a number that a motion defines at the field's value, said and not shown, with its value claimed in the words, and lets the prover state a claim of such a number at an argument that holds a field with no checked instance.
+
 [ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) asks that the `where` of what is claimed at every point name no chosen number or field, only its points and what the lists hold, as a choice could else leave it no point and the claim say nothing.

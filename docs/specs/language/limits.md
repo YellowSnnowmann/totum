@@ -329,7 +329,10 @@ every other rule. A question about a motion has its own limits, in
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor, and its
   `where` names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md));
-  a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+  a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an
+  invariant curve, can be stated, with a number that a motion defines at its value, and not shown
+  ([ADR 156](../../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)): such a number reads no field through
+  its motion, and has no root, one over, wave or log around or inside it.
 
 ## What a proof file may hold
 

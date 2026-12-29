@@ -14,6 +14,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Callable, Mapping, Sequence
 
 from .atoms import Atom, _atoms_in
+from .claimed_values import _SAID_NOT_SHOWN, _field_through
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _change, _reachable, _unknowns, _unknowns_and_wholes
 from .frees import _fields_named, _free, _Frees
@@ -187,6 +188,12 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
     or field: it is taken for true of the points, and a choice could leave it none (ADR 162).
     A chosen number is a plain factor of it, as of what is claimed of the numbers (ADR 110, ADR
     123): its formula is put in at the top only, so one inside e to a power would be left out.
+
+    A number that a motion defines in it (ADR 156) reads no field through its motion, at any
+    depth (`_field_through`): the field's line prints after the line of what is chosen, so the
+    words would say that what is chosen is the same for every such field. And it is in a stated
+    `same_for_all` alone: in a shown one it is refused, as no step gives it a value at a witness.
+    Both are asked only of a premise that holds one.
     """
     inner = s.inner
     assert inner is not None
@@ -238,16 +245,22 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
         # A number is put in for by its formula at the top only (`_check_claimed_premises`), as
         # ADR 110 asks of what is claimed of numbers. So none is inside another atom, such as
         # `exp(2 N log(C))`; a jet of a chosen field is put in for, and what it reaches is asked.
+        reached = _reachable(atoms, *formulas)
         _ask(
             all(
                 atoms[atom].kind in ("unknown", "whole")
                 or atoms[atom].jet is not None
                 or not _unknowns(atoms, _atom(atom)) & s.chosen.keys()
-                for atom in _reachable(atoms, *formulas)
+                for atom in reached
             ),
             "what is claimed of the numbers has one inside a root, a division, or another atom, "
             "so far: write each as a plain factor",
         )
+        numbers_defined = [atom for atom in sorted(reached) if atoms[atom].follow is not None]
+        if numbers_defined:
+            why = _field_through(atoms, inner.follows, numbers_defined)
+            _ask(why is None, why or "")
+            _ask(bool(inner.open), _SAID_NOT_SHOWN)
 
 
 def _witness_values(

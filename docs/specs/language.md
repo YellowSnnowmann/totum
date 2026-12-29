@@ -61,8 +61,10 @@ It may choose a field too, with a witness that is a polynomial in the field's co
 field U, made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". Inside `show`,
 `claimed_everywhere(claims, at=[...], show=...)` says what is claimed of it at every point, which is shown with the
 witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
-[ADR 121](../adr/0121-fields-known-to-exist.md). `polynomial=[U]` says that U is a polynomial with fractions for
-its coefficients, in the words too ([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
+[ADR 121](../adr/0121-fields-known-to-exist.md). Inside `stated` it may hold a number that a motion defines at the
+field's value ([what is chosen](choices.md#a-number-that-a-motion-defines-at-what-is-chosen)). `polynomial=[U]`
+says that U is a polynomial with fractions for its coefficients, in the words too
+([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
 list of claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A
 `with everywhere` block may stand around numbers alone too, as in "there is C, made of k alone, such that for
 every push F with |F| <= eps ...", if no premise names a number

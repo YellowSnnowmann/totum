@@ -329,9 +329,12 @@ def _plain(claim: Claim) -> Claim:
     return Claim(Unknown(of.top, of.below, of.dimension, needs=of.needs), claim.kind)
 
 
-def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
+def _ask_polynomial(
+    premise: Premise, examples: bool = True, valued: frozenset[int] = frozenset()
+) -> None:
     """Each formula is a polynomial in unknowns, whole numbers and jets, and, with `examples`, each
-    field in it has an example.
+    field in it has an example. Its claims may also hold the numbers that a motion defines in
+    `valued`, which a stated `same_for_all` claims and `claimed_values` asked (ADR 156).
 
     A claim, and not `where`, may also have e to a power and logs of fixed numbers alone, as
     `p ** (2 * N)` (ADR 123). One that reaches a point or a field is refused, so far: at a point
@@ -369,6 +372,7 @@ def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
             or name.jet is not None
             or (claimed and (name.exp is not None or name.log is not None))
             or (claimed and name.bound is not None)
+            or (claimed and name.number in valued)
             for name in names
         ):
             raise ChemError(
