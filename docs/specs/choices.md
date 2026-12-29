@@ -255,7 +255,9 @@ from the start on: -Z(a) + drift.x(Z(a), a) == 0
 - A chosen field at such a number is taken too: `W(drift.end(x)(p, q), q) - p == 0` at every (p, q).
 - It is said, not shown: a shown `same_for_all` refuses it, as no step gives the number a value at a witness. A
   motion that holds a field, `push` with a force D, is not read there, at any depth: "what is claimed of what
-  same_for_all chooses reads field D through motion push ...". Nor is such a number in `where`, or in a premise taken
-  for true.
+  same_for_all chooses reads field D through motion push ...". Nor is such a number in `where`, in a premise taken
+  for true, or in the template of a bound claimed at every point.
+- A first derivative there, `drift.end(x, by=x1)(Z(q), q)`, needs no `along`, as in every stated claim
+  ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)).
 
 See [ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md).

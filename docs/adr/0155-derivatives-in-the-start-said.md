@@ -67,13 +67,13 @@ with the moves and the blocks, and **no rate and no start of any block**; a bloc
 ### Half A: a first derivative, said
 
 In an open statement, `N [jet a=1]` of a number that a motion defines asks for no tangents in a. So does what a stated
-`same_for_all` claims of a chosen field, as its statement inside is open ([ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md)):
-`drift.x(Z(q), q) [jet x1=1]`, and its clause says that it has a value there; a shown one refuses it as the motion is
-read, and the prover asks it first in what is claimed. The one check of
-`follows._check_definitions` that asked for them is asked only of a statement that is shown; its words are kept
-("a derivative in an argument needs the derivatives of the motion in it: give them"). The prover takes
-`flight.end(y, by=u1)` with no `along` anywhere. It refuses it in every claim that a proof is asked to show, with
-`ends` in `using` or without, in its old words ("a derivative in u1 needs the derivatives of the motion in it: give
+`same_for_all` claims of a chosen field, as its statement inside is open
+([ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md)): `drift.x(Z(q), q) [jet x1=1]`, and its clause says
+that it has a value there; a shown one refuses it as the motion is read, and the prover asks it first in what is
+claimed. The one check of `follows._check_definitions` that asked for them is asked only of a statement that is
+shown; its words are kept ("a derivative in an argument needs the derivatives of the motion in it: give them"). The
+prover takes `flight.end(y, by=u1)` with no `along` anywhere. It refuses it in every claim that a proof is asked to
+show, with `ends` in `using` or without, in its old words ("a derivative in u1 needs the derivatives of the motion in it: give
 them in `along`, ..."): only `jet` gives a first derivative a value, from the tangents. `ends` gives facts only of the
 first derivatives whose argument has tangents (`follows._jets`), and the writer of a jet's fact refuses one with none,
 in the checker's words. A goal may so build its derivatives before its `stated` block, and a shown lemma that uses
