@@ -92,7 +92,10 @@ The prover does the same, in the same words:
   here: lower its orders or its witness's degree". The second checker has no such cap: its count is spent first.
 
 Programs that claim no bound of a chosen field are checked as before, with the same words and work: the new branch
-runs only for a claim that holds a bound, which both checkers refused until now.
+runs only for a claim that holds a bound, which both checkers refused until now. The look for a bound in each
+claimed claim is a pass over the claim, charged where it finds one (a pass that finds none spends nothing, as before,
+and is linear in the claim, which putting the witnesses in charges); the look at the witnesses' atoms for a power is
+charged by `_atoms_in`; `_example_goals` spends the count of the goals before it lists one.
 
 ## What was decided against
 

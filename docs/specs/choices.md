@@ -109,7 +109,8 @@ so, from then on: -(1/2) * v**2 + E - U(x) >= 0
 
 - It is shown from the witness: each partial of k q^2/2 in the range, at every point of `where`, from what is given
   of the lists alone. Here that is six goals: 1 - k y^2/2, 1 + k y^2/2, 1 - k y, 1 + k y, 1 - k and 1 + k are not
-  below 0. Past the witness's degree a partial is 0, so the bound itself, B >= 0, is a goal too.
+  below 0. When the orders go past the witness's degree, the partials past it are 0, and the bound itself, B >= 0,
+  is one more goal.
 - The bound B may be a number of the lists, or a chosen number, whose formula is put in at the top. A chosen number is
   not in the template or in the bound's members.
 - The template is a polynomial in its slots and in jets of chosen fields at polynomials of them, as at every point.

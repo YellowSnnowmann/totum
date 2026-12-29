@@ -1094,8 +1094,11 @@ def test_a_bound_claimed_of_a_chosen_field_needs_a_proof_for_each_partial() -> N
 
 
 def test_a_false_bound_claimed_of_a_chosen_field_is_refused() -> None:
-    """M36, (b) of review J-S1: with a proof for each of the two goals, 1 - W(y) >= 0 and
-    1 + W(y) >= 0, the first is not shown, as it is false at k = 10, y = 0.9."""
+    """M36, (b) of review J-S1: a proof list of the right count for the two goals, 1 - W(y) >= 0
+    and 1 + W(y) >= 0, whose first proof does not end at the first goal, which is false at k = 10,
+    y = 0.9. A file can hold no valid proof of a false goal, so this is what such a file can be;
+    `test_the_prover_refuses_a_witness_that_misses_the_bound` holds that the prover refuses a false
+    claimed bound."""
     data = bound_claimed_of_a_chosen_field()
     [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
     [[steps]] = statement["field_claimed"]

@@ -329,6 +329,10 @@ def _check_claimed_premises(
             where = [(kind, put(of)) for kind, of in premise.where]
             for (kind, of), steps in zip(premise.claims, shown, strict=True):
                 if _holds_a_bound(inner.atoms, of):
+                    # The look for the bound, a pass over the claim, is charged where it finds one:
+                    # so a program with no bound claimed of a chosen field spends what it did
+                    # before (ADR 129, 159). It is linear in the claim, which `put` charges too.
+                    _spend(_TERM * len(of))
                     met = _bound_goals(inner.atoms, of, steps, witnesses, values, formulas)
                 else:
                     met = [(kind, put(of), steps)]
@@ -382,6 +386,7 @@ def _bound_goals(
     assert split is not None
     bound = atoms[split[0]].bound
     assert bound is not None
+    # Each look at a witness's atoms is charged by `_atoms_in`.
     powered = {
         name
         for name, witness in witnesses.items()
