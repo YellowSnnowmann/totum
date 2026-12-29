@@ -20,7 +20,7 @@ from totum.certificates.claimed_values import (
     _read_through,
 )
 from totum.errors import ChemError
-from totum.prover.core.claims import Claim
+from totum.prover.core.claims import Claim, _ask_its_tangents
 from totum.prover.core.state import _Name
 from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _parts_of
 from totum.prover.polynomials import Polynomial
@@ -128,6 +128,15 @@ def _reaches(name: _Name, numbers: set[int]) -> bool:
                 seen.add(one.number)
                 waiting += _inside(one)
     return False
+
+
+def _ask_tangents_when_shown(formulas: Iterable[Unknown]) -> None:
+    """In a shown `same_for_all`, refuse a first derivative with no tangents of a number that a
+    motion defines in what is claimed, before anything else is asked of the premise. The statement
+    inside is not open, so the checker refuses it as it reads the motion, before it reads what is
+    claimed (`follows._check_definitions`, ADR 155); in a stated one it is said, and taken."""
+    for name in _defined_names(formulas):
+        _ask_its_tangents(name)
 
 
 def _ask_claimed_values(

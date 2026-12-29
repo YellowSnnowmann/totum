@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_jets_of_defined_numbers import Data, named, problem, resting_words, written
+from test_jets_of_defined_numbers import Data, named, problem, ran, resting_words, written
 
 from totum import certificates
 from totum.certificates import report
@@ -28,6 +28,8 @@ from totum.certificates.claimed_values import _NOT_AT_POLYNOMIALS, _SAID_NOT_SHO
 from totum.certificates.core import Refused
 from totum.certificates.premises import _check_premises
 from totum.certificates.statement_reader import _read_statement
+from totum.prover.witness.book import Book
+from totum.prover.witness.table import NotWritten
 
 pytestmark = pytest.mark.xdist_group("defined_numbers_at_field_arguments")
 
@@ -529,17 +531,107 @@ def jet_at(statement: Data, argument: list[Any]) -> int:
     return added(statement, jet)
 
 
-def test_a_first_derivative_still_needs_its_tangents(cycle: Data) -> None:
-    """D-F10: the derivative at Z(q), with the motion's tangents taken away."""
-    data = copy.deepcopy(cycle)
+NO_TANGENTS = CYCLE.replace(", along=[(x1, [(x, dx), (w, dw)])]", "")
+"""The cycle with no tangents of `drift`: its first derivative in x1 at Z(q) is said (ADR 155)."""
+
+SAID_JET_LINES = [
+    "motion drift of (x1, w1): x changes at the rate -x + sin(w), w changes at the rate 1, c "
+    "changes at the rate 1 (its clock); at first: x - x1 == 0 and w - w1 == 0 and c == 0; it ends "
+    "at the moment c is 1",
+    "drift.x, drift.w, drift.c of (x1, w1) are x, w, c at that moment; each has a value only where "
+    "1 is above 0, and the motion goes on until that moment",
+    "[jet x1=1] after a number of drift is its derivative in its argument x1, with the moment at "
+    "which the motion ends moving too, and it has a value wherever the number does",
+    f"{THE_LINE}, with which at every point q: drift.x(Z(q), q) and drift.x(Z(q), q) [jet x1=1] "
+    "have a value, and -Z(q) + drift.x(Z(q), q) == 0 and -drift.x(Z(q), q) [jet x1=1]**2 + 1 > 0, "
+    "and all that follows is so",
+]
+
+
+def without_tangents(data: Data) -> Data:
+    """The file with the tangents of `drift` taken away, and its tangent unknowns with them."""
+    data = copy.deepcopy(data)
     _, inner = inner_of(data)
     [drift] = inner["follows"]
     for part in ("unknowns", "rates", "start"):
         drift[part] = drift[part][:3]
     del drift["tangents"]
-    assert certificates.check(data).problems == [
+    return data
+
+
+def test_a_first_derivative_with_no_tangents_is_said_in_what_a_stated_one_claims(
+    cycle: Data,
+) -> None:
+    """D-F10, with W8-T (ADR 155, Half A): the claimed premise is in the open statement inside a
+    stated `same_for_all`, so the derivative at Z(q) is said with no tangents. Its meaning needs
+    none: the number is C^1 wherever it has a value. The jet line says that, and the clause says
+    that it has a value at Z(q), as with tangents; only their lines are gone. The prover writes it
+    with no `along`, and the second checker takes the file changed by hand in the same words."""
+    lines = resting_words(written(NO_TANGENTS), "it")
+    assert lines[:4] == SAID_JET_LINES
+    forged = without_tangents(cycle)
+    assert certificates.check(forged).problems == []
+    assert resting_words(forged, "it")[:4] == SAID_JET_LINES
+
+
+def not_written(program: str) -> str:
+    """Why the second checker refuses a theorem that the prover proved, as the prover writes it."""
+    result = ran(program)
+    assert result.ok, result.problems
+    book = Book()
+    with pytest.raises(NotWritten) as refused:
+        for one in result.theorems:
+            book.add(one)
+    return str(refused.value)
+
+
+def test_a_name_over_the_argument_of_such_a_derivative_is_refused() -> None:
+    """The jet line moves x1 after the motion's lines, with no line of tangents (ADR 136, 155):
+    a name over a formula of x1 in the start is refused, as with tangents, also when the derivative
+    is only in the second claim under one choice; a name over w1 is printed."""
+    message = (
+        "the name 'X' stands for a formula of x1, in which motion drift is differentiated after "
+        "the name's line; write it out where it is"
+    )
+    named_x1 = 'start=[(x, let("X", x1 + x1**2)), (w, w1)'
+    assert not_written(NO_TANGENTS.replace("start=[(x, x1), (w, w1)", named_x1)) == message
+    second = TWO_CLAIMS.replace(", along=[(x1, [(x, dx), (w, dw)])]", "").replace(
+        "[drift.end(x)(Z(q), q) - Z(q) == 0]", "[drift.end(x, by=x1)(Z(q), q) - Z(q) == 0]"
+    )
+    assert line_of(resting_words(written(second), "it"), "there is") == (
+        f"{THE_LINE}, with which at every point q: -Z(q)**2 + 1 >= 0, and at every point q: "
+        "drift.x(Z(q), q) [jet x1=1] has a value, and -Z(q) + drift.x(Z(q), q) [jet x1=1] == 0, "
+        "and each of these 2 claims is so"
+    )
+    assert not_written(second.replace("start=[(x, x1), (w, w1)", named_x1)) == message
+    named_w1 = NO_TANGENTS.replace(
+        "start=[(x, x1), (w, w1)", 'start=[(x, x1), (w, let("Y", w1**2 + w1))'
+    )
+    assert "Y stands for w1 + w1**2" in resting_words(written(named_w1), "it")
+
+
+def test_a_first_derivative_with_no_tangents_is_refused_in_a_shown_same_for_all(
+    cycle: Data,
+) -> None:
+    """Shown, the statement inside is not open, so the second checker refuses the missing
+    tangents as it reads the motion, before it asks what is claimed (item 4). The prover asks the
+    tangents first too, in its words for them."""
+    assert certificates.check(shown(without_tangents(cycle))).problems == [
         "it: a derivative in an argument needs the derivatives of the motion in it: give them"
     ]
+    program = NO_TANGENTS.replace(
+        'with stated("there is such a place"):\n        return same_for_all([Z]',
+        "if True:\n        return same_for_all([(Z, 0 * q)]",
+    )
+    assert problem(program) == (
+        "a derivative in x1 needs the derivatives of the motion in it: give them in `along`, as "
+        "along=[(x1, [(x, dx), ...])]"
+    )
+    with_tangents = CYCLE.replace(
+        'with stated("there is such a place"):\n        return same_for_all([Z]',
+        "if True:\n        return same_for_all([(Z, 0 * q)]",
+    )
+    assert problem(with_tangents) == _SAID_NOT_SHOWN
 
 
 def test_a_second_derivative_needs_a_motion_of_order_two(base: Data) -> None:

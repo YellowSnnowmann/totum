@@ -138,11 +138,21 @@ changed by hand, checked by the second checker alone, with its words:
 | in `where` | as before |
 | a log beside it; a field at a log beside it | item 3 skips nothing else |
 | a field at it and a log | item 1 |
-| a first derivative without tangents; a second derivative of a motion of order 1 | as before |
+| a first derivative without tangents, in a shown `same_for_all` | ADR 155, as the motion is read: before item 4 |
+| a second derivative of a motion of order 1 | as before |
 
 D2: a claim and a bound at a field with no instance; the orders of a bound's atoms at the boundary (F and the motion
 of order 3 taken through order 3, each of order 2 refused, also in a file changed by hand); under a premise (part 2);
 and a formula argument with no field still needs its instance, and `meets` at the example given. Five ways that stated before are pinned.
+
+**With ADR 155 (Half A).** A claimed premise is in the open statement inside a stated `same_for_all`, so a first
+derivative there, as `drift.x(Z(q), q) [jet x1=1]`, asks for no tangents: the number is C^1 wherever it has a value
+without them, the jet line says so, and the clause of item 5 says that it has a value at Z(q), word for word as with
+tangents; only the lines of the tangents are gone. A name over a formula of x1 is refused, as the jet line moves x1
+(`Definition.said_along`), also when only a later claim under one choice holds the derivative. In a shown
+`same_for_all` the statement inside is not open, so the checker refuses the missing tangents as it reads the
+motion, before item 4; the prover asks them first in what is claimed (`_ask_tangents_when_shown`), in its words for
+them ("... give them in `along`, ...").
 
 ## What is not done
 
@@ -152,7 +162,6 @@ and a formula argument with no field still needs its instance, and `meets` at th
 - A field that a motion holds, read by what is claimed: that needs fields chosen after fields, whose line prints
   first.
 - A bound on partial derivatives claimed of what is chosen (ADR 147), so of such a composite too.
-- A first derivative without tangents is still refused; when it is taken in open statements, it joins D2's kinds.
 - An argument of a definition as a point of a claimed premise, `drift.x(Z(q), q) - Z(x1) == 0` at (q, x1), binds x1
   twice in the words: "motion drift of (x1, w1)" and "at every point (q, x1)". The definition is closed, so the
   meaning is one; this is older than W8-D (ADR 150's check of it is for claims about numbers alone).

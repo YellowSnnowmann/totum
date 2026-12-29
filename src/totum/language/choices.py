@@ -34,7 +34,11 @@ from totum.prover import (
 )
 from totum.prover.core.bounds import _Bounded, _holds_a_bound, _split
 from totum.prover.core.cases import _a_case
-from totum.prover.core.claimed_values import _ask_claimed_values, _left_to_the_shape
+from totum.prover.core.claimed_values import (
+    _ask_claimed_values,
+    _ask_tangents_when_shown,
+    _left_to_the_shape,
+)
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
 from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
@@ -299,12 +303,15 @@ def _claimed_premise(
     """Read what is claimed at every point, as `everywhere` reads it, and ask that it names what
     is chosen and nothing outside the lists."""
     points, inside, said = _read_premise(claims, at, where)
+    formulas = [claim.of for claim in (*inside, *said)]
+    shown = any(witness is not None for _, witness, _ in chosen.values())
+    if shown:
+        _ask_tangents_when_shown(formulas)
     if any(point in premise.at for premise in _now.everywhere for point in points):
         raise ChemError(
             "a point of `claimed_everywhere` is a point of another premise at every point: give "
             "each premise points of its own"
         )
-    formulas = [claim.of for claim in (*inside, *said)]
     names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
     # A bound's template names fields too, as `certificates/` sees inside it (ADR 147, 159): its
     # jets are of chosen fields, and its slots are its own.
@@ -378,7 +385,6 @@ def _claimed_premise(
                 f"what is claimed at every point has a number that `same_for_all` chooses inside "
                 f"{name.text}, so far: write each as a plain factor"
             )
-    shown = any(witness is not None for _, witness, _ in chosen.values())
     valued = _ask_claimed_values(said, inside, lists.keys(), shown)
     examples = tuple((one, witness) for one, witness, _ in named_fields if witness is not None)
     premise = Premise(points, inside, said, examples, claimed=True)
