@@ -198,8 +198,9 @@ def test_a_bound_is_refused_in_what_is_given() -> None:
 
 def test_a_bound_is_refused_in_what_a_motion_says() -> None:
     """By name, in the second checker's words (review R1), before its rate is asked."""
-    assert refused(
-        """
+    assert (
+        refused(
+            """
         SMALL = everywhere([F(y) ** 2 <= 1], at=[y], example=[(F, 0)])
 
         @theorem
@@ -211,7 +212,9 @@ def test_a_bound_is_refused_in_what_a_motion_says() -> None:
                     never_falls=[partials_at_most(x**2 + v**2, of=[x], orders=(0, 1), bound=9)],
                 )
         """
-    ) == _NOWHERE_BUT
+        )
+        == _NOWHERE_BUT
+    )
 
 
 def test_a_template_with_e_of_a_slot_is_refused_at_every_point() -> None:
