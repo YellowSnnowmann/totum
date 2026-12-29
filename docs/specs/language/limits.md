@@ -325,7 +325,10 @@ every other rule. A question about a motion has its own limits, in
   so is a region on which the witness alone has a value. It may have whole powers of exact numbers above zero made of
   whole numbers of its list, as `2 ** -N`, and not `c ** N`, `2 ** (N / 2)` or `q ** N`
   ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)); one said to be a polynomial has none of them
-  ([ADR 139](../../adr/0139-a-chosen-field-said-to-be-a-polynomial.md)). A list holds no number or field. It is chosen
+  ([ADR 139](../../adr/0139-a-chosen-field-said-to-be-a-polynomial.md)). A list holds no number, and a field only
+  inside `stated`, and not a chosen one or in a polynomial's list
+  ([ADR 157](../../adr/0157-a-field-chosen-after-fields.md)): what is taken for true of that field names nothing
+  outside the lists, and nothing shows such a choice yet. It is chosen
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor, and its
   `where` names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md));

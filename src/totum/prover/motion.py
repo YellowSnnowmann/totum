@@ -223,6 +223,9 @@ class Shown:
     fields_chosen: tuple[tuple[Field, tuple[int, ...]], ...] = ()
     """For `same_for_all`: each field that it says there is, in order, with the unknowns of its
     list, beside its coordinates (ADR 121)."""
+    fields_listed: tuple[tuple[Field, tuple[Field, ...]], ...] = ()
+    """For a stated `same_for_all`: each field of `fields_chosen` whose list holds fields of the
+    statement, with those fields, in the order written (ADR 157)."""
     polynomial_fields: frozenset[int] = frozenset()
     """For `same_for_all`: the ids of the `Field` objects of `fields_chosen` that it says are
     polynomials (ADR 139). They live as long as this does, as `fields_chosen` holds them."""

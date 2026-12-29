@@ -57,17 +57,17 @@ numbers alone prints it too. A formula is made of sums, products, and divisions,
 the result yet. See [the claims page](language/claims.md#numbers-the-same-for-all), its
 [limits](language/limits.md#numbers-the-same-for-all), and [ADR 110](../adr/0110-numbers-the-same-for-all.md).
 
-It may choose a field too, with a witness that is a polynomial in the field's coordinates and its list: "there is a
-field U, made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". Inside `show`,
-`claimed_everywhere(claims, at=[...], show=...)` says what is claimed of it at every point, which is shown with the
-witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
-[ADR 121](../adr/0121-fields-known-to-exist.md); inside `stated`, a motion's number at the field's value too
-([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)). `polynomial=[U]` says that U is a polynomial
-with fractions for its coefficients ([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
-list of claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A
-`with everywhere` block may stand around numbers alone too, as in "there is C, made of k alone, such that for
-every push F with |F| <= eps ...", if no premise names a number
-([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
+It may choose a field too, with a witness that is a polynomial in its coordinates and list: "there is a field U,
+made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". `claimed_everywhere(claims,
+at=[...], show=...)` inside `show` says what is claimed of it, shown with the witness put in
+([claims](language/claims.md#fields-that-are-known-to-exist), [ADR 121](../adr/0121-fields-known-to-exist.md)).
+Inside `stated` it may hold a motion's number ([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)),
+and its list a field of the statement, `of=[(Z, [k, D])]`: "made of the field D, k"
+([fields made of fields](choices.md#a-field-made-of-fields-of-the-statement)). `polynomial=[U]`: a polynomial with
+fractions for its coefficients ([choices](choices.md#a-field-that-is-a-polynomial)). `show` may give a list of
+claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A `with
+everywhere` block may stand around numbers alone too: "there is C, made of k alone, such that for every push F with
+|F| <= eps ...", if no premise names a number ([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
 
 `let(name, formula)` names a formula for the printed words: `r stands for sqrt(x**2 + y**2)`, then `r` wherever that
 root is. A name of a motion's own unknowns, in the rates of `follow`, is printed inside that motion's lines. See

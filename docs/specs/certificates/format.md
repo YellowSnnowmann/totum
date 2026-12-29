@@ -360,7 +360,9 @@ open one has neither.
 A claimed premise has no proofs in `examples_shown`, shown or open; its proof in `everywhere_defined` may take for true
 only what is given of the lists, their bounds, and its `where`. A list of `chosen_fields` holds plain unknowns and
 whole numbers, and a witness may have `exp` atoms whose power is a sum of terms `M log(b)`, b an exact number above 0
-and M with whole coefficients in whole numbers of the list (ADR 123).
+and M with whole coefficients in whole numbers of the list (ADR 123). In an open one a list may also hold names of
+fields of the statement, as strings, such as `["Z", [2, 3, "D"]]`: Z is made of the field D too
+([ADR 157](../../adr/0157-a-field-chosen-after-fields.md)).
 
 ## Whole numbers
 

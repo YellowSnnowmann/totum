@@ -17,7 +17,7 @@ no value is not so (ADR 156), so a field at which the number has no value meets 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Container, Iterable, Sequence
 
 from .atoms import Atom
 from .core import _ask
@@ -98,7 +98,10 @@ def _definitions_of(atoms: Sequence[Atom], found: Iterable[int]) -> list[int]:
 
 
 def _field_through(
-    atoms: Sequence[Atom], definitions: Sequence[Definition], numbers: Iterable[int]
+    atoms: Sequence[Atom],
+    definitions: Sequence[Definition],
+    numbers: Iterable[int],
+    listed: Container[str] = (),
 ) -> str | None:
     """The refusal for a field that these numbers read through their motions, or `None`.
 
@@ -107,7 +110,9 @@ def _field_through(
     A definition's start holds no such number. Of the fields that the definitions met hold (ADR
     146), the first by name is named, with the first by name of the motions that hold it: so the
     words do not depend on the order of the list, and the prover finds the same. Chosen fields are
-    never held by a definition, so until fields are chosen after fields, that is any field.
+    never held by a definition, so that is any field but those in `listed`, the union of the lists
+    of the chosen fields that the premise names (ADR 157), as ADR 121 takes their unknowns: those
+    are bound before what is chosen, which is made of them.
     """
     waiting = _definitions_of(atoms, numbers)
     met: set[int] = set()
@@ -123,6 +128,9 @@ def _field_through(
         reached = _reachable(atoms, *(d.rate(x) for x in d.base()), d.until)
         waiting += _definitions_of(atoms, reached)
     found = [
-        (field, definitions[index].name) for index in met for field in definitions[index].fields
+        (field, definitions[index].name)
+        for index in met
+        for field in definitions[index].fields
+        if field not in listed
     ]
     return _read_through(*min(found)) if found else None

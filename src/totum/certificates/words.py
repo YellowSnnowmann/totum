@@ -581,6 +581,54 @@ def _premises_split(s: Statement, frees: _Frees | None = None) -> tuple[list[int
     return claimed, rest
 
 
+def _listed_fields(s: Statement) -> list[str]:
+    """For "same_for_all": the fields that the lists of its fields hold (ADR 157), each once, by
+    name."""
+    return sorted({one for listed in s.fields_listed.values() for one in listed})
+
+
+def _premises_of_the_lists(s: Statement, frees: _Frees | None = None) -> list[int]:
+    """For a stated "same_for_all" whose lists hold fields (ADR 157): the premises of the lists,
+    by place, in order. Each is taken for true and names a field that a list holds: it is printed
+    before the line of what is chosen, as what that field is taken to be, and its example and value
+    are shown from what is given of the lists alone. `_ask_numbers` asks that it names nothing but
+    the fields of the lists, what the lists hold and its own points. With no field in a list there
+    is none, and nothing is walked."""
+    if not s.fields_listed:
+        return []
+    inner = s.inner
+    assert inner is not None
+    frees = frees if frees is not None else _Frees(inner.atoms)
+    listed = set(_listed_fields(s))
+    _, rest = _premises_split(s, frees)
+    found = []
+    for index in rest:
+        premise = inner.everywhere[index]
+        formulas = [of for _, of in (*premise.where, *premise.claims)]
+        _spend(_TERM * len(formulas))
+        if _fields_named(inner.atoms, *formulas, fields=frees.fields) & listed:
+            found.append(index)
+    return found
+
+
+def _listed_field_lines(s: Statement, inner: Statement) -> list[str]:
+    """The line of each field that a list holds (ADR 157), by name, as `_words` says a field's:
+    above the line of what is chosen, which is made of it."""
+    atoms = inner.atoms
+    _spend(_TERM * len(atoms))
+    declared = {one.name: one.jet for one in atoms if one.jet is not None}
+    lines = []
+    for name in _listed_fields(s):
+        jet = declared[name]
+        assert jet is not None
+        coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
+        lines.append(
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}, defined at every "
+            "point"
+        )
+    return lines
+
+
 def _premise_in_words(
     atoms: Sequence[Atom],
     premise: Premise,
@@ -631,6 +679,8 @@ def _same_for_all_words(
     # what it is made of. Where no list holds one, the line stays where it was, inside.
     first = any(atoms[atom].kind == "whole" for atom in listed)
     lines = _wholes_in_words(atoms) if first else []
+    # A field that a list holds is what is chosen is made of: its line comes first (ADR 157).
+    lines += _listed_field_lines(s, inner) if s.fields_listed else []
     # A motion that defines numbers is closed, and reads no number that is chosen: it prints once,
     # first, and not again with the rest (ADR 126), with the names of its own alone (ADR 136).
     lines += _definitions_in_words(inner, naming, hosts=False)
@@ -650,6 +700,9 @@ def _same_for_all_words(
     bounds = [claim for atom in listed for claim in _witness_bound_claims(atoms[atom], _atom(atom))]
     if lists or bounds:
         lines.append(f"given: {claims([*lists, *bounds])}")
+    # What the fields of the lists are taken to be, before what is made of them (ADR 157).
+    of_lists = _premises_of_the_lists(s, frees)
+    lines += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in of_lists]
     numbers = list(s.chosen)
     chosen = _chosen_in_words(s, inner)
     said = [
@@ -668,8 +721,10 @@ def _same_for_all_words(
     ]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
-    rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
-    fields = set(s.fields_chosen)
+    rest_of = replace(
+        inner, given=rest, everywhere=[inner.everywhere[n] for n in others if n not in of_lists]
+    )
+    fields = {*s.fields_chosen, *_listed_fields(s)}
     return lines + _words(rest_of, {*listed, *numbers}, first, fields, naming, frees, True)
 
 
@@ -698,7 +753,7 @@ def _chosen_in_words(s: Statement, inner: Statement) -> str:
         f"a number {atoms[number].name}, {one}" for number, one in zip(numbers, made, strict=True)
     ]
     each += [
-        _field_in_words(inner, name, members, s.polynomials)
+        _field_in_words(inner, name, members, s.polynomials, s.fields_listed.get(name, ()))
         for name, members in s.fields_chosen.items()
     ]
     return ("there is " if len(each) == 1 else "there are ") + ", and ".join(each)
@@ -734,6 +789,9 @@ def _claims_under_one_choice_words(
     lists, _, _ = _numbers_givens(first, frees)
     listed = sorted(_all_listed(first))
     lines = _wholes_in_words(atoms)
+    # The fields that a list holds, and what they are taken to be, are said once, above what is
+    # made of them (ADR 157): the checker asks each claim to take the same of them.
+    lines += _listed_field_lines(first, inner) if s.fields_listed else []
     lines += _definitions_in_words(inner, naming, hosts=False)
     if listed and inner.rates:
         if inner.rule == "tells" or inner.exact:
@@ -750,13 +808,15 @@ def _claims_under_one_choice_words(
     bounds = [claim for atom in listed for claim in _witness_bound_claims(atoms[atom], _atom(atom))]
     if lists or bounds:
         lines.append(f"given: {claims([*lists, *bounds])}")
+    of_lists = [_premises_of_the_lists(view, frees) for view in views]
+    lines += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in of_lists[0]]
     numbers = list(s.chosen)
     bounded = [
         claim for number in numbers for claim in _witness_bound_claims(atoms[number], _atom(number))
     ]
     parts = [claims(bounded)] if bounded else []
     rests = []
-    for view in views:
+    for view, taken in zip(views, of_lists, strict=True):
         part = view.inner
         assert part is not None
         _, claimed, rest = _numbers_givens(view, frees)
@@ -766,7 +826,8 @@ def _claims_under_one_choice_words(
             _premise_in_words(atoms, part.everywhere[index], naming, part.valued.get(index, ()))
             for index in held
         ]
-        rests.append(replace(part, given=rest, everywhere=[part.everywhere[n] for n in others]))
+        kept = [part.everywhere[n] for n in others if n not in taken]
+        rests.append(replace(part, given=rest, everywhere=kept))
     # What two claims claim alike is printed once: by its words, which are what is claimed.
     once = list(dict.fromkeys(parts))
     _spend(_TERM * len(parts))
@@ -775,8 +836,9 @@ def _claims_under_one_choice_words(
         f"{_chosen_in_words(s, inner)}, with which {which}each of these {len(views)} claims is so"
     )
     declared = {one.name: one.jet for one in atoms if one.jet is not None}
+    above = set(_listed_fields(s))
     for name, jet in declared.items():
-        if name in s.fields_chosen:
+        if name in s.fields_chosen or name in above:
             continue
         coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
         # As one claim says it (`_words`): also where a shared definition reads it (ADR 146), and
@@ -803,16 +865,26 @@ def _claims_under_one_choice_words(
 
 
 def _field_in_words(
-    inner: Statement, name: str, members: Sequence[int], polynomials: Set[str] = frozenset()
+    inner: Statement,
+    name: str,
+    members: Sequence[int],
+    polynomials: Set[str] = frozenset(),
+    fields: Sequence[str] = (),
 ) -> str:
     """A field that "same_for_all" says there is: its coordinates, its order, and its list. One
     said to be a polynomial is said so, with its coordinates and list, and no order (ADR 139): a
-    polynomial has a value and every derivative at every point."""
+    polynomial has a value and every derivative at every point. The fields of its list (ADR 157)
+    come first, by name, each as "the field D"."""
     atoms = inner.atoms
     _spend(_TERM * len(atoms))
     jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
     coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
-    listed = ", ".join(atoms[member].name for member in sorted(members))
+    listed = ", ".join(
+        [
+            *(f"the field {_shown_name(one)}" for one in sorted(fields)),
+            *(atoms[member].name for member in sorted(members)),
+        ]
+    )
     if name in polynomials:
         # ADR 139: the list is in brackets as the coordinates are, so that the ", and " which
         # joins the items of "there are" is never inside one of them.
@@ -820,7 +892,7 @@ def _field_in_words(
         return f"a polynomial {_shown_name(name)} of {of}, with fractions for its coefficients"
     made = (
         f"made of {listed} alone besides ({coordinates})"
-        if members
+        if listed
         else f"made of ({coordinates}) alone"
     )
     return (

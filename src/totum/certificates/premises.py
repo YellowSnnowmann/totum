@@ -76,6 +76,7 @@ def _check_premises(
     witnessed: Container[str] = (),
     *,
     stated: bool = False,
+    of_the_lists: Container[int] = (),
 ) -> None:
     """What holds at every point means something, is about what never changes, and can be met.
 
@@ -110,6 +111,11 @@ def _check_premises(
     claims may hold numbers that a motion defines, whose value is claimed (ADR 156,
     `claimed_values`). Each such premise's place is noted in `s.valued`, with those atoms, which
     `_check_defined` does not ask a value of, and which the words say have one.
+
+    `of_the_lists` are the places of the premises of the lists of a stated `same_for_all` whose
+    lists hold fields (ADR 157): they print before the line of what is chosen, so `about` runs
+    their example proofs and the proofs of their value, from what is given of the lists alone and
+    their `where`, and not from `taken`.
     """
     _ask(s.rule in _PREMISES_IN, _PREMISES_REFUSED)
     atoms = s.atoms
@@ -196,8 +202,10 @@ def _check_premises(
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
     given = s.given if taken is None else taken
-    _check_defined(s, data, before, open_ones, about, given)
-    _check_examples(s, data, before, points, open_ones, given, witnessed, steady.numbers)
+    _check_defined(s, data, before, open_ones, about, given, of_the_lists)
+    _check_examples(
+        s, data, before, points, open_ones, given, witnessed, steady.numbers, of_the_lists, about
+    )
 
 
 _AT_A_COORDINATE = (
@@ -394,6 +402,7 @@ def _check_defined(
     open_ones: Container[int],
     about: Callable[[Json, Sequence[Claim]], Run] | None,
     taken: Sequence[Claim],
+    of_the_lists: Container[int] = (),
 ) -> None:
     """2 of `_check_premises`: each premise has a value wherever it is said to hold.
 
@@ -417,7 +426,8 @@ def _check_defined(
     )
     for place, (premise, steps) in enumerate(zip(s.everywhere, proofs, strict=True)):
         _ask(isinstance(steps, list), "a proof is a list of steps")
-        if place in open_ones:
+        if place in open_ones or place in of_the_lists:
+            # A premise of the lists too (ADR 157): from what is given of the lists alone.
             assert about is not None
             run = about(steps, premise.where)
         else:
@@ -444,9 +454,12 @@ def _check_examples(
     taken: Sequence[Claim],
     witnessed: Container[str] = (),
     steady: set[int] | None = None,
+    of_the_lists: Container[int] = (),
+    about: Callable[[Json, Sequence[Claim]], Run] | None = None,
 ) -> None:
     """4 of `_check_premises`: the example meets each premise, by a proof of each claim, from
-    `taken` of what is given and the premise's `where`.
+    `taken` of what is given and the premise's `where`. Of a premise of the lists (ADR 157),
+    `about` runs it, from what is given of the lists alone and the premise's `where`.
 
     `witnessed` are the fields whose example is the witness of a chosen field (ADR 121). `steady`
     is what an example may be a polynomial in beside the coordinates (`_steady`, worked out here
@@ -513,6 +526,12 @@ def _check_examples(
                     met = [(kind, _put_atoms(of, values, keep=True), steps)]
                 for goal_kind, goal, one in met:
                     _ask(isinstance(one, list), "a proof is a list of steps")
+                    if place in of_the_lists:
+                        assert about is not None
+                        run = about(one, where)
+                        _ask("moving" not in {step[0] for step in one}, "nothing moves here")
+                        _shows(run, goal_kind, goal)
+                        continue
                     run = Run(s.atoms, before)
                     run.go(one)
                     _ask("moving" not in {step[0] for step in one}, "nothing moves here")

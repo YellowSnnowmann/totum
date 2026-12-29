@@ -117,6 +117,8 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 
 [ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md), proposed, lets what a stated `same_for_all` claims of a chosen field hold a number that a motion defines at the field's value, said and not shown, with its value claimed in the words, and lets the prover state a claim of such a number at an argument that holds a field with no checked instance.
 
+[ADR 157](0157-a-field-chosen-after-fields.md), proposed, lets the list of a field that a stated `same_for_all` chooses hold fields of the statement, said and not shown: their lines and what they are taken to be print before the line of what is chosen, whose example and value rest on what is given of the lists alone.
+
 [ADR 159](0159-a-bound-claimed-of-a-chosen-field.md) lets `claimed_everywhere` claim a bound on partial derivatives of a chosen field: stated it is said, and shown it is shown from the witness, by each partial of it in the range at every point of `where`, from what is given of the lists alone.
 
 [ADR 160](0160-fields-of-every-order.md) lets a field be of every order, `order=None`, a smooth field, printed "through every order": every rule asks a field's order only as "at least so much", by one helper, and the index of each jet stays at most 32. A bound of every order (its part A2) is not done yet.

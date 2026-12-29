@@ -192,6 +192,74 @@ so, from then on: -v**2 + k * x0**2 * C + k * v0**2 * C >= 0
 
 See [ADR 140](../adr/0140-several-claims-under-one-choice.md).
 
+## A field made of fields of the statement
+
+Inside `stated`, the list of a chosen field may hold fields of the statement, as it holds unknowns: for every small
+push D of a spring there is a place Z(q) where the spring meets it, and Z is made of D.
+
+```python totum
+k, eps, q, y, a, b = (unknown(n) for n in ("k", "eps", "q", "y", "a", "b"))
+D = field("D", "1", of=[y], order=2)
+Z = field("Z", "1", of=[q], order=1)
+SMALL = everywhere([D(y) ** 2 <= eps**2], at=[y], example=[(D, 0)])
+
+
+@theorem
+def a_square_is_never_below_zero():
+    return show(a**2 >= 0)
+
+
+@theorem
+def a_rest_place_for_every_small_push():
+    with stated("for every small push D there is a place Z(q) where the spring meets it"):
+        with given(k > 0, eps > 0), SMALL:
+            return same_for_all(
+                [Z],
+                of=[(Z, [k, eps, D])],
+                show=lambda: claimed_everywhere(
+                    [k * Z(q) - D(Z(q)) == 0],
+                    at=[q],
+                    show=lambda: goes(
+                        [(a, 0), (b, 0)],
+                        [b > 0],
+                        [ending("held", says(always=[Z(a) ** 2 >= 0]))],
+                        example=[a == 1, b == 1, k == 1, eps == 1],
+                    ),
+                ),
+            )
+```
+
+With `--proofs`, the second checker prints for it:
+
+```text
+field D of (y) through order 2, defined at every point
+k, eps never change
+given: k > 0 and eps > 0
+at every point y: eps**2 - D(y)**2 >= 0
+there is a field Z of (q) through order 1, made of the field D, k, eps alone besides (q), defined at every point, with which at every point q: k * Z(q) - D(Z(q)) == 0, and all that follows is so
+a changes at the rate 0
+b changes at the rate 0
+at first: b > 0
+for each motion from such a start, it goes one of these ways, which is then true of it:
+the way 'held' says that all of this is so
+from the start on: Z(a)**2 >= 0
+```
+
+- D's line, and what D is taken to be, print before the line of what is chosen: so it reads "for every D with ...,
+  there is Z made of D". Fields of the list come first in "made of", by name, as "the field D", then the unknowns.
+- A premise taken for true that names a field of a list is a premise of the lists. It names nothing but the fields
+  and members of the lists and its own points ("... names what no list holds, so far: put it in the list"), and its
+  example meets it from what is given of the lists alone, as it prints above what is chosen.
+- What is claimed of Z may name D, as it may name Z's unknowns, and so may a motion in it that holds D
+  ([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)); a field in no list of a chosen field that
+  it names is refused, as before.
+- No given names a field then ("say it in a premise"). Under one choice, each claim takes the same premises of the
+  lists, which print once above the claims.
+- A number's list holds no field, nor a polynomial's, nor a list a chosen field. A shown `same_for_all` refuses it:
+  "a field made of another field is said, not shown, so far".
+
+See [ADR 157](../adr/0157-a-field-chosen-after-fields.md).
+
 ## A number that a motion defines, at what is chosen
 
 Inside `stated`, what is claimed of a chosen field may hold a number that a motion defines at the field's value: a
@@ -256,7 +324,8 @@ from the start on: -Z(a) + drift.x(Z(a), a) == 0
 - A chosen field at such a number is taken too: `W(drift.end(x)(p, q), q) - p == 0` at every (p, q).
 - It is said, not shown: a shown `same_for_all` refuses it, as no step gives the number a value at a witness. A
   motion that holds a field, `push` with a force D, is not read there, at any depth: "what is claimed of what
-  same_for_all chooses reads field D through motion push ...". Nor is such a number in `where`, in a premise taken
+  same_for_all chooses reads field D through motion push ...", unless D is in the list of a chosen field that it names
+  ([fields made of fields](#a-field-made-of-fields-of-the-statement)). Nor is such a number in `where`, in a premise taken
   for true, or in the template of a bound claimed at every point.
 - A first derivative there, `drift.end(x, by=x1)(Z(q), q)`, needs no `along`, as in every stated claim
   ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)).

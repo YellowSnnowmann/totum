@@ -192,9 +192,13 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
     A chosen number is a plain factor of it, as of what is claimed of the numbers (ADR 110, ADR
     123): its formula is put in at the top only, so one inside e to a power would be left out.
 
+    A field of the lists of the chosen fields it names (ADR 157) is one of what they are made of:
+    the premise may name it, as it names their unknowns.
+
     A number that a motion defines in it (ADR 156) reads no field through its motion, at any
-    depth (`_field_through`): the field's line prints after the line of what is chosen, so the
-    words would say that what is chosen is the same for every such field. And it is in a stated
+    depth (`_field_through`), but those of the lists of the chosen fields it names (ADR 157): any
+    other field's line prints after the line of what is chosen, so the words would say that what
+    is chosen is the same for every such field. And it is in a stated
     `same_for_all` alone: in a shown one it is refused, as no step gives it a value at a witness.
     Both are asked only of a premise that holds one.
     """
@@ -222,8 +226,11 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
         allowed |= {
             member for name in fields & s.fields_chosen.keys() for member in s.fields_chosen[name]
         }
+        # And the fields that the lists of the chosen fields it names hold (ADR 157), as their
+        # unknowns: those fields are bound before what is chosen, which is made of them.
+        through = {one for name in fields & s.fields_listed.keys() for one in s.fields_listed[name]}
         _ask(
-            fields <= s.fields_chosen.keys() and named <= allowed,
+            fields <= s.fields_chosen.keys() | through and named <= allowed,
             "a premise at every point names what is chosen and what is not in its list: what is "
             "claimed of a field or a number names its list alone, and a premise about them and "
             "another thing is not taken yet",
@@ -256,7 +263,7 @@ def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
         )
         numbers_defined = [atom for atom in sorted(reached) if atoms[atom].follow is not None]
         if numbers_defined:
-            why = _field_through(atoms, inner.follows, numbers_defined)
+            why = _field_through(atoms, inner.follows, numbers_defined, through)
             _ask(why is None, why or "")
             _ask(bool(inner.open), _SAID_NOT_SHOWN)
 

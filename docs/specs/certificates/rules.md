@@ -480,7 +480,10 @@ premises are met by their examples and have a value where they hold, by proofs t
 what `inner` is given but the formulas.
 
 An open one has no `choice`, `defined`, or `claimed`, and the statement inside is open too: the checks that are not
-about a proof are made. No rule reads a statement of `same_for_all`: each that reads another names the rules that it
+about a proof are made. Its list of a field may hold fields of the statement
+([ADR 157](../../adr/0157-a-field-chosen-after-fields.md)): a premise taken for true that names one names nothing but
+the fields and members of the lists and its points, and its example and value are shown from what is given of the
+lists alone; no given names a field; under one choice each claim takes the same such premises. No rule reads a statement of `same_for_all`: each that reads another names the rules that it
 reads, and none names this one. See [ADR 110](../../adr/0110-numbers-the-same-for-all.md).
 
 ## Words with no rule of their own

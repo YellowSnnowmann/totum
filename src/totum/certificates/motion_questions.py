@@ -60,7 +60,7 @@ _NOT_ASKED = frozenset(
         *("weight", "section", "point_witness", "witness_terms", "refuted", "given_words"),
         *("partial_words", "explicit_words", "matrix_rank", "indexed", "emergence", "handed"),
         *("by", "first", "moments", "inner", "under_one_choice", "chosen", "witnessed"),
-        "fields_chosen",
+        *("fields_chosen", "fields_listed", "of_the_lists"),
         *("field_witnessed", "polynomials", "stretch", "answer", "asked", "values"),
         # Worked out from `follows`, which is compared (ADR 145, ADR 146).
         *("nested", "held"),

@@ -17,8 +17,19 @@ from dataclasses import replace
 from fractions import Fraction
 
 from totum.certificates.fields_chosen import _CLAIMED_POWER, _NOT_A_POLYNOMIAL, _chosen_in_where
-from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
-from totum.certificates.statement_reader import _MOST_CLAIMS, _ONE_KIND, _TOO_MANY_CLAIMS
+from totum.certificates.same_for_all import (
+    _GIVEN_OF_A_FIELD,
+    _OUTSIDE_THE_LISTS,
+    _choosing_a_moment,
+    _losing_a_value,
+)
+from totum.certificates.statement_reader import (
+    _LISTS_A_CHOSEN_FIELD,
+    _MOST_CLAIMS,
+    _ONE_KIND,
+    _TOO_MANY_CLAIMS,
+)
+from totum.certificates.statement_reader import _SAID_NOT_SHOWN as _FIELD_OF_A_FIELD_SHOWN
 from totum.checking.evidence import (
     forget_shown,
     keep_shown,
@@ -41,7 +52,15 @@ from totum.prover.core.claimed_values import (
 )
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
-from totum.prover.core.placement import _itself, _named, _need, _numbers_givens, _put_into
+from totum.prover.core.placement import (
+    _fields_named_by,
+    _itself,
+    _named,
+    _need,
+    _numbers_givens,
+    _premises_of_the_lists,
+    _put_into,
+)
 from totum.prover.core.premises import (
     Premise,
     _ask_met,
@@ -130,6 +149,12 @@ def same_for_all(
     shown with the witness put in. The witness is not in the words. Inside `stated`, `numbers`
     takes the field alone, as `[U]`.
 
+    Inside `stated`, a field's list may hold fields of the statement (ADR 157):
+    `of=[(Z, [k, D])]` says "there is a field Z, ..., made of the field D, k alone besides (q)".
+    D's line and what is taken for true of it print before Z's, so Z may depend on D. Such a
+    premise names nothing outside the lists, and its example meets it from what is given of the
+    lists alone; no given names a field.
+
     `polynomial` lists chosen fields that are said to be polynomials (ADR 139):
     `same_for_all([(U, k * q**2)], of=[k], polynomial=[U], show=...)` says "there is a polynomial
     U of (q) and (k), with fractions for its coefficients". Its witness is then a polynomial in
@@ -153,7 +178,11 @@ def same_for_all(
     )
     fields, witnesses = _fields_of(picked, bool(why))
     marked = _polynomials_of(polynomial, fields)
-    lists, field_lists = _lists_of(of, order, fields)
+    lists, field_lists, fields_listed = _lists_of(of, order, fields)
+    _ask_fields_listed(fields_listed, fields, marked, bool(why))
+    if fields_listed and any(_fields_named_by([claim.of]) for claim in _now.given):
+        # Asked of what is given around it before `show` runs, which could not meet it.
+        raise ChemError(_GIVEN_OF_A_FIELD)
     listed = {member.number for members in lists.values() for member in members}
     listed |= {member.number for members in field_lists.values() for member in members}
     for number in [*(one.number for one in order), *listed]:
@@ -173,7 +202,7 @@ def same_for_all(
     numbered = {one.number for one in order}
     _ask_premises_around(_now.everywhere, fields, numbered)
     inners, choice, field_choice = _said_by(
-        show, order, formulas, fields, witnesses, field_lists, lists
+        show, order, formulas, fields, witnesses, field_lists, lists, fields_listed
     )
     several = len(inners) > 1
     if several:
@@ -198,6 +227,9 @@ def same_for_all(
     picked_fields = tuple(
         (one, tuple(member.number for member in field_lists[id(one)])) for one in fields
     )
+    listed_fields = tuple(
+        (one, tuple(fields_listed[id(one)])) for one in fields if id(one) in fields_listed
+    )
     parts = []
     for inner in inners:
         # A block opened inside `show` is in what it says too, and was not asked above.
@@ -212,8 +244,6 @@ def same_for_all(
         # `certificates/` asks (ADR 122). A block opened inside `show` was asked with them.
         formula_claims = {id(claim) for _, claim in choice}
         given = [claim for claim in inner.given if id(claim) not in formula_claims]
-        for premise in taken:
-            _ask_met(premise, given, without_formulas=True)
         shown = Shown(
             "same_for_all",
             (),
@@ -222,16 +252,29 @@ def same_for_all(
             choice=choice,
             open=why,
             fields_chosen=picked_fields,
+            fields_listed=listed_fields,
             field_choice=field_choice,
             polynomial_fields=frozenset(marked),
             # The premises around it are the inner statement's, which its proofs use (ADR 121,
             # 122). The rule `same_for_all` is not a motion's, and takes nothing at every point.
             everywhere=(),
         )
+        # A premise of the lists (ADR 157) prints before the line of what is chosen: its example
+        # meets it from what is given of the lists alone, as `certificates/` asks.
+        of_lists = [inner.everywhere[index] for index in _premises_of_the_lists(shown)]
+        if listed_fields:
+            _ask_lists_of_fields(shown, of_lists, given)
+        for premise in taken:
+            if any(premise is one for one in of_lists):
+                _ask_met(premise, _numbers_givens(shown)[0], lists_alone=True)
+            else:
+                _ask_met(premise, given, without_formulas=True)
         proofs = () if why else _claimed(shown, order, formulas, listed)
         field_proofs = () if why else _claimed_premises(shown, formulas, witnesses)
         parts.append(replace(shown, proofs=proofs, field_proofs=field_proofs))
     forget_shown(len(shown_here()) - len(inners))
+    if several and listed_fields:
+        _ask_same_premises_of_the_lists(parts)
     if several:
         # Several claims (ADR 140): each is a whole one-claim statement, and the one
         # around them has no statement inside of its own, so what reads only `inner` reads none.
@@ -326,16 +369,23 @@ def _claimed_premise(
     lists = _now.chosen_lists
     named_fields: list[tuple[Field, Unknown | None, frozenset[int]]] = []
     for name in [*names, *templates]:
-        if name.jet is None:
-            continue
-        found = chosen.get(id(name.jet.field))
-        if found is None:
-            raise ChemError(
-                f"what is claimed at every point names field {name.jet.field._name}, which "
-                "`same_for_all` does not choose: take what is said of it for true around the word"
-            )
-        if all(found[0] is not one[0] for one in named_fields):
+        found = None if name.jet is None else chosen.get(id(name.jet.field))
+        if found is not None and all(found[0] is not one[0] for one in named_fields):
             named_fields.append(found)
+    # A field of the lists of the chosen fields it names is one of what they are made of
+    # (ADR 157), as their unknowns are.
+    through = {
+        one
+        for chosen_field, _, _ in named_fields
+        for one in _now.listed_fields.get(id(chosen_field), ())
+    }
+    for name in [*names, *templates]:
+        if name.jet is None or id(name.jet.field) in chosen or id(name.jet.field) in through:
+            continue
+        raise ChemError(
+            f"what is claimed at every point names field {name.jet.field._name}, which "
+            "`same_for_all` does not choose: take what is said of it for true around the word"
+        )
     numbers = {name.number for name in names if name.jet is None} & lists.keys()
     if not numbers and not named_fields:
         raise ChemError(
@@ -385,11 +435,57 @@ def _claimed_premise(
                 f"what is claimed at every point has a number that `same_for_all` chooses inside "
                 f"{name.text}, so far: write each as a plain factor"
             )
-    valued = _ask_claimed_values(said, inside, lists.keys(), shown)
+    valued = _ask_claimed_values(said, inside, lists.keys(), shown, through)
     examples = tuple((one, witness) for one, witness, _ in named_fields if witness is not None)
     premise = Premise(points, inside, said, examples, claimed=True)
     _ask_polynomial(premise, examples=False, valued=valued)
     return premise
+
+
+def _ask_lists_of_fields(shown: Shown, premises: Sequence[Premise], given: Sequence[Claim]) -> None:
+    """What `certificates.same_for_all._ask_lists_of_fields` asks, in its words (ADR 157): each
+    premise of the lists names no field but those of the lists, and no unknown but what the lists
+    hold and its own points; and no given names a field."""
+    fields = {id(one) for _, held in shown.fields_listed for one in held}
+    listed = {member for _, members in shown.chosen for member in members}
+    listed |= {member for _, members in shown.fields_chosen for member in members}
+    for premise in premises:
+        names = _all_names_in(*(part for one in premise.formulas() for part in _parts_of(one)))
+        free = {name.number for name in names if name.jet is None and _is_unknown(name)}
+        points = {one.number for one in premise.at}
+        if not _fields_named_by(premise.formulas()).keys() <= fields or not free <= {
+            *points,
+            *listed,
+        }:
+            raise ChemError(_OUTSIDE_THE_LISTS)
+    if any(_fields_named_by([claim.of]) for claim in given):
+        raise ChemError(_GIVEN_OF_A_FIELD)
+
+
+def _premise_key(premise: Premise) -> tuple[object, ...]:
+    """A premise by its points and its claims, as `certificates/` compares them by atoms."""
+
+    def keys(claims: Sequence[Claim]) -> frozenset[tuple[object, ...]]:
+        return frozenset(
+            (one.kind, frozenset(one.of.top.items()), frozenset(one.of.below.items()))
+            for one in claims
+        )
+
+    return tuple(one.number for one in premise.at), keys(premise.where), keys(premise.claims)
+
+
+def _ask_same_premises_of_the_lists(parts: Sequence[Shown]) -> None:
+    """Under one choice, each claim takes the same premises of the lists (ADR 157), which the
+    words print once above the claims, as `certificates/` asks."""
+    taken = []
+    for part in parts:
+        inner = part.inner
+        assert inner is not None
+        taken.append(
+            {_premise_key(inner.everywhere[index]) for index in _premises_of_the_lists(part)}
+        )
+    if any(one != taken[0] for one in taken[1:]):
+        raise ChemError("each claim under one choice has the same premises of the lists")
 
 
 def _names_a_field(one: object) -> bool:
@@ -1104,16 +1200,23 @@ def _numbers_of(
 
 def _lists_of(
     of: Sequence[object], order: Sequence[_Name], fields: Sequence[Field] = ()
-) -> tuple[dict[int, list[_Name]], dict[int, list[_Name]]]:
+) -> tuple[dict[int, list[_Name]], dict[int, list[_Name]], dict[int, list[Field]]]:
     """The list of each number, and of each field by its `id`: one for all, or one of its own
-    for each."""
+    for each. A field's list may hold fields too (ADR 157), which come back apart, by the `id` of
+    the field whose list holds them; a number's list holds none."""
     items = _listed(of, "of", "unknowns")
     pairs = [one for one in items if isinstance(one, tuple)]
     if not pairs:
-        members = _members(items, order)
+        held = [one for one in items if isinstance(one, Field)] if not order else []
+        members = _members([one for one in items if not any(one is f for f in held)], order)
         for one in fields:
             _ask_no_coordinate(one, members)
-        return {one.number: members for one in order}, {id(one): members for one in fields}
+        listed = {id(one): held for one in fields if held}
+        return (
+            {one.number: members for one in order},
+            {id(one): members for one in fields},
+            listed,
+        )
     if len(pairs) != len(items):
         raise ChemError(
             "`of` is one list for all the numbers, as in [k, m], or a pair of each number with "
@@ -1121,11 +1224,18 @@ def _lists_of(
         )
     found: dict[int, list[_Name]] = {}
     found_fields: dict[int, list[_Name]] = {}
+    found_listed: dict[int, list[Field]] = {}
     for pair in pairs:
         if len(pair) == 2 and isinstance(pair[0], Field) and any(pair[0] is f for f in fields):
             if id(pair[0]) in found_fields:
                 raise ChemError(f"`of` gives field {pair[0]._name} two lists")
-            found_fields[id(pair[0])] = _members(_listed(pair[1], "of", "unknowns"), order)
+            values = _listed(pair[1], "of", "unknowns")
+            held = [one for one in values if isinstance(one, Field)]
+            if held:
+                found_listed[id(pair[0])] = held
+            found_fields[id(pair[0])] = _members(
+                [one for one in values if not isinstance(one, Field)], order
+            )
             _ask_no_coordinate(pair[0], found_fields[id(pair[0])])
             continue
         number = _alone(pair[0]) if len(pair) == 2 and isinstance(pair[0], Unknown) else None
@@ -1138,7 +1248,36 @@ def _lists_of(
     missing += [f"field {one._name}" for one in fields if id(one) not in found_fields]
     if missing:
         raise ChemError(f"`of` gives no list for {', '.join(missing)}")
-    return {one.number: found[one.number] for one in order}, found_fields
+    return {one.number: found[one.number] for one in order}, found_fields, found_listed
+
+
+_NUMBERS_LIST_HOLDS_A_FIELD = "a number's list holds no field, so far"
+"""Why a number is made of no field (ADR 110, 157): a number has a formula of its list, and the
+words of a field made of another say "the field D" in a field's list alone."""
+
+
+def _ask_fields_listed(
+    listed: Mapping[int, Sequence[Field]],
+    fields: Sequence[Field],
+    marked: set[int],
+    stated: bool,
+) -> None:
+    """The fields in the lists of the chosen fields (ADR 157), asked as `certificates/` reads
+    them: only in a stated `same_for_all`, each once in a list, none in a polynomial's, and none a
+    chosen field."""
+    if not listed:
+        return
+    if not stated:
+        raise ChemError(_FIELD_OF_A_FIELD_SHOWN)
+    for chosen_field in fields:
+        held = listed.get(id(chosen_field), ())
+        for index, one in enumerate(held):
+            if any(one is other for other in held[:index]):
+                raise ChemError(f"a list holds field {one._name} twice")
+        if held and id(chosen_field) in marked:
+            raise ChemError("a polynomial is made of no field, so far")
+    if any(one is chosen for held in listed.values() for one in held for chosen in fields):
+        raise ChemError(_LISTS_A_CHOSEN_FIELD)
 
 
 def _ask_no_coordinate(chosen: Field, members: Sequence[_Name]) -> None:
@@ -1161,6 +1300,9 @@ def _members(values: Sequence[object], order: Sequence[_Name]) -> list[_Name]:
     """What one list holds: plain unknowns and whole numbers, each once, and no number."""
     found: list[_Name] = []
     for value in values:
+        if isinstance(value, Field):
+            # A field's own list takes it apart (`_lists_of`, ADR 157); here it is a number's.
+            raise ChemError(_NUMBERS_LIST_HOLDS_A_FIELD)
         name = _alone(value) if isinstance(value, Unknown) else None
         if name is None or not _plain_or_whole(name):
             raise ChemError(f"a list of `of` holds plain unknowns and whole numbers, not {value!r}")
@@ -1213,6 +1355,7 @@ def _said_by(
     witnesses: Mapping[int, Unknown] | None = None,
     field_lists: Mapping[int, Sequence[_Name]] | None = None,
     number_lists: Mapping[int, Sequence[_Name]] | None = None,
+    fields_listed: Mapping[int, Sequence[Field]] | None = None,
 ) -> tuple[list[Shown], tuple[tuple[Unknown, Claim], ...], tuple[tuple[Unknown, Premise], ...]]:
     """Run `show` with each formula given, and take the one claim that it says, or each of the
     claims of the list that it gives (ADR 140).
@@ -1250,6 +1393,10 @@ def _said_by(
         one.number: frozenset(member.number for member in (number_lists or {})[one.number])
         for one in order
     }
+    _now.listed_fields = {
+        chosen_id: frozenset(id(one) for one in held)
+        for chosen_id, held in (fields_listed or {}).items()
+    }
     _now.everywhere.extend(premise for _, premise in field_choice)
     try:
         if claims:
@@ -1263,7 +1410,7 @@ def _said_by(
         said = show()
     finally:
         _now.formulas, _now.given_case, _now.chosen_fields = {}, case, {}
-        _now.chosen_lists = {}
+        _now.chosen_lists, _now.listed_fields = {}, {}
         for _, premise in field_choice:
             if premise in _now.everywhere:
                 _now.everywhere.remove(premise)

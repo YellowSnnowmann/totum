@@ -367,7 +367,8 @@ class Statement:
       is given (at the places in `witnessed`, once that is checked). Its words leave the formulas
       out: see `_check_same_for_all` and `in_words`. It may say there are fields too, each made
       of its coordinates and its own list alone, in `fields_chosen` (ADR 121): `inner` then holds
-      the witness of each as a premise at every point, at the place in `field_witnessed`.
+      the witness of each as a premise at every point, at the place in `field_witnessed`. A stated
+      one's list may hold fields of the statement too, in `fields_listed` (ADR 157).
     - "comes_back": all of it is made of plain unknowns, so `rates` are polynomials. Each unknown
       that changes is a clock or comes back. A clock changes at the rate 1 and is in no other rate;
       `start` says that it is 0, and `goal` that it is above 0. One that comes back begins at a
@@ -521,6 +522,16 @@ class Statement:
     fields_chosen: dict[str, list[int]] = field(default_factory=dict)
     """For "same_for_all": each field that it says there is, by its name, in order, with the
     unknowns that it is made of beside its coordinates (ADR 121)."""
+    fields_listed: dict[str, list[str]] = field(default_factory=dict)
+    """For a stated "same_for_all": each field of `fields_chosen` whose list holds fields of the
+    statement, by its name, with those fields by name, in the order written (ADR 157). The field is
+    then made of them too: their lines and their premises print before the line of what is chosen.
+    A shown one has none, as no witness reads a field yet."""
+    of_the_lists: tuple[int, ...] = ()
+    """For a stated "same_for_all" with `fields_listed`: the places in the `everywhere` of `inner`
+    of the premises of the lists (`words._premises_of_the_lists`), noted once they are asked
+    (ADR 157). Each is taken for true before the line of what is chosen, and its example and value
+    are shown from what is given of the lists alone."""
     field_witnessed: list[int] = field(default_factory=list)
     """For "same_for_all": where in the `everywhere` of `inner` the witness of each field is, once
     that is checked. A stated one has none."""

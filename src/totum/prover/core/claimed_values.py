@@ -150,10 +150,13 @@ def _ask_claimed_values(
     where: Sequence[Claim],
     lists: Iterable[int],
     shown: bool,
+    listed: Container[int] = (),
 ) -> frozenset[int]:
     """Ask what the checker asks of the numbers that a motion defines in a claimed premise.
 
-    `lists` are the numbers that `same_for_all` chooses, and `shown` that it is shown. Gives the
+    `lists` are the numbers that `same_for_all` chooses, and `shown` that it is shown. `listed`
+    are the ids of the fields that the lists of the chosen fields it names hold (ADR 157), which
+    a motion in it may read. Gives the
     numbers of those names and of the jets at them, which the premise's shape may hold. A premise
     without such a number is not asked, and gives none.
     """
@@ -171,7 +174,7 @@ def _ask_claimed_values(
         inside = name.follow is not None or _reaches(name, numbers)
         if inside and any(_is_unknown(part) and part.number in chosen for part in _beneath(name)):
             raise ChemError(_PLAIN_FACTOR)
-    why = _field_through(defined)
+    why = _field_through(defined, listed)
     if why is not None:
         raise ChemError(why)
     if shown:
@@ -203,11 +206,12 @@ def _ask_claimed_values(
     return frozenset(valued)
 
 
-def _field_through(defined: Sequence[_Name]) -> str | None:
+def _field_through(defined: Sequence[_Name], listed: Container[int] = ()) -> str | None:
     """The checker's refusal of a field that these numbers read through their motions, at any
     depth, or `None` (`certificates.claimed_values._field_through`): the first field by name, of
     the first motion by name that holds it, among the motions met from these numbers through the
-    numbers that their rates and ends hold, each once."""
+    numbers that their rates and ends hold, each once. A field whose id is in `listed`, of the
+    lists of the chosen fields that the premise names (ADR 157), is not refused."""
     waiting = [name.follow.definition for name in defined]  # type: ignore[union-attr]
     met: dict[int, object] = {}
     found: list[tuple[str, str]] = []
@@ -221,7 +225,7 @@ def _field_through(defined: Sequence[_Name]) -> str | None:
         found += [
             (name.jet.field._name, definition.name)
             for name in [*held, *_every_name(definition.start.values())]
-            if name.jet is not None
+            if name.jet is not None and id(name.jet.field) not in listed
         ]
         waiting += [name.follow.definition for name in held if name.follow is not None]
     return _read_through(*min(found)) if found else None

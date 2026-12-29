@@ -478,11 +478,18 @@ def _met(
     return where, claims
 
 
-def _ask_met(premise: Premise, given: Sequence[Claim], without_formulas: bool = False) -> None:
+def _ask_met(
+    premise: Premise,
+    given: Sequence[Claim],
+    without_formulas: bool = False,
+    lists_alone: bool = False,
+) -> None:
     """Refuse a premise that its example does not meet, with what is given now.
 
     With `without_formulas`, what is given is that of the statement inside `same_for_all` but the
-    formulas of its numbers, which the example may not use (ADR 122), and the words say so.
+    formulas of its numbers, which the example may not use (ADR 122), and the words say so. With
+    `lists_alone`, it is what is given of the lists alone, for a premise of the lists of a field
+    made of another (ADR 157), and the words say so.
     """
     where, claims = _met(premise, _examples_of([premise]))
     before = _now.given[:]
@@ -492,6 +499,13 @@ def _ask_met(premise: Premise, given: Sequence[Claim], without_formulas: bool = 
             met = example if isinstance(example, list) else [example]
             if all(proof is not None for proof in _proofs_of(met)):
                 continue
+            if lists_alone:
+                raise ChemError(
+                    f"the example does not meet '{claim}' at every point from what is given of "
+                    "the lists alone, or that cannot be shown: what a field that a chosen field "
+                    "is made of is taken to be is said before what is chosen, so give it in "
+                    "`given` of the lists, or give fields with which it does"
+                )
             if without_formulas:
                 raise ChemError(
                     f"the example does not meet '{claim}' at every point from what is given but "
@@ -520,10 +534,13 @@ def _proofs_of(claims: Sequence[Claim]) -> list[Proof | None]:
 
 
 def _example_proofs(
-    premises: Sequence[Premise], given: Sequence[Claim]
+    premises: Sequence[Premise],
+    given: Sequence[Claim],
+    examples: dict[int, Unknown] | None = None,
 ) -> list[tuple[list[Claim], list[Proof | list[Proof]]]]:
-    """For each premise, where it holds and a proof of each claim, for the example fields."""
-    examples = _examples_of(premises)
+    """For each premise, where it holds and a proof of each claim, for the example fields: those
+    of these premises, or `examples`."""
+    examples = _examples_of(premises) if examples is None else examples
     found = []
     before = _now.given[:]
     try:
