@@ -250,8 +250,7 @@ from the start on: -Z(a) + drift.x(Z(a), a) == 0
 - The claim says that the number has a value at each point: a comparison with a number that has no value is not so.
   So a field at which the motion's number has none meets no such claim.
 - Its arguments are made of the points, the chosen fields, the numbers of the lists and other such numbers, and it is
-  in a polynomial: no root, one over, wave, e to a power or log around it or inside it. A first derivative needs the
-  motion's derivatives (`along`), as anywhere.
+  in a polynomial: no root, one over, wave, e to a power or log around it or inside it.
 - A chosen field at such a number is taken too: `W(drift.end(x)(p, q), q) - p == 0` at every (p, q).
 - It is said, not shown: a shown `same_for_all` refuses it, as no step gives the number a value at a witness. A
   motion that holds a field, `push` with a force D, is not read there, at any depth: "what is claimed of what
