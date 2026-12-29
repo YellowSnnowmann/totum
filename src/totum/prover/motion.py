@@ -60,6 +60,9 @@ class InStartShown:
     tracked: tuple[int, ...]
     moves: tuple[tuple[tuple[Unknown, ...] | None, int | None], ...]
     blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+    said: bool = False
+    """Whether the blocks are said, and not worked out (ADR 155): no rate or start of a block is
+    written, and only a stated `goes` or `tells` takes them."""
 
     def blocks_numbers(self) -> list[int]:
         """The unknowns of the blocks, block by block."""

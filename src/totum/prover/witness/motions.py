@@ -66,7 +66,9 @@ def _in_start(table: _Table, shown: Shown, rates: dict[int, Polynomial]) -> dict
     derivatives = {number[w] for _, ws in found.blocks for w in ws}
     moved = [table.name(_names[p]) for _, p in found.moves if p is not None]
     moving = [n for n in rates if n not in derivatives]
-    order = max(sum(index) for index, _ in found.blocks)
+    # Said (ADR 155), the checker walks one order, as the derivatives of every higher one ask for
+    # nothing more but the orders of the fields, which it asks of each.
+    order = 1 if found.said else max(sum(index) for index, _ in found.blocks)
     _levels_in(table, [rates[n] for n in moving], [*moving, *moved], order)
     if moved:
         tracked = {number[x] for x in found.tracked}
@@ -94,7 +96,10 @@ def _in_start(table: _Table, shown: Shown, rates: dict[int, Polynomial]) -> dict
         [list(index), [[number[x], number[w]] for x, w in zip(found.tracked, ws, strict=True)]]
         for index, ws in found.blocks
     ]
-    return {"moves": moves, "blocks": blocks}
+    written: dict[str, Any] = {"moves": moves, "blocks": blocks}
+    if found.said:
+        written["said"] = True
+    return written
 
 
 def _levels_in(table: _Table, formulas: list[Polynomial], along: list[int], order: int) -> None:

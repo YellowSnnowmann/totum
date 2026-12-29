@@ -294,7 +294,9 @@ number that never changes, moved wherever it is; a tangent of a tangent gives mi
 rates may hold a field: of one order more than its derivatives in the rates of the derivatives where the start
 moves its arguments or they hold the moved number, and of at least j + K at a clock the start does not move, for a
 derivative of order j in the rates and derivatives in the start of order K
-([ADR 138](../adr/0138-fields-in-the-rates-of-derivatives-in-the-start.md)). The
+([ADR 138](../adr/0138-fields-in-the-rates-of-derivatives-in-the-start.md)). With `said=True`, only in a stated
+`goes` or `tells`, no rate or start of a derivative is written: any order to 12 is said and not worked out, and only
+the goal, always or so of a way speaks of one ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)). The
 moment is held: see [joining theorems](every-case/joining.md#derivatives-in-the-start),
 [ADR 116](../adr/0116-derivatives-in-the-start.md) and
 [ADR 125](../adr/0125-higher-derivatives-in-the-start.md).
@@ -308,6 +310,7 @@ goes=...)` in `using`, which gives them a value from a `joined` with `first` and
 it is written. `along=[(u1, [(y, dy), ...])]` adds derivatives in an argument, and `flight.end(y, by=u1)(u, h)` is
 the derivative of the landing height, with the moment moving too, and `names=[let(...), ...]` names parts of the rates
 of those derivatives for the words; with `order=K`, `by=[u1, u1]` is a derivative of order 2, said and not shown.
+Inside `stated`, `by=u1` is said too, and needs no `along` ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)).
 Such numbers may be in the rates of a motion (of `goes` at arguments that are
 polynomials in plain unknowns, moving or fixed), in what it says, as `H - top.end(y)(p, w) >= 0` that lasts, and in
 `goes`, `tells` and `same_for_all`, with `example` and `meets=[...]` for a start; the start and the time may have roots

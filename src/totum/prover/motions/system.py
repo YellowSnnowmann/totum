@@ -241,8 +241,16 @@ def _coupled_motion_equilibrium(moving: Motion, requested: int) -> Unknown:
     return solutions[by_state[requested]]
 
 
-def _rates(rates: object) -> dict[int, Unknown]:
+def _rates(rates: object, said: bool = False) -> dict[int, Unknown]:
+    """The rate of each unknown, by its number. A tangent whose derivatives in the start are said
+    (ADR 155) has the rates of its motion alone, and only a stated `goes` or `tells`, which say what
+    its derivatives are, takes it (`said`): any other word would read its derivatives as fixed."""
     found = {}
+    if getattr(rates, "said", False) is True and not said:
+        raise ChemError(
+            "derivatives in the start that are said are only for a stated goes or tells: put it "
+            "inside `stated`, or leave out said=True to have them worked out"
+        )
     if isinstance(rates, Motion):
         rates = rates.rates
     pairs = list(rates) if isinstance(rates, list | tuple) else [rates]

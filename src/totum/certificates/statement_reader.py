@@ -49,7 +49,13 @@ from .names import _ask_short
 from .polynomials import _ask_fixed, _ask_unknowns, _atom, _polynomial
 from .premises import _read_examples, _read_premises
 from .statements import Definition, Emergence, Jump, Statement
-from .tangents import _check_in_start, _read_in_start, _read_tangent
+from .tangents import (
+    _SAID_ONLY_OPEN,
+    _check_in_start,
+    _check_said_in_start,
+    _read_in_start,
+    _read_tangent,
+)
 from .words import _said
 from .work import _TERM, _spend
 
@@ -903,7 +909,13 @@ def _read_claims(
             "a number that a motion defines is not in the direction of a derivative in the start, "
             "so far",
         )
-        statement.in_start = _check_in_start(statement)
+        if statement.in_start.said:
+            # Said, and not worked out (ADR 155): only in what is open, which nothing reads as
+            # shown, and only in the rules whose words say what the blocks are.
+            _ask(bool(statement.open) and statement.rule in ("goes", "tells"), _SAID_ONLY_OPEN)
+            statement.in_start = _check_said_in_start(statement)
+        else:
+            statement.in_start = _check_in_start(statement)
     if statement.rule in _WHOLE_IN_MOTION:
         _ask_wholes_fixed(statement)
     if statement.rule in _EVENTS:

@@ -382,6 +382,19 @@ With a moved number L, a field is held as all else is, so nothing taken for true
 [ADR 125](../../adr/0125-higher-derivatives-in-the-start.md) and
 [ADR 138](../../adr/0138-fields-in-the-rates-of-derivatives-in-the-start.md).
 
+### Said, and not worked out
+
+Inside `stated`, `tangent(..., said=True)` says the derivatives and works out none: the file has the moves and the
+blocks, and no rate or start of any of them, so order 12 costs about what order 2 does, where working them out stops
+past 500,000 products of terms. The words print the same lines, less "(the checker works them out from the rates
+above)". The second checker asks only what makes them exist: the shape, rates made of sums, products, roots, one
+over, waves, e, logs, atan, erf, whole numbers and fields (no Gamma), what their first derivatives need in the rates,
+and ADR 138's orders of each field as written. Only a stated `goes` or `tells` takes it, and only the `goal`,
+`always` or `so` of a way or an ending may speak of a derivative: not a `by`, `first`, `when` or moments, nor what is
+given, assumed, held at every moment or at first. No step takes such a statement as a side, or goes by it: "a motion
+whose derivatives in the start are said is matched with no other, so far". It is said, not shown, and stays open
+until a proof of it prints the same words ([ADR 155](../../adr/0155-derivatives-in-the-start-said.md)).
+
 ## What each proof contributes
 
 For one comparison at the last moment of a chain, write `show` with the same rates and

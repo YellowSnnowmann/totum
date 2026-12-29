@@ -148,6 +148,7 @@ class Claim:
         if not _is_defined(self.of):
             waiting = self._waits_for_an_end()
             if waiting:
+                _ask_its_tangents(waiting[0])
                 raise ChemError(
                     f"'{self}' speaks of {waiting[0].text}, a number that a motion defines, which "
                     "has a value only where the motion gets to its end: show that with `ends` in "
@@ -597,3 +598,21 @@ _HOLDS = Claim.holds.__code__
 
 _PASSED_ON = frozenset({Unknown.agrees.__code__, _agrees.__code__})
 """Code of Totum that gives a program the answer to a comparison, for the program to use."""
+
+
+def _ask_its_tangents(name: _Name) -> None:
+    """Refuse a first derivative of a number that a motion defines with no tangents in its
+    argument, in a claim that a proof is asked to show: only the step `jet` gives it a value, from
+    those tangents. An open statement says it with none (ADR 155), and asks no proof of it; the
+    second checker refuses it in a statement that is shown."""
+    applied = name.follow
+    if applied is None or not isinstance(applied.by, int):
+        return
+    definition = applied.definition
+    if any(i == applied.by for _, i, _ in definition.tangents):
+        return
+    axis = definition.arguments[applied.by]
+    raise ChemError(
+        f"a derivative in {axis.text} needs the derivatives of the motion in it: give them in "
+        f"`along`, as along=[({axis.text}, [(x, dx), ...])]"
+    )

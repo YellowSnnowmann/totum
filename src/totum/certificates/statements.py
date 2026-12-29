@@ -136,6 +136,11 @@ class Definition:
     order: int = 1
     """The highest order of a derivative of its numbers that a statement may speak of (ADR 149):
     1, or 2 to 12 as the file writes it. It is part of the key when it is not 1."""
+    said_along: frozenset[int] = frozenset()
+    """The places of the arguments in which an open statement says a first derivative of its
+    numbers with no tangents in that argument, once it is checked (ADR 155). It is no part of the
+    key. The words move each such argument after the definition's lines, as they do one with
+    tangents (ADR 136)."""
 
     def __post_init__(self) -> None:
         """Note the place of each unknown, the first if one is there twice, so that its rate and
@@ -194,6 +199,10 @@ class InStart:
     moved_start: tuple[Polynomial, ...] | None = None
     """When a number is moved: the start S of each tracked unknown, in the order of `tracked`, from
     its one claim `x - S == 0` at first, as `_check_in_start` found it. The words print it."""
+    said: bool = False
+    """Whether the blocks are said, and not worked out (ADR 155): then no block has a rate or a
+    start, the statement is an open "goes" or "tells", and `_check_said_in_start` asks only what
+    makes the derivatives exist. No rule takes such a statement for shown."""
 
     def derivatives(self) -> list[int]:
         """The unknowns of the blocks, block by block, each in the order of `tracked`."""

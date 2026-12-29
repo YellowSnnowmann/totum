@@ -1186,8 +1186,17 @@ def test_refuses_what_is_no_definition(definition: str, message: str) -> None:
 
 
 def test_refuses_a_derivative_without_the_derivatives_of_the_motion() -> None:
-    program = BALL.replace("along=[(u1, [(y, dy), (v, dv)])],", "") + "\nflight.end(y, by=u1)\n"
-    program = program.split("@theorem\ndef how_it_moves")[0] + "\nflight.end(y, by=u1)\n"
+    """Without `along` in u1 a first derivative in u1 is taken, as an open statement may say it
+    (ADR 155), and refused where a proof is asked to give it a value: only `jet` gives it one."""
+    program = BALL.replace("along=[(u1, [(y, dy), (v, dv)])],", "")
+    program = program.split("@theorem\ndef how_it_moves")[0] + dedent(
+        """
+        @theorem
+        def it():
+            with given(u >= 0, h > 0):
+                return show(flight.end(y, by=u1)(u, h) ** 2 >= 0)
+        """
+    )
     assert problem(program).startswith("a derivative in u1 needs the derivatives of the motion")
 
 

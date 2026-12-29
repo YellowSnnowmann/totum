@@ -76,6 +76,10 @@ def _in_start_in_words(s: Statement, naming: _Names | None = None) -> str:
     found = s.in_start
     assert found is not None
     atoms = s.atoms
+    if found.said:
+        # Its blocks are joined below, each with its moves: spent first, for a said form, which no
+        # step 7 has spent for (ADR 155).
+        _spend(_TERM * len(found.blocks) * (1 + len(found.moves)))
     letter = _unused_letter(s, naming)
     many = len(found.moves) > 1
     hs = [f"{letter}{i + 1}" if many else letter for i in range(len(found.moves))]
@@ -125,6 +129,19 @@ def _derivative_rates_in_words(s: Statement) -> str:
     found = s.in_start
     assert found is not None
     ws = [s.atoms[w].name for w in found.derivatives()]
+    if found.said:
+        # Said, and not worked out (ADR 155): no rates of them are in the file, and the line says
+        # what they are, without saying that the checker works them out. Its join is spent.
+        _spend(_TERM * len(ws))
+        if len(ws) == 1:
+            return (
+                f"{ws[0]} changes at the rate that makes it the derivative that the line after the "
+                "start says"
+            )
+        return (
+            f"{', '.join(ws)} change at the rates that make them the derivatives that the line "
+            "after the start says"
+        )
     if len(ws) == 1:
         return (
             f"{ws[0]} changes at the rate that makes it the derivative that the line after the "
@@ -983,13 +1000,17 @@ class _Owners:
         self.moved: list[set[int]] = []
         for place, one in enumerate(definitions):
             own = {*one.unknowns, *one.arguments}
-            _spend(_TERM * (len(own) + len(one.tangents)))
+            _spend(_TERM * (len(own) + len(one.tangents) + len(one.said_along)))
             for x in own:
                 self.of.setdefault(x, place)
             self.own.append(own)
-            # A first derivative of a number of the motion is only in an argument with tangents
-            # (`follows._check_definitions`), whose line moves that argument.
-            self.moved.append({one.arguments[i] for _, i, _ in one.tangents})
+            # A first derivative of a number of the motion is in an argument with tangents, whose
+            # line moves that argument, or is said in an open statement, whose jet line moves it
+            # all the same (`follows._check_definitions`, ADR 155).
+            self.moved.append(
+                {one.arguments[i] for _, i, _ in one.tangents}
+                | {one.arguments[i] for i in sorted(one.said_along)}
+            )
         if all(one.order == 1 for one in definitions):
             return
         # A derivative of order 2 or more (ADR 149) needs no tangents: its jet line moves each
