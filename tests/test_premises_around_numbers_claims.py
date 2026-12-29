@@ -1034,11 +1034,12 @@ def gathered():
 def test_a_point_of_a_premise_is_no_unknown_of_a_definition_that_holds_a_field(point: str) -> None:
     """Review C1 of a motion that holds a field: the checker refuses such a point as it reads the
     premises (ADR 146), before it asks the points, and the prover refuses it in the same words
-    first. At q, which the motion does not bind, it goes on to ask its example."""
+    first. At q, which the motion does not bind, it goes on to ask its example, which meets what
+    is given, and writes the claim, which it does not work out there (ADR 153, part 2)."""
     assert refused(gathered_under_a_point(point)) == HELD_ELSEWHERE
-    assert refused(gathered_under_a_point("q")).startswith(
-        "theorem 'gathered' fails at its example"
-    )
+    checked = certificates.check(written(gathered_under_a_point("q")))
+    assert checked.problems == []
+    assert [name for name, _, _ in checked.resting] == ["gathered"]
     file = held_definition()
     file.statement["everywhere"][0]["at"] = [file.number(point)]
     assert why(file.data) == f"the_mean_push_is_small: {HELD_ELSEWHERE}"
@@ -1104,13 +1105,14 @@ def test_a_premise_names_no_unknown_of_a_motion_that_another_holds() -> None:
     assert why(file.data) == f"the_gathered_time: {words}"
 
 
-def test_a_stated_claim_with_a_number_of_a_definition_that_holds_a_field_asks_its_instance() -> (
+def test_a_stated_claim_of_a_field_holding_number_needs_an_example_that_meets_what_is_given() -> (
     None
 ):
     """Its instance would need the numbers that the definition makes of the example field: no
-    case works one out, and a theorem of `meets` has to show the claim there (ADR 126, review
-    M1). This holds on its own branch, and must hold still once the prover skips the instance
-    of a stated claim that it cannot check: never under a premise at every point."""
+    case works one out, and no theorem of `meets` can show the claim there (ADR 126, review M1).
+    Under a premise at every point the instance is still asked, and the example has to meet what
+    is given; the claim is not worked out there (ADR 153, part 2, which reverses half of ADR 150's
+    decision and needs the maintainer's yes)."""
     from test_fields_inside_a_definition import TURN
 
     program = """
@@ -1122,9 +1124,19 @@ def gathered():
                 return show(turn.end(m)(a, b)**2 >= 0)
 """
     result = check("from totum import *\n" + TURN + program, "turn.totum.py")
+    assert result.ok, [problem.message for problem in result.problems]
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    checked = certificates.check(json.loads(json.dumps(book.data())))
+    assert checked.problems == []
+    assert [name for name, _, _ in checked.resting] == ["gathered"]
+    false = program.replace(
+        "example=[a == 1, b == 1, eps == 1]", "example=[a == 1, b == 1, eps == -1]"
+    )
+    result = check("from totum import *\n" + TURN + false, "turn.totum.py")
     assert [problem.message for problem in result.problems] == [
-        "theorem 'gathered' fails at its example: the example a = 1, b = 1, eps = 1, as no theorem "
-        "of `meets` shows it there"
+        "theorem example [- 1 + a == 0, - 1 + b == 0, 1 + eps == 0] does not meet any path's "
+        "givens in 'gathered'"
     ]
     plain = program.replace("@theorem(example=[a == 1, b == 1, eps == 1])", "@theorem")
     result = check("from totum import *\n" + TURN + plain, "turn.totum.py")

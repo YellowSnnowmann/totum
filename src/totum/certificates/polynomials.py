@@ -476,10 +476,23 @@ def _multiplied(
 def _by_power(a: Polynomial, atom: int) -> dict[int, Polynomial]:
     """What each power of an atom is multiplied by."""
     _spend(_pass_work(a))
+    return _by_power_unspent(a, atom)
+
+
+def _by_power_unspent(a: Polynomial, atom: int) -> dict[int, Polynomial]:
+    """`_by_power` WITHOUT its work spent: its one caller, `formulas._formula_change`, spends
+    `_pass_work(a)` just before it, as `_by_power` would. Any other caller calls `_by_power`.
+
+    A term without the atom is its own rest, so only a term with it is written again.
+    """
     found: dict[int, Polynomial] = {}
     for monomial, number in a.items():
-        power = dict(monomial).get(atom, 0)
-        rest = tuple(pair for pair in monomial if pair[0] != atom)
+        powers = dict(monomial)
+        if atom in powers:
+            power = powers[atom]
+            rest = tuple(pair for pair in monomial if pair[0] != atom)
+        else:
+            power, rest = 0, monomial
         found.setdefault(power, {})[rest] = number
     return found
 

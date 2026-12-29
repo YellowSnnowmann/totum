@@ -18,7 +18,17 @@ from fractions import Fraction
 from math import comb
 from typing import TYPE_CHECKING
 
-from totum.certificates.bounded_partials import _ITSELF, _base_past, _tangent_past
+from totum.certificates.bounded_partials import (
+    _ITS_SLOTS,
+    _ITSELF,
+    _KINDS_IN,
+    _NO_EXTREME,
+    _NOT_ITS_KIND,
+    _OF_THE_MOTION,
+    _ONE_ORDER,
+    _base_past,
+    _tangent_past,
+)
 from totum.errors import ChemError
 from totum.prover.core.claims import Claim
 from totum.prover.core.fields import _differentiate
@@ -82,6 +92,7 @@ def partials_at_most(
         for one in read
         if one is not None
     ]
+    _ask_kinds(tops)
     _ask_plain_definitions(tops)
     unit = tops[0].dimension
     if any(one.dimension != unit for one in tops):
@@ -107,7 +118,8 @@ def partials_at_most(
         axes.append(name)
     if not axes:
         raise ChemError("say in which unknowns, as of=[y]")
-    _ask_orders_of_held_definitions(tops, axes, orders[1])
+    _ask_orders_of_definitions(tops, axes, orders[1])
+    _ask_orders_of_fields(tops, axes, orders[1])
     most = _formula(bound)
     if most is None or most.dimension != unit:
         raise ChemError("the bound of partial derivatives is a formula in their unit")
@@ -153,6 +165,62 @@ def partials_at_most(
     return Claim(most - whole, ">=")
 
 
+def _ask_kinds(formulas: Sequence[Unknown]) -> None:
+    """What a template is made of, as `certificates/bounded_partials._ask_template` asks first, in
+    its words: no whole number, as its unknowns are its slots alone, and each atom, at any depth,
+    of a kind that a bound in a claim of `show` takes (ADR 147), and no least or greatest over a
+    window, at any order and whether or not it moves with an unknown of `of` (ADR 148). Taking the
+    bound apart refused most others in other words, and a least only from order 1; a bound whose
+    partials no step gives is not taken apart (ADR 153), so it is asked here of every bound."""
+    names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+    if any(name.whole for name in names):
+        raise ChemError(_ITS_SLOTS)
+    if any(_kind_written(name) not in _KINDS_IN for name in names):
+        raise ChemError(_NOT_ITS_KIND)
+    if any(name.follow is not None and name.follow.extreme is not None for name in names):
+        raise ChemError(_NO_EXTREME)
+
+
+def _kind_written(name: _Name) -> str:
+    """The kind of the atom that the writer gives a name (`witness/table._Table.name`), asked in
+    its order."""
+    if name.follow is not None:
+        return "follow"
+    if name.bound is not None:
+        return "partials"
+    if name.jet is not None:
+        return "jet"
+    if name.box_root is not None:
+        return "box_root"
+    if name.integral is not None:
+        return "integral"
+    if name.opened is not None:
+        return "open"
+    if name.least is not None:
+        return "least"
+    if name.inverse is not None:
+        return "inverse"
+    if name.exp is not None:
+        return "exp"
+    if name.log is not None:
+        return "log"
+    if name.complex_rule is not None:
+        return str(name.complex_rule.kind)
+    if name.analytic is not None:
+        return str(name.analytic)
+    if name.trig is not None:
+        return str(name.trig)
+    if name.pi_symbol:
+        return "pi"
+    if name.whole:
+        return "whole"
+    if name.whole_turn:
+        return "whole_turn"
+    if name.square is not None:
+        return "root"
+    return "unknown"
+
+
 def _ask_plain_definitions(formulas: Sequence[Unknown]) -> None:
     """A number that a motion defines in a bound is of a definition whose rates, start and end
     hold no number of another and no field (ADR 145, 146), as `certificates/bounded_partials`
@@ -177,31 +245,46 @@ def _holds_another(definition: Follow) -> bool:
     return any(one.has_field for one in held) or any(one.follow for one in inside)
 
 
-def _ask_orders_of_held_definitions(
+def _ask_orders_of_definitions(
     formulas: Sequence[Unknown], axes: Sequence[_Name], most: int
 ) -> None:
-    """A number of a definition of order K >= 2 that holds a field or another's numbers, at
-    arguments that hold an unknown of `of`, is the number itself, of order `most` <= K, and a
-    tangent's number of order `most` <= K - 1, as `certificates/bounded_partials._ask_template`
-    asks (ADR 151), in its words. Nothing is asked of any other number here."""
+    """Of each number that a motion defines at arguments that hold an unknown of `of`, what
+    `certificates/bounded_partials._ask_template` asks, in its words (ADR 149, 151, 153). Of a
+    definition of order 1, the number itself, of order `most` <= 1. Of order K >= 2, the number
+    itself and not a derivative of it; a tangent's number of a definition that holds a field or
+    another's numbers of order `most` <= K - 1; any other number of order `most` <= K, and a
+    tangent's number of a plain definition of order `most` <= 1. Nothing is asked of any other
+    number here, and `_HELD` is asked before this (`_ask_plain_definitions`).
+
+    The prover gives no derivative of order 2 or more a value, and does not take apart a bound
+    that holds one (`_partials_no_step_gives`), so these are asked here and not left to its chain
+    rule. A least or greatest over a window of a plain definition is refused apart, where the
+    bound is taken apart (ADR 148)."""
     differentiated = {name.number for name in axes}
     for name in _all_names_in(*(part for one in formulas for part in _parts_of(one))):
         applied = name.follow
-        if applied is None or applied.definition.order == 1:
+        if applied is None:
             continue
         definition = applied.definition
-        if not _holds_another(definition):
-            continue
         inside = _all_names_in(*(part for one in applied.arguments for part in _parts_of(one)))
         if not {one.number for one in inside} & differentiated:
+            continue
+        held = _holds_another(definition)
+        if applied.extreme is not None and not held:
+            continue
+        if definition.order == 1:
+            # Of order 1 one that holds a field or another's numbers is refused by `_HELD`.
+            if applied.by is not None or most > 1:
+                raise ChemError(_ONE_ORDER)
             continue
         if applied.by is not None:
             raise ChemError(_ITSELF)
         # A least or greatest over a window (W5-Q1) names no unknown: it is refused apart.
         x = definition.unknowns[applied.unknown] if applied.unknown is not None else None
+        tangent = x is not None and x not in definition.base()
         # A tangent's number is asked first, as the checker does: past the motion's order too,
         # its words name the order that it needs, one more than the base's.
-        if x is not None and x not in definition.base():
+        if held and x is not None and tangent:
             if 1 + most > definition.order:
                 raise ChemError(
                     _tangent_past(most, f"{definition.name}.{x.text}", definition.order)
@@ -209,6 +292,29 @@ def _ask_orders_of_held_definitions(
             continue
         if most > definition.order:
             raise ChemError(_base_past(most, definition.name))
+        if tangent and most > 1:
+            raise ChemError(_OF_THE_MOTION)
+
+
+def _ask_orders_of_fields(formulas: Sequence[Unknown], axes: Sequence[_Name], most: int) -> None:
+    """Of each derivative of a field at arguments that hold an unknown of `of`, that the field has
+    the order of the derivative and `most` more, as `certificates/bounded_partials._ask_template`
+    asks, in its words. Taking a bound apart refused it too, in other words; a bound whose
+    partials no step gives is not taken apart (ADR 153), so it is asked here of every bound."""
+    differentiated = {name.number for name in axes}
+    for name in _all_names_in(*(part for one in formulas for part in _parts_of(one))):
+        jet = name.jet
+        if jet is None:
+            continue
+        inside = _all_names_in(*(part for one in jet.arguments for part in _parts_of(one)))
+        if not {one.number for one in inside} & differentiated:
+            continue
+        needed = sum(jet.index) + most
+        if needed > jet.field._order:
+            raise ChemError(
+                f"a bound on partial derivatives of order {most} of field {jet.field._name} "
+                f"needs it of order {needed}: declare it so"
+            )
 
 
 def _split(claim: Claim) -> tuple[_Name, Unknown] | None:
@@ -233,6 +339,40 @@ def _split(claim: Claim) -> tuple[_Name, Unknown] | None:
 def _holds_a_bound(claim: Claim) -> bool:
     """Whether a claim holds a bound on partial derivatives."""
     return any(_names[x].bound is not None for monomial in claim.of.top for x, _ in monomial)
+
+
+def _partials_no_step_gives(claim: Claim) -> bool:
+    """Whether a claim is a bound whose partial derivatives in range hold a derivative of a number
+    that a motion defines that no step gives a value (ADR 149, 153): one of order 2 or more of a
+    number of the motion itself, or of order 1 or more of a tangent's number. That is a number at
+    arguments that hold a slot of `of`, at any depth of the template as written, as
+    `certificates/bounded_partials._ask_template` finds the numbers that a bound differentiates,
+    in a bound of order b >= 2, or b >= 1 of a tangent's number.
+
+    No theorem of `meets` can show such a partial at an example, so the bound is not taken apart
+    for one (`given._with_each_partial`). A bound that holds a least or greatest over a window is
+    never one: it is taken apart, and refused there (ADR 148)."""
+    split = _split(claim)
+    if split is None:
+        return False
+    bounded = split[0].bound
+    assert isinstance(bounded, _Bounded)
+    names = _all_names_in(*(part for one in bounded.formulas for part in _parts_of(one)))
+    if any(name.follow is not None and name.follow.extreme is not None for name in names):
+        return False
+    differentiated = {bounded.slots[place].number for place in bounded.of}
+    for name in names:
+        applied = name.follow
+        if applied is None or applied.unknown is None or applied.by is not None:
+            continue
+        inside = _all_names_in(*(part for one in applied.arguments for part in _parts_of(one)))
+        if not {one.number for one in inside} & differentiated:
+            continue
+        definition = applied.definition
+        itself = definition.unknowns[applied.unknown] in definition.base()
+        if bounded.most >= (2 if itself else 1):
+            return True
+    return False
 
 
 def _instances_of(

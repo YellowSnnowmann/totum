@@ -89,9 +89,12 @@ takes neither step in its search yet: a claim that needs one is stated, or prove
   151](../../adr/0151-orders-of-definitions-that-hold-fields-or-others-numbers.md)). The prover writes a stated
   goal through order 1 of a number of a definition that holds a field or another's numbers, as no instance is asked
   of one ([ADR 152](../../adr/0152-examples-that-name-a-fields-value.md)), but under a premise at every point its
-  instance is asked all the same. It writes no stated goal of order 2 or more of a number that a motion defines, as
-  it takes a bound apart one order at a time: such a goal is a file written by hand. Of any other such number it
-  checks each partial at the example, which the number has no value for.
+  instance is asked all the same. It writes a stated goal of order 2 or more of such a number of any definition, or
+  of order 1 or more of a tangent's number, with no example, as no theorem of `meets` can show such a partial at one
+  ([ADR 153](../../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)); an example of one is refused,
+  "... as no theorem of `meets` shows it there". Under a premise at every point it asks an example all the same, which
+  has to meet what is given, and it does not work such a goal out there (part 2 of ADR 153). Of
+  order 1 of a plain definition's number it checks each partial at the example, by a theorem of `meets`.
 - With orders `(0, 0)` it is the formula alone, printed so: "f has a value, not above B and not below -B".
 - `use` of a claim about numbers that holds a bound puts each jet of a field that the bound is of in for the same
   jet only, at the arguments put in: the bound speaks of the field itself.

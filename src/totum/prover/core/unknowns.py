@@ -29,15 +29,18 @@ from totum.errors import ChemError
 from totum.numbers.dimensions import Dimension
 from totum.numbers.units import OwnArithmetic, Quantity, as_quantity
 from totum.prover.core.arithmetic import (
+    _MOST_TERMS,
     _NO_PARTS,
     Shape,
     _Below,
     _has_waves,
+    _Kept,
     _Key,
     _multiply,
     _Pieces,
     _power,
     _reduce_waves,
+    _Terms,
     _times,
     _written_out,
 )
@@ -1036,13 +1039,39 @@ def _factors(a: Polynomial) -> tuple[Fraction, list[tuple[Polynomial, int]]]:
 
 
 def _expanded(part: _Part) -> Polynomial:
+    """A part multiplied out: its number, times its facts, times its squares, written out.
+
+    A search offers the same part again and again, for each term that it starts from and in
+    each round, so what it comes to is kept (`_EXPANDED`), by the number and the terms of each
+    fact and square in their order, as the order of the terms out follows it. It depends on
+    nothing else: a name's square, which `_written_out` reads, is fixed when the name is made,
+    and names are only added. A new `dict` is given each time, so nothing can change what is kept.
+    """
     number, facts, squares = part
+    key = (
+        number,
+        tuple(tuple(fact.of.items()) for fact in facts),
+        tuple(tuple(one.items()) for one in squares),
+    )
+    size = sum(map(len, key[1])) + sum(map(len, key[2]))
+    return dict(_EXPANDED.get(key, size, lambda: _expanded_terms(*key)))
+
+
+_EXPANDED = _Kept(_MOST_TERMS)
+"""The parts that `_expanded` multiplied out, by their terms."""
+
+
+def _expanded_terms(
+    number: Fraction, facts: tuple[_Terms, ...], squares: tuple[_Terms, ...]
+) -> _Terms:
+    """The terms of `_expanded`, from the terms of the number, facts and squares, in order."""
     total = constant(number)
     for fact in facts:
-        total = _multiply(total, fact.of)
+        total = _multiply(total, dict(fact))
     for one in squares:
-        total = _multiply(total, _multiply(one, one))
-    return _written_out(total)
+        square = dict(one)
+        total = _multiply(total, _multiply(square, square))
+    return tuple(_written_out(total).items())
 
 
 def _adds_up(

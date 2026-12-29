@@ -103,7 +103,8 @@ writes `follow(..., order=K)` with fields and inner numbers through the checker'
 - A stated `show` whose bound holds such a number is written by the prover only of order 1 and with no example
   (ADR 152 asks no instance of it, except under a premise at every point): it takes a bound apart into its partials one
   order at a time, and no step gives a derivative of order 2 or more. The tests of higher orders write those goals as
-  files by hand, checked by the second checker alone, and change the prover's file of order 1 to each count.
+  files by hand, checked by the second checker alone, and change the prover's file of order 1 to each count. Done
+  later by [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md).
 
 ## Consequences
 

@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 
 from totum.checking.evidence import assume, mark_fixed_unknown
 from totum.errors import ChemError
-from totum.prover.core.bounds import _each_partial, _holds_a_bound
+from totum.prover.core.arithmetic import forget_kept
+from totum.prover.core.bounds import _each_partial, _holds_a_bound, _partials_no_step_gives
 from totum.prover.core.cases import (
     _a_case,
     _Case,
@@ -188,7 +189,8 @@ def set_aside() -> Iterator[list[_Choice]]:
     """Run another program, for which nothing that is assumed or chosen here is given.
 
     It gives the choices that the program makes. Once it has run, those of its claims are gone,
-    and what is left are those that made the formulas that it defines.
+    and what is left are those that made the formulas that it defines. Once a program that no
+    other runs has run, what the search kept of its products is let go (`forget_kept`).
     """
     given_here, moving, cases, path = _now.given[:], _now.moving, _now.cases, _now.path
     chosen, watch, used, refused = _now.choices, _now.watch, _now.used, _now.refused
@@ -204,6 +206,8 @@ def set_aside() -> Iterator[list[_Choice]]:
         _now.refused = refused
         _now.given_case = given_case
         _now.pi_bounds = pi_bounds
+        if chosen is None:
+            forget_kept()
 
 
 def take_choices(chosen: Sequence[_Choice]) -> None:
@@ -294,13 +298,18 @@ def _met_by_theorems(claims: Sequence[Claim], case: _Case) -> bool:
     meets a claim with one only if a shown claim about numbers says exactly that claim at the
     example's exact numbers (`meets=[...]`, ADR 126). It is a guard against a theorem about no
     motion, as `_has_a_case` is, and not a check that the theorem is true.
+
+    The numbers are put in with nothing asked of a root of what is written as a square, as `abs`
+    writes |A - B| (`_replaced`, `squares`): it is not below zero wherever what it is made of has a
+    value, and a number that a motion defines has none here to ask with. Every other root, and
+    each divisor, is asked of as before. What comes out is only compared with what is shown.
     """
     put = {
         number: Unknown({ONE: value}, {}, _names[number].dimension)
         for number, value in case.items()
     }
     for claim in claims:
-        here = _replaced(claim.of, put, True)
+        here = _replaced(claim.of, put, True, squares=True)
         if not any(
             known.kind == claim.kind
             and dict(known.of.top) == dict(here.top)
@@ -410,12 +419,28 @@ def _case_for_example(
 
 
 def _with_each_partial(claims: Sequence[Claim]) -> list[Claim]:
-    """The claims, with each bound on partial derivatives taken apart into its partials."""
+    """The claims, with each bound on partial derivatives taken apart into its partials, but one
+    whose partials hold a derivative that no step gives a value, which is kept whole: no case
+    and no theorem of `meets` can meet such a partial (ADR 153)."""
     return [
         one
         for claim in claims
-        for one in (_each_partial(claim) if _holds_a_bound(claim) else [claim])
+        for one in (
+            _each_partial(claim)
+            if _holds_a_bound(claim) and not _partials_no_step_gives(claim)
+            else [claim]
+        )
     ]
+
+
+def _beyond_meets(claim: Claim) -> bool:
+    """Whether a claim speaks of a derivative of a number that a motion defines that no step gives
+    a value, so that no theorem of `meets` can be shown of it (ADR 149, 153): one of order 2 or
+    more, written with `by=[...]`, or among the partials of a bound (`_partials_no_step_gives`)."""
+    names = _all_names_in(claim.of.top, *(key.base for key in claim.of.below))
+    return any(name.follow is not None and isinstance(name.follow.by, tuple) for name in names) or (
+        _holds_a_bound(claim) and _partials_no_step_gives(claim)
+    )
 
 
 def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
@@ -427,9 +452,15 @@ def _no_example_can_meet(claims: Sequence[Claim]) -> bool:
     is shown with `ends`. That cannot be for a claim of a number of a definition that holds a
     field or a number of another definition, as the second checker refuses `ends` of it (ADR 145,
     146). Nor for a claim that also holds a derivative of a field, as the prover puts no numbers
-    into a formula built with a partial derivative.
+    into a formula built with a partial derivative. Nor for a claim of a derivative of order 2 or
+    more of any such number, also among the partials of a bound (`_beyond_meets`, ADR 153): no
+    step gives one a value (ADR 149), so no theorem of `meets` can be shown of it.
+
+    Every other bound is taken apart first, so that what refuses it there refuses it still.
     """
     for one in _with_each_partial(claims):
+        if _beyond_meets(one):
+            return True
         names = _all_names_in(one.of.top, *(key.base for key in one.of.below))
         defined = [name.follow.definition for name in names if name.follow is not None]
         if not defined:
@@ -453,8 +484,13 @@ def _instance_counterexample(
     given: Sequence[Claim],
     goals: Sequence[Claim],
     premises: Sequence[Premise] = (),
+    *,
+    stated: bool = False,
 ) -> tuple[bool, str | None]:
     """Whether an exact example meets these givens, and its counterexample if a goal fails.
+
+    Of a `stated` claim under premises, a goal that no theorem of `meets` can serve is not worked
+    out (ADR 153, part 2); of a shown one, it is asked as before.
 
     An example that names a field's jet is read as `_case_for` reads one, with the `premises` at
     every point of the statement (ADR 152). Under premises at every point, each jet of a goal is
@@ -474,6 +510,16 @@ def _instance_counterexample(
     if case is None:
         return False, None
     goals = _with_each_partial(goals)
+    if premises and stated:
+        # Under premises at every point the example still has to meet each given, exactly, with
+        # its field values held to the premises' examples (above): that is what shows that what
+        # is given can be met. A goal that no theorem of `meets` can serve, and no case work out,
+        # is not worked out there; every other goal is (ADR 153, part 2).
+        goals = [claim for claim in goals if not _no_example_can_meet([claim])]
+    # A bound kept whole holds a partial that no step gives a value, which no theorem of `meets`
+    # can show there (ADR 153).
+    if any(_holds_a_bound(claim) for claim in goals):
+        return True, f"the example {_spoken(case)}, as no theorem of `meets` shows it there"
     # A goal with a number that a motion defines holds at the example only as a theorem of
     # `meets` says (ADR 126): no case can work such a number out.
     defined = [claim for claim in goals if _defines(claim)]

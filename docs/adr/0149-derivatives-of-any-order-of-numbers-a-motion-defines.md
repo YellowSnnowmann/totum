@@ -168,7 +168,9 @@ and the same units as before.
   field or another's numbers, with no instance ([ADR
   151](0151-orders-of-definitions-that-hold-fields-or-others-numbers.md), [ADR
   152](0152-examples-that-name-a-fields-value.md)), but under a premise at every point the instance is asked all the
-  same. Of any other such number it checks the partials at the example, where the number has no value.
+  same. Of any other such number it checks the partials at the example, where the number has no value. Done later
+  by [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md): the prover writes such a goal, with no
+  instance.
 
 ## Consequences
 

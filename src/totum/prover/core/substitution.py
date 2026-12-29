@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
+from totum.certificates.polynomials import _square_root
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _NO_PARTS, _Below, _Key, _multiply, _power
 from totum.prover.core.state import _PLAIN, _Name, _names
@@ -79,6 +80,7 @@ def _replaced(
     *,
     specialize_jets: bool = False,
     formal: _Formal | None = None,
+    squares: bool = False,
 ) -> Unknown:
     """The formula with other formulas for some of its names, all put in at once.
 
@@ -94,6 +96,14 @@ def _replaced(
     (ADR 123).
 
     With `formal`, nothing is asked of what is put in: see `_Formal`.
+
+    With `squares`, nothing is asked of a root of what is written as a square, q * q, as `abs`
+    writes |q|, where asking would stop for a number that a motion defines with no value: with
+    what is put in, it is the square of q with that put in, which is not below zero wherever that
+    has a value. What the asking notes before it stops is noted. All else is asked as without it.
+    The check of an example (`given._met_by_theorems`) puts its numbers in so: a number that a
+    motion defines has no value there to ask with, and the check only compares what comes out with
+    what a theorem of `meets` shows (ADR 126).
     """
     formula._without_partial("substitute into")
     if not _mentions(formula, by):
@@ -123,11 +133,23 @@ def _replaced(
     powers: dict[tuple[int, int], Unknown] = {}
     for under, top in formula.pieces.items():
         part = _put_in(
-            top, by, with_e, specialize_jets=specialize_jets, formal=formal, powers=powers
+            top,
+            by,
+            with_e,
+            specialize_jets=specialize_jets,
+            formal=formal,
+            squares=squares,
+            powers=powers,
         )
         for key, power in under:
             base = _put_in(
-                key.base, by, with_e, specialize_jets=specialize_jets, formal=formal, powers=powers
+                key.base,
+                by,
+                with_e,
+                specialize_jets=specialize_jets,
+                formal=formal,
+                squares=squares,
+                powers=powers,
             )
             if formal is None:
                 part = part / base**power
@@ -138,7 +160,14 @@ def _replaced(
         # A root or a log that cancelled is made again of what is put in, and still counts.
         alone = Unknown({((number, 1),): Fraction(1)}, {}, _PLAIN, needs=frozenset({number}))
         again = (
-            _one_put_in(_names[number], by, with_e, specialize_jets=specialize_jets, formal=formal)
+            _one_put_in(
+                _names[number],
+                by,
+                with_e,
+                specialize_jets=specialize_jets,
+                formal=formal,
+                squares=squares,
+            )
             if _mentions(alone, by)
             else alone
         )
@@ -156,6 +185,7 @@ def _put_in(
     *,
     specialize_jets: bool = False,
     formal: _Formal | None = None,
+    squares: bool = False,
     powers: dict[tuple[int, int], Unknown] | None = None,
 ) -> Unknown:
     """A polynomial with formulas put in for names.
@@ -171,7 +201,12 @@ def _put_in(
         for x, power in monomial:
             if (x, power) not in powers:
                 one = _one_put_in(
-                    _names[x], by, with_e, specialize_jets=specialize_jets, formal=formal
+                    _names[x],
+                    by,
+                    with_e,
+                    specialize_jets=specialize_jets,
+                    formal=formal,
+                    squares=squares,
                 )
                 powers[x, power] = one**power
             part = part * powers[x, power]
@@ -191,6 +226,7 @@ def _one_put_in(
     *,
     specialize_jets: bool = False,
     formal: _Formal | None = None,
+    squares: bool = False,
 ) -> Unknown:
     if name.number in by:
         if name.box_root is not None:
@@ -201,7 +237,12 @@ def _one_put_in(
         )
     if name.follow is not None:
         applied = name.follow
-        arguments = tuple(_replaced(arg, by, with_e, formal=formal) for arg in applied.arguments)
+        arguments = tuple(
+            _replaced(
+                arg, by, with_e, specialize_jets=specialize_jets, formal=formal, squares=squares
+            )
+            for arg in applied.arguments
+        )
         if applied.extreme is not None:
             # A least or greatest over a window, at the arguments put in (ADR 148).
             value = applied.definition._extreme_entry(applied.extreme, arguments)
@@ -212,12 +253,20 @@ def _one_put_in(
     if name.jet is not None and specialize_jets:
         jet = name.jet
         arguments = tuple(
-            _replaced(arg, by, with_e, specialize_jets=True, formal=formal) for arg in jet.arguments
+            _replaced(arg, by, with_e, specialize_jets=True, formal=formal, squares=squares)
+            for arg in jet.arguments
         )
         value = jet.field._entry(arguments, jet.index)
         return Unknown(value.top, {}, _PLAIN, needs=value.needs)
     if name.inverse is not None and _mentions(Unknown(name.inverse, {}, _PLAIN), by):
-        base = _put_in(name.inverse, by, with_e, specialize_jets=specialize_jets, formal=formal)
+        base = _put_in(
+            name.inverse,
+            by,
+            with_e,
+            specialize_jets=specialize_jets,
+            formal=formal,
+            squares=squares,
+        )
         return base._inverse() if formal is None else formal.over(base, True, 1)
     if name.complex_rule is not None and any(
         _mentions(Unknown(arg, {}, _PLAIN), by) for arg in name.complex_rule.arguments
@@ -225,15 +274,29 @@ def _one_put_in(
         raise ChemError("substitution into a complex Gamma rule is not supported")
     if name.analytic is not None and name.arg is not None and _mentions(name.arg, by):
         return analytic(
-            _replaced(name.arg, by, with_e, specialize_jets=specialize_jets, formal=formal),
+            _replaced(
+                name.arg,
+                by,
+                with_e,
+                specialize_jets=specialize_jets,
+                formal=formal,
+                squares=squares,
+            ),
             name.analytic,
         )
     if name.integral is not None and _total_integral(name.integral):
         return _put_in(
-            name.integral.value, by, with_e, specialize_jets=specialize_jets, formal=formal
+            name.integral.value,
+            by,
+            with_e,
+            specialize_jets=specialize_jets,
+            formal=formal,
+            squares=squares,
         )
     if with_e and name.arg is not None and _mentions(name.arg, by):
-        inside = _replaced(name.arg, by, with_e, specialize_jets=specialize_jets, formal=formal)
+        inside = _replaced(
+            name.arg, by, with_e, specialize_jets=specialize_jets, formal=formal, squares=squares
+        )
         if name.exp is None and formal is not None:
             return formal.log(inside)
         again = inside.exponential() if name.exp is not None else inside.logarithm()
@@ -243,7 +306,14 @@ def _one_put_in(
         angle = name.wave_angle
         if _mentions(angle, by):
             put = wave(
-                _replaced(angle, by, with_e, specialize_jets=specialize_jets, formal=formal),
+                _replaced(
+                    angle,
+                    by,
+                    with_e,
+                    specialize_jets=specialize_jets,
+                    formal=formal,
+                    squares=squares,
+                ),
                 name.trig,
             )
             assert put is not None
@@ -265,5 +335,26 @@ def _one_put_in(
     )
     if name.square is None or not _mentions(alone, by):
         return alone
-    inside = _put_in(name.square, by, with_e, specialize_jets=specialize_jets, formal=formal)
-    return inside.square_root() if formal is None else formal.root(inside)
+    inside = _put_in(
+        name.square,
+        by,
+        with_e,
+        specialize_jets=specialize_jets,
+        formal=formal,
+        squares=squares,
+    )
+    if formal is not None:
+        return formal.root(inside)
+    if squares and not inside.never_negative and _square_root(dict(name.square)) is not None:
+        # Imported here: both import this module.
+        from totum.prover.core.claims import Claim
+        from totum.prover.core.domains import _is_defined
+
+        # `square_root` asks this, and stops only where a number that a motion defines in it has
+        # no value. There alone nothing is asked, as name.square is q * q as written, so what is
+        # put in is (q put in)^2. What the asked way notes before it stops is noted all the same.
+        asked: Claim = inside >= inside * 0
+        if not _is_defined(asked.of) and asked._waits_for_an_end():
+            asked._note_what_it_speaks_of()
+            return inside._root()
+    return inside.square_root()
