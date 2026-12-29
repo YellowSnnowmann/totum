@@ -83,7 +83,7 @@ def p(*terms: tuple[int | str, dict[int, int]]) -> list[Any]:
     return [[str(c), [[a, n] for a, n in sorted(m.items())]] for c, m in terms]
 
 
-def ball(order: int, field_order: int) -> str:
+def ball(order: int, field_order: int | None) -> str:
     """A ball in any potential V of three coordinates, and the derivatives through `order` of its
     state in the start along one direction, said, in a stated goes."""
     letters = "abcefg"
