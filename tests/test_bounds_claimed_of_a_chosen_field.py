@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from totum import certificates
+from totum.certificates import report
 from totum.checking.checker import check
 from totum.prover.witness.book import Book
 
@@ -752,3 +753,21 @@ def test_the_program_on_the_page_of_choices_prints_what_the_page_shows() -> None
     [printed] = re.findall(r"^```text\n(.*?)^```", section, re.M | re.S)
     assert source.strip() == SHAPE.strip()
     assert said(written(source))[NAME] == printed.splitlines() == SHAPE_SAYS
+
+
+@pytest.mark.parametrize(
+    ("program", "units"),
+    [
+        (SHAPE, [38405]),
+        (ORDER, [37326]),
+        (NUMBER, [41674]),
+        (ONE_CHOICE, [77467]),
+        (HALVED, [13143]),
+    ],
+    ids=["spring", "two formulas", "a chosen bound", "one choice", "no bound"],
+)
+def test_the_work_of_a_claimed_bound_is_charged(program: str, units: list[int]) -> None:
+    """The units of work of each statement (ADR 129): the look for a bound in a claimed claim is
+    charged where it finds one, with the goals, which `_example_goals` spends before it lists them.
+    A claimed premise with no bound spends what it did before ADR 159: 13,143 units on b46071e65."""
+    assert [one.units for one in report(written(program))] == units
