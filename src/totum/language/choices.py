@@ -86,6 +86,7 @@ from totum.prover.core.unknowns import (
 )
 from totum.prover.core.unknowns import _named as _new_name
 from totum.prover.motion import FIELDS_IN_MOTION, Shown
+from totum.prover.motions.tangents import _said_directions
 from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
 
@@ -960,8 +961,9 @@ def _said_inside(
     that each part of an ending, a way or an assumption says, also of its moment and of each of
     its moments one after another (`Says.claims`); the moments one after another of the statement
     itself (ADR 130); what each event makes of the unknowns, and its `when`; the `when` of `so`;
-    the deadline of `by` and the comparison of `first`; and what is claimed at every point, which
-    is printed with the numbers (ADR 121).
+    the deadline of `by` and the comparison of `first`; the directions of a said tangent (ADR
+    155), as a worked one names them in its block starts; and what is claimed at every point,
+    which is printed with the numbers (ADR 121).
     """
     said = [*(inner.rates or {}).values()]
     said += [one.of for one in inner.given if not any(one is other for other in witnessed)]
@@ -973,6 +975,8 @@ def _said_inside(
     said += [one.of for jump in inner.events for one in jump.when]
     said += [one.of for one in inner.so_when]
     said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
+    # The directions of a said tangent, which its words print and no block start names (ADR 155).
+    said += _said_directions(inner.in_start)
     said += [
         one
         for premise in inner.everywhere

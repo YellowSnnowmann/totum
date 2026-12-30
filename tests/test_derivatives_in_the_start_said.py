@@ -1476,3 +1476,18 @@ def test_the_checker_alone_refuses_a_said_direction_with_no_value(spring_goes: D
     along_ = statement["in_start"]["moves"][0]["along"]
     along_[0][1] = p((1, {inverse: 1}))
     assert why(data) == SAID_DIRECTION
+
+
+def test_a_number_the_same_for_all_may_be_named_only_in_a_said_direction() -> None:
+    """A said form writes no block start `w == d`, which in a worked form names the numbers of d:
+    `same_for_all` counts the directions of a said tangent among what `show` says, as the words
+    print them, so M in the direction alone, once or in two claims under one choice, is named."""
+    program = SAME_FOR_ALL.replace("direction=[1, 0]", "direction=[M, 0]")
+    program = program.replace("M - a1**2 >= 0", "a1**2 >= 0").replace(
+        "M - b1**2 >= 0", "b1**2 >= 0"
+    )
+    found = opened(written(program))
+    assert len(found) == 2
+    assert all(
+        any("after a start moved by h times (M, 0)" in line for line in lines) for lines in found
+    )
