@@ -657,6 +657,9 @@ def test_a_second_derivative_needs_a_motion_of_order_two(base: Data) -> None:
         ("sin(drift.end(x)(Z(q), q)) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
         ("drift.end(x)(Z(q), sqrt(q ** 2 + 1)) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
         ("sqrt(push.end(u)(Z(q)) ** 2 + 1) - 2 <= 0", THROUGH_PUSH),
+        ("drift.end(x)(Z(q) / (q ** 2 + 1), q) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
+        ("drift.end(x)(Z(q / (q ** 2 + 1)), q) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
+        ("Z(drift.end(x)(Z(q), q) / (q ** 2 + 1)) - Z(q) == 0", _NOT_AT_POLYNOMIALS),
     ],
     ids=[
         "a field through a motion",
@@ -666,6 +669,9 @@ def test_a_second_derivative_needs_a_motion_of_order_two(base: Data) -> None:
         "a wave of it",
         "a root inside it",
         "through a motion under a root",
+        "one over inside it",
+        "one over inside a jet inside it",
+        "one over inside a jet at it",
     ],
 )
 def test_the_prover_refuses_what_the_checker_refuses(claims: str, why: str) -> None:

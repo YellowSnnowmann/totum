@@ -68,6 +68,25 @@ def _inside(name: _Name) -> list[Polynomial]:
     return found
 
 
+def _every_argument(names: Iterable[_Name]) -> list[Unknown]:
+    """The arguments of these numbers that a motion defines and jets, and of each such number
+    and jet in them, at any depth, each name once: what the checker reaches under them."""
+    found: list[Unknown] = []
+    seen: set[int] = set()
+    waiting = list(names)
+    while waiting:
+        name = waiting.pop()
+        if name.number in seen:
+            continue
+        seen.add(name.number)
+        arguments = _arguments_of(name)
+        found += arguments
+        waiting += [
+            one for one in _names_of(arguments) if one.follow is not None or one.jet is not None
+        ]
+    return found
+
+
 def _every_name(formulas: Iterable[Unknown]) -> list[_Name]:
     """Every name that these formulas reach, also under a root, a log, a wave or another
     function, each once, in the order of their numbers."""
@@ -191,6 +210,11 @@ def _ask_claimed_values(
         for part in _names_of(_arguments_of(name)):
             if not (_is_unknown(part) or part.jet is not None or part.number in numbers):
                 raise ChemError(_NOT_AT_POLYNOMIALS)
+    # A division in an argument, at any depth through the jets and such numbers there, is one
+    # over its divisor in the file, which the checker refuses under these (review W8 CR): the
+    # names above walk what is divided and the divisor alike.
+    if any(argument.below for argument in _every_argument([*defined, *jets])):
+        raise ChemError(_NOT_AT_POLYNOMIALS)
     # One over such a number, and a root, a wave or another function of one. E to a power or a
     # log of one is refused after this, by `_ask_polynomial`, in the words that the checker says
     # first.
