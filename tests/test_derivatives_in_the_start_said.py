@@ -1403,3 +1403,76 @@ def test_the_prover_writes_no_fact_of_a_derivative_with_no_tangents() -> None:
     with pytest.raises(ChemError) as refused_here:
         _jet_as_made(name, _Table())
     assert str(refused_here.value) == NEEDS_TANGENTS
+
+
+# --- The direction of a said form (review W8 CodeRabbit). ---
+
+ALONG = """
+x, v, c, e = unknown("x"), unknown("v"), unknown("c"), unknown("e")
+a1, b1 = unknown("a1"), unknown("b1")
+spring = [(x, v), (v, -x)]
+round_ = ending("it goes round", says(always=[a1**2 + b1**2 >= 0]))
+
+
+@theorem
+def it_goes_round():
+    with GUARDstated("the derivative in the start goes round"):
+        bent = tangent(spring, along=[(x, a1), (v, b1)], direction=[DIRECTION, 0], said=True)
+        return RULE(bent, [x == c, v == 0], [round_])
+"""
+"""A spring whose start is moved along a direction that the test puts in, said."""
+
+
+def along(direction: str, rule: str = "goes", guard: str = "") -> str:
+    return (
+        ALONG.replace("DIRECTION", direction)
+        .replace("RULE", rule)
+        .replace("GUARD", f"given({guard}), " if guard else "")
+    )
+
+
+SAID_DIRECTION = tangents._SAID_DIRECTION
+
+
+@pytest.mark.parametrize(
+    ("rule", "fixed"),
+    [
+        ("goes", "c, e never change"),
+        ("tells", "c, e are exact numbers, fractions such as 3/7, and never change"),
+    ],
+)
+def test_a_number_named_only_in_a_said_direction_never_changes(rule: str, fixed: str) -> None:
+    """A said form writes no block starts, so a direction's numbers are named nowhere else: they
+    are spoken of all the same, and fixed, as when the starts name them."""
+    lines = opened(written(along("e", rule)))[0]
+    assert fixed in lines
+    assert any("after a start moved by h times (e, 0)" in line for line in lines)
+
+
+@pytest.mark.parametrize("rule", ["goes", "tells"])
+def test_a_said_direction_with_no_value_at_some_start_is_refused(rule: str) -> None:
+    """One over c, with nothing to say that c is not 0: the blocks, which the words define along
+    it, would have no value at c = 0. One over c is made where c != 0 is given, and used after
+    that block. The prover refuses it in the checker's words."""
+    program = along("d", rule).replace(
+        "        bent = tangent(",
+        "        with given(c != 0):\n            d = 1 / c\n        bent = tangent(",
+    )
+    assert refused(program) == SAID_DIRECTION
+
+
+@pytest.mark.parametrize("guard", ["c != 0", "c > 0"])
+def test_a_said_direction_over_what_is_given_not_0_is_taken(guard: str) -> None:
+    lines = opened(written(along("1 / c", guard=guard)))[0]
+    assert f"given: {guard}" in lines
+
+
+def test_the_checker_alone_refuses_a_said_direction_with_no_value(spring_goes: Data) -> None:
+    """The same, in a file changed by hand: a direction of one over c, with no given."""
+    data = copy.deepcopy(spring_goes)
+    statement = stated(data)
+    statement["atoms"].append({"inverse": p((1, {atom(statement, "c"): 1}))})
+    inverse = len(statement["atoms"]) - 1
+    along_ = statement["in_start"]["moves"][0]["along"]
+    along_[0][1] = p((1, {inverse: 1}))
+    assert why(data) == SAID_DIRECTION

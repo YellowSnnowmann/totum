@@ -17,10 +17,12 @@ from typing import NamedTuple
 
 from .atoms import Atom, _at_least
 from .core import Claim, Json, Polynomial, _ask
+from .follows import _VALUE_KINDS
 from .formulas import (
     _Budget,
     _change,
     _has_a_value,
+    _parts_for_a_value,
     _reachable,
     _unknowns,
     _vanishes,
@@ -82,6 +84,13 @@ _SAID_MOVED_START = (
     "of what never changes, with sums, products, roots, one over, waves, e, logs, atan, erf and "
     "whole numbers"
 )
+_SAID_DIRECTION = (
+    "a direction of derivatives in the start that are said has a value at every start: each part "
+    "of it is in what is given or at first, has a value whatever is true, or is one over what is "
+    "given as not 0, or a root or a log of what is given as above 0"
+)
+"""Why a said form is refused whose direction may have no value at a start that the statement
+speaks of (ADR 155): the words define the blocks along it, and nothing else gives it one."""
 _SAID_KINDS = (*_SMOOTH_OR_WHOLE, "atan", "erf_integral")
 """What the rates of a motion whose derivatives in the start are said are made of, beside fields
 (ADR 155): each kind's derivatives of every order ask only for what its first derivative asks for
@@ -700,6 +709,8 @@ def _check_said_in_start(s: Statement) -> InStart:
        unknowns of O: ADR 138's two rules (`_ask_said_fields`).
     5. **The start is C^K in P.** Each atom that the first derivative of S along P asks for is in
        the claims at first or has a value whatever is true.
+    6. **Each direction has a value at every start** (`_ask_said_directions`), as the start of its
+       block gives a worked form.
 
     **Why that is enough.** Each kind of `_SAID_KINDS` is C^infinity wherever it has a value, but
     a root at 0, and each atom that its derivatives of any order ask for is one that its first
@@ -708,8 +719,9 @@ def _check_said_in_start(s: Statement) -> InStart:
     rates of B are C^infinity, off the fields, on the open set U where every atom of them has a
     value; a field's derivative F^(i) with |i| + K <= r is C^K at smooth arguments (ADR 105, 138).
     So the rates are C^K in the state and P on U, and S is C^K in P by 5. A motion of B stays in
-    U, and the flow from xi(h) = S(p + h_P) + sum h_i d_i is C^K in h near 0 at each moment of the
-    motion (Hartman, Ordinary Differential Equations, chapter V, section 4). So each block, which
+    U, each d_i is one number by 6, and the flow from xi(h) = S(p + h_P) + sum h_i d_i is C^K in h
+    near 0 at each moment of the motion (Hartman, Ordinary Differential Equations, chapter V,
+    section 4). So each block, which
     the words define as that derivative, has a value at each moment that the motion has, and it is
     one number. Nothing of this needs the rates of the blocks: in `_check_in_start` they are only
     how a proof reasons about them, and a said statement has no proof. ADR 138's +1 where the start
@@ -777,6 +789,7 @@ def _check_said_in_start(s: Statement) -> InStart:
         all(atom in there or _has_a_value(atoms, atom, known, budget) for atom in needed),
         _MOTION_ITSELF,
     )
+    _ask_said_directions(s, atoms, moves, budget)
     if not params:
         return found
     needed_start: set[int] = set()
@@ -788,6 +801,41 @@ def _check_said_in_start(s: Statement) -> InStart:
         "claims at first",
     )
     return replace(found, moved_start=tuple(begins[x] for x in tracked))
+
+
+def _ask_said_directions(
+    s: Statement, atoms: Sequence[Atom], moves: Sequence[Move], budget: _Budget
+) -> None:
+    """Each direction of a said form has a value at every start that the statement speaks of.
+
+    The flow from xi(h) = S + sum h_i d_i of `_check_said_in_start` needs each d_i to be one
+    number, and in a worked form the start of its block, `w - d == 0`, is a claim at first, so a
+    start at which d has none is no start of the statement. A said form writes no such start, so
+    this asks it: each atom of each direction is in what is given or in a claim at first, which
+    are taken for true and so have a value; or it has one wherever what it is made of does
+    (`_parts_for_a_value`), which is asked of those parts in turn; or it is one over, a root or a
+    log of a formula that a given claim, word for word, says is not 0 or above 0, as
+    `follows._VALUE_KINDS` reads the start of a definition. A direction is made of what never
+    changes (`_ask_shape`), so each of these holds at every moment if it holds at the start.
+
+    **Work** (ADR 129): each atom that the directions reach, and each given compared with one,
+    is spent before it is looked at. A direction of numbers alone reaches none, and spends
+    nothing."""
+    reached = sorted(_reachable(atoms, *(d for move in moves for d in move.direction or ())))
+    if not reached:
+        return
+    _spend(_TERM * len(reached))
+    taken = _reachable(atoms, *(of for _, of in (*s.given, *s.start)))
+    for atom in reached:
+        if atom in taken:
+            continue
+        one = atoms[atom]
+        kinds = _VALUE_KINDS.get(one.kind, ())
+        if kinds:
+            _spend(_TERM * len(s.given))
+            if any(kind in kinds and not _add(of, one.of, -1) for kind, of in s.given):
+                continue
+        _ask(_parts_for_a_value(atoms, atom, budget) is not False, _SAID_DIRECTION)
 
 
 def _ask_said_placed(s: Statement, ts: set[int]) -> None:

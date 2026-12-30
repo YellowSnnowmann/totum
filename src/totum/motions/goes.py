@@ -63,7 +63,12 @@ from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _wholes_in
 from totum.prover.motion import InStartShown, Jump
 from totum.prover.motions.follows import meeting
-from totum.prover.motions.tangents import _as_checked, _in_the_start, _said_blocks
+from totum.prover.motions.tangents import (
+    _as_checked,
+    _in_the_start,
+    _said_blocks,
+    _said_directions,
+)
 
 # --- How the motions are split. ---
 
@@ -463,12 +468,14 @@ def goes(
     _choices_hold("goes", not_exact, nature)
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
     # What the event's level, steps and guards name is spoken of too (ADR 143): an unknown that
-    # only they name has no rate, so it is fixed, as the second checker asks of the event.
+    # only they name has no rate, so it is fixed, as the second checker asks of the event. So
+    # are the directions of a said tangent, which no block start names (ADR 155).
     told = (
         []
         if jump is None
         else [*jump.formulas(), *([jump.level] if jump.level is not None else [])]
     )
+    told += _said_directions(tangent)
     still = _fixed_numbers(
         changing, [*begun, *nature], [*endings, *assumed, *past], fixed, not_exact, told, said
     )
@@ -691,8 +698,9 @@ def _fixed_numbers(
     said: Set[int] = frozenset(),
 ) -> set[int]:
     """What never changes: every unknown that is spoken of and has no other part. `told` holds
-    other formulas that the statement speaks of: those of its event, and `said` the derivatives in
-    the start that are said (ADR 155), which have no rate and are no number of a way."""
+    other formulas that the statement speaks of: those of its event and the directions of a said
+    tangent, and `said` the derivatives in the start that are said (ADR 155), which have no rate
+    and are no number of a way."""
     spoken = [*changing.values(), *(claim.of for claim in (*claims, *fixed)), *told]
     spoken += [c.of for one in endings for part in one.parts for c in part.claims()]
     found = {one.number for one in _unknowns_in(spoken)} - not_fixed

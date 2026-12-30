@@ -52,6 +52,14 @@ with the moves and the blocks, and **no rate and no start of any block**; a bloc
      said goal takes the same fields as its shown form would.
   4. With a moved number, the moved start `x - S == 0` with S of what never changes and `_SAID_KINDS`, and each atom
      that S's first derivative in P asks for in the claims at first or with a value whatever is true.
+  5. Each direction has a value at every start (`_ask_said_directions`, review W8 CodeRabbit): each atom of it is in
+     what is given or in a claim at first, has a value wherever its parts do, or is one over, a root or a log of a
+     formula that a given claim, word for word, says is not 0 or above 0 (`follows._VALUE_KINDS`). A worked form has
+     this from its block start `w - d == 0` at first; a said one has no such start, and `1 / c` made inside
+     `given(c != 0)` and used after it would define its blocks at c = 0, where they have no value ("a direction of
+     derivatives in the start that are said has a value at every start: ..."). A direction of numbers alone spends
+     nothing more. The prover counts the numbers of a direction among those the statement speaks of, as a block start
+     names them in a worked form, so a number named only there is fixed.
 - **The words.** The line of ADR 125 less its parenthesis: "a1, b1, a2, b2 change at the rates that make them the
   derivatives that the line after the start says". "At first" prints no block start, as there is none. The meaning
   line is ADR 125's, word for word. In the said form that line, "so, at each moment, these are derivatives at h = 0

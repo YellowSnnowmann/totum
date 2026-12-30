@@ -390,7 +390,10 @@ past 500,000 products of terms. The words print the same lines, less "(the check
 above)" and less the block starts in "at first": the line "so, at each moment, these are derivatives ..." is then
 what defines the blocks, their start included, and not a consequence of the lines above it. The second checker asks only what makes them exist: the shape, rates made of sums, products, roots, one
 over, waves, e, logs, atan, erf, whole numbers and fields (no Gamma), what their first derivatives need in the rates,
-and ADR 138's orders of each field as written. Only a stated `goes` or `tells` takes it, and only the `goal`,
+and ADR 138's orders of each field as written, and a direction with a value at every start: each part of it is in
+what is given or at first, has one whatever is true, or is one over what is given as not 0, or a root or a log of
+what is given as above 0, so `1 / c` needs `given(c != 0)` around it. A number named only in a direction is fixed,
+as when a block start names it. Only a stated `goes` or `tells` takes it, and only the `goal`,
 `always` or `so` of a way or an ending may speak of a derivative: not a `by`, `first`, `when` or moments, nor what is
 given, assumed, held at every moment or at first. No step takes such a statement as a side, or goes by it: "a motion
 whose derivatives in the start are said is matched with no other, so far". It is said, not shown, and stays open

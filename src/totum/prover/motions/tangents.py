@@ -187,6 +187,15 @@ def _said_blocks(found: InStartShown | None) -> set[int]:
     return set(found.blocks_numbers()) if found is not None and found.said else set()
 
 
+def _said_directions(found: InStartShown | None) -> list[Unknown]:
+    """The formulas of the directions of a said tangent (ADR 155), which the statement speaks of:
+    a worked tangent names them in the starts of its blocks, `w == d`, and a said one writes no
+    start, so the numbers of a direction would be named nowhere else. Of any other, none."""
+    if found is None or not found.said:
+        return []
+    return [d for direction, _ in found.moves for d in direction or ()]
+
+
 def _as_checked(shown: Shown) -> Shown:
     """A statement about a motion, if the second checker takes its derivatives in the start: the
     prover asks what the checker asks of what it writes (`witness/in_start.py`)."""

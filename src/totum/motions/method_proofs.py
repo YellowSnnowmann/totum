@@ -75,7 +75,12 @@ from totum.prover import (
 )
 from totum.prover.core.placement import Help, _builds_on_none
 from totum.prover.core.premises import _taken_here
-from totum.prover.motions.tangents import _as_checked, _in_the_start, _said_blocks
+from totum.prover.motions.tangents import (
+    _as_checked,
+    _in_the_start,
+    _said_blocks,
+    _said_directions,
+)
 
 
 @dataclass
@@ -726,7 +731,7 @@ def tells(
     not_exact = {*changing, *first, *numbers, *named, *said}
     _choices_hold("tells", not_exact)
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
-    exact = _exact_numbers(changing, begun, ways, fixed, not_exact, said)
+    exact = _exact_numbers(changing, begun, ways, fixed, not_exact, said, _said_directions(tangent))
     _ask_for_one_start(changing, begun, not_exact)
     what = "all claims of `start`"
     _ask_for_a_start(begun, _as_claims(example, "example"), not_exact, what, checked_later=False)
@@ -877,14 +882,16 @@ def _exact_numbers(
     fixed: Sequence[Claim],
     not_exact: set[int],
     said: Set[int] = frozenset(),
+    told: Sequence[Unknown] = (),
 ) -> set[int]:
     """The exact numbers of the start: every unknown that is spoken of and has no other part.
 
     A whole unknown is one too: a whole number is a fraction, and it never changes. The
     derivatives in the start that are said (`said`, ADR 155) have no rate and are no number of an
-    ending.
+    ending. `told` holds other formulas that the statement speaks of: the directions of a said
+    tangent, which no block start names.
     """
-    spoken = [*changing.values(), *(claim.of for claim in (*begun, *fixed))]
+    spoken = [*changing.values(), *(claim.of for claim in (*begun, *fixed)), *told]
     spoken += [c.of for one in ways for part in one.parts for c in part.claims()]
     found = {one.number for one in _unknowns_in(spoken)} - not_exact
     for number in sorted(found):
