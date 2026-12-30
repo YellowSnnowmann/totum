@@ -439,6 +439,18 @@ def test_a_way_may_be_stated_and_shown_later() -> None:
     assert name == "it" and opened[0][1] == "each motion goes one of these ways"
 
 
+def test_refuses_a_goes_that_is_neither_open_nor_shown_by_name() -> None:
+    claim = """stated("each motion goes one of these ways"):
+        return goes(slide, [x == a], [gets_away, stays])"""
+    program = dedent(SLIDE) + f"\n\n@theorem\ndef it():\n    with {claim}\n"
+    result = check(program, "goes.totum.py")
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    data = json.loads(json.dumps(book.data()))
+    del statement(data)["open"]
+    assert why(data) == "nothing shows how it goes"
+
+
 def test_two_proofs_of_one_way_print_the_same(always: dict[str, Any]) -> None:
     twice = ALWAYS.replace(
         "by=answers(behind, [stays_so])", "by=answers(behind, [stays_so, stays_so])"

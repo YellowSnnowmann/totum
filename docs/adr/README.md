@@ -112,3 +112,5 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 153](0153-the-prover-writes-higher-orders-of-defined-numbers.md) lets the prover write a stated claim of a derivative of order 2 or more of a number that a motion defines, also in a bound, with no checked instance, as no `meets` can serve one, and asks of a bound's template what the checker asks. Its part 2, proposed, reverses half of a decision of ADR 150: under premises the example still meets what is given, and the goals that no `meets` can serve are not worked out there.
 
 [ADR 154](0154-the-least-of-several-formulas.md) writes the least of several formulas over a window as the leasts of groups of one or two, with the less of them in the claim: the prover reads f - P of `over_window` as written, shows a goal written as a square by that square, and puts an example into a root of a square with nothing asked.
+
+[ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) asks that the `where` of what is claimed at every point name no chosen number or field, only its points and what the lists hold, as a choice could else leave it no point and the claim say nothing.

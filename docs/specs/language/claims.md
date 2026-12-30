@@ -240,7 +240,9 @@ The witness is in the file of proofs and not in the words, so another witness pr
 - The witness is a polynomial in the coordinates and the list, with no division, root, or other function but whole
   powers of exact numbers, so it is a field defined at every point.
 - What is claimed names a field or a number that is chosen, and nothing but its own points, those numbers, and what
-  their lists hold. It is shown with the witness put in, from what is given of the lists alone.
+  their lists hold. It is shown with the witness put in, from what is given of the lists alone. Its `where` names
+  only its points and what the lists hold, and no chosen number or field: a choice could else leave it no point
+  ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md)).
 - A premise about another field is taken for true with `with everywhere(...)` around the word, with its example, and
   is printed after the "there is" line. A premise around the word may not name a chosen field or number. Such
   premises may stand around numbers alone too, with no field chosen

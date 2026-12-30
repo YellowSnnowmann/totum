@@ -327,8 +327,9 @@ every other rule. A question about a motion has its own limits, in
   ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)); one said to be a polynomial has none of them
   ([ADR 139](../../adr/0139-a-chosen-field-said-to-be-a-polynomial.md)). A list holds no number or field. It is chosen
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
-  claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor; a premise
-  that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+  claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor, and its
+  `where` names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md));
+  a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
 
 ## What a proof file may hold
 

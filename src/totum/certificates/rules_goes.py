@@ -56,7 +56,8 @@ def _check_goes(s: Statement, data: Json, before: Sequence[Statement]) -> None:
 
     A bound that a side used is a bound here too, of the same unknown.
     """
-    by = data["by"]
+    # A "goes" that is not open has no other field to show it by, and is refused by name.
+    by = data.get("by")
     _ask(isinstance(by, dict), "nothing shows how it goes")
     if "way" in by:
         # Not the numbers of the past (ADR 141): no link gives one a fact, and a way's number

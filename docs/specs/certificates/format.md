@@ -352,7 +352,9 @@ each field, in order: the witness as a polynomial in the field's coordinates and
 `everywhere` of `inner` of the premise that says the field is the witness at every point. The example of the field in
 `inner` is its witness. `field_claimed` has, for each premise of `inner` that names a chosen field or number, in
 order, a proof of each of its claims with the witnesses and formulas put in, which may take for true only what is
-given of the lists, their bounds, and the `where` of that premise with the same put in. An open one has neither.
+given of the lists, their bounds, and the `where` of that premise with the same put in. That `where`, shown or open,
+names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md)). An open
+one has neither.
 A claimed premise has no proofs in `examples_shown`, shown or open; its proof in `everywhere_defined` may take for true
 only what is given of the lists, their bounds, and its `where`. A list of `chosen_fields` holds plain unknowns and
 whole numbers, and a witness may have `exp` atoms whose power is a sum of terms `M log(b)`, b an exact number above 0
