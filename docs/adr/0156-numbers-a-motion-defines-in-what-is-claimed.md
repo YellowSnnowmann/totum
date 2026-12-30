@@ -135,7 +135,7 @@ changed by hand, checked by the second checker alone, with its words:
 | at a number not in the list; a chosen number inside it | ADR 121, ADR 110, as before |
 | one over it, a root of it, a wave of it, a root inside it | item 1 |
 | item 2 in the second claim under one choice; item 4 in a shown choice's claim | items 2 and 4, in each claim |
-| in `where` | as before |
+| in `where` | ADR 162: it names the chosen field, so it is refused in ADR 162's words, first |
 | a log beside it; a field at a log beside it | item 3 skips nothing else |
 | a field at it and a log | item 1 |
 | a first derivative without tangents, in a shown `same_for_all` | ADR 155, as the motion is read: before item 4 |

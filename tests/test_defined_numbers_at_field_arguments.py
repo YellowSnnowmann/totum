@@ -27,6 +27,7 @@ from totum.certificates import report
 from totum.certificates.bounded_partials import _AT_EVERY_POINT, _ONE_ORDER
 from totum.certificates.claimed_values import _NOT_AT_POLYNOMIALS, _SAID_NOT_SHOWN
 from totum.certificates.core import Refused
+from totum.certificates.fields_chosen import _chosen_in_where
 from totum.certificates.premises import _check_premises
 from totum.certificates.statement_reader import _read_statement
 from totum.prover.witness.book import Book
@@ -485,13 +486,13 @@ def test_such_a_number_is_in_a_polynomial_at_polynomials(base: Data, made: Any) 
 
 
 def test_where_holds_no_such_number(base: Data) -> None:
-    """D-F9."""
+    """D-F9. A motion's number at Z in the `where` of a claimed premise names the chosen field Z,
+    so ADR 162 refuses it first, before the rule that `where` is a polynomial: the prover gives
+    the same words (`_chosen_in_where`), so the two checkers still agree."""
     data = copy.deepcopy(base)
     statement, inner = inner_of(data)
     inner["everywhere"][0]["where"] = [[">", [one(drift_at_z(statement))]]]
-    assert certificates.check(data).problems == [
-        "it: where a premise holds is a polynomial in unknowns, whole numbers and fields"
-    ]
+    assert certificates.check(data).problems == ["it: " + _chosen_in_where("Z")]
 
 
 def a_log_of_k(statement: Data) -> int:

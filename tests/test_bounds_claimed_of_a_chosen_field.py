@@ -782,10 +782,10 @@ def test_the_program_on_the_page_of_choices_prints_what_the_page_shows() -> None
 @pytest.mark.parametrize(
     ("program", "units"),
     [
-        (SHAPE, [38405]),
-        (ORDER, [37326]),
-        (NUMBER, [41674]),
-        (ONE_CHOICE, [77467]),
+        (SHAPE, [38550]),
+        (ORDER, [37471]),
+        (NUMBER, [41819]),
+        (ONE_CHOICE, [77757]),
         (HALVED, [13143]),
     ],
     ids=["spring", "two formulas", "a chosen bound", "one choice", "no bound"],
@@ -793,5 +793,7 @@ def test_the_program_on_the_page_of_choices_prints_what_the_page_shows() -> None
 def test_the_work_of_a_claimed_bound_is_charged(program: str, units: list[int]) -> None:
     """The units of work of each statement (ADR 129): the look for a bound in a claimed claim is
     charged where it finds one, with the goals, which `_example_goals` spends before it lists them.
-    A claimed premise with no bound spends what it did before ADR 159: 13,143 units on b46071e65."""
+    A claimed premise with no bound spends what it did before ADR 159: 13,143 units on b46071e65.
+    Each claimed premise with a `where` pays one more look, ADR 162's for a chosen name in it: 145
+    units, so +145 for one such premise and +290 for two (one choice)."""
     assert [one.units for one in report(written(program))] == units

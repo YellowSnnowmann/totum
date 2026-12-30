@@ -99,8 +99,9 @@ It is not, and this record rests on that: it now says that the loops run through
   the `where` of a claimed premise (`r > 0`, so that `r ** (-n)` has a value). A chosen number in a claimed `where`
   lets the one who chooses make the premise's domain empty, and so its claim true of nothing (review P-1: with
   C = -1, "at every point y with C - y**2 > 0" holds of no y). That is older than this record and holds of every
-  claimed premise; whether such a number may be in a claimed `where` at all is a decision not made yet. A2 waits on
-  it.
+  claimed premise. [ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) decided it: the `where` of what
+  is claimed names no chosen number or field. So A2 needs another form, with r out of `where` (for example a bound
+  written as exp(n log(1/r)) with r > 0 given of the choice); it is not designed yet.
 - A number that a motion defines of every order (a definition of `order=None`, ADR 149's K).
 - A jet whose index is above 32.
 
