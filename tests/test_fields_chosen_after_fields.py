@@ -19,6 +19,7 @@ from test_jets_of_defined_numbers import Data, named, problem, resting_words, st
 
 from totum import certificates
 from totum.certificates import report
+from totum.certificates.fields_chosen import _chosen_in_where
 from totum.certificates.same_for_all import (
     _EXAMPLE_OUTSIDE,
     _GIVEN_OF_A_FIELD,
@@ -714,3 +715,16 @@ def test_the_example_of_a_field_of_the_lists_may_be_made_of_its_coordinates() ->
     assert resting_words(written(program), "it")[3] == (
         "at every point y: eps**2 + eps**2 * y**2 - D(y)**2 >= 0"
     )
+
+
+def test_where_may_name_a_field_of_the_lists_and_not_a_chosen_one() -> None:
+    """ADR 162 lets `where` name what the lists hold, and a field of the lists is one of them
+    (ADR 157): its points are fixed by the lists before Z is chosen. The prover took D in a claim
+    and refused it in `where` as if it were chosen; the checker takes it, and both still refuse
+    the chosen Z there."""
+    program = pushed().replace("at=[q], show", "at=[q], where=[D(q) > 0], show")
+    assert resting_words(written(program), "it")[4] == LINE.replace(
+        "at every point q:", "at every point q with D(q) > 0:"
+    )
+    chosen = pushed().replace("at=[q], show", "at=[q], where=[Z(q) > 0], show")
+    assert problem(chosen) == _chosen_in_where("Z")

@@ -416,9 +416,10 @@ def _claimed_premise(
             )
     # `where` is taken for true of the points: with a chosen number or field in it, a choice
     # could leave no point, and the claim would say nothing (ADR 162). `certificates/` asks the
-    # same, with these words.
+    # same, with these words. A field of the lists (ADR 157) is not chosen: the lists hold it, so
+    # `where` may name it, as the checker takes it; any other field was refused above.
     for name in _all_names_in(*(part for claim in inside for part in _parts_of(claim.of))):
-        if name.jet is not None or name.number in lists:
+        if (name.jet is not None and id(name.jet.field) in chosen) or name.number in lists:
             text = name.jet.field._name if name.jet is not None else name.text
             raise ChemError(_chosen_in_where(text))
     # A number is put in for by its formula as a plain factor, as in what is claimed of numbers
