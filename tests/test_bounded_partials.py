@@ -1743,3 +1743,31 @@ def test_a_bound_is_refused_by_name_where_no_claim_holds_one(body: str, template
     program = _PLACES + "\n\n@theorem\ndef it():\n" + body.replace("BOUND", bound)
     result = ran(program)
     assert [one.message for one in result.problems][:1] == [_NOWHERE_BUT]
+
+
+def test_a_refusal_kept_for_one_bound_is_not_given_to_another_alike() -> None:
+    """A template whose root of F(y) cancels, `base + extra - extra`, has the same top as `base`,
+    and keeps F's root among what it was made of: its refusal of F's order waits for where it is
+    used. Made first and never used, it lent that refusal to the bound of `base` alone, which
+    shares its key; each is its own bound now, and the valid one is shown as without it."""
+    program = """
+H = field("H", "1", of=[y], order=0)
+base = sqrt(1 + y**2)
+extra = sqrt(1 + H(y)**2)
+UNUSED
+
+
+@theorem(example=[y == 0, c == 2])
+def it():
+    with given(c > 0), stated("a bound"):
+        return show(partials_at_most(base, of=[y], orders=(0, 1), bound=c))
+"""
+    alone = said(written(program.replace("UNUSED", "")))["it"]
+    unused = "unused = partials_at_most(base + extra - extra, of=[y], orders=(0, 1), bound=c)"
+    assert said(written(program.replace("UNUSED", unused)))["it"] == alone
+    used = program.replace("UNUSED", "").replace(
+        "show(partials_at_most(base,", "show(partials_at_most(base + extra - extra,"
+    )
+    assert [one.message for one in ran(used).problems] == [
+        "a bound on partial derivatives of order 1 of field H needs it of order 1: declare it so"
+    ]

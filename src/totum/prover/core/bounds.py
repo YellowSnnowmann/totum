@@ -145,6 +145,10 @@ def partials_at_most(
         tuple(name.number for name in unknowns),
         # Two formulas alike but for their unit are two bounds: the template keeps the unit.
         unit,
+        # And two alike but for what they were made of, as a root that cancelled (`needs`), whose
+        # refusal waits for where the bound is used: one made first would lend its refusal to the
+        # other, or take none from it. Alike in that too, they are one bound, as before W8.
+        pending,
     )
     found = _bounds.get(key)
     if found is None:
