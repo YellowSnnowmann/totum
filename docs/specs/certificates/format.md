@@ -354,9 +354,12 @@ each field, in order: the witness as a polynomial in the field's coordinates and
 order, a proof of each of its claims with the witnesses and formulas put in, which may take for true only what is
 given of the lists, their bounds, and the `where` of that premise with the same put in. That `where`, shown or open,
 names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md)). A
-claim that is a bound on partial derivatives has `{"partials": [proof, ...]}`, a proof of each partial of the witness
-in its range, as an example's in `examples_shown` ([ADR 159](../../adr/0159-a-bound-claimed-of-a-chosen-field.md)). An
-open one has neither.
+claim that is a bound on partial derivatives has `{"partials": [proof, ...]}`, as an example's in `examples_shown`
+([ADR 159](../../adr/0159-a-bound-claimed-of-a-chosen-field.md)): for each formula of the template, in order, and each
+partial in the range up to the witness's degree, in order, a proof of `B - D >= 0` and then of `B + D >= 0`, D that
+partial of the witness at the members; then one proof of `B >= 0` if the range goes past the degree of some formula.
+Orders 0 to 2 of a quadratic witness in one coordinate take six proofs, and orders 0 to 3 seven. An open one has
+neither.
 A claimed premise has no proofs in `examples_shown`, shown or open; its proof in `everywhere_defined` may take for true
 only what is given of the lists, their bounds, and its `where`. A list of `chosen_fields` holds plain unknowns and
 whole numbers, and a witness may have `exp` atoms whose power is a sum of terms `M log(b)`, b an exact number above 0

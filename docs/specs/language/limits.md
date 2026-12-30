@@ -335,7 +335,8 @@ every other rule. A question about a motion has its own limits, in
   a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an
   invariant curve, can be stated, with a number that a motion defines at its value, and not shown
   ([ADR 156](../../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)): such a number reads no field through
-  its motion, and has no root, one over, wave or log around or inside it.
+  its motion but one in the list of a chosen field that the premise names, and has no root, one over, wave or log
+  around or inside it.
 
 ## What a proof file may hold
 
